@@ -23,9 +23,39 @@ const SHORT_NAME = /^[^~.]{1,6}~\d+(\.[^.]{0,3})?$/i;
 /** `path` with each name as Win32 opens it (`win32Name` in `tree_names.ts`), in lower case. */
 export const win32Fold = (path: string): string => path.split("/").map(win32Name).join("/");
 
-/** Whether a name of `path`, as Win32 opens it, is shaped like an 8.3 short name. */
-export const holdsShortName = (path: string): boolean =>
-  path.split("/").some((name) => SHORT_NAME.test(win32Name(name)));
+/** One name of a path shaped like an 8.3 short name, read as Win32 opens it (`win32Name`). */
+export type ShortSegment = {
+  /** The folder holding it, as written: `""` for the project's own. */
+  readonly folder: string;
+  /** That folder as Win32 opens it ({@link win32Fold}). */
+  readonly prefix: string;
+  /** Its extension, in lower case: `""` for none. */
+  readonly ext: string;
+  /** Whether it is the path's last name, not a folder on the way to it. */
+  readonly leaf: boolean;
+};
+
+/**
+ * Each name of `path` shaped like an 8.3 short name, every name read as Win32 opens it first, so
+ * `CLAUDE~1 /` and `AGENTS~1.MD:x` count: the one reading of that shape every check goes through.
+ */
+export function shortSegments(path: string): ShortSegment[] {
+  const names = path.split("/");
+  return names.flatMap((name, i) => {
+    const read = win32Name(name);
+    if (!SHORT_NAME.test(read)) return [];
+    const folder = names.slice(0, i).join("/");
+    const dot = read.indexOf(".");
+    const ext = dot < 0 ? "" : read.slice(dot + 1);
+    return [{ folder, prefix: win32Fold(folder), ext, leaf: i === names.length - 1 }];
+  });
+}
+
+/**
+ * Whether a name of `path`, as Win32 opens it, is shaped like an 8.3 short name. Shape alone, on
+ * purpose: it says which reason such a path gets (`win32Reason`), never whether it is judged.
+ */
+export const holdsShortName = (path: string): boolean => shortSegments(path).length > 0;
 
 /** The reason a path Win32 may open as another gets, a short name's first; `null` for neither. */
 export function win32Reason(path: string): string | null {

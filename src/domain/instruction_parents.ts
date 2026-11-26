@@ -1,7 +1,6 @@
-import { invisibleReason, sameEntry } from "./instruction_head.ts";
+import { headSideReason } from "./instruction_head.ts";
 import { type BaseEntry, REASON, type Untrusted } from "./script_trust.ts";
 import { win32Name } from "./tree_names.ts";
-import { refinedReason } from "./trust_reason.ts";
 import { holdsShortName, win32Reason } from "./win32_path.ts";
 
 /**
@@ -81,17 +80,10 @@ export function parentReasons(sides: ParentSides): Untrusted[] {
 
 const lostReason = (hadIt: boolean) => hadIt ? REASON.missing : REASON.behind;
 
-/** Why HEAD's entry is not the tip's, or `null` when it is. */
+/** Why HEAD's entry is not the tip's, or `null`: its spelling first, when the tip lacks it. */
 function headReason(e: BaseEntry, atTip?: BaseEntry, atOld?: BaseEntry): string | null {
-  if (sameEntry(e, atTip)) return null;
   const spelled = atTip === undefined ? spellingReason(e.path) : null;
-  if (spelled !== null) return spelled;
-  const otherwise = atTip === undefined ? REASON.notOnBase : REASON.differs;
-  if (e.kind !== "blob") return sameEntry(e, atOld) ? REASON.behind : otherwise;
-  const tipBytes = atTip?.kind === "blob" ? atTip.bytes : undefined;
-  const mergeBase = atOld?.kind === "blob" ? atOld.bytes : undefined;
-  return invisibleReason(e.bytes) ??
-    refinedReason(e.bytes, { copies: [tipBytes], mergeBase }, otherwise);
+  return spelled ?? headSideReason(e, atTip, atOld);
 }
 
 /**

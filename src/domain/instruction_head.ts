@@ -118,6 +118,21 @@ function landReasons(reasons: Map<string, string>, sides: Sides): void {
   }
 }
 
+/**
+ * Why HEAD's entry `e` is not the tip's (`atTip`), or `null` when it is: the invisible characters
+ * it holds, its line endings, behind the base when the merge base (`atOld`) holds it so, else
+ * differs, or not on base when the tip lacks it. The one verdict for an entry judged at HEAD alone.
+ */
+export function headSideReason(e: BaseEntry, atTip?: BaseEntry, atOld?: BaseEntry): string | null {
+  if (sameEntry(e, atTip)) return null;
+  const otherwise = atTip === undefined ? REASON.notOnBase : REASON.differs;
+  if (e.kind !== "blob") return sameEntry(e, atOld) ? REASON.behind : otherwise;
+  const tipBytes = atTip?.kind === "blob" ? atTip.bytes : undefined;
+  const mergeBase = atOld?.kind === "blob" ? atOld.bytes : undefined;
+  return invisibleReason(e.bytes) ??
+    refinedReason(e.bytes, { copies: [tipBytes], mergeBase }, otherwise);
+}
+
 /** Whether `b` is `a` as git stores it: the same bytes, the same link, a submodule. */
 export function sameEntry(a: BaseEntry, b: BaseEntry | undefined): boolean {
   if (b === undefined) return false;

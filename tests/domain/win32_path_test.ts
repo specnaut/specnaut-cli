@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { holdsShortName, win32Fold } from "../../src/domain/win32_path.ts";
+import { holdsShortName, shortSegments, win32Fold } from "../../src/domain/win32_path.ts";
 import { win32Name } from "../../src/domain/tree_names.ts";
 
 /**
@@ -32,4 +32,14 @@ Deno.test("a name shaped like an 8.3 short name is told apart, anywhere in the p
   for (const path of shaped) assertEquals(holdsShortName(path), true, path);
   const plain = ["notes~/x.md", "LONGNAME~1/x", "a~b/x", "~1/x", "x/a.b~1", "x/AB~1.ABCD", "a~"];
   for (const path of plain) assertEquals(holdsShortName(path), false, path);
+});
+
+Deno.test("a short-name segment is read after Win32's reading of its name", () => {
+  assertEquals(shortSegments("CLAUDE~1 /settings.json"), [
+    { folder: "", prefix: "", ext: "", leaf: false },
+  ]);
+  assertEquals(shortSegments("Data./AGENTS~1.MD:x"), [
+    { folder: "Data.", prefix: "data", ext: "md", leaf: true },
+  ]);
+  assertEquals(shortSegments("docs/constitution.md"), []);
 });

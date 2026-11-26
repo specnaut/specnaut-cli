@@ -48,13 +48,11 @@ export async function verifyInstructions(
   base: InstructionBase,
   shipped: ShippedInput,
 ): Promise<InstructionOutcome> {
-  const head = await deps.git.listCommit(base.head, keptAtHead);
+  const { head, files, parents, walk } = await readHeadSides(deps.git, base);
   const { tree, tip, mergeBase } = await listRoots(deps, base, head);
   const committed = await readCommitted(deps.git, base);
   const symlinks = await deps.git.symlinks();
-  const files = head.flatMap((e) => e.kind === "tree" ? [] : [e]);
-  const parents = await readParents(deps.git, base);
-  const targets = await readTargets(deps.git, base, {
+  const targets = await readTargets(walk, {
     head: [...files, ...parents.head],
     tip: [...tip, ...parents.tip, ...tipOverrides(committed)],
   });
@@ -76,13 +74,18 @@ async function digestOf(
   return await headDigest(landing, await linkEnds(git, head, landing), shown);
 }
 
+/**
+ * HEAD's kept listing (`keptAtHead`), its files, the files above the project, and the walk every
+ * target of the class is read through (`head_targets.ts`).
+ */
+async function readHeadSides(git: GitObjectReader, base: InstructionBase) {
+  const head = await git.listCommit(base.head, keptAtHead);
+  const files = head.flatMap((e) => e.kind === "tree" ? [] : [e]);
+  return { head, files, parents: await readParents(git, base), walk: targetWalk(git, base) };
+}
+
 /** What `sources` import and the files their commands run, walked as one (`head_targets.ts`). */
-async function readTargets(
-  git: GitObjectReader,
-  base: InstructionBase,
-  sources: ImportSources,
-): Promise<Walk> {
-  const walk = targetWalk(git, base);
+async function readTargets(walk: Walk, sources: ImportSources): Promise<Walk> {
   await readImports(walk, sources);
   await readCommands(walk, sources);
   return walk;
