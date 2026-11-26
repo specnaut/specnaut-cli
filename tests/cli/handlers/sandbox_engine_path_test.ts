@@ -59,7 +59,7 @@ Deno.test({
         arch: "x86_64",
       } as const;
       const container = deps.runnerFor({ kind: "container", ...backend }) as ContainerRunner;
-      assertEquals([container.hostEnv().PATH, container.program], [
+      assertEquals([container.options.hostEnv?.().PATH, container.options.program], [
         outside,
         join(outside, "podman"),
       ]);

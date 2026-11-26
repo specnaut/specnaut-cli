@@ -3,7 +3,7 @@ import type { BackendProbe, Engine } from "../../src/domain/sandbox.ts";
 import { containerEngine } from "../../src/domain/sandbox_container.ts";
 import { isPinned } from "../../src/domain/sandbox_image.ts";
 import type { DenoProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
+import { containerRunner } from "./sandbox_runner_fixture.ts";
 import { live, LIVE_IMAGE, probed, runIn, withLayout } from "./sandbox_live_fixture.ts";
 
 /**
@@ -90,7 +90,7 @@ async function printed(engine: Engine, script: string): Promise<string[]> {
   let lines: string[] = [];
   await withLayout("container", async ({ policy }) => {
     const runner = (l: DenoProcessLauncher) =>
-      new ContainerRunner(engine, engine, LIVE_IMAGE, l, { dropped: [], cpus: null });
+      containerRunner(l, { engine, program: engine, image: LIVE_IMAGE });
     const { outcome, out, err } = await runIn(runner, policy, [PERL, "-e", script]);
     assertEquals(outcome, { kind: "exited", code: 0 }, err);
     lines = out.trim().split("\n");

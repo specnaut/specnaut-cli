@@ -3,14 +3,13 @@ import { dirname, join } from "@std/path";
 import { parse } from "@std/toml";
 import { HOOKS, MOUNTS, podmanOverride } from "../../src/infrastructure/sandbox_engine_env.ts";
 import type { ProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
 import { exists } from "./sandbox_live_fixture.ts";
 import {
   COMMAND,
+  containerRunner,
   containerTest,
   fakeLauncher,
-  IMAGE,
   withWallClock,
 } from "./sandbox_runner_fixture.ts";
 
@@ -68,15 +67,12 @@ function folderOf(path: string): Handed {
 const read = (path: string) => Deno.readTextFileSync(path);
 
 const runner = (engine: "podman" | "docker", launcher: ProcessLauncher) =>
-  new ContainerRunner(
+  containerRunner(launcher, {
     engine,
-    engine,
-    IMAGE,
-    launcher,
-    { dropped: [], cpus: null },
-    () => "specnaut-sandbox-c1",
-    () => HOST_ENV,
-  );
+    program: engine,
+    name: () => "specnaut-sandbox-c1",
+    hostEnv: () => HOST_ENV,
+  });
 
 /** A list reset to nothing, whatever an earlier containers.conf appended to it. */
 const RESET = [{ append: false }];

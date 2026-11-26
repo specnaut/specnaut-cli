@@ -6,18 +6,17 @@ import {
   DenoProcessLauncher,
   type ProcessLauncher,
 } from "../../src/infrastructure/sandbox_process.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
 import { DRAIN_GRACE_SECONDS } from "../../src/infrastructure/sandbox_wall_clock.ts";
 import { watchdogSpec } from "../../src/infrastructure/sandbox_watchdog.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
 import { capture } from "./sandbox_live_fixture.ts";
 import {
   COMMAND,
+  containerRunner,
   containerTest,
   fakeLauncher,
   IMAGE,
   type Launch,
-  NO_DROPS,
   withWallClock,
 } from "./sandbox_runner_fixture.ts";
 
@@ -53,15 +52,11 @@ containerTest(
   async () => {
     const { launcher, launches } = fakeLauncher(3);
     const policy = policyOf("container");
-    const runner = new ContainerRunner(
-      "podman",
-      PODMAN,
-      IMAGE,
-      launcher,
-      NO_DROPS,
-      () => "specnaut-sandbox-x1",
-      () => HOST_ENV,
-    );
+    const runner = containerRunner(launcher, {
+      engine: "podman",
+      name: () => "specnaut-sandbox-x1",
+      hostEnv,
+    });
     assertEquals(await runner.run(policy, COMMAND), { kind: "exited", code: 3 });
     const run = {
       image: IMAGE,
@@ -87,10 +82,7 @@ containerTest(
   async () => {
     const { launcher, launches } = fakeLauncher(0);
     const caps = { dropped: [], cpus: 1 };
-    await new ContainerRunner("docker", DOCKER, IMAGE, launcher, caps).run(
-      policyOf("container"),
-      COMMAND,
-    );
+    await containerRunner(launcher, { caps }).run(policyOf("container"), COMMAND);
     const args = launches[0].spec.args;
     assertEquals(args[args.indexOf("--cpus") + 1], "1");
   },
@@ -102,7 +94,7 @@ containerTest(
     const { launcher, launches } = fakeLauncher(0);
     const policy = withWallClock(policyOf("container"), 60);
     const name = () => "specnaut-sandbox-x4";
-    const runner = new ContainerRunner("docker", DOCKER, IMAGE, launcher, NO_DROPS, name, hostEnv);
+    const runner = containerRunner(launcher, { name, hostEnv });
     await runner.run(policy, COMMAND);
     const removal = [DOCKER, "rm", "--force", "specnaut-sandbox-x4"];
     const seconds = 60 + DRAIN_GRACE_SECONDS;
@@ -113,7 +105,7 @@ containerTest(
 
 containerTest("ContainerRunner: each run gets a name of its own", async () => {
   const { launcher, launches } = fakeLauncher(0);
-  const runner = new ContainerRunner("docker", DOCKER, IMAGE, launcher, NO_DROPS);
+  const runner = containerRunner(launcher);
   await runner.run(policyOf("container"), COMMAND);
   await runner.run(policyOf("container"), COMMAND);
   const runs = launches.filter((l) => l.spec.args[0] === "run");
@@ -124,7 +116,7 @@ containerTest("ContainerRunner: each run gets a name of its own", async () => {
 
 Deno.test("ContainerRunner: only a digest-pinned image is ever launched", async () => {
   const { launcher, launches } = fakeLauncher(0);
-  const runner = new ContainerRunner("docker", DOCKER, "acme/dev:latest", launcher, NO_DROPS);
+  const runner = containerRunner(launcher, { image: "acme/dev:latest" });
   let refused = false;
   await runner.run(policyOf("container"), COMMAND).catch(() => (refused = true));
   assert(refused);
@@ -134,7 +126,7 @@ Deno.test("ContainerRunner: only a digest-pinned image is ever launched", async 
 containerTest("ContainerRunner: past the wall clock the container is removed by name", async () => {
   const { launcher, launches } = fakeLauncher(null);
   const name = () => "specnaut-sandbox-x2";
-  const runner = new ContainerRunner("podman", PODMAN, IMAGE, launcher, NO_DROPS, name, hostEnv);
+  const runner = containerRunner(launcher, { engine: "podman", name, hostEnv });
   const outcome = await runner.run(withWallClock(policyOf("container"), 0.01), COMMAND);
   assertEquals(outcome, { kind: "timed_out", seconds: 0.01 });
   // `--ignore`: podman, unlike docker, fails on a container already gone, as a `--rm` one is.
@@ -171,7 +163,7 @@ containerTest(
         runSync: (spec) => real.runSync({ ...spec, cmd: engine }),
       };
       const name = () => "specnaut-sandbox-x3";
-      const runner = new ContainerRunner("podman", PODMAN, IMAGE, launcher, NO_DROPS, name);
+      const runner = containerRunner(launcher, { engine: "podman", name });
       const outcome = await runner.run(withWallClock(policyOf("container"), 1), COMMAND);
       assertEquals(outcome, { kind: "timed_out", seconds: 1 });
       assertEquals(out.text(), "from the command\n");

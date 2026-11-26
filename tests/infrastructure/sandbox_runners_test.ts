@@ -179,9 +179,9 @@ Deno.test("runnerFor: one runner per backend, each handed its program's file on 
     host,
   );
   assert(container instanceof ContainerRunner);
-  assertEquals([container.engine, container.caps.dropped], ["docker", ["cpus"]]);
-  assertEquals(container.program, planted.at("docker"));
-  assert(container.observe !== undefined, "a container run observes its filter");
+  assertEquals([container.options.engine, container.options.caps.dropped], ["docker", ["cpus"]]);
+  assertEquals(container.options.program, planted.at("docker"));
+  assert(container.options.observe !== undefined, "a container run observes its filter");
   const oneCpu = {
     kind: "container",
     engine: "docker",
@@ -190,7 +190,7 @@ Deno.test("runnerFor: one runner per backend, each handed its program's file on 
     cpus: 1,
     arch: "x86_64",
   } as const;
-  assertEquals((runnerFor(oneCpu, launcher, host) as ContainerRunner).caps.cpus, 1);
+  assertEquals((runnerFor(oneCpu, launcher, host) as ContainerRunner).options.caps.cpus, 1);
   const bwrap = runnerFor({ kind: "bwrap", scope: false }, launcher, host);
   assert(bwrap instanceof BwrapRunner);
   assertEquals([bwrap.bwrap, bwrap.systemdRun], [planted.at("bwrap"), null]);

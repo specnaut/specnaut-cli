@@ -6,6 +6,10 @@ import type {
   ProcessSpec,
   Started,
 } from "../../src/infrastructure/sandbox_process.ts";
+import {
+  ContainerRunner,
+  type ContainerRunnerOptions,
+} from "../../src/infrastructure/sandbox_runners.ts";
 import type { ScratchVolumes } from "../../src/infrastructure/sandbox_scratch_volume.ts";
 import { programOnPath } from "../../src/infrastructure/program_on_path.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
@@ -104,6 +108,19 @@ export function fakeVolumes(
 
 /** A container run's engine caps on a host that can apply every one and did not say its CPUs. */
 export const NO_DROPS = { dropped: [], cpus: null } as const;
+
+/**
+ * The one way a test builds a `ContainerRunner`: docker at its file, {@link IMAGE}, no caps
+ * dropped, `overrides` on top; the engine's file follows the engine unless given.
+ */
+export function containerRunner(
+  launcher: ProcessLauncher,
+  overrides: Partial<Omit<ContainerRunnerOptions, "launcher">> = {},
+): ContainerRunner {
+  const engine = overrides.engine ?? "docker";
+  const defaults = { engine, program: `/opt/engines/${engine}`, image: IMAGE, caps: NO_DROPS };
+  return new ContainerRunner({ ...defaults, ...overrides, launcher });
+}
 
 /**
  * A test that runs a `ContainerRunner`. No container is run on Windows (the backend probe offers

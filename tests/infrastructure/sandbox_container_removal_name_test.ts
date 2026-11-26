@@ -1,14 +1,12 @@
 import { assertEquals, assertRejects } from "@std/assert";
 import type { ProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
 import {
   COMMAND,
+  containerRunner,
   containerTest,
   fakeLauncher,
-  IMAGE,
   type Launch,
-  NO_DROPS,
   withWallClock,
 } from "./sandbox_runner_fixture.ts";
 
@@ -21,14 +19,8 @@ containerTest(
   "ContainerRunner: a run that ends on its own still has its container removed by name",
   async () => {
     const { launcher, launches } = fakeLauncher(0);
-    await new ContainerRunner(
-      "docker",
-      "docker",
-      IMAGE,
-      launcher,
-      NO_DROPS,
-      () => "specnaut-sandbox-x6",
-    ).run(
+    const name = () => "specnaut-sandbox-x6";
+    await containerRunner(launcher, { program: "docker", name }).run(
       policyOf("container"),
       COMMAND,
     );
@@ -49,14 +41,10 @@ containerTest(
         return launcher.start(spec);
       },
     };
-    const runner = new ContainerRunner(
-      "docker",
-      "docker",
-      IMAGE,
-      failing,
-      NO_DROPS,
-      () => "specnaut-sandbox-x7",
-    );
+    const runner = containerRunner(failing, {
+      program: "docker",
+      name: () => "specnaut-sandbox-x7",
+    });
     await assertRejects(() => runner.run(policyOf("container"), COMMAND), Error, "no /bin/sh");
     assertEquals(launches[0].stopped, 1);
     assertEquals(removals(launches).map((l) => l.spec.args), [
@@ -77,14 +65,10 @@ containerTest(
         return { ...started, ended: Promise.resolve(1), exited: Promise.resolve(1) };
       },
     };
-    const runner = new ContainerRunner(
-      "docker",
-      "docker",
-      IMAGE,
-      refusing,
-      NO_DROPS,
-      () => "specnaut-sandbox-x5",
-    );
+    const runner = containerRunner(refusing, {
+      program: "docker",
+      name: () => "specnaut-sandbox-x5",
+    });
     const outcome = await runner.run(withWallClock(policyOf("container"), 0.01), COMMAND);
     assertEquals(outcome, {
       kind: "timed_out",

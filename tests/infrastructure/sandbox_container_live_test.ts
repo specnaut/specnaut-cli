@@ -5,7 +5,7 @@ import {
   DenoProcessLauncher,
   type ProcessLauncher,
 } from "../../src/infrastructure/sandbox_process.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
+import { containerRunner } from "./sandbox_runner_fixture.ts";
 import { DRAIN_GRACE_SECONDS } from "../../src/infrastructure/sandbox_wall_clock.ts";
 import {
   capture,
@@ -82,11 +82,9 @@ Deno.test({
       };
       const timed = { ...policy, limits: { ...policy.limits, wallClockSeconds: 60 } };
       try {
-        const outcome = await new ContainerRunner(engine, engine, LIVE_IMAGE, killing, {
-          dropped: [],
-          cpus: null,
-        }, () => name)
-          .run(timed, TICKS);
+        const options = { engine, program: engine, image: LIVE_IMAGE, name: () => name };
+        const runner = containerRunner(killing, options);
+        const outcome = await runner.run(timed, TICKS);
         assertEquals(outcome, { kind: "exited", code: 137 });
         assertEquals(present(name), false, "the container outlived its client");
       } finally {

@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
+import { containerRunner } from "./sandbox_runner_fixture.ts";
 import { live, LIVE_IMAGE, runIn, withEnv, withLayout } from "./sandbox_live_fixture.ts";
 import { NO_LOCAL_PODMAN, plainPodman } from "./sandbox_podman_live.ts";
 
@@ -91,14 +91,12 @@ Deno.test({
         await assertPlainRunFiresHook(marker);
         const running = runIn(
           (l) =>
-            new ContainerRunner(
-              "podman",
-              "podman",
-              LIVE_IMAGE,
-              l,
-              { dropped: [], cpus: null },
-              () => NAME,
-            ),
+            containerRunner(l, {
+              engine: "podman",
+              program: "podman",
+              image: LIVE_IMAGE,
+              name: () => NAME,
+            }),
           policy,
           ["/bin/sh", "-c", "echo start; sleep 3"],
         );

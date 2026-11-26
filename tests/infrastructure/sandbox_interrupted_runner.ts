@@ -2,7 +2,7 @@ import {
   DenoProcessLauncher,
   type ProcessLauncher,
 } from "../../src/infrastructure/sandbox_process.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
+import { containerRunner } from "./sandbox_runner_fixture.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
 
 /**
@@ -21,12 +21,9 @@ const launcher: ProcessLauncher = {
 };
 const policy = policyOf("container");
 const timed = { ...policy, limits: { ...policy.limits, wallClockSeconds: 60 } };
-const runner = new ContainerRunner(
-  engine as "podman" | "docker",
-  engine,
-  `acme/dev@sha256:${"e".repeat(64)}`,
-  launcher,
-  { dropped: [], cpus: null },
-  () => "specnaut-sandbox-i1",
-);
+const runner = containerRunner(launcher, {
+  engine: engine as "podman" | "docker",
+  program: engine,
+  name: () => "specnaut-sandbox-i1",
+});
 await runner.run(timed, ["true"]);

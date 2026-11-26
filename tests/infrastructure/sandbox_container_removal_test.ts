@@ -1,13 +1,11 @@
 import { assertEquals, assertRejects } from "@std/assert";
 import type { ProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
 import {
   COMMAND,
+  containerRunner,
   containerTest,
   fakeLauncher,
-  IMAGE,
-  NO_DROPS,
   withWallClock,
 } from "./sandbox_runner_fixture.ts";
 
@@ -58,7 +56,7 @@ async function quiet<T>(fn: () => Promise<T>): Promise<{ result: T; errors: unkn
 }
 
 const runOn = (launcher: ProcessLauncher, seconds = 60) =>
-  new ContainerRunner("docker", "docker", IMAGE, launcher, NO_DROPS, () => NAME).run(
+  containerRunner(launcher, { program: "docker", name: () => NAME }).run(
     withWallClock(policyOf("container"), seconds),
     COMMAND,
   );

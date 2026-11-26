@@ -3,14 +3,13 @@ import { dirname } from "@std/path";
 import { seccompProfile } from "../../src/domain/sandbox_seccomp_profile.ts";
 import { engineRunEnv } from "../../src/infrastructure/sandbox_engine_env.ts";
 import type { ProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
 import { exists, withEnv } from "./sandbox_live_fixture.ts";
 import {
   COMMAND,
+  containerRunner,
   containerTest,
   fakeLauncher,
-  IMAGE,
   POSIX,
   withWallClock,
 } from "./sandbox_runner_fixture.ts";
@@ -48,15 +47,12 @@ function fileAt(path: string): Handed {
 }
 
 const runner = (engine: typeof ENGINES[number], launcher: ProcessLauncher) =>
-  new ContainerRunner(
+  containerRunner(launcher, {
     engine,
-    engine,
-    IMAGE,
-    launcher,
-    { dropped: [], cpus: null },
-    () => "specnaut-sandbox-p1",
-    () => HOST_ENV,
-  );
+    program: engine,
+    name: () => "specnaut-sandbox-p1",
+    hostEnv: () => HOST_ENV,
+  });
 
 containerTest(
   "engine profile: each run on either engine is handed the CLI's profile, as written",
@@ -116,10 +112,7 @@ Deno.test("engine profile: a run refused before its launch leaves nothing behind
   try {
     await withEnv({ TMPDIR: temp }, async () => {
       const { launcher, handed } = reading(0);
-      const unpinned = new ContainerRunner("docker", "docker", "acme/dev:latest", launcher, {
-        dropped: [],
-        cpus: null,
-      });
+      const unpinned = containerRunner(launcher, { program: "docker", image: "acme/dev:latest" });
       await assertRejects(
         () => unpinned.run(policyOf("container"), COMMAND),
         Error,

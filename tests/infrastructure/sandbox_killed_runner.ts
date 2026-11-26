@@ -1,7 +1,7 @@
 import { join } from "@std/path";
 import { type Engine, type SandboxedBackend, sandboxPolicy } from "../../src/domain/sandbox.ts";
 import { DenoProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
+import { containerRunner } from "./sandbox_runner_fixture.ts";
 import { SeatbeltRunner } from "../../src/infrastructure/sandbox_seatbelt_runner.ts";
 
 /**
@@ -38,13 +38,7 @@ if (backend === "seatbelt") {
 } else {
   const [engine, image, name] = rest;
   const ticks = "i=0; while [ $i -lt 150 ]; do echo tick; sleep 0.2; i=$((i+1)); done";
-  const runner = new ContainerRunner(
-    engine as Engine,
-    engine,
-    image,
-    launcher,
-    { dropped: [], cpus: null },
-    () => name,
-  );
+  const options = { engine: engine as Engine, program: engine, image, name: () => name };
+  const runner = containerRunner(launcher, options);
   await runner.run(timed(60), ["/bin/sh", "-c", ticks]);
 }

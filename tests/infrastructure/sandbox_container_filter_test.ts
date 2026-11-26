@@ -3,9 +3,14 @@ import { dirname, join } from "@std/path";
 import type { FilterRecord } from "../../src/domain/sandbox_filter_probe.ts";
 import { podmanGlobals, SECCOMP } from "../../src/infrastructure/sandbox_engine_env.ts";
 import type { ObservedRun } from "../../src/infrastructure/sandbox_filter_observer.ts";
-import { ContainerRunner } from "../../src/infrastructure/sandbox_runners.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
-import { COMMAND, containerTest, fakeLauncher, IMAGE, NO_DROPS } from "./sandbox_runner_fixture.ts";
+import {
+  COMMAND,
+  containerRunner,
+  containerTest,
+  fakeLauncher,
+  IMAGE,
+} from "./sandbox_runner_fixture.ts";
 
 /**
  * A container run observes its syscall filter before the command runs, in the run's own engine
@@ -25,18 +30,9 @@ containerTest(
       return Promise.resolve(RECORD);
     };
     const name = () => "specnaut-sandbox-x9";
-    const env = () => ({ PATH: "/usr/bin:/bin", HOME: "/home/dev" });
+    const hostEnv = () => ({ PATH: "/usr/bin:/bin", HOME: "/home/dev" });
     const policy = policyOf("container");
-    const runner = new ContainerRunner(
-      "podman",
-      PODMAN,
-      IMAGE,
-      launcher,
-      NO_DROPS,
-      name,
-      env,
-      observe,
-    );
+    const runner = containerRunner(launcher, { engine: "podman", name, hostEnv, observe });
     assertEquals(await runner.run(policy, COMMAND), { kind: "exited", code: 5, filter: RECORD });
     assertEquals(seen.length, 1);
     const [{ observed, launchesBefore }] = seen;
@@ -62,6 +58,6 @@ containerTest(
 
 containerTest("ContainerRunner: a run with no observer carries no filter record", async () => {
   const { launcher } = fakeLauncher(0);
-  const runner = new ContainerRunner("docker", "/opt/engines/docker", IMAGE, launcher, NO_DROPS);
+  const runner = containerRunner(launcher);
   assertEquals(await runner.run(policyOf("container"), COMMAND), { kind: "exited", code: 0 });
 });

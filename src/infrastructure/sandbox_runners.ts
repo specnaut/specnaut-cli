@@ -28,6 +28,22 @@ import { watchdogSpec } from "./sandbox_watchdog.ts";
  * drain grace.
  */
 
+export type ContainerRunnerOptions = {
+  readonly engine: Engine;
+  /** The engine's file, as the probe found it. */
+  readonly program: string;
+  readonly image: string;
+  readonly launcher: ProcessLauncher;
+  /** The caps the engine drops on this host and its CPUs, as the offered backend carries them. */
+  readonly caps: Pick<ContainerRun, "dropped" | "cpus">;
+  /** The run's container name; a fresh random one when not given. */
+  readonly name?: () => string;
+  /** The environment the engine's is read from; ours when not given. */
+  readonly hostEnv?: () => Readonly<Record<string, string>>;
+  /** What the run observes of its syscall filter first; `runnerFor` hands it the engine's. */
+  readonly observe?: FilterObserver;
+};
+
 /**
  * The run's container, named so it can be removed when the wall clock runs out or we are stopped.
  * The engine's client, and each removal, start with `engineRunEnv` of ours, read at the run, the
@@ -37,18 +53,7 @@ import { watchdogSpec } from "./sandbox_watchdog.ts";
  * neither the spawn nor the watchdog's shell looks it up again.
  */
 export class ContainerRunner implements SandboxRunner {
-  constructor(
-    readonly engine: Engine,
-    readonly program: string,
-    readonly image: string,
-    readonly launcher: ProcessLauncher,
-    /** The caps the engine drops on this host and its CPUs, as the offered backend carries them. */
-    readonly caps: Pick<ContainerRun, "dropped" | "cpus">,
-    readonly name: () => string = containerName,
-    readonly hostEnv: () => Readonly<Record<string, string>> = () => Deno.env.toObject(),
-    /** What the run observes of its syscall filter first; `runnerFor` hands it the engine's. */
-    readonly observe?: FilterObserver,
-  ) {}
+  constructor(readonly options: ContainerRunnerOptions) {}
 
   /**
    * The run's engine environment is written first: the arguments name the syscall profile in it.
@@ -56,13 +61,12 @@ export class ContainerRunner implements SandboxRunner {
    * written goes once the run is over, however it ends, a refused run included.
    */
   async run(policy: SandboxPolicy, command: readonly string[]): Promise<RunOutcome> {
-    const name = this.name();
-    const runEnv = await engineRunEnv(this.engine, this.hostEnv());
+    const { engine, program, image, launcher, caps: { dropped, cpus }, observe } = this.options;
+    const name = (this.options.name ?? containerName)();
+    const runEnv = await engineRunEnv(engine, (this.options.hostEnv ?? ours)());
     try {
-      const { dropped, cpus } = this.caps;
-      const { image, engine, launcher, program } = this;
       const run = { image, name, engine, dropped, cpus, seccomp: runEnv.seccomp };
-      const filter = await this.observe?.({ launcher, program, runEnv, policy, run });
+      const filter = await observe?.({ launcher, program, runEnv, policy, run });
       const args = containerArgs(policy, run, command);
       const outcome = await this.#removed(name, runEnv, args, policy.limits.wallClockSeconds);
       return filter === undefined ? outcome : { ...outcome, filter };
@@ -77,24 +81,26 @@ export class ContainerRunner implements SandboxRunner {
    * that never started. A container left is said once, by the run's outcome or its error.
    */
   async #removed(name: string, runEnv: RunEnv, args: string[], seconds: number) {
+    const { engine, program, launcher } = this.options;
     const { env, globals } = runEnv;
-    const remove = removalOf(this.engine, this.program, name, env);
+    const remove = removalOf(engine, program, name, env);
     const disarm = armExitTrap(() => {
-      this.launcher.runSync(remove);
+      launcher.runSync(remove);
       runEnv.releaseOnExit();
     });
     try {
-      return await thenRemoved(this.launcher, remove, () => {
-        const client = { cmd: this.program, args: [...globals, ...args], env };
-        const started = this.launcher.start(client);
-        const halt = () => removed(this.launcher, remove);
-        return watched(this.launcher, started, seconds, watchdogOf(remove, seconds), halt);
+      return await thenRemoved(launcher, remove, () => {
+        const started = launcher.start({ cmd: program, args: [...globals, ...args], env });
+        const halt = () => removed(launcher, remove);
+        return watched(launcher, started, seconds, watchdogOf(remove, seconds), halt);
       });
     } finally {
       disarm();
     }
   }
 }
+
+const ours = () => Deno.env.toObject();
 
 /** The watchdog of a container's run: it ends with `remove`, in the removal's environment. */
 function watchdogOf(remove: ProcessSpec, seconds: number): (pid: number) => ProcessSpec {
@@ -145,11 +151,11 @@ function containerRunner(
   launcher: ProcessLauncher,
   path: string,
 ): ContainerRunner {
-  const env = () => ({ ...Deno.env.toObject(), PATH: path });
+  const hostEnv = () => ({ ...Deno.env.toObject(), PATH: path });
   const { engine, image } = backend;
   const program = programAt(engine, path);
   const observe = filterObserver(backend.arch);
-  return new ContainerRunner(engine, program, image, launcher, backend, undefined, env, observe);
+  return new ContainerRunner({ engine, program, image, launcher, caps: backend, hostEnv, observe });
 }
 
 /** The file `name` is on `path`, as the probe found it; one gone since is refused, never guessed. */
