@@ -58,12 +58,19 @@ Deno.test("the entries are split on the platform passed in, whichever runs the t
   assertEquals(filterGitPath(":rel:/x/..", Deno.cwd(), "darwin"), empty);
 });
 
+/** A `.git` folder at `dir` laid out as git opens one: `HEAD`, `objects/` and `refs/`. */
+function gitDir(dir: string) {
+  for (const d of ["objects", "refs"]) Deno.mkdirSync(join(dir, ".git", d), { recursive: true });
+  Deno.writeTextFileSync(join(dir, ".git", "HEAD"), "ref: refs/heads/main\n");
+}
+
 /** A repository with a `bin` folder and a file at its top, a folder outside it, then removed. */
 async function inTree(fn: (tmp: string, repo: string) => void): Promise<void> {
   const tmp = await Deno.realPath(await Deno.makeTempDir({ prefix: "git-path-" }));
   const repo = join(tmp, "repo");
   try {
-    for (const d of [join(repo, ".git"), join(repo, "bin"), join(repo, "sub"), join(tmp, "out")]) {
+    gitDir(repo);
+    for (const d of [join(repo, "bin"), join(repo, "sub"), join(tmp, "out")]) {
       await Deno.mkdir(d, { recursive: true });
     }
     await Deno.writeTextFile(join(tmp, "file"), "");
@@ -98,8 +105,11 @@ Deno.test("a .git file (a submodule, a linked work tree) is walked through to th
     gitlink(join(repo, "sub", "mod"));
     assertEquals(treeTop(join(repo, "sub", "mod", "inner")), repo);
     // A .git folder ends the walk; with none above, the outermost folder holding a .git file.
-    Deno.mkdirSync(join(repo, "sub", "clone", ".git"), { recursive: true });
+    gitDir(join(repo, "sub", "clone"));
     assertEquals(treeTop(join(repo, "sub", "clone")), join(repo, "sub", "clone"));
+    // One git would not open is walked past, and is never a top.
+    Deno.mkdirSync(join(repo, "sub", "stale", ".git"), { recursive: true });
+    assertEquals(treeTop(join(repo, "sub", "stale")), repo);
     gitlink(join(tmp, "out", "wt", "deeper"));
     gitlink(join(tmp, "out", "wt"));
     assertEquals(treeTop(join(tmp, "out", "wt", "deeper")), join(tmp, "out", "wt"));

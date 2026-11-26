@@ -29,6 +29,9 @@ export type Case = {
 
 const RELATIVE = "is not an absolute path";
 const INSIDE = "is inside the repository";
+/** The doc block's refusal with no tree, and the landing's, as the fixture reads each. */
+export const NO_REPOSITORY = "has no repository to be judged outside of";
+const NO_TOP = "repository holds the working folder, so its PATH cannot be judged against one";
 
 /** A case whose first entry is bad, followed by a stub outside and the tools folder. */
 function bad(l: Layout, name: string, entry: string, why: string, cwd = l.repo): Case {
@@ -72,7 +75,15 @@ function inTree(l: Layout): Case[] {
     // The branch decides where a link of the tree points: spelled in the tree is in the tree.
     bad(l, "an in-repo link naming a folder outside", join(l.repo, "outlink"), INSIDE),
     { ...bad(l, "the repository named in another case", t("REPO", "bin"), INSIDE), skip: blind },
+    ...["stale", "half"].map((dir) => below(l, dir)),
   ];
+}
+
+/** An in-repo folder, from below a `.git` folder git would not open: the walk goes past it. */
+function below(l: Layout, dir: string): Case {
+  const cwd = join(l.repo, dir, "deep");
+  const name = `an in-repo folder, from below a .git folder git would not open (${dir})`;
+  return { ...bad(l, name, l.bin, INSIDE, cwd), project: cwd };
 }
 
 /** PATHs every entry of which is kept: the answer is `specnaut`'s resolution. */
@@ -100,16 +111,24 @@ function pastThePath(l: Layout): Case[] {
 /**
  * Trees of their own, judged from inside: a linked work tree outside the repository, whose `.git`
  * file is the top from any folder below it; a clone in a submodule, whose `.git` folder ends the
- * walk, so the submodule's folders above it are outside.
+ * walk, so the submodule's folders above it are outside. Below a `.git` folder git would not open,
+ * in no repository, there is no tree: the doc block and the landing refuse, and the hooks and the
+ * binary take the folder they start from, so the folder beside it is outside.
  */
 function ownTrees(l: Layout): Case[] {
   const sub = join(l.worktree, "sub");
+  const lone = join(l.tmp, "lone", "deep");
   // deno-fmt-ignore
   return [
     { ...bad(l, "a work tree's folder, from below its top", join(l.worktree, "bin"), INSIDE, sub),
       project: sub },
     { name: "the folder of the submodule a clone is in, from the clone", cwd: l.clone, project: l.clone,
       entries: [join(l.submodule, "bin"), l.tools], spec: { resolved: l.aboveClone } },
+    { name: "a folder beside a .git folder git would not open, in no repository", cwd: lone,
+      project: lone, entries: [join(l.tmp, "lone", "bin"), l.tools], spec: { resolved: l.lone },
+      // The lock held, and no git folder to find it in: the lock hook stops the call, as it does.
+      want: { doc: { refused: NO_REPOSITORY, exit: 0 }, land: { refused: NO_TOP, exit: 13 },
+        lock: { exit: 2 } } },
   ];
 }
 

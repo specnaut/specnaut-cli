@@ -86,11 +86,12 @@ export function spellingUnsafe(entry: string, os: Os = Deno.build.os): string | 
 
 /**
  * The top of the tree `cwd` is in, `tree_top` in the scripts: the nearest folder at or above it,
- * resolved, that holds a `.git` folder, found without git, which is the program being looked up.
- * A `.git` file (a submodule's, a linked work tree's) is walked through: the superproject's own
+ * resolved, that holds a `.git` folder laid out as git's own (`isGitFolder`), found without git,
+ * which is the program being looked up; any other `.git` folder is walked past, never a top. A
+ * `.git` file (a submodule's, a linked work tree's) is walked through: the superproject's own
  * folders are the same checkout's, so its PATH entries are in too. With no `.git` folder above
  * one, the outermost folder holding a `.git` file. A bare repository holds none, so one nested
- * in a work tree has that tree's top, the wider of the two. With no `.git` at or above (a bare
+ * in a work tree has that tree's top, the wider of the two. With neither at or above (a bare
  * repository outside any work tree, or no repository) `cwd` itself, so its own folders count in.
  */
 export function treeTop(cwd: string, os: Os = Deno.build.os): string {
@@ -98,12 +99,20 @@ export function treeTop(cwd: string, os: Os = Deno.build.os): string {
   const real = attempt(() => Deno.realPathSync(cwd)) ?? cwd;
   let top: string | undefined;
   for (const dir of upFrom(real, path)) {
-    const git = attempt(() => Deno.statSync(path.join(dir, ".git")));
-    if (git === undefined) continue;
-    top = dir;
-    if (!git.isFile) break;
+    if (isGitFolder(path.join(dir, ".git"), path)) return dir;
+    if (attempt(() => Deno.statSync(path.join(dir, ".git")))?.isFile) top = dir;
   }
   return top ?? real;
+}
+
+/**
+ * Whether `git` is laid out as git's own folder: `HEAD` a file, `objects/` and `refs/` folders.
+ * Git opens no other as a repository, so a folder named `.git` that lacks one ends no tree.
+ */
+function isGitFolder(git: string, path: PathApi): boolean {
+  const at = (name: string) => attempt(() => Deno.statSync(path.join(git, name)));
+  return at("HEAD")?.isFile === true && at("objects")?.isDirectory === true &&
+    at("refs")?.isDirectory === true;
 }
 
 /**

@@ -10,17 +10,19 @@
 # that splits the arguments of `local` and `export` reads it the same.
 
 # The top of the tree $1 is in, into `top`: the nearest folder at or above it holding a `.git`
-# folder, found without git. A `.git` file (a submodule's, a linked work tree's) is walked through,
-# as the superproject's folders are the same checkout's; with no folder above one, the outermost
-# holding a file. Empty with no `.git` at all.
+# folder laid out as git's own (`HEAD` a file, `objects/` and `refs/` folders), found without git;
+# any other `.git` folder is walked past. A `.git` file (a submodule's, a linked work tree's) is
+# walked through, as the superproject's folders are the same checkout's; with no folder above one,
+# the outermost holding a file. Empty with neither.
 tree_top() {
   local d="$1"
   top=""
   while :; do
-    if [ -e "$d/.git" ]; then
+    if [ -f "$d/.git/HEAD" ] && [ -d "$d/.git/objects" ] && [ -d "$d/.git/refs" ]; then
       top=${d:-/}
-      [ -f "$d/.git" ] || return 0
+      return 0
     fi
+    [ ! -f "$d/.git" ] || top=${d:-/}
     [ -n "$d" ] || return 0
     d=${d%/*}
   done

@@ -5,8 +5,9 @@ import { git, run } from "./git_sandbox.ts";
 /**
  * The folders the PATH check's table runs in (resolve_verifier_test.ts): a repository whose folders
  * hold a marker for every command the spellings run, `specnaut` stubs outside and beside it,
- * links across its edge both ways, a submodule holding a clone, a linked work tree outside it, a
- * folder holding only the real tools, and a held lock's copy.
+ * links across its edge both ways, a submodule holding a clone, a linked work tree outside it,
+ * `.git` folders git would not open inside it and outside any repository, a folder holding only the
+ * real tools, and a held lock's copy.
  */
 
 /** Every name a script of the table runs, planted where a PATH entry it must not trust points. */
@@ -30,6 +31,8 @@ export type Layout = {
   outside: string;
   sibling: string;
   state: string;
+  /** A `specnaut` stub beside `lone/.git`, a `.git` folder git would not open, in no repository. */
+  lone: string;
   caseBlind: boolean;
 };
 
@@ -67,10 +70,25 @@ async function layout(tmp: string): Promise<Layout> {
     outside: await stub({ tmp }, join(tmp, "outside", "real")),
     sibling: await stub({ tmp }, join(tmp, "repo-x", "bin")),
     state: await lockCopy(tmp),
+    lone: await stub({ tmp }, join(tmp, "lone", "bin")),
     caseBlind: await Deno.stat(join(tmp, "REPO", "bin")).then(() => true, ifMissing(false)),
   };
   await links(l);
+  await unopened(l);
   return l;
+}
+
+/**
+ * `.git` folders git would not open, each with a folder `deep` beside it: `stale/.git` and
+ * `lone/.git` empty, `half/.git` holding a `HEAD` alone. `stale` and `half` are in the repository;
+ * `lone` is in none.
+ */
+async function unopened(l: Layout) {
+  for (const dir of [join(l.repo, "stale"), join(l.repo, "half"), join(l.tmp, "lone")]) {
+    await Deno.mkdir(join(dir, ".git"), { recursive: true });
+    await Deno.mkdir(join(dir, "deep"));
+  }
+  await Deno.writeTextFile(join(l.repo, "half", ".git", "HEAD"), "ref: refs/heads/main\n");
 }
 
 /**

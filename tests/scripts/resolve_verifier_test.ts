@@ -1,9 +1,16 @@
 import { assertEquals } from "@std/assert";
-import { DELIMITER } from "@std/path";
+import { DELIMITER, join } from "@std/path";
 import { entryUnsafe, filterGitPath, treeTop } from "../../src/infrastructure/git_path.ts";
-import { type Answer, answers } from "./resolve_verifier_fixture.ts";
+import {
+  type Answer,
+  answers,
+  BASH_DIR,
+  docBlock,
+  HOOKS,
+  resolver,
+} from "./resolve_verifier_fixture.ts";
 import { fired, inLayout, type Layout } from "./resolve_verifier_layout.ts";
-import { type Case, table } from "./resolve_verifier_table.ts";
+import { type Case, NO_REPOSITORY, table } from "./resolve_verifier_table.ts";
 
 /**
  * The rule that judges the PATH and resolves `specnaut` before anything runs has three spellings
@@ -102,4 +109,36 @@ Deno.test({
       }
       return Promise.resolve();
     }),
+});
+
+Deno.test({
+  name: "the doc block refuses a working folder no repository holds, and sets no verifier",
+  ignore: Deno.build.os === "windows",
+  fn: () =>
+    inLayout(async (l, shells) => {
+      const outside = join(l.tmp, "outside", "real");
+      const run = { entries: [outside, l.tools], cwd: outside, ...shells };
+      for (const shell of [shells.bash, shells.zsh].filter((s) => s !== undefined)) {
+        const flags = shell === shells.zsh ? ["-f", "-c"] : ["-c"];
+        const got = await resolver(shell, flags, docBlock(), run);
+        assertEquals(got, { refused: NO_REPOSITORY, exit: 0 }, shell);
+      }
+    }),
+});
+
+/** The body of shell function `name` in `text`, its `local $1` spelled one way. */
+function body(text: string, name: string): string {
+  const m = new RegExp(`^${name}\\(\\) \\{\\n([\\s\\S]*?)\\n\\}$`, "m").exec(text);
+  if (!m) throw new Error(`no function ${name}`);
+  return m[1].replaceAll('="$1"', "=$1");
+}
+
+// The landing's copy and the hooks' cannot share a file yet: one is a core template, the other a
+// Claude Code one. Until they do, every function of the rule both hold is the same text in each.
+Deno.test("the landing's and the hooks' copies of the PATH rule hold the same functions", () => {
+  const land = Deno.readTextFileSync(join(BASH_DIR, "_verifier.sh"));
+  const hooks = Deno.readTextFileSync(join(HOOKS, "_clean-path.sh"));
+  for (const name of ["tree_top", "entry_unsafe", "under_top", "entry_in_tree"]) {
+    assertEquals(body(hooks, name), body(land, name), name);
+  }
 });

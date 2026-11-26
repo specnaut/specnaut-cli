@@ -12,7 +12,7 @@ import { ifMissing, type Layout, type Shells } from "./resolve_verifier_layout.t
 
 const TEMPLATES = new URL("../../templates/", import.meta.url);
 const at = (path: string) => fromFileUrl(new URL(path, TEMPLATES));
-const BASH_DIR = at("core/specnaut/scripts/bash/");
+export const BASH_DIR = at("core/specnaut/scripts/bash/");
 export const HOOKS = at("harness-specific/claude/hooks/");
 
 /** The bash block after the resolve anchor in the gate doc, as written. */
