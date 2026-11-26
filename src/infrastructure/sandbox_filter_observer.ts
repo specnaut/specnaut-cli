@@ -9,6 +9,7 @@ import {
 } from "../domain/sandbox_filter_probe.ts";
 import { probeElf } from "../domain/sandbox_filter_probe_elf.ts";
 import type { FilterArch } from "../domain/sandbox_syscalls.ts";
+import { armExitTrap } from "./exit_trap.ts";
 import { removalOf, removed, thenRemoved } from "./sandbox_container_removal.ts";
 import type { RunEnv } from "./sandbox_engine_env.ts";
 import type { ProcessLauncher, ProcessSpec, Started } from "./sandbox_process.ts";
@@ -66,7 +67,17 @@ async function probed(arch: FilterArch, observed: ObservedRun): Promise<FilterRe
       ...{ cmd: program, args: [...globals, ...args], env },
       ...{ stdout: "captured", stderr: "captured" },
     };
-    return await answered(launcher, spec, remove, calls);
+    // From here the probe's container may exist: an interrupt removes it and the folder, before
+    // the run's own trap, armed earlier, removes the run's (`exit_trap.ts` runs newest first).
+    const disarm = armExitTrap(() => {
+      launcher.runSync(remove);
+      Deno.removeSync(dir, { recursive: true });
+    });
+    try {
+      return await answered(launcher, spec, remove, calls);
+    } finally {
+      disarm();
+    }
   } finally {
     await Deno.remove(dir, { recursive: true }).catch((err) => {
       console.error(`warning: ${dir} could not be removed: ${messageOf(err)}`);

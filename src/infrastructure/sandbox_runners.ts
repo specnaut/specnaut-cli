@@ -64,41 +64,57 @@ export class ContainerRunner implements SandboxRunner {
     const { engine, program, image, launcher, caps: { dropped, cpus }, observe } = this.options;
     const name = (this.options.name ?? containerName)();
     const runEnv = await engineRunEnv(engine, (this.options.hostEnv ?? ours)());
+    const guard = this.#guarded(name, runEnv);
     try {
       const run = { image, name, engine, dropped, cpus, seccomp: runEnv.seccomp };
       const filter = await observe?.({ launcher, program, runEnv, policy, run });
       const args = containerArgs(policy, run, command);
-      const outcome = await this.#removed(name, runEnv, args, policy.limits.wallClockSeconds);
+      const outcome = await this.#removed(guard, runEnv, args, policy.limits.wallClockSeconds);
       return filter === undefined ? outcome : { ...outcome, filter };
     } finally {
+      guard.disarm();
       runEnv.release();
     }
   }
 
   /**
-   * A container outlives its client, so it is removed however the run ends: at the wall clock, on
-   * an interrupt, and once the run is over, which covers a client that ended early and a watchdog
-   * that never started. A container left is said once, by the run's outcome or its error.
+   * The run's exit trap, armed from the moment its environment is written, so an interrupt in the
+   * filter probe, or before it, still removes what was written: the run's container goes, then
+   * the folder, all of it before the client starts (no watchdog reads it yet), and after that as
+   * `releaseOnExit` says. The probe's own trap, armed later, runs first.
    */
-  async #removed(name: string, runEnv: RunEnv, args: string[], seconds: number) {
+  #guarded(name: string, runEnv: RunEnv): Guard {
     const { engine, program, launcher } = this.options;
-    const { env, globals } = runEnv;
-    const remove = removalOf(engine, program, name, env);
+    const remove = removalOf(engine, program, name, runEnv.env);
+    let clientStarted = false;
     const disarm = armExitTrap(() => {
       launcher.runSync(remove);
-      runEnv.releaseOnExit();
+      clientStarted ? runEnv.releaseOnExit() : runEnv.release();
     });
-    try {
-      return await thenRemoved(launcher, remove, () => {
-        const started = launcher.start({ cmd: program, args: [...globals, ...args], env });
-        const halt = () => removed(launcher, remove);
-        return watched(launcher, started, seconds, watchdogOf(remove, seconds), halt);
-      });
-    } finally {
-      disarm();
-    }
+    return { remove, disarm, clientStarts: () => void (clientStarted = true) };
+  }
+
+  /**
+   * A container outlives its client, so it is removed however the run ends: at the wall clock, on
+   * an interrupt (`#guarded`), and once the run is over, which covers a client that ended early
+   * and a watchdog that never started. A container left is said once, by the run's outcome or its
+   * error.
+   */
+  #removed(guard: Guard, runEnv: RunEnv, args: string[], seconds: number): Promise<RunOutcome> {
+    const { program, launcher } = this.options;
+    const { env, globals } = runEnv;
+    const { remove } = guard;
+    return thenRemoved(launcher, remove, () => {
+      guard.clientStarts();
+      const started = launcher.start({ cmd: program, args: [...globals, ...args], env });
+      const halt = () => removed(launcher, remove);
+      return watched(launcher, started, seconds, watchdogOf(remove, seconds), halt);
+    });
   }
 }
+
+/** A run's exit trap: the removal it runs, its disarm, and the word that the client starts. */
+type Guard = { remove: ProcessSpec; disarm: () => void; clientStarts: () => void };
 
 const ours = () => Deno.env.toObject();
 
