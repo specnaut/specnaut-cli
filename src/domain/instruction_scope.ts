@@ -1,9 +1,7 @@
 import { inScopeRoot, isNestedSurface, NESTED_NAMES, type ScopeRoot } from "./checkout_scope.ts";
-import type { ConfigFile } from "./config_trust.ts";
-import { asciiSkeleton, holdsNonAscii, NON_ASCII_REASON } from "./non_ascii_path.ts";
-import { type BaseEntry, type CommitEntry, REASON, type Untrusted } from "./script_trust.ts";
+import { asciiSkeleton, holdsNonAscii } from "./non_ascii_path.ts";
 import { APPROVALS_FILE } from "./skill_approvals.ts";
-import { holdsShortName, shortNameReasons, win32Fold, win32Reason } from "./win32_path.ts";
+import { holdsShortName, win32Fold } from "./win32_path.ts";
 
 /**
  * Which paths the instruction class (`instruction_trust.ts`) judges, and how HEAD's listing is
@@ -58,7 +56,7 @@ export const COMMITTED_INSTRUCTIONS = [
 export const NOT_A_FOLDER = "not a folder at HEAD";
 
 /** Each folder on the way to a root's files: HEAD must hold a folder there, not a link or a file. */
-const FOLDERS: readonly string[] = [
+export const FOLDERS: readonly string[] = [
   ...new Set(INSTRUCTION_SCOPE.flatMap((r) => {
     const parts = r.dir === "." ? [] : r.dir.split("/");
     const ways = parts.map((_, i) => parts.slice(0, i + 1).join("/"));
@@ -66,7 +64,8 @@ const FOLDERS: readonly string[] = [
   })),
 ].map((f) => f.toLowerCase());
 
-const OVERRIDES = COMMITTED_INSTRUCTIONS.map((p) => p.toLowerCase());
+/** The overrides, folded: HEAD's listing keeps each in any spelling. */
+export const OVERRIDES = COMMITTED_INSTRUCTIONS.map((p) => p.toLowerCase());
 
 /** Whether a root of {@link INSTRUCTION_SCOPE} holds `path`, its letter case aside. */
 const inRoots = (path: string) => INSTRUCTION_SCOPE.some((r) => inScopeRoot(r, path.toLowerCase()));
@@ -82,7 +81,7 @@ export const outsideRoots = (path: string): boolean =>
   isNested(path) || (holdsShortName(path) && !inRoots(path));
 
 /** Whether `path` is an instruction path, its letter case aside. */
-const foldedInScope = (path: string) => inRoots(path) || isNested(path);
+export const foldedInScope = (path: string): boolean => inRoots(path) || isNested(path);
 
 /** Whether `path` is an instruction path as written: a root's own folder and a listed name. */
 export function exactlyInScope(path: string): boolean {
@@ -121,74 +120,4 @@ function keptFolded(path: string): boolean {
   const folded = win32Fold(path);
   return foldedInScope(folded) || OVERRIDES.includes(folded) || FOLDERS.includes(folded) ||
     holdsShortName(path);
-}
-
-/** HEAD's listing as the class reads it. */
-export type HeadSplit = {
-  /** The instruction paths, letter case aside: judged against the tree and the tip. */
-  readonly entries: readonly BaseEntry[];
-  /** Each override HEAD holds under its own name. */
-  readonly overrides: ReadonlyMap<string, ConfigFile>;
-  /**
-   * A name in another case, or holding a code point outside ASCII, that the tip does not hold as
-   * written, or a folder that is not one.
-   */
-  readonly reasons: readonly Untrusted[];
-};
-
-/** Splits HEAD's kept listing ({@link keptAtHead}); `tip` holds the instruction roots at the tip. */
-export function splitHead(
-  listing: readonly CommitEntry[],
-  tip: ReadonlyMap<string, BaseEntry>,
-): HeadSplit {
-  const split: Split = { entries: [], overrides: new Map(), reasons: [] };
-  for (const e of listing) place(e, tip, split);
-  return split;
-}
-
-type Split = { entries: BaseEntry[]; overrides: Map<string, ConfigFile>; reasons: Untrusted[] };
-
-/** Where one listed entry goes: a folder that is not one, an override, an instruction path. */
-function place(e: CommitEntry, tip: ReadonlyMap<string, BaseEntry>, split: Split): void {
-  if (holdsNonAscii(e.path)) return placeNonAscii(e, tip, split);
-  const folded = win32Fold(e.path);
-  if (FOLDERS.includes(folded) && e.kind !== "tree") split.reasons.push(why(e.path, NOT_A_FOLDER));
-  if (e.kind === "tree") return;
-  if (OVERRIDES.includes(folded)) {
-    if (isOverride(e.path)) split.overrides.set(e.path, atHead(e));
-    else split.reasons.push(why(e.path, spelled(e.path)));
-  } else if (foldedInScope(folded)) {
-    split.entries.push(e);
-    const asWritten = exactlyInScope(e.path) && !holdsShortName(e.path);
-    if (!asWritten && !tip.has(e.path)) split.reasons.push(why(e.path, spelled(e.path)));
-  } else if (holdsShortName(e.path)) split.reasons.push(...shortNameReasons(e, tip.get(e.path)));
-}
-
-/** Why a name in scope only once folded is named: Win32's spelling first, else its letter case. */
-const spelled = (path: string) => win32Reason(path) ?? REASON.caseDiffers;
-
-/**
- * A name holding a code point outside ASCII is judged as written, never as the name it may be. One
- * that may stand for a root's folder and is not a folder is named so whatever the tip holds, as
- * its ASCII twin in another letter case is.
- */
-function placeNonAscii(e: CommitEntry, tip: ReadonlyMap<string, BaseEntry>, split: Split): void {
-  if (e.kind === "tree") return;
-  if (FOLDERS.includes(asciiSkeleton(e.path))) {
-    split.reasons.push(why(e.path, NOT_A_FOLDER));
-  } else {
-    split.entries.push(e);
-    if (!tip.has(e.path)) split.reasons.push(why(e.path, NON_ASCII_REASON));
-  }
-}
-
-const isOverride = (path: string) => COMMITTED_INSTRUCTIONS.some((p) => p === path);
-
-const why = (path: string, reason: string): Untrusted => ({ path, reason });
-
-/** An override as HEAD commits it: a blob's bytes, anything else refused. */
-function atHead(e: BaseEntry): ConfigFile {
-  return e.kind === "blob"
-    ? { kind: "file", bytes: e.bytes }
-    : { kind: "refused", why: REASON.notRegular };
 }

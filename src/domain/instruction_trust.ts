@@ -10,12 +10,8 @@ import type { ConfigFile, ConfigVerdict } from "./config_trust.ts";
 import { type BaseEntry, type CommitEntry, REASON, type Untrusted } from "./script_trust.ts";
 import { refinedReason } from "./trust_reason.ts";
 import { headReasons, invisibleReason, invisibleReasons } from "./instruction_head.ts";
-import {
-  type COMMITTED_INSTRUCTIONS,
-  type HeadSplit,
-  inComparedRoot,
-  splitHead,
-} from "./instruction_scope.ts";
+import { type COMMITTED_INSTRUCTIONS, inComparedRoot } from "./instruction_scope.ts";
+import { type HeadSplit, splitHead } from "./instruction_head_split.ts";
 import { headLinkReasons } from "./head_link.ts";
 
 export { INSTRUCTION_REASON } from "./instruction_head.ts";
