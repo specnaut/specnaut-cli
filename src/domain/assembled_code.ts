@@ -1,6 +1,7 @@
 import { isCommandLine } from "./nested_commands.ts";
 import { psPathAsShell } from "./powershell_path.ts";
-import { belowProject, bindsThroughExpansion } from "./project_variable.ts";
+import { belowProject } from "./project_variable.ts";
+import { bindsThroughExpansion, namesOtherwise } from "./variable_binders.ts";
 import { launch, shellOf } from "./shell_launch.ts";
 
 /**
@@ -20,7 +21,7 @@ import { launch, shellOf } from "./shell_launch.ts";
  *   file.
  *
  * And PATH set otherwise than by an assignment read: a binder whose name holds an expansion
- * (`project_variable.ts`), and a word spelled `PATH` that neither assigns nor reads it (`read
+ * (`variable_binders.ts`), and a word spelled `PATH` that neither assigns nor reads it (`read
  * PATH`, `for PATH in`, `printf -v PATH`, fish's `set -x PATH`, csh's `setenv PATH`). The code a
  * `python -c`, `node -e` or `perl -e` is handed is not read: a limit the docs state.
  */
@@ -117,20 +118,15 @@ function codeBuilt(words: readonly string[]): boolean {
 }
 
 /**
- * A word that names PATH, as a binder's operand or a nameref's value (`read PATH`, `-vPATH`,
- * `p=PATH`), in any letter case.
- */
-const PATH_NAME = /^(?:-[A-Za-z]*[av])?path$/i;
-
-/**
  * Whether one command may set PATH otherwise than by an assignment the reading reads: a binder
- * whose name holds an expansion (`bindsThroughExpansion`), or a word naming PATH that is neither
- * `PATH=…` nor `export PATH`.
+ * whose name holds an expansion (`bindsThroughExpansion`), or a word naming PATH, in any letter
+ * case (`namesOtherwise`), that is neither `PATH=…` nor `export PATH`.
  */
 function bindsPathOtherwise(words: readonly string[]): boolean {
   if (bindsThroughExpansion(words)) return true;
-  return words.some((word, at) => {
-    if (/^path\+?=/i.test(word) || (word === "PATH" && words[at - 1] === "export")) return false;
-    return word.split("=").some((piece) => PATH_NAME.test(piece));
-  });
+  return namesOtherwise(
+    words,
+    /^path$/i,
+    (word, at) => /^path\+?=/i.test(word) || (word === "PATH" && words[at - 1] === "export"),
+  );
 }

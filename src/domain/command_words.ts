@@ -5,7 +5,8 @@ import { encodedWords } from "./powershell_forms.ts";
 import { isCommandLine, nestedSegments } from "./nested_commands.ts";
 import { runsAssembledCode } from "./assembled_code.ts";
 import { carriedFiles } from "./sourced_files.ts";
-import { bindsByExpansion, respellsProjectVariable } from "./project_variable.ts";
+import { respellsProjectVariable } from "./project_variable.ts";
+import { bindsByExpansion } from "./variable_binders.ts";
 
 /**
  * The words a parsed command source holds, grouped as the harness reads them: each object's strings

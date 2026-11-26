@@ -7,7 +7,7 @@ import { psReadings } from "./powershell_text.ts";
  * writes can make it another: spelled exactly `$CLAUDE_PROJECT_DIR` or `${CLAUDE_PROJECT_DIR}`,
  * and in no source spelled any other way, which may set it (an assignment, `export`, `read`, an
  * `env` key, `$env:…  =`), nor bound through a name only running a command gives (`eval`,
- * `export "$n=…"`). Read as text, never expanded.
+ * `export "$n=…"`: `variable_binders.ts`). Read as text, never expanded.
  */
 
 const NAME = "CLAUDE_PROJECT_DIR";
@@ -49,38 +49,4 @@ function readsAt(text: string, at: number): boolean {
   const braced = /\$\{env:$/i.test(before);
   if (!braced && !/\$env:$/i.test(before)) return false;
   return (braced ? after.startsWith("}") : !/^\w/.test(after)) && !ASSIGNED.test(after);
-}
-
-/**
- * The words that bind a variable named by a word after them, an option glued to its name
- * (`read -a$n`) included: the shell's builtins, and `env`, which sets each `NAME=…` for the
- * command it runs. `printf` binds only the name its `-v` gives (`printf -v "$n"`, `printf -v$n`).
- */
-const BINDERS = new Set(
-  "export declare typeset local readonly read mapfile readarray getopts let env".split(" "),
-);
-const EXPANDS = /[$`]/;
-
-/**
- * Whether one command's words may bind the variable through a name only running it gives: `eval`,
- * or a binder whose name holds an expansion (`bindsThroughExpansion`).
- */
-export const bindsByExpansion = (words: readonly string[]): boolean =>
-  words.includes("eval") || bindsThroughExpansion(words);
-
-/**
- * Whether one command's words hold a binder whose name holds an expansion (`export "$n=…"`,
- * `env ${n}DIR=…`, `read $n`, `mapfile $n`, `let "$n=1"`, `printf -v$n`): any variable, PATH and
- * the project's included, may be the one it binds.
- */
-export function bindsThroughExpansion(words: readonly string[]): boolean {
-  return words.some((word, at) => {
-    const v = words[at + 1] ?? "";
-    const names = BINDERS.has(word)
-      ? words.slice(at + 1)
-      : word === "printf" && v.startsWith("-v")
-      ? [v === "-v" ? words[at + 2] ?? "" : v.slice(2)]
-      : [];
-    return names.some((name) => EXPANDS.test(name.split("=")[0]));
-  });
 }
