@@ -29,16 +29,32 @@ const FPROG = 16;
 const ENTRY = 24;
 const MACHINE: Readonly<Record<FilterArch, number>> = { x86_64: 62, aarch64: 183 };
 
+/** Where `emit` is told the `sock_fprog` and the table are, from the code's first byte. */
+export type ProbeParameters = {
+  readonly fprog: number;
+  readonly table: number;
+  readonly count: number;
+};
+
+/**
+ * The parameters the probe for `arch` making `calls` hands its code: the `sock_fprog` on the first
+ * 8-byte boundary past the code, the filter just past it, then the table. The one layout, which
+ * `scripts/check-probe-code.ts` also assembles the code's source with.
+ */
+export function probeParameters(arch: FilterArch, calls: readonly ProbeCall[]): ProbeParameters {
+  const fprog = Math.ceil(PROBE_CODE[arch].length / 8) * 8;
+  return { fprog, table: fprog + FPROG + probeFilter(calls).length, count: calls.length };
+}
+
 /** The probe for `arch`, making `calls` in order. */
 export function probeElf(arch: FilterArch, calls: readonly ProbeCall[]): Uint8Array {
-  const code = PROBE_CODE[arch];
   const filter = probeFilter(calls);
-  const fprogAt = CODE_AT + Math.ceil(code.length / 8) * 8;
-  const tableAt = fprogAt + FPROG + filter.length;
+  const { fprog, table, count } = probeParameters(arch, calls);
+  const [fprogAt, tableAt] = [CODE_AT + fprog, CODE_AT + table];
   const out = new Uint8Array(tableAt + calls.length * ENTRY);
   const view = new DataView(out.buffer);
   header(view, arch, out.length);
-  out.set(code.emit(fprogAt - CODE_AT, tableAt - CODE_AT, calls.length), CODE_AT);
+  out.set(PROBE_CODE[arch].emit(fprog, table, count), CODE_AT);
   view.setUint16(fprogAt, filter.length / 8, true);
   view.setBigUint64(fprogAt + 8, BigInt(BASE + fprogAt + FPROG), true);
   out.set(filter, fprogAt + FPROG);

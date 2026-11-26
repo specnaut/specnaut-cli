@@ -137,18 +137,20 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: bubblewrap, catatonit for podman's --init, podman and its runtime
+      - name: bubblewrap, catatonit for podman's --init, podman and its runtime, binutils
         run: |
           sudo apt-get update -qq
           extra=""
           if [ "$PODMAN_RUNTIME" = crun ]; then extra=crun; fi
-          sudo apt-get install -y -qq bubblewrap catatonit podman $extra
+          sudo apt-get install -y -qq bubblewrap catatonit podman binutils $extra
           bwrap --version
           mkdir -p ~/.config/containers
           printf '[engine]\nruntime = "%s"\n' "$PODMAN_RUNTIME" > ~/.config/containers/containers.conf
           # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor; bubblewrap needs
           # one. The VM is single-use and the job already holds root, so lifting it grants nothing new.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: The filter probe's machine code is its assembly source
+        run: deno run --allow-read --allow-run scripts/check-probe-code.ts --arch "${{ matrix.arch }}"
       - name: Each engine's version and OCI runtime, as the matrix names them
         run: .github/sandbox-live/runtimes.sh "${{ matrix.docker_runtime }}" "${{ matrix.podman_runtime }}"
       - name: Pull the pinned live image into every engine

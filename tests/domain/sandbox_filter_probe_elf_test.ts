@@ -11,27 +11,13 @@ import { probeElf } from "../../src/domain/sandbox_filter_probe_elf.ts";
 
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 
-/**
- * The code of `sandbox_filter_probe_code.ts`'s comment, as `clang -c` assembles it for each target, the
- * `sock_fprog` and the table both just past the code (at its length) and 60 calls.
- */
-const ASSEMBLED = {
-  aarch64: "e81480d2c00480d2210080d2020080d2030080d2040080d2010000d4e81480d2c00280d2410080d2" +
-    "02040010010000d4600300b5b3030010940780d2ff4300d1680240f9600640f9610a40f9020080d2" +
-    "030080d2040080d2050080d2010000d4e003004b0014001200c00011e0030039080880d2200080d2" +
-    "e1030091220080d2010000d473620091940600f1a1fdff54c80b80d2000080d2010000d4c80b80d2" +
-    "400080d2010000d4",
-  x86_64: "b89d000000bf26000000be0100000031d24531d24531c00f05b89d000000bf16000000be02000000" +
-    "488d156d0000000f054885c0755a488d1d5f00000041bc3c0000004883ec10488b03488b7b08488b" +
-    "731031d24531d24531c04531c90f05f7d883e03f83c030880424b801000000bf010000004889e6ba" +
-    "010000000f054883c31841ffcc75c0b8e700000031ff0f05b8e7000000bf020000000f05",
-} as const;
-
+// That the code's bytes are its assembly source (`scripts/probe/`) is `check-probe-code.ts`'s,
+// run in CI on each machine's own binutils.
 for (const arch of ["x86_64", "aarch64"] as const) {
-  Deno.test(`PROBE_CODE.${arch}: the bytes an assembler gives its instructions`, () => {
+  Deno.test(`PROBE_CODE.${arch}: its code is as long as it says, whatever its parameters`, () => {
     const code = PROBE_CODE[arch];
-    assertEquals(hex(code.emit(code.length, code.length, 60)), ASSEMBLED[arch]);
     assertEquals(code.emit(0, 0, 1).length, code.length);
+    assertEquals(code.emit(0x2000, 0x3006, 4095).length, code.length);
   });
 
   Deno.test(`probeElf(${arch}): one read-and-execute segment, its code, filter and table`, () => {

@@ -9,7 +9,8 @@
  *   exit_group(0)
  *
  * `emit` takes where the `sock_fprog` and the table are, counted from the code's first byte, and
- * the number of calls. Pure data; the encodings are those an assembler gives the comments.
+ * the number of calls. Pure data: the bytes GNU binutils gives the source in `scripts/probe/`,
+ * which `scripts/check-probe-code.ts` holds them to.
  */
 
 import type { FilterArch } from "./sandbox_syscalls.ts";
