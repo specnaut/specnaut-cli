@@ -1,5 +1,5 @@
-import { PS_PATH } from "./powershell_forms.ts";
-import { quotedEnd } from "./powershell_text.ts";
+import { EVERY_PS_PATH, PS_PATH } from "./powershell_forms.ts";
+import { quotedEnd, QUOTES } from "./powershell_text.ts";
 
 /**
  * How a PowerShell PATH value is read, as text, never run: split into the items its parser reads
@@ -9,8 +9,6 @@ import { quotedEnd } from "./powershell_text.ts";
  */
 
 const IS_PS_PATH = new RegExp(`^${PS_PATH}$`, "i");
-/** Every PowerShell PATH in a text, for `replace` alone: a global regex keeps state across `test`. */
-const EVERY_PS_PATH = new RegExp(PS_PATH, "gi");
 
 /**
  * One item of a PowerShell value, as its parser splits it before running anything: a statement's
@@ -26,11 +24,11 @@ const ITEM = new RegExp(
     PS_PATH,
     "@\\(",
     "[(),]",
-    "[^\\s'\"\u2018-\u201E(),;|&]+",
+    `[^\\s${QUOTES}(),;|&]+`,
   ].join("|"),
   "isy",
 );
-const QUOTE = /['"\u2018-\u201E]/;
+const QUOTE = new RegExp(`[${QUOTES}]`);
 const BLANK = /^[^\S\r\n]+$/;
 const END = /^[;#\r\n]$/;
 

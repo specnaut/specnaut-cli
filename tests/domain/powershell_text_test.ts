@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
-import { normalizedPowerShell, quotedEnd, writtenAs } from "../../src/domain/powershell_text.ts";
+import { normalizedPowerShell, quotedEnd } from "../../src/domain/powershell_text.ts";
+import { writtenAs } from "../../src/domain/powershell_path.ts";
 
 /**
  * PowerShell's text as its tokenizer reads it: each rule shown with letters no escape stands for

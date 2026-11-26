@@ -18,6 +18,8 @@ export type PsText = { readonly text: string; readonly from: Int32Array };
 
 const SINGLE = "'\u2018\u2019\u201A\u201B";
 const DOUBLE = '"\u201C\u201D\u201E';
+/** Each quote PowerShell's tokenizer reads, typographic ones included: every reader's set. */
+export const QUOTES = SINGLE + DOUBLE;
 const isSingle = (c: string | undefined) => c !== undefined && c !== "" && SINGLE.includes(c);
 const isDouble = (c: string | undefined) => c !== undefined && c !== "" && DOUBLE.includes(c);
 
@@ -27,7 +29,7 @@ const ESCAPES = new Map([..."0abefnrtv"].map((c, i) => [c, "\0\x07\b\x1b\f\n\r\t
 /** What a `#` always starts a token after: a comment in either reading. */
 const TOKEN_START = /[\s;({|&,]/;
 /** A here-string's opening: `@'` or `@"`, then blanks alone up to its line's end. */
-const HERE_OPEN = /@(['"\u2018-\u201E])[^\S\n]*\r?\n/y;
+const HERE_OPEN = new RegExp(`@([${QUOTES}])[^\\S\\n]*\\r?\\n`, "y");
 
 /** What the scan is inside: code (a `$(…)` of a string's, `sub`, its brackets counted), or a string. */
 type Frame = { code: true; depth: number; sub: boolean } | { code: false; here: boolean };
@@ -41,16 +43,14 @@ export function normalizedPowerShell(text: string, hash: HashReading = "comment"
   return { text: s.chars.join(""), from: Int32Array.from(s.from) };
 }
 
+const HASH_READINGS: readonly HashReading[] = ["comment", "literal"];
+
 /**
- * Whether the characters of `t` from `start` to `end` are as written: each copied from the text,
- * one after another, none an escape stands for and none joined across a comment or a line's end.
+ * `text` as PowerShell reads it under each reading of a `#` inside a token: none when it holds no
+ * backtick and no `#`, which it then reads as written. The one sweep a check searches it through.
  */
-export function writtenAs(t: PsText, start: number, end: number): boolean {
-  if (start >= end) return true;
-  if (t.from[start] < 0) return false;
-  for (let k = start + 1; k < end; k++) if (t.from[k] !== t.from[start] + k - start) return false;
-  return true;
-}
+export const psReadings = (text: string): PsText[] =>
+  /[`#]/.test(text) ? HASH_READINGS.map((hash) => normalizedPowerShell(text, hash)) : [];
 
 /** Where the quoted string that opens at `i` ends: past its closing quote, or the text's end. */
 export function quotedEnd(text: string, i: number): number {
@@ -60,13 +60,15 @@ export function quotedEnd(text: string, i: number): number {
   return s.i;
 }
 
+const OPENS = new RegExp(`[${QUOTES}@]`);
+
 /** Each quoted string of `text` outside its comments: where it opens, and where it ends. */
 export function quotedSpans(text: string): [number, number][] {
   const s = scan(text, "comment", 0);
   const spans: [number, number][] = [];
   while (s.i < text.length) {
     const at = s.i;
-    const end = /['"\u2018-\u201E@]/.test(text[at]) ? quotedEnd(text, at) : at;
+    const end = OPENS.test(text[at]) ? quotedEnd(text, at) : at;
     if (end > at + 1 || (end > at && text[at] !== "@")) spans.push([at, s.i = end]);
     else step(s);
   }

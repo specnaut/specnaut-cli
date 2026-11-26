@@ -1,4 +1,4 @@
-import { normalizedPowerShell } from "./powershell_text.ts";
+import { psReadings } from "./powershell_text.ts";
 
 /**
  * The project's folder as the harness sets it: Claude Code's `CLAUDE_PROJECT_DIR`, the folder it
@@ -36,9 +36,7 @@ const ASSIGNED = /^\}?\s*(?:(?:[-+*/%]|\?\?)?=|,)/;
  * written and as PowerShell reads it (``$env:CLAUDE_PROJECT_DI`R =``), each `#` read both ways.
  */
 export function respellsProjectVariable(text: string): boolean {
-  const read = /[`#]/.test(text)
-    ? [normalizedPowerShell(text).text, normalizedPowerShell(text, "literal").text]
-    : [];
+  const read = psReadings(text).map((r) => r.text);
   return [text, ...read].some((t) => [...t.matchAll(SPELLED)].some((m) => !readsAt(t, m.index)));
 }
 

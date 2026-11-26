@@ -78,7 +78,7 @@ function joinersOff(parts: readonly string[], appended: boolean): string[] {
  * `[Environment]::SetEnvironmentVariable('Path', …)`; a value holding a `(` (`(Resolve-Path
  * tools).Path`, `(Join-Path $PWD 'tools')`), a `$(…)`, a bare name, a pipeline (`|`) or a call
  * (`&`), which a cmdlet or a command builds; a variable other than PATH (`"$t;$env:Path"`), which
- * a line before may set to anything; a typographic quote (`’`, `”`), where PowerShell closes a
+ * a line before may set to anything; a typographic quote (`QUOTES`), where PowerShell closes a
  * string; no item before the line's end (`$env:Path =⏎…`); parts joined other than at a `;`
  * (`'./to' + 'ols'`, `$env:Path + 'tools'`, `-join ''`) or by another operator (`-replace`, `-f`).
  * An assignment spelled across quotes a shell joins (`'$env:Path'' = …'`) is read from its words,

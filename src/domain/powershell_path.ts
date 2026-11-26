@@ -1,11 +1,11 @@
-import { computedItemPath, encodedCommand, PS_PATH, PS_UNREAD_FORMS } from "./powershell_forms.ts";
 import {
-  type HashReading,
-  normalizedPowerShell,
-  type PsText,
-  quotedSpans,
-  writtenAs,
-} from "./powershell_text.ts";
+  computedItemPath,
+  encodedCommand,
+  EVERY_PS_PATH,
+  PS_PATH,
+  PS_UNREAD_FORMS,
+} from "./powershell_forms.ts";
+import { psReadings, type PsText, quotedSpans, QUOTES } from "./powershell_text.ts";
 import { readableValue, valueItems } from "./powershell_value.ts";
 
 /**
@@ -18,9 +18,6 @@ import { readableValue, valueItems } from "./powershell_value.ts";
 
 /** A word naming PowerShell's PATH, and what a glued `=` or `+=` sets it to. */
 export const PS_PATH_WORD = new RegExp(`^${PS_PATH}(?:\\+?=(.*))?$`, "is");
-/** Every PowerShell PATH in a text, for `replace` alone: a global regex keeps state across `test`. */
-const EVERY_PS_PATH = new RegExp(PS_PATH, "gi");
-
 /** `value` with each PowerShell PATH in it read as `$PATH`, the PATH in effect. */
 export const psPathAsShell = (value: string): string => value.replace(EVERY_PS_PATH, "$$PATH");
 
@@ -35,14 +32,8 @@ export const psPathAsShell = (value: string): string => value.replace(EVERY_PS_P
  */
 export function setsPathUnread(text: string): boolean {
   if (unreadForm(text)) return true;
-  if (!/[`#]/.test(text)) return false;
-  return HASH_READINGS.some((hash) => {
-    const read = normalizedPowerShell(text, hash);
-    return unreadForm(read.text) || spelledOnlyAsRead(read);
-  });
+  return psReadings(text).some((read) => unreadForm(read.text) || spelledOnlyAsRead(read));
 }
-
-const HASH_READINGS: readonly HashReading[] = ["comment", "literal"];
 
 const unreadForm = (text: string): boolean =>
   PS_UNREAD_FORMS.some(([, pattern]) => pattern.test(text)) || encodedCommand(text) ||
@@ -50,6 +41,17 @@ const unreadForm = (text: string): boolean =>
 
 /** PowerShell's PATH assigned, `=` or `+=`, glued or not. */
 const PS_PATH_SET = new RegExp(`${PS_PATH}\\s*\\+?=`, "gi");
+
+/**
+ * Whether the characters of `t` from `start` to `end` are as written: each copied from the text,
+ * one after another, none an escape stands for and none joined across a comment or a line's end.
+ */
+export function writtenAs(t: PsText, start: number, end: number): boolean {
+  if (start >= end) return true;
+  if (t.from[start] < 0) return false;
+  for (let k = start + 1; k < end; k++) if (t.from[k] !== t.from[start] + k - start) return false;
+  return true;
+}
 
 /** Whether a PATH or its assignment in `read` is not as written at the same place. */
 function spelledOnlyAsRead(read: PsText): boolean {
@@ -93,9 +95,11 @@ function readPathValues(text: string): { unread: boolean; read: string[] } {
   return { unread: false, read };
 }
 
+const QUOTE = new RegExp(`[${QUOTES}]`);
+
 /** Where the content of a quoted string ending at `close` ends: before its closing quote. */
 function contentEnd(text: string, close: number): number {
-  const quote = (at: number) => /['"\u2018-\u201E]/.test(text[at] ?? "");
+  const quote = (at: number) => QUOTE.test(text[at] ?? "");
   if (text[close - 1] === "@" && quote(close - 2)) return close - 2;
   return quote(close - 1) ? close - 1 : close;
 }

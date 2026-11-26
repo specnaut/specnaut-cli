@@ -1,5 +1,5 @@
 import { psOption } from "./powershell_options.ts";
-import { quotedEnd } from "./powershell_text.ts";
+import { quotedEnd, QUOTES } from "./powershell_text.ts";
 
 /**
  * The PowerShell forms that set PATH, or may, in a way no reading of a value gives whole. Each is
@@ -15,8 +15,12 @@ import { quotedEnd } from "./powershell_text.ts";
  * variable's name. The one source every pattern naming it is built from.
  */
 export const PS_PATH = String.raw`\$(?:env:path\b|\{env:path\})`;
+/** Every PowerShell PATH in a text, for `replace` alone: a global regex keeps state across `test`. */
+export const EVERY_PS_PATH = new RegExp(PS_PATH, "gi");
 
-const QUOTE = "['\"\u2018-\u201E]";
+const QUOTE = `[${QUOTES}]`;
+const IS_QUOTE = new RegExp(QUOTE);
+const QUOTE_OR_TICK = new RegExp(`[${QUOTES}\`]`, "g");
 
 /** Each form, by what it is; a match of any one, as written or as read, leaves a source unread. */
 export const PS_UNREAD_FORMS: readonly (readonly [form: string, pattern: RegExp])[] = [
@@ -77,7 +81,7 @@ export function encodedWords(words: readonly string[]): boolean {
  */
 export function encodedCommand(text: string): boolean {
   return text.split("\n").some((line) =>
-    encodedWords(line.split(/[\s;&|(){}]+/).map((w) => w.replace(/['"`\u2018-\u201E]/g, "")))
+    encodedWords(line.split(/[\s;&|(){}]+/).map((w) => w.replace(QUOTE_OR_TICK, "")))
   );
 }
 
@@ -180,7 +184,7 @@ function argumentsAt(text: string, at: number): string[] {
   let [arg, depth, i] = ["", 0, at];
   while (i < text.length && (depth > 0 || !/[;|&\r\n)}]/.test(text[i]))) {
     const c = text[i];
-    const end = /['"\u2018-\u201E]/.test(c) ? quotedEnd(text, i) : i + 1;
+    const end = IS_QUOTE.test(c) ? quotedEnd(text, i) : i + 1;
     if (c === "(" || c === "{") depth++;
     else if (c === ")" || c === "}") depth--;
     if (depth === 0 && /\s/.test(c)) {
