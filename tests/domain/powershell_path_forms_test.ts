@@ -28,7 +28,6 @@ Deno.test("a PATH spelled through an escape, a comment or a line's join is not r
       "Write-Output a#b; ${env:Pat`h} = 'tools'",
       "$x = $y#'\nWrite-Output a#b; ${env:Pat`h} = 'tools'",
       "Write-Output a#b; $env:Path <#c#>= 'tools'",
-      "Write-Output a#b; $env:Path <#c#>= 'tools'",
       "pwsh -c \"${env:Pat`h} = 'tools'\"",
     ]),
     [],
@@ -85,29 +84,29 @@ Deno.test("PATH in a multiple assignment, or assigned with another operator, is 
   );
 });
 
+/** Code built from text, a computed call or member, session state: each sets what it is handed. */
+const BUILT = [
+  "Invoke-Expression $c",
+  "iex $c",
+  "[scriptblock]::Create($c).Invoke()",
+  "$ic.InvokeScript($c)",
+  "$ic.NewScriptBlock($c)",
+  "Invoke-Command -ScriptBlock $b",
+  "icm { $c }",
+  "& ('Set-' + 'Item') E:Path tools",
+  "& 'Set-Item' E:Path tools",
+  "Add-Type -TypeDefinition $src",
+  "[Environment]::$m('Path', 'tools')",
+  "[Environment]::('Set' + 'EnvironmentVariable')('Path', 'tools')",
+  "[Environment].GetMethod($m).Invoke($null, @('Path', 'tools'))",
+  "[Environment].InvokeMember($m, 'InvokeMethod', $null, $null, @('Path', 'tools'))",
+  "$ExecutionContext.SessionState.PSVariable.Set($n, 'tools')",
+  "$ExecutionContext.InvokeProvider.Item.Set($p, 'tools')",
+  "$r.SessionStateProxy.SetVariable($n, 'tools')",
+];
+
 Deno.test("code built from text, a computed call or member, or session state is not read whole", () => {
-  assertEquals(
-    unread([
-      "Invoke-Expression $c",
-      "iex $c",
-      "[scriptblock]::Create($c).Invoke()",
-      "$ic.InvokeScript($c)",
-      "$ic.NewScriptBlock($c)",
-      "Invoke-Command -ScriptBlock $b",
-      "icm { $c }",
-      "& ('Set-' + 'Item') E:Path tools",
-      "& 'Set-Item' E:Path tools",
-      "Add-Type -TypeDefinition $src",
-      "[Environment]::$m('Path', 'tools')",
-      "[Environment]::('Set' + 'EnvironmentVariable')('Path', 'tools')",
-      "[Environment].GetMethod($m).Invoke($null, @('Path', 'tools'))",
-      "[Environment].InvokeMember($m, 'InvokeMethod', $null, $null, @('Path', 'tools'))",
-      "$ExecutionContext.SessionState.PSVariable.Set($n, 'tools')",
-      "$ExecutionContext.InvokeProvider.Item.Set($p, 'tools')",
-      "$r.SessionStateProxy.SetVariable($n, 'tools')",
-    ]),
-    [],
-  );
+  assertEquals(unread(BUILT), []);
 });
 
 Deno.test("an encoded command beside pwsh or powershell, in any spelling, is not read whole", () => {
@@ -143,34 +142,6 @@ Deno.test("a string PowerShell reads otherwise than its words do is not read who
   const strings = ["$env:Path = 'to''ols'", '$env:Path = "tool`s"', '$env:Path = "to""ols"'];
   assertEquals(unread(strings), []);
   assertEquals(strings.filter((s) => !buildsPathUnread(s)), []);
-});
-
-Deno.test("each form names its source alone, no other form matching it", () => {
-  assertEquals(
-    unread([
-      "Set-Location Environment::; si Path tools",
-      'Set-Item "$($d):Path" tools',
-      "Set-Item \"env$(':')Path\" tools",
-      "New-PSDrive -Name E -PSProvider Environment -Root ''",
-      "ndr E Environment ''",
-      "mount E Environment ''",
-      "$s.Drive.New($d, 'global')",
-      "& ('Get-' + 'Date')",
-      "[Environment]::$m($n, $v)",
-      "[Environment]::('Set' + 'X')($n, $v)",
-      "[Environment].GetMethod($m).Invoke($null, $a)",
-      "$t.InvokeMember($m, 'InvokeMethod', $null, $null, $a)",
-      "[Environment]::SetEnvironmentVariable($n, $v)",
-      '. "$d/x.ps1"',
-      ". ('x' + '.ps1')",
-      "$p.AddScript($c).Invoke()",
-      "$p.AddCommand($n)",
-      "$ic.ExpandString($s)",
-      "$s.SessionState.PSVariable.Set($n, $v)",
-      "$c.ExecutionContext",
-    ]),
-    [],
-  );
 });
 
 Deno.test("a list left as a list, or joined and then added to, is not read whole", () => {

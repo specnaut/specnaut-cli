@@ -8,6 +8,8 @@ $PathIntrinsics = $ExecutionContext.SessionState.Path
 
 $Sentinel = [string][char]0 + 'PATH' + [char]0
 $WriteVerbs = 'Set', 'New', 'Add', 'Clear', 'Remove', 'Rename', 'Move', 'Copy', 'Push'
+# The writes a shell or a member handed code makes, kept apart for the function target.
+. (Join-Path $PSScriptRoot code_writes.ps1)
 
 function Test-PathVariable($e) {
     if ($e -isnot [VariableExpressionAst] -or $e.VariablePath.DriveName -ne 'env') { return $false }
@@ -18,28 +20,35 @@ function Test-PathVariable($e) {
 function Get-Constant($e) {
     if ($e -is [StringConstantExpressionAst]) { return , $e.Value }
     if (Test-PathVariable $e) { return , $Sentinel }
-    if ($e -is [ExpandableStringExpressionAst]) {
-        $text = $e.Value
-        foreach ($n in $e.NestedExpressions) {
-            if (-not (Test-PathVariable $n)) { throw 'not constant' }
-            $text = $text.Replace($n.Extent.Text, $Sentinel)
-        }
-        return , $text
-    }
+    if ($e -is [ExpandableStringExpressionAst]) { return , (Get-ExpandedConstant $e) }
     if ($e -is [ParenExpressionAst]) { $value = Get-Statement $e.Pipeline; return , $value }
     if ($e -is [ArrayExpressionAst] -and $e.SubExpression.Statements.Count -eq 1) {
         $value = Get-Statement $e.SubExpression.Statements[0]
         return , @($value)
     }
     if ($e -is [ArrayLiteralAst]) { return , @($e.Elements | ForEach-Object { Get-Constant $_ }) }
-    if ($e -is [BinaryExpressionAst] -and $e.Operator -eq 'Plus') {
+    if ($e -is [BinaryExpressionAst]) { return , (Get-BinaryConstant $e) }
+    throw 'not constant'
+}
+
+# A "..." string whose only expansion is $env:Path, that read as the sentinel; throws on any other.
+function Get-ExpandedConstant($e) {
+    $text = $e.Value
+    foreach ($n in $e.NestedExpressions) {
+        if (-not (Test-PathVariable $n)) { throw 'not constant' }
+        $text = $text.Replace($n.Extent.Text, $Sentinel)
+    }
+    return , $text
+}
+
+# Two constants joined by + (neither a list) or by -join; throws on any other operator.
+function Get-BinaryConstant($e) {
+    if ($e.Operator -eq 'Plus') {
         $l, $r = (Get-Constant $e.Left), (Get-Constant $e.Right)
         if ($l -is [array] -or $r -is [array]) { throw 'not constant' }
         return , ($l + $r)
     }
-    if ($e -is [BinaryExpressionAst] -and $e.Operator -eq 'Join') {
-        return , ((Get-Constant $e.Left) -join (Get-Constant $e.Right))
-    }
+    if ($e.Operator -eq 'Join') { return , ((Get-Constant $e.Left) -join (Get-Constant $e.Right)) }
     throw 'not constant'
 }
 
@@ -80,9 +89,8 @@ function Resolve-Name([string] $name, $aliases) {
     return $c
 }
 
-# Each PATH write of a parsed text: a folder list when built of constants, else $null.
-function Get-Writes($ast, [int] $depth) {
-    $writes = [System.Collections.Generic.List[object]]::new()
+# The aliases a parsed text sets with a constant name and value.
+function Get-Aliases($ast) {
     $aliases = @{}
     foreach ($c in $ast.FindAll({ $args[0] -is [CommandAst] }, $true)) {
         $named = @($c.CommandElements | Where-Object { $_ -is [StringConstantExpressionAst] })
@@ -90,21 +98,15 @@ function Get-Writes($ast, [int] $depth) {
             $aliases[$named[1].Value] = $named[2].Value
         }
     }
+    return $aliases
+}
+
+# Each PATH write of a parsed text: a folder list when built of constants, else $null.
+function Get-Writes($ast, [int] $depth) {
+    $writes = [System.Collections.Generic.List[object]]::new()
+    $aliases = Get-Aliases $ast
     foreach ($a in $ast.FindAll({ $args[0] -is [AssignmentStatementAst] }, $true)) {
-        $left = if ($a.Left -is [ConvertExpressionAst]) { $a.Left.Child } else { $a.Left }
-        $targets = @($left)
-        if ($left -is [ArrayLiteralAst]) { $targets = @($left.Elements) }
-        if (-not ($targets | Where-Object { Test-PathVariable $_ })) { continue }
-        $folders = $null
-        if ($targets.Count -eq 1 -and $a.Operator -in 'Equals', 'PlusEquals') {
-            # A value built of anything but constants throws: its folders are not known.
-            try {
-                $value = Get-Statement $a.Right
-                if ($a.Operator -eq 'PlusEquals') { $value = $Sentinel + [string]$value }
-                $folders = Get-Folders $value
-            } catch [System.Management.Automation.RuntimeException] { $folders = $null }
-        }
-        $writes.Add($folders)
+        Add-AssignmentWrites $a $writes
     }
     foreach ($c in $ast.FindAll({ $args[0] -is [CommandAst] }, $true)) {
         Add-CommandWrites $c $aliases $depth $writes
@@ -113,6 +115,24 @@ function Get-Writes($ast, [int] $depth) {
         Add-MemberWrites $m $depth $writes
     }
     return , $writes
+}
+
+# The write an assignment to $env:Path makes: its folders when built of constants, else $null.
+function Add-AssignmentWrites($a, $writes) {
+    $left = if ($a.Left -is [ConvertExpressionAst]) { $a.Left.Child } else { $a.Left }
+    $targets = @($left)
+    if ($left -is [ArrayLiteralAst]) { $targets = @($left.Elements) }
+    if (-not ($targets | Where-Object { Test-PathVariable $_ })) { return }
+    $folders = $null
+    if ($targets.Count -eq 1 -and $a.Operator -in 'Equals', 'PlusEquals') {
+        # A value built of anything but constants throws: its folders are not known.
+        try {
+            $value = Get-Statement $a.Right
+            if ($a.Operator -eq 'PlusEquals') { $value = $Sentinel + [string]$value }
+            $folders = Get-Folders $value
+        } catch [System.Management.Automation.RuntimeException] { $folders = $null }
+    }
+    $writes.Add($folders)
 }
 
 function Add-CodeWrites([string] $code, [int] $depth, $writes) {
@@ -134,64 +154,32 @@ function Add-CommandWrites($c, $aliases, [int] $depth, $writes) {
     $info = Resolve-Name $name $aliases
     $resolved = if ($info) { $info.Name } else { $name }
     if ($resolved -match '^(pwsh|powershell)(\.exe)?$') { return Add-ShellWrites $elements $depth $writes }
-    $registry = $constants | Where-Object { $_ -match '(?i)[\\/]environment$' }
-    $persists = ($resolved -match '^setx(\.exe)?$' -and $constants -contains 'PATH') -or
-        ($resolved -match '^reg(\.exe)?$' -and $registry)
-    if ($persists -or $resolved -in 'Add-Type', 'New-PSDrive') { return $writes.Add($null) }
+    if (Test-UnreadCommand $resolved $constants) { return $writes.Add($null) }
     if ($resolved -in 'Invoke-Expression', 'Invoke-Command') {
         if ($constants.Count -eq 0 -or $constants.Count -ne $elements.Count) { return $writes.Add($null) }
         foreach ($s in $constants) { Add-CodeWrites $s $depth $writes }
         return
     }
+    if (Test-ItemWrite $c $info $elements $constants) { $writes.Add($null) }
+}
+
+# Whether a command writes what the next session inherits, adds a type or makes a drive.
+function Test-UnreadCommand([string] $resolved, $constants) {
+    $registry = $constants | Where-Object { $_ -match '(?i)[\\/]environment$' }
+    $persists = ($resolved -match '^setx(\.exe)?$' -and $constants -contains 'PATH') -or
+        ($resolved -match '^reg(\.exe)?$' -and $registry)
+    return [bool]($persists -or $resolved -in 'Add-Type', 'New-PSDrive')
+}
+
+# Whether a command names an Environment item, or is a core write cmdlet handed a built or piped path.
+function Test-ItemWrite($c, $info, $elements, $constants) {
     $bound = $c.CommandElements | Where-Object { $_ -is [CommandParameterAst] -and
         $_.Argument -is [StringConstantExpressionAst] } | ForEach-Object { $_.Argument.Value }
-    foreach ($s in @($constants) + @($bound)) { if (Test-EnvironmentPath $s) { return $writes.Add($null) } }
+    foreach ($s in @($constants) + @($bound)) { if (Test-EnvironmentPath $s) { return $true } }
     $core = $info -and $info.CommandType -eq 'Cmdlet' -and
         [Microsoft.PowerShell.Commands.CoreCommandBase].IsAssignableFrom($info.ImplementingType)
     $built = $elements | Where-Object {
         $_ -isnot [StringConstantExpressionAst] -and $_ -isnot [CommandParameterAst] }
     $piped = $c.Parent.PipelineElements.IndexOf($c) -gt 0
-    if ($core -and $info.Verb -in $WriteVerbs -and ($built -or $piped)) { $writes.Add($null) }
+    return [bool]($core -and $info.Verb -in $WriteVerbs -and ($built -or $piped))
 }
-
-function Add-ShellWrites($elements, [int] $depth, $writes) {
-    for ($i = 0; $i -lt $elements.Count - 1; $i++) {
-        $option = [string]$elements[$i].Extent.Text -replace '^[-/\u2013\u2014\u2015]', ''
-        $next = $elements[$i + 1]
-        if ($next -isnot [StringConstantExpressionAst]) { continue }
-        if ($option -eq '') { continue }
-        if ('command'.StartsWith($option, 'OrdinalIgnoreCase')) {
-            # pwsh runs every argument after -Command, joined with blanks, as one command.
-            $rest = @($elements | Select-Object -Skip ($i + 1))
-            if ($rest | Where-Object { $_ -isnot [StringConstantExpressionAst] }) { $writes.Add($null) }
-            else { Add-CodeWrites (($rest | ForEach-Object Value) -join ' ') $depth $writes }
-        }
-        if ($option -eq 'ec' -or 'encodedcommand'.StartsWith($option, 'OrdinalIgnoreCase')) {
-            # An option PowerShell cannot decode hands it no code the oracle can read: unknown.
-            try { $bytes = [Convert]::FromBase64String($next.Value) }
-            catch [System.Management.Automation.MethodInvocationException] {
-                if ($_.Exception.InnerException -isnot [FormatException]) { throw }
-                $writes.Add($null)
-                continue
-            }
-            Add-CodeWrites ([Text.Encoding]::Unicode.GetString($bytes)) $depth $writes
-        }
-    }
-}
-
-$CodeMembers = 'Create', 'InvokeScript', 'NewScriptBlock'
-$Reflection = 'SetEnvironmentVariable', 'GetMethod', 'GetMethods', 'InvokeMember', 'SetVariable'
-
-function Add-MemberWrites($m, [int] $depth, $writes) {
-    if ($m.Member -isnot [StringConstantExpressionAst]) { $writes.Add($null); return }
-    $member = $m.Member.Value
-    $target = $m.Expression.Extent.Text
-    $code = @($m.Arguments | Where-Object { $_ -is [StringConstantExpressionAst] })
-    if ($member -in $CodeMembers) {
-        if ($code.Count -eq 0 -or $code.Count -ne @($m.Arguments).Count) { return $writes.Add($null) }
-        foreach ($s in $code) { Add-CodeWrites $s.Value $depth $writes }
-        return
-    }
-    if ($member -in $Reflection -or $target -match '(?i)executioncontext|sessionstate') { $writes.Add($null) }
-}
-

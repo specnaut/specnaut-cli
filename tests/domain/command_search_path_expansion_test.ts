@@ -63,59 +63,70 @@ Deno.test("the project's variable in another form, or with more after it, is not
   assertEquals(other.filter((PATH) => env(PATH).whole), []);
 });
 
+const RESPELLED = [
+  "CLAUDE_PROJECT_DIR=/tmp lint",
+  "export CLAUDE_PROJECT_DIR=/tmp",
+  "read CLAUDE_PROJECT_DIR",
+  "declare CLAUDE_PROJECT_DIR=/tmp",
+  "for CLAUDE_PROJECT_DIR in /tmp; do lint; done",
+  "printf -v CLAUDE_PROJECT_DIR /tmp",
+  ": ${CLAUDE_PROJECT_DIR:=/tmp}",
+  'export CLAUDE_PROJECT_"DIR"=/tmp',
+  "$env:CLAUDE_PROJECT_DIR = 'C:\\tmp'",
+  "$env:CLAUDE_PROJECT_DI`R = 'C:\\tmp'",
+  "$env:CLAUDE_PROJECT_DIR <#c#>= 'C:\\tmp'",
+];
+/** A settings file whose hook leans on the project's variable, with `more` beside its `hooks`. */
+const leaning = (more: string) => {
+  const sets = JSON.stringify(hooks("PATH=$CLAUDE_PROJECT_DIR/bin:$PATH lint"));
+  return commandPaths(".claude/settings.json", enc(`{"hooks": ${sets}${more}}`), none);
+};
+
 Deno.test("a source spelling the project's variable otherwise cancels it as the project's folder", () => {
   const PATH = "$CLAUDE_PROJECT_DIR/bin:$PATH";
-  const respelled = [
-    "CLAUDE_PROJECT_DIR=/tmp lint",
-    "export CLAUDE_PROJECT_DIR=/tmp",
-    "read CLAUDE_PROJECT_DIR",
-    "declare CLAUDE_PROJECT_DIR=/tmp",
-    "for CLAUDE_PROJECT_DIR in /tmp; do lint; done",
-    "printf -v CLAUDE_PROJECT_DIR /tmp",
-    ": ${CLAUDE_PROJECT_DIR:=/tmp}",
-    'export CLAUDE_PROJECT_"DIR"=/tmp',
-    "$env:CLAUDE_PROJECT_DIR = 'C:\\tmp'",
-    "$env:CLAUDE_PROJECT_DI`R = 'C:\\tmp'",
-    "$env:CLAUDE_PROJECT_DIR <#c#>= 'C:\\tmp'",
-  ];
-  const kept = respelled.filter((command) => env(PATH, { statusLine: { command } }).whole);
+  const kept = RESPELLED.filter((command) => env(PATH, { statusLine: { command } }).whole);
   assertEquals(kept, []);
-  const sets = JSON.stringify(hooks(`PATH=${PATH} lint`));
-  const key = enc(`{"hooks": ${sets}, "env": {"CLAUDE_PROJECT_\\u0044IR": "/tmp"}}`);
-  assertEquals(commandPaths(".claude/settings.json", key, none).whole, false);
-  // Spelled through an escape the parse reads, and a comment only PowerShell's reading takes off.
-  const escaped = `$env:CLAUDE_PROJECT_\\u0044IR <#c#>= 'x'`;
-  const string = enc(`{"hooks": ${sets}, "statusLine": {"command": "${escaped}"}}`);
-  assertEquals(commandPaths(".claude/settings.json", string, none).whole, false);
-  // A key met twice is parsed once, as its last value: the text as written holds the first.
-  const twice = `"statusLine": {"command": "export CLAUDE_PROJECT_DIR=/tmp"}`;
-  const duplicated = `{"hooks": ${sets}, ${twice}, "statusLine": {"command": "lint"}}`;
-  assertEquals(commandPaths(".claude/settings.json", enc(duplicated), none).whole, false);
-  // Without them, the same hook is read whole.
-  const plain = `{"hooks": ${sets}, "statusLine": {"command": "lint"}}`;
-  assertEquals(commandPaths(".claude/settings.json", enc(plain), none).whole, true);
 });
+
+Deno.test("a key spelling the project's variable through an escape cancels it", () => {
+  assertEquals(leaning(`, "env": {"CLAUDE_PROJECT_\\u0044IR": "/tmp"}`).whole, false);
+});
+
+Deno.test("a command spelling it through an escape and a comment only PowerShell reads cancels it", () => {
+  const escaped = `$env:CLAUDE_PROJECT_\\u0044IR <#c#>= 'x'`;
+  assertEquals(leaning(`, "statusLine": {"command": "${escaped}"}`).whole, false);
+});
+
+Deno.test("a key met twice is parsed as its last value, and its first, as written, still cancels it", () => {
+  const twice = `"statusLine": {"command": "export CLAUDE_PROJECT_DIR=/tmp"}`;
+  assertEquals(leaning(`, ${twice}, "statusLine": {"command": "lint"}`).whole, false);
+});
+
+Deno.test("without a respelling, the same hook is read whole", () => {
+  assertEquals(leaning(`, "statusLine": {"command": "lint"}`).whole, true);
+});
+
+const BOUND = [
+  'eval "$x"',
+  'export "$n=/tmp"',
+  "declare ${n}=/tmp",
+  "typeset $n=/tmp",
+  "local $n",
+  "readonly $n=/tmp",
+  "read $n",
+  "printf -v $n /tmp",
+  "printf -v$n /tmp",
+  "env ${n}DIR=/tmp lint",
+  "mapfile $n",
+  "readarray -t $n",
+  "getopts ab $n",
+  'let "$n=1"',
+  "read -a$n",
+];
 
 Deno.test("a binding through an expansion, or eval, cancels the project's variable", () => {
   const PATH = "$CLAUDE_PROJECT_DIR/bin:$PATH";
-  const bound = [
-    'eval "$x"',
-    'export "$n=/tmp"',
-    "declare ${n}=/tmp",
-    "typeset $n=/tmp",
-    "local $n",
-    "readonly $n=/tmp",
-    "read $n",
-    "printf -v $n /tmp",
-    "printf -v$n /tmp",
-    "env ${n}DIR=/tmp lint",
-    "mapfile $n",
-    "readarray -t $n",
-    "getopts ab $n",
-    'let "$n=1"',
-    "read -a$n",
-  ];
-  assertEquals(bound.filter((command) => env(PATH, { statusLine: { command } }).whole), []);
+  assertEquals(BOUND.filter((command) => env(PATH, { statusLine: { command } }).whole), []);
 });
 
 const NAMEREFS = [
