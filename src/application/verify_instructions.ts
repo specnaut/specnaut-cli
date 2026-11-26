@@ -36,11 +36,11 @@ export type InstructionOutcome = {
 };
 
 /**
- * The instruction class (`instruction_trust.ts`): each of its roots walked in the tree and listed at
- * the tip, the merge base and HEAD, one at a time for the reason above, then judged as one class,
- * HEAD's skills against `shipped` too, with its lock reasons (`shipped_copies.ts`), the files above a
- * project in a subfolder (`instruction_parents.ts`), what the judged CLAUDE.md files import
- * (`instruction_imports.ts`), and the files the judged configs' commands run
+ * The instruction class (`instruction_trust.ts`): each of its roots walked in the tree and listed
+ * at the tip, the merge base and HEAD, one at a time for the reason above, then judged as one
+ * class, HEAD's skills against `shipped` too, with its lock reasons (`shipped_copies.ts`), the
+ * files above a project in a subfolder (`instruction_parents.ts`), what the judged CLAUDE.md files
+ * import (`instruction_imports.ts`), and the files the judged configs' commands run
  * (`instruction_commands.ts`).
  */
 export async function verifyInstructions(
@@ -129,14 +129,15 @@ export type InstructionBase = ConfigBase & { readonly head: string };
 
 /**
  * Each {@link INSTRUCTION_SCOPE} root walked in the tree and listed at the tip and the merge base,
- * then the files outside them (`outsideRoots`: nested, or a short name), listed whole at the tip and the merge base and
- * walked in each folder that holds one at any of the three commits (`nestedRoots`). HEAD is listed
- * whole by the caller (`keptAtHead`), so a name in another letter case is seen.
+ * then the files outside them (`outsideRoots`: nested, or a short name), listed whole at the tip
+ * and the merge base, the nested ones walked in each folder that holds one at any of the three
+ * commits (`nestedRoots`). HEAD is listed whole by the caller (`keptAtHead`), so a name in another
+ * letter case is seen.
  */
 async function listRoots(deps: VerifyConfigDeps, base: InstructionBase, head: CommitEntry[]) {
   const tree: CheckoutWalk[] = [];
-  const tip = await nestedAt(deps.git, base.tip);
-  const mergeBase = await nestedAt(deps.git, base.mergeBase);
+  const tip = await outsideRootsAt(deps.git, base.tip);
+  const mergeBase = await outsideRootsAt(deps.git, base.mergeBase);
   for (const root of INSTRUCTION_SCOPE) {
     tree.push(await deps.tree.walk(root));
     tip.push(...await deps.git.listRoot(base.tip, root));
@@ -148,7 +149,7 @@ async function listRoots(deps: VerifyConfigDeps, base: InstructionBase, head: Co
 }
 
 /** The files `commit` holds outside the roots (`outsideRoots`), folders left out. */
-async function nestedAt(git: GitObjectReader, commit: string): Promise<BaseEntry[]> {
+async function outsideRootsAt(git: GitObjectReader, commit: string): Promise<BaseEntry[]> {
   return (await git.listCommit(commit, outsideRoots)).flatMap((e) => e.kind === "tree" ? [] : [e]);
 }
 
