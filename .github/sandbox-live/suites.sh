@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # The sandbox-linux job's live suites, and what must have passed in them. Only seatbelt may skip
 # on Linux: any other skip means the job's setup did not hold. And each backend's path must have
-# produced a pass, not merely an absence of skips. Run from the repository's top, in CI.
+# produced a pass, not merely an absence of skips; the filter probe's on <arch>, the machine its
+# bytes ran on. Run from the repository's top, in CI:
+#
+#   .github/sandbox-live/suites.sh <arch>
 set -euo pipefail
+
+arch=${1:?usage: suites.sh <arch>}
 
 deno test --allow-read --allow-write --allow-run --allow-env \
   tests/integration/isolation_live_test.ts \
@@ -15,7 +20,7 @@ if [ -n "$skipped" ]; then
 fi
 for want in 'isolation live: on container' 'isolation live: on bwrap' \
   'caps live: on container' 'caps live: on bwrap' 'bwrap live: in a user scope' 'podman hooks live' \
-  'podman filter live' 'docker filter live'; do
+  "podman filter live ($arch)" "docker filter live ($arch)"; do
   grep -F "$want" sandbox.log | grep -q ' ok (' ||
     { echo "::error::no passing test for: $want"; exit 1; }
 done

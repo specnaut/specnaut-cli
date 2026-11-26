@@ -21,8 +21,8 @@ import { capture, live, LIVE_IMAGE, probed, runIn, withLayout } from "./sandbox_
  * Run on each engine this host offers a run (podman, docker, or both), with whatever OCI runtime
  * it is configured with (runc or crun); skipped, saying why, where none is, or where
  * SPECNAUT_LIVE_IMAGE names no digest-pinned image with /bin/sh. The probe reads the kernel's
- * answer, not the runtime's word, so every engine and runtime pair is read the same way; CI's
- * Linux host runs podman and docker, each on its default runtime there.
+ * answer, not the runtime's word, so every engine and runtime pair is read the same way; CI runs
+ * podman and docker on each machine the probe has code for, on the runtimes its matrix names.
  */
 
 /** Names every libseccomp a supported engine ships has known for years. */
@@ -105,8 +105,10 @@ if (OFFERED.length === 0) {
 }
 
 for (const engine of OFFERED) {
+  // The machine in the name: each CI leg must see its own pass (`.github/sandbox-live/suites.sh`).
+  const on = `${engine} filter live (${archOf(engine)})`;
   Deno.test({
-    name: live(`${engine} filter live: each profile name is recorded applied or dropped`, lacking),
+    name: live(`${on}: each profile name is recorded applied or dropped`, lacking),
     ignore: lacking !== null,
     fn: async () => {
       const record = await recorded(engine);
@@ -118,7 +120,7 @@ for (const engine of OFFERED) {
     },
   });
   Deno.test({
-    name: live(`${engine} filter live: a name the profile lacks is recorded dropped`, lacking),
+    name: live(`${on}: a name the profile lacks is recorded dropped`, lacking),
     ignore: lacking !== null,
     fn: async () => {
       const record = await recordedWithout(engine, "mount");

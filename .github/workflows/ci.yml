@@ -102,18 +102,34 @@ jobs:
           deno task bundle
           deno task test
 
-  # The live sandbox suites on Linux: the container backend (an image pinned by digest in
-  # .github/sandbox-live/Dockerfile, pulled here since a run never pulls) and bubblewrap inside a
-  # systemd user scope. cross-smoke runs the same files on a stock runner, where these skip;
-  # macos-latest covers seatbelt. A green job whose container or bwrap tests all skipped would
-  # prove nothing, so a skip fails it.
+  # The live sandbox suites on Linux, on each architecture the filter probe has machine code for:
+  # the container backend (an image pinned by digest in .github/sandbox-live/Dockerfile, pulled
+  # here since a run never pulls) and bubblewrap inside a systemd user scope. cross-smoke runs the
+  # same files on a stock runner, where these skip; macos-latest covers seatbelt. A green job whose
+  # container or bwrap tests all skipped would prove nothing, so a skip fails it. Each leg names the
+  # OCI runtime each engine must run on, and fails when the host's differs.
   sandbox-linux:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+            image_arch: amd64
+            docker_runtime: runc
+            podman_runtime: crun
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            image_arch: arm64
+            docker_runtime: runc
+            podman_runtime: crun
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
     env:
       NO_COLOR: "1"
+      PODMAN_RUNTIME: ${{ matrix.podman_runtime }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -121,8 +137,22 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: bubblewrap, catatonit for podman's --init, podman and its runtime
+        run: |
+          sudo apt-get update -qq
+          extra=""
+          if [ "$PODMAN_RUNTIME" = crun ]; then extra=crun; fi
+          sudo apt-get install -y -qq bubblewrap catatonit podman $extra
+          bwrap --version
+          mkdir -p ~/.config/containers
+          printf '[engine]\nruntime = "%s"\n' "$PODMAN_RUNTIME" > ~/.config/containers/containers.conf
+          # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor; bubblewrap needs
+          # one. The VM is single-use and the job already holds root, so lifting it grants nothing new.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Each engine's version and OCI runtime, as the matrix names them
+        run: .github/sandbox-live/runtimes.sh "${{ matrix.docker_runtime }}" "${{ matrix.podman_runtime }}"
       - name: Pull the pinned live image into every engine
-        run: .github/sandbox-live/pull.sh
+        run: .github/sandbox-live/pull.sh "${{ matrix.image_arch }}"
       - name: The image holds every tool the probe calls
         run: |
           docker run --rm --pull never --network none --user 65534:65534 "$SPECNAUT_LIVE_IMAGE" \
@@ -130,14 +160,6 @@ jobs:
               /usr/bin/grep /usr/bin/sort /usr/bin/tr /usr/bin/head /usr/bin/perl; do
                 [ -x "$p" ] || { echo "missing $p"; exit 1; }; done
               /usr/bin/perl -MIO::Socket::INET -MIO::Socket::UNIX -MPOSIX -e 1'
-      - name: bubblewrap, and catatonit for podman's --init
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bubblewrap catatonit
-          bwrap --version
-          # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor; bubblewrap needs
-          # one. The VM is single-use and the job already holds root, so lifting it grants nothing new.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: A systemd user manager, for bubblewrap's capped scope
         run: |
           uid=$(id -u)
@@ -166,4 +188,4 @@ jobs:
               Deno.exit(1);
             }'
       - name: The live sandbox suites
-        run: .github/sandbox-live/suites.sh
+        run: .github/sandbox-live/suites.sh "${{ matrix.arch }}"
