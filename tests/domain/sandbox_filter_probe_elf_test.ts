@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { probeCalls, probeFilter } from "../../src/domain/sandbox_filter_probe.ts";
-import { PROBE_CODE } from "../../src/domain/sandbox_probe_code.ts";
-import { probeElf } from "../../src/domain/sandbox_probe_elf.ts";
+import { PROBE_CODE } from "../../src/domain/sandbox_filter_probe_code.ts";
+import { probeElf } from "../../src/domain/sandbox_filter_probe_elf.ts";
 
 /**
  * The filter probe as a static executable: its code as an assembler gives it, and its headers,
@@ -12,7 +12,7 @@ import { probeElf } from "../../src/domain/sandbox_probe_elf.ts";
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 
 /**
- * The code of `sandbox_probe_code.ts`'s comment, as `clang -c` assembles it for each target, the
+ * The code of `sandbox_filter_probe_code.ts`'s comment, as `clang -c` assembles it for each target, the
  * `sock_fprog` and the table both just past the code (at its length) and 60 calls.
  */
 const ASSEMBLED = {

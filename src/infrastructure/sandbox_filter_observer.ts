@@ -7,7 +7,7 @@ import {
   probeCalls,
   readProbe,
 } from "../domain/sandbox_filter_probe.ts";
-import { probeElf } from "../domain/sandbox_probe_elf.ts";
+import { probeElf } from "../domain/sandbox_filter_probe_elf.ts";
 import type { FilterArch } from "../domain/sandbox_syscalls.ts";
 import { removalOf, removed, thenRemoved } from "./sandbox_container_removal.ts";
 import type { RunEnv } from "./sandbox_engine_env.ts";

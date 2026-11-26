@@ -19,6 +19,20 @@
  */
 
 import {
+  encode,
+  type Insn,
+  insn,
+  JEQ_K,
+  JGE_K,
+  JSET_K,
+  jump,
+  LD_W_ABS,
+  RET_ALLOW,
+  RET_ERRNO,
+  RET_K,
+  RET_KILL_PROCESS,
+} from "./sandbox_bpf.ts";
+import {
   AF_VSOCK,
   DENIED_SYSCALLS,
   EPERM,
@@ -41,14 +55,6 @@ const AUDIT_ARCH: Readonly<Record<FilterArch, number>> = {
 /** On x86_64 an x32 call carries this bit in its number. */
 const X32_SYSCALL_BIT = 0x40000000;
 
-const LD_W_ABS = 0x20;
-const JEQ_K = 0x15;
-const JGE_K = 0x35;
-const JSET_K = 0x45;
-const RET_K = 0x06;
-const RET_KILL_PROCESS = 0x80000000;
-const RET_ERRNO = 0x00050000;
-const RET_ALLOW = 0x7fff0000;
 /**
  * `seccomp_data`: the call's number, its architecture, then (past the instruction pointer) its
  * arguments, 64 bits each, the low half first on both little-endian architectures.
@@ -60,8 +66,6 @@ const ARG0_OFFSET = 16;
 export function isFilterArch(arch: string): arch is FilterArch {
   return Object.hasOwn(AUDIT_ARCH, arch);
 }
-
-export type Insn = { code: number; jt: number; jf: number; k: number };
 
 /**
  * The program for `arch`: kill a call made under any other architecture; then refuse each denied
@@ -108,27 +112,4 @@ function argumentRules(arch: FilterArch): Insn[] {
       { code, jt: jump(toAllow + 1), jf: jump(toAllow), k },
     ];
   });
-}
-
-export function insn(code: number, k: number): Insn {
-  return { code, jt: 0, jf: 0, k };
-}
-
-/** A conditional jump is one byte: a longer one would wrap to another instruction. */
-function jump(offset: number): number {
-  if (offset > 255) throw new Error("the syscall filter's jump is out of range");
-  return offset;
-}
-
-/** `struct sock_filter[]` in the byte order of both architectures: little-endian. */
-export function encode(program: readonly Insn[]): Uint8Array {
-  const out = new Uint8Array(program.length * 8);
-  const view = new DataView(out.buffer);
-  program.forEach(({ code, jt, jf, k }, i) => {
-    view.setUint16(i * 8, code, true);
-    view.setUint8(i * 8 + 2, jt);
-    view.setUint8(i * 8 + 3, jf);
-    view.setUint32(i * 8 + 4, k >>> 0, true);
-  });
-  return out;
 }

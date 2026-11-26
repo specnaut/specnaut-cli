@@ -18,7 +18,7 @@
 
 import type { FilterArch } from "./sandbox_syscalls.ts";
 import { type ProbeCall, probeFilter } from "./sandbox_filter_probe.ts";
-import { PROBE_CODE } from "./sandbox_probe_code.ts";
+import { PROBE_CODE } from "./sandbox_filter_probe_code.ts";
 
 /** Where the segment is loaded: the conventional base of a static executable. */
 const BASE = 0x400000;

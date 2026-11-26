@@ -2,7 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import { dirname, join } from "@std/path";
 import { containerArgs } from "../../src/domain/sandbox_args.ts";
 import { answerOf, probeCalls } from "../../src/domain/sandbox_filter_probe.ts";
-import { probeElf } from "../../src/domain/sandbox_probe_elf.ts";
+import { probeElf } from "../../src/domain/sandbox_filter_probe_elf.ts";
 import { removalOf } from "../../src/infrastructure/sandbox_container_removal.ts";
 import { filterObserver, PROBE } from "../../src/infrastructure/sandbox_filter_observer.ts";
 import type {

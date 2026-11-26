@@ -21,7 +21,16 @@
  * Pure: the caller runs the probe and hands its output to {@link readProbe}.
  */
 
-import { encode, type Insn, insn } from "./sandbox_seccomp.ts";
+import {
+  encode,
+  type Insn,
+  insn,
+  JEQ_K,
+  LD_W_ABS,
+  RET_ALLOW,
+  RET_K,
+  RET_TRACE,
+} from "./sandbox_bpf.ts";
 import { seccompProfile } from "./sandbox_seccomp_profile.ts";
 import {
   CLONE_NUMBERS,
@@ -85,18 +94,12 @@ function numberOf(arch: FilterArch, name: string): number | undefined {
   return numbers[name];
 }
 
-const LD_NR = 0x20;
-const JEQ_K = 0x15;
-const RET_K = 0x06;
-const RET_TRACE = 0x7ff00000;
-const RET_ALLOW = 0x7fff0000;
-
 /** The probe's own filter: TRACE each traced call's number, allow the rest. */
 export function probeFilter(calls: readonly ProbeCall[]): Uint8Array {
   const traced = [...new Set(calls.filter((c) => c.traced).map((c) => c.nr))];
   if (traced.length > 255) throw new Error("the probe's filter's jump is out of range");
   const tests: Insn[] = traced.map((k, i) => ({ code: JEQ_K, jt: traced.length - i, jf: 0, k }));
-  return encode([insn(LD_NR, 0), ...tests, insn(RET_K, RET_ALLOW), insn(RET_K, RET_TRACE)]);
+  return encode([insn(LD_W_ABS, 0), ...tests, insn(RET_K, RET_ALLOW), insn(RET_K, RET_TRACE)]);
 }
 
 /** The byte the probe prints for a call that failed with `errno`. */
