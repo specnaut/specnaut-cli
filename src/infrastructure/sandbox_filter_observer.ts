@@ -42,46 +42,72 @@ export const PROBE = "filter-probe";
 /** How long the probe's container may take, image start included. */
 export const PROBE_SECONDS = 60;
 
-/** The observer of a run on an engine of `arch`. */
-export function filterObserver(arch: FilterArch): FilterObserver {
+/**
+ * The observer of a run on an engine of `arch`, its probe given `seconds`. What the probe leaves
+ * behind, its container or its folder, goes on the record (`probeLeft`, `probeFolderLeft`), which
+ * the handler prints: nothing here writes to the terminal.
+ */
+export function filterObserver(arch: FilterArch, seconds = PROBE_SECONDS): FilterObserver {
   return async (observed) => {
+    const calls = probeCalls(arch);
+    let dir: string;
     try {
-      return await probed(arch, observed);
+      dir = await probeFolder(probeElf(arch, calls));
     } catch (err) {
-      return { kind: "unobserved", why: `the filter probe could not run: ${messageOf(err)}` };
+      return couldNotRun(err);
     }
+    const record = await probed(dir, calls, seconds, observed).catch(couldNotRun);
+    const left = await folderLeft(dir);
+    return left === undefined ? record : { ...record, probeFolderLeft: left };
   };
 }
 
-async function probed(arch: FilterArch, observed: ObservedRun): Promise<FilterRecord> {
+const couldNotRun = (err: unknown): FilterRecord => ({
+  kind: "unobserved",
+  why: `the filter probe could not run: ${messageOf(err)}`,
+});
+
+/** The probe in `dir` run as the run's container would be, under its own exit trap. */
+async function probed(
+  dir: string,
+  calls: readonly ProbeCall[],
+  seconds: number,
+  observed: ObservedRun,
+): Promise<FilterRecord> {
   const { launcher, program, runEnv, policy, run } = observed;
-  const calls = probeCalls(arch);
-  const dir = await probeFolder(probeElf(arch, calls));
+  const name = `${run.name}-filter`;
+  const reads = [...policy.reads, dir];
+  const args = containerArgs({ ...policy, reads }, { ...run, name }, [join(dir, PROBE)]);
+  const { env, globals } = runEnv;
+  const remove = removalOf(run.engine, program, name, env);
+  const spec: ProcessSpec = {
+    ...{ cmd: program, args: [...globals, ...args], env },
+    ...{ stdout: "captured", stderr: "captured" },
+  };
+  // From here the probe's container may exist: an interrupt removes it and the folder, before
+  // the run's own trap, armed earlier, removes the run's (`exit_trap.ts` runs newest first).
+  const disarm = armExitTrap(() => {
+    launcher.runSync(remove);
+    Deno.removeSync(dir, { recursive: true });
+  });
   try {
-    const name = `${run.name}-filter`;
-    const reads = [...policy.reads, dir];
-    const args = containerArgs({ ...policy, reads }, { ...run, name }, [join(dir, PROBE)]);
-    const { env, globals } = runEnv;
-    const remove = removalOf(run.engine, program, name, env);
-    const spec: ProcessSpec = {
-      ...{ cmd: program, args: [...globals, ...args], env },
-      ...{ stdout: "captured", stderr: "captured" },
-    };
-    // From here the probe's container may exist: an interrupt removes it and the folder, before
-    // the run's own trap, armed earlier, removes the run's (`exit_trap.ts` runs newest first).
-    const disarm = armExitTrap(() => {
-      launcher.runSync(remove);
-      Deno.removeSync(dir, { recursive: true });
-    });
-    try {
-      return await answered(launcher, spec, remove, calls);
-    } finally {
-      disarm();
-    }
+    return await answered(launcher, { spec, remove, seconds }, calls);
   } finally {
-    await Deno.remove(dir, { recursive: true }).catch((err) => {
-      console.error(`warning: ${dir} could not be removed: ${messageOf(err)}`);
-    });
+    disarm();
+  }
+}
+
+/**
+ * `undefined` once the probe's folder is gone; else why it could not be removed, which the record
+ * carries to the handler rather than a warning printed here.
+ */
+async function folderLeft(dir: string): Promise<string | undefined> {
+  try {
+    await Deno.remove(dir, { recursive: true });
+    return undefined;
+  } catch (err) {
+    if (err instanceof Deno.errors.NotFound) return undefined;
+    return `${dir}: ${messageOf(err)}`;
   }
 }
 
@@ -98,29 +124,38 @@ async function probeFolder(probe: Uint8Array): Promise<string> {
   return dir;
 }
 
-/** The record of `spec`'s run, its container removed by `remove` once it ends. */
+/** The probe's launch, the removal of its container, and how long it may take. */
+type ProbeRun = { spec: ProcessSpec; remove: ProcessSpec; seconds: number };
+
+/**
+ * The record of the probe's run, its container removed once it ends. A container a halt or a
+ * removal could not remove is carried on the record, whatever the probe answered.
+ */
 async function answered(
   launcher: ProcessLauncher,
-  spec: ProcessSpec,
-  remove: ProcessSpec,
+  { spec, remove, seconds }: ProbeRun,
   calls: readonly ProbeCall[],
 ): Promise<FilterRecord> {
   let started: Started | undefined;
   const outcome = await thenRemoved(launcher, remove, () => {
     started = launcher.start(spec);
-    return untilWallClock(started, PROBE_SECONDS, () => removed(launcher, remove));
+    return untilWallClock(started, seconds, () => removed(launcher, remove));
   });
+  const left = outcome.kind === "exited" ? outcome.removalFailed : outcome.haltFailed;
+  const leftover = left === undefined ? {} : { probeLeft: left };
   if (outcome.kind === "timed_out" || started === undefined) {
-    return { kind: "unobserved", why: `the filter probe did not end within ${PROBE_SECONDS} s` };
-  }
-  if (outcome.removalFailed !== undefined) {
-    console.error(`warning: the filter probe's container may be left: ${outcome.removalFailed}`);
+    return {
+      kind: "unobserved",
+      why: `the filter probe did not end within ${seconds} s`,
+      ...leftover,
+    };
   }
   const record = readProbe(calls, await started.stdout, outcome.code);
   const said = (await started.stderr).trim();
-  return record.kind === "observed" || said === ""
+  const told = record.kind === "observed" || said === ""
     ? record
     : { ...record, why: `${record.why}: ${said}` };
+  return { ...told, ...leftover };
 }
 
 const messageOf = (err: unknown) => err instanceof Error ? err.message : String(err);

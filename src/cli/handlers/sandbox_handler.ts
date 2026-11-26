@@ -34,8 +34,11 @@ type SandboxExecIntent = Extract<SandboxIntent, { sub: "exec" }>;
  *          stdout stays the command's. A container run then says what its probe observed of the
  *          syscall filter in force: `SECCOMP container applied <name,...>`, and, prefixed
  *          `warning:`, `SECCOMP container dropped <name,...>` for the names the OCI runtime left
- *          out, or `SECCOMP container unobserved <why>` when the probe could not tell. 124: the wall clock ran out and the run was stopped;
- *          a stop that failed (a container left behind) is said on a second line.
+ *          out, or `SECCOMP container unobserved <why>` when the probe could not tell; then, as
+ *          warnings, `the filter probe's container may be left: <why>` and `the filter probe's
+ *          folder may be left: <why>` for what the probe could not remove.
+ *          124: the wall clock ran out and the run was stopped; a stop that failed (a container
+ *          left behind) is said on a second line.
  *          125: nothing ran (static only, no such export, a layout the policy refuses, a
  *          launcher that could not start, a `--log` whose folder does not resolve, or a run the
  *          checkout's review lock refuses: under it,
@@ -133,16 +136,30 @@ function answer(outcome: ExecOutcome, deps: SandboxDeps): number {
   return run.kind === "exited" ? exited(run, deps) : timedOut(run, deps);
 }
 
-/** What a container run's probe observed of its syscall filter: what held, what was dropped. */
+/**
+ * What a container run's probe observed of its syscall filter, what held and what was dropped,
+ * then what the probe left behind.
+ */
 function filterLines(record: FilterRecord): string[] {
   const say = (level: string, what: string) => `${level}: specnaut sandbox exec: SECCOMP ${what}`;
   if (record.kind === "unobserved") {
-    return [say("warning", `container unobserved ${terminalText(record.why)}`)];
+    return [say("warning", `container unobserved ${terminalText(record.why)}`), ...left(record)];
   }
   const { applied, dropped } = record;
   return [
     say("notice", `container applied ${applied.join(",")}`),
     ...(dropped.length === 0 ? [] : [say("warning", `container dropped ${dropped.join(",")}`)]),
+    ...left(record),
+  ];
+}
+
+/** The probe's container, then its folder, when either could not be removed. */
+function left({ probeLeft, probeFolderLeft }: FilterRecord): string[] {
+  const say = (what: string, why: string) =>
+    `warning: specnaut sandbox exec: the filter probe's ${what} may be left: ${terminalText(why)}`;
+  return [
+    ...(probeLeft === undefined ? [] : [say("container", probeLeft)]),
+    ...(probeFolderLeft === undefined ? [] : [say("folder", probeFolderLeft)]),
   ];
 }
 

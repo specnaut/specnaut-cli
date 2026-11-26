@@ -50,16 +50,27 @@ export type ProbeCall = {
   readonly traced: boolean;
 };
 
-/** What a container run observed of its filter, or why it could not. */
+/**
+ * What a container run observed of its filter, or why it could not; and what the probe left
+ * behind, whichever it is.
+ */
 export type FilterRecord =
-  | {
-    readonly kind: "observed";
-    /** The profile's names the probe saw refused with the profile's errno, in the profile's order. */
-    readonly applied: readonly string[];
-    /** The profile's names the probe saw pass the profile: the runtime dropped them. */
-    readonly dropped: readonly string[];
-  }
-  | { readonly kind: "unobserved"; readonly why: string };
+  & (
+    | {
+      readonly kind: "observed";
+      /** The profile's names the probe saw refused with the profile's errno, in its order. */
+      readonly applied: readonly string[];
+      /** The profile's names the probe saw pass the profile: the runtime dropped them. */
+      readonly dropped: readonly string[];
+    }
+    | { readonly kind: "unobserved"; readonly why: string }
+  )
+  & {
+    /** The probe's container may be left: its halt or its removal failed, and why. */
+    readonly probeLeft?: string;
+    /** The probe's folder could not be removed, and why. */
+    readonly probeFolderLeft?: string;
+  };
 
 const ENOSYS = 38;
 /** `socket`'s second argument: a stream socket, the kind a vsock connection opens. */

@@ -6,8 +6,10 @@
  * The cleanups armed at once run newest first, each once: what was set up last is torn down
  * first. A run's processes are stopped before the volume they write to is detached, and that
  * volume before the host removes the scratch folder it is mounted on. A cleanup that throws is
- * reported, and the others still run.
+ * reported, made inert for the terminal, and the others still run.
  */
+
+import { errorText } from "../domain/terminal_text.ts";
 
 const SIGNALS: ReadonlyArray<readonly [Deno.Signal, number]> = Deno.build.os === "windows"
   ? [["SIGINT", 130], ["SIGBREAK", 149]]
@@ -36,7 +38,7 @@ function runAll(): void {
     try {
       cleanup();
     } catch (err) {
-      console.error(`warning: a cleanup at exit failed: ${(err as Error).message}`);
+      console.error(`warning: a cleanup at exit failed: ${errorText(err)}`);
     }
   }
   stopListening();
