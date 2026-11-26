@@ -32,7 +32,8 @@ type SandboxExecIntent = Extract<SandboxIntent, { sub: "exec" }>;
  *   exec   the command's own exit code, whatever caps it ran without; after a run, its backend's
  *          `UNCAPPED` and `LIMIT` lines on stderr, prefixed `notice: specnaut sandbox exec: `, so
  *          stdout stays the command's. A container run then says what its probe observed of the
- *          syscall filter in force: `SECCOMP container applied <name,...>`, and, prefixed
+ *          syscall filter in force: `SECCOMP container applied <name,...>` (`applied none`,
+ *          prefixed `warning:`, when it saw no name applied), and, prefixed
  *          `warning:`, `SECCOMP container dropped <name,...>` for the names the OCI runtime left
  *          out, or `SECCOMP container unobserved <why>` when the probe could not tell; then, as
  *          warnings, `the filter probe's container may be left: <why>` and `the filter probe's
@@ -147,7 +148,9 @@ function filterLines(record: FilterRecord): string[] {
   }
   const { applied, dropped } = record;
   return [
-    say("notice", `container applied ${applied.join(",")}`),
+    applied.length === 0
+      ? say("warning", "container applied none")
+      : say("notice", `container applied ${applied.join(",")}`),
     ...(dropped.length === 0 ? [] : [say("warning", `container dropped ${dropped.join(",")}`)]),
     ...left(record),
   ];

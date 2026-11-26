@@ -34,6 +34,14 @@ Deno.test("sandbox exec: a name the runtime dropped is named dropped, as a warni
   ]);
 });
 
+Deno.test("sandbox exec: a run whose every name was dropped says none applied, as a warning", async () => {
+  const filter = { kind: "observed", applied: [], dropped: ["mount", "unshare"] } as const;
+  assertEquals(await filterLines(filter), [
+    `warning: ${PREFIX} applied none`,
+    `warning: ${PREFIX} dropped mount,unshare`,
+  ]);
+});
+
 Deno.test("sandbox exec: a probe that could not tell is said, its reason made inert", async () => {
   const filter = {
     kind: "unobserved",
