@@ -31,7 +31,7 @@ import {
   RET_K,
   RET_TRACE,
 } from "./sandbox_bpf.ts";
-import { seccompProfile } from "./sandbox_seccomp_profile.ts";
+import { type ProfileRule, seccompProfile } from "./sandbox_seccomp_profile.ts";
 import {
   CLONE_NUMBERS,
   type FilterArch,
@@ -79,10 +79,13 @@ const SOCK_STREAM = 1;
 const DIGIT_ZERO = 0x30;
 const SIX_BITS = 0x3f;
 
-/** The calls probed on `arch`: each name of the profile once, in its order. */
-export function probeCalls(arch: FilterArch): ProbeCall[] {
+/** The calls probed on `arch`: each name of `rules` (the profile's) once, in their order. */
+export function probeCalls(
+  arch: FilterArch,
+  rules: readonly ProfileRule[] = seccompProfile().syscalls,
+): ProbeCall[] {
   const calls = new Map<string, ProbeCall>();
-  for (const rule of seccompProfile().syscalls) {
+  for (const rule of rules) {
     const first = rule.args?.[0]?.valueTwo ?? 0;
     for (const name of rule.names) {
       const nr = numberOf(arch, name);
@@ -121,7 +124,9 @@ export function answerOf(errno: number): string {
 /**
  * The record of a probe that exited `code` having printed `printed`: a call answered with its
  * refusal's byte is applied, any other answer dropped. A probe that failed, or printed other than
- * one byte per call, is unobserved: nothing is inferred from it.
+ * one byte per call, is unobserved: nothing is inferred from it. So is one where a traced call's
+ * refusal prints as ENOSYS does: that byte is also what a dropped rule gives, and a record that may
+ * call a dropped rule applied is no record, though its other answers would still be true.
  */
 export function readProbe(
   calls: readonly ProbeCall[],
@@ -132,6 +137,11 @@ export function readProbe(
   if (printed.length !== calls.length) {
     const what = `${printed.length} answers to ${calls.length} calls`;
     return { kind: "unobserved", why: `the filter probe printed ${what}` };
+  }
+  const blind = calls.find((c) => c.traced && answerOf(c.refusal) === answerOf(ENOSYS));
+  if (blind !== undefined) {
+    const why = `the filter probe cannot tell ${blind.name}'s refusal from a dropped rule`;
+    return { kind: "unobserved", why };
   }
   const held = calls.map((call, i) => printed[i] === answerOf(call.refusal));
   return {

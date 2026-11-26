@@ -69,6 +69,15 @@ Deno.test("probeCalls: each call with its machine's number, its first rule's arg
   assertEquals([arm.mount.nr, arm.clone.nr, arm.socket.nr, arm.personality.nr], [40, 220, 198, 92]);
 });
 
+Deno.test("probeCalls: only clone3, whose refusal is ENOSYS itself, goes untraced", () => {
+  for (const arch of ["x86_64", "aarch64"] as const) {
+    assertEquals(probeCalls(arch).filter((c) => !c.traced).map((c) => c.name), ["clone3"]);
+  }
+  // A refusal with another errno than EPERM is traced too: only ENOSYS reads as the probe's own.
+  const rules = [{ names: ["mount"], action: "SCMP_ACT_ERRNO", errnoRet: 13 }] as const;
+  assertEquals(probeCalls("x86_64", rules).map((c) => [c.name, c.traced]), [["mount", true]]);
+});
+
 Deno.test("probeFilter: TRACE for every traced call's number, ALLOW for clone3 and the rest", () => {
   const calls = probeCalls("x86_64");
   const filter = probeFilter(calls);
@@ -116,6 +125,24 @@ Deno.test("readProbe: a probe that failed or answered short is unobserved, nothi
     kind: "unobserved",
     why: `the filter probe printed ${calls.length - 1} answers to ${calls.length} calls`,
   });
+});
+
+Deno.test("readProbe: a refusal whose answer reads as ENOSYS voids the record", () => {
+  // 102 & 0x3f is 38: the probe prints ENOSYS's byte whether the rule held or was dropped.
+  const calls = [{ name: "mount", nr: 165, args: [0, 0], refusal: 102, traced: true }] as const;
+  const record = readProbe(calls, answerOf(ENOSYS), 0);
+  assertEquals(record, {
+    kind: "unobserved",
+    why: "the filter probe cannot tell mount's refusal from a dropped rule",
+  });
+});
+
+Deno.test("readProbe: no traced call of the profile answers as ENOSYS, on either machine", () => {
+  for (const arch of ["x86_64", "aarch64"] as const) {
+    const colliding = probeCalls(arch).filter((c) => c.traced && answerOf(c.refusal) === "V");
+    assertEquals(colliding, [], arch);
+    assertEquals(readProbe(probeCalls(arch), allHeld(arch), 0).kind, "observed");
+  }
 });
 
 Deno.test("answerOf: each errno's low six bits past `0`, printable whatever the errno", () => {
