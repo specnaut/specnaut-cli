@@ -1,4 +1,5 @@
 import { psOption } from "./powershell_options.ts";
+import { isPowerShell } from "./shell_launch.ts";
 import { quotedEnd, QUOTES } from "./powershell_text.ts";
 
 /**
@@ -61,15 +62,12 @@ export const PS_UNREAD_FORMS: readonly (readonly [form: string, pattern: RegExp]
   ["the registry's Environment key", /[\\/:]environment\b/i],
 ];
 
-/** Each word of a line that runs PowerShell: `pwsh` or `powershell`, a path or `.exe` with it. */
-const SHELL = /(?:^|[\\/])(?:pwsh|powershell)(?:\.exe)?$/i;
-
 /**
  * Whether one command's words run PowerShell with an encoded command: an option after its name
  * (`psOption`).
  */
 export function encodedWords(words: readonly string[]): boolean {
-  const shell = words.findIndex((w) => SHELL.test(w));
+  const shell = words.findIndex(isPowerShell);
   return shell >= 0 && words.slice(shell + 1).some((w) => psOption(w, "encodedcommand"));
 }
 

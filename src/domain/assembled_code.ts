@@ -1,8 +1,9 @@
 import { isCommandLine } from "./nested_commands.ts";
 import { psPathAsShell } from "./powershell_path.ts";
-import { belowProject } from "./project_variable.ts";
+import { belowProject, READ_AS_WRITTEN } from "./project_variable.ts";
 import { bindsThroughExpansion, namesOtherwise } from "./variable_binders.ts";
 import { launch, shellOf } from "./shell_launch.ts";
+import { programAt } from "./command_program.ts";
 
 /**
  * Code a command assembles while it runs, which no reading of its text gives: the reading of the
@@ -48,7 +49,7 @@ export function runsAssembledCode(
 const SUBSTITUTION = /[<>]\(|(?:^|[\s;&|(])=\(/;
 
 /** The project's variable and PATH, exactly so spelled: expansions the reading reads. */
-const READ = /\$(?:PATH|CLAUDE_PROJECT_DIR)(?!\w)|\$\{(?:PATH|CLAUDE_PROJECT_DIR)\}/g;
+const READ = new RegExp(READ_AS_WRITTEN, "g");
 
 /**
  * Whether `text` holds an expansion the reading does not read: a `$` before anything but a blank,
@@ -58,20 +59,6 @@ const READ = /\$(?:PATH|CLAUDE_PROJECT_DIR)(?!\w)|\$\{(?:PATH|CLAUDE_PROJECT_DIR
 function expands(text: string, cmd = false): boolean {
   const rest = psPathAsShell(text).replace(READ, "");
   return /\$(?!\s|$)|`/.test(rest) || (cmd && /%(?!PATH%)[^%\s]+%|![^!\s]+!/i.test(rest));
-}
-
-/** Words before a command's program: a keyword that runs the next, or a program that runs it. */
-const LEADS = new Set(
-  "if then else elif do while until ! { time exec command builtin env".split(" "),
-);
-/** Words that start no command: what follows them is a name or a pattern, not a program. */
-const NOT_COMMANDS = new Set(["for", "case", "select", "function", "[", "[["]);
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
-
-/** The place of the program among one command's words, or -1 when it starts none. */
-export function programAt(words: readonly string[]): number {
-  const at = words.findIndex((w) => !ASSIGNMENT.test(w) && !LEADS.has(w));
-  return at < 0 || NOT_COMMANDS.has(words[at]) ? -1 : at;
 }
 
 /**

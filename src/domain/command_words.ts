@@ -6,6 +6,7 @@ import { isCommandLine, nestedSegments } from "./nested_commands.ts";
 import { computedProgram, runsAssembledCode } from "./assembled_code.ts";
 import { carriedFiles } from "./sourced_files.ts";
 import { respellsProjectVariable } from "./project_variable.ts";
+import { assignmentOf } from "./command_program.ts";
 import { bindsByExpansion } from "./variable_binders.ts";
 
 /**
@@ -140,10 +141,10 @@ function ranCode(run: Run, commands: readonly string[][] | null, read: Reading):
  * nothing.
  */
 const isProgram = (word: string): boolean =>
-  word.length <= MAX_WORD && !/[\\/]/.test(word) && !ASSIGNMENT.test(word);
+  word.length <= MAX_WORD && !/[\\/]/.test(word) && !setsVariable(word);
 
 /** A word that sets a variable for the command (`CI=1`): no program, whatever follows. */
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const setsVariable = (word: string): boolean => assignmentOf(word)?.append === false;
 
 /** The text's words read as bytes: an escaped quote or backslash undone, split on punctuation. */
 export function rawWords(text: string): string[] {

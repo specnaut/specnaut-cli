@@ -3,6 +3,7 @@ import { fold, type PathIndex } from "./path_index.ts";
 import { backquoteEnd, closing } from "./shell_words.ts";
 import type { Reading } from "./command_words.ts";
 import { belowProject } from "./project_variable.ts";
+import { assignmentOf } from "./command_program.ts";
 
 /**
  * The paths one word of a command may name, relative to the project's folder, read as text: a
@@ -28,7 +29,7 @@ const VAR = "\0";
  */
 export function pathsIn(word: string, read: Reading): string[] {
   const pieces = new Set([word, ...word.split("="), ...word.split(":")]);
-  if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) pieces.delete(word);
+  if (assignmentOf(word)?.append === false) pieces.delete(word);
   return [...pieces].flatMap(readings).flatMap((p) => pathOf(p, read));
 }
 

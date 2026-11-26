@@ -1,5 +1,6 @@
-import { programAt } from "./assembled_code.ts";
+import { assignmentOf, programAt } from "./command_program.ts";
 import { climb } from "./project_path.ts";
+import { READ_AS_WRITTEN } from "./project_variable.ts";
 
 /**
  * The files a command runs in its own process, whose PATH, functions and aliases carry back into
@@ -20,8 +21,18 @@ import { climb } from "./project_path.ts";
 /** What the commands of a group carry over: whether one is not read whole, and the files to read. */
 export type Carried = { unread: boolean; readonly files: string[] };
 
-/** The variables a shell reads its start-up from, in any letter case, as Windows reads a name. */
-const START_UP = /^(?:bash_env|env|zdotdir|home|xdg_config_home)$/i;
+/**
+ * The variables a shell reads its start-up from: the files `BASH_ENV` and `ENV` name, and the
+ * folders it reads its start-up files from. The one list every test of them is built from.
+ */
+export const START_NAMES: readonly string[] = "BASH_ENV ENV ZDOTDIR HOME XDG_CONFIG_HOME".split(
+  " ",
+);
+const START_SOURCE = START_NAMES.join("|");
+/** A start-up name in any letter case, as Windows reads a name. */
+const START_UP = new RegExp(`^(?:${START_SOURCE})$`, "i");
+/** PowerShell's spelling of one being set or read. */
+const PS_START_UP = new RegExp(`^\\$\\{?env:(?:${START_SOURCE})\\b`, "i");
 /** Those naming a file read whole, rather than a folder of start-up files. */
 const START_FILE = /^(?:bash_env|env)$/i;
 /**
@@ -41,11 +52,9 @@ export function carriedFiles(commands: readonly (readonly string[])[], moved = f
   for (const words of commands) {
     for (const operand of operandsOf(words)) note(carried, operand);
     for (const word of words) {
-      const set = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(word);
-      if (set !== null) noteKey(carried, set[1], set[2]);
-      if (/^\$\{?env:(?:bash_env|env|zdotdir|home|xdg_config_home)\b/i.test(word)) {
-        carried.unread = true;
-      }
+      const set = assignmentOf(word);
+      if (set !== undefined && !set.append) noteKey(carried, set.name, set.value);
+      if (PS_START_UP.test(word)) carried.unread = true;
     }
   }
   const moves = moved || commands.some((words) => words.some(movesFolder));
@@ -107,9 +116,8 @@ function operandsOf(words: readonly string[]): (string | undefined)[] {
 export const MAX_SOURCED_BYTES = 64 * 1024;
 
 const SAFE = "[A-Za-z0-9_./:,@+=-]";
-const REF = String
-  .raw`\$(?:PATH|CLAUDE_PROJECT_DIR)(?![A-Za-z0-9_])|\$\{(?:PATH|CLAUDE_PROJECT_DIR)\}`;
-const VALUE = `(?:${SAFE}|${REF}|"(?:${SAFE}| |${REF})*"|'(?:${SAFE}| )*')*`;
+const READ = READ_AS_WRITTEN;
+const VALUE = `(?:${SAFE}|${READ}|"(?:${SAFE}| |${READ})*"|'(?:${SAFE}| )*')*`;
 /** `[export] NAME=value`, the value a constant, `$PATH` or the project's variable. */
 const ASSIGNED = new RegExp(`^(?:export[ \\t]+)?([A-Za-z_][A-Za-z0-9_]*)=${VALUE}[ \\t]*$`);
 

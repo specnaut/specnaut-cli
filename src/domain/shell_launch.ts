@@ -18,6 +18,10 @@ export function shellOf(word: string): string | undefined {
   return SHELL.test(name) ? name : undefined;
 }
 
+/** Whether `word` starts PowerShell: `pwsh` or `powershell`, a path or `.exe` with it or not. */
+export const isPowerShell = (word: string): boolean =>
+  ["pwsh", "powershell"].includes(shellOf(word) ?? "");
+
 /** What a shell is started to run: the code it is handed, and whether it reads its input. */
 export type Launch = { readonly code?: string; readonly stdin: boolean };
 

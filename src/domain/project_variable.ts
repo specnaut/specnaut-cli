@@ -12,6 +12,13 @@ import { psReadings } from "./powershell_text.ts";
 
 const NAME = "CLAUDE_PROJECT_DIR";
 
+/**
+ * `$PATH` and the project's variable, exactly so spelled (`$PATH`, `${PATH}`): the expansions a
+ * reading reads as written. The one source every pattern naming them is built from.
+ */
+export const READ_AS_WRITTEN = String
+  .raw`\$(?:PATH|CLAUDE_PROJECT_DIR)(?![A-Za-z0-9_])|\$\{(?:PATH|CLAUDE_PROJECT_DIR)\}`;
+
 /** A piece that starts with the variable exactly, and what follows its first `/`. */
 const LEAD = /^(?:\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR\})(?:\/(.*))?$/s;
 

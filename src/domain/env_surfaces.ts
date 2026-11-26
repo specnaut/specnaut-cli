@@ -1,4 +1,5 @@
 import { isPathKey, isSurelyPath } from "./command_search_path.ts";
+import { at, type ConfigPlace, isUnder } from "./config_place.ts";
 
 /**
  * Where a judged config sets the environment a command runs with, and how its harness reads a value
@@ -20,26 +21,26 @@ import { isPathKey, isSurelyPath } from "./command_search_path.ts";
 /** How a value's `$`, `~` and `%` are read by what sets it. */
 export type EnvSemantics = "shell" | "braced" | "literal" | "unknown";
 
-type Surface = { readonly source: RegExp; readonly under: string; readonly reads: EnvSemantics };
+type Surface = ConfigPlace & { readonly reads: EnvSemantics };
+
+/** An `env` object, wherever it is held, and Codex's `shell_environment_policy.set`. */
+const ENV = /(?:^|\/)env$/;
+const POLICY_SET = /^shell_environment_policy\/set$/;
+const CODEX = /^\.codex\/config\.toml$/i;
 
 const ENV_SURFACES: readonly Surface[] = [
-  { source: /^\.claude\/settings(?:\.local)?\.json$/i, under: "env", reads: "literal" },
-  { source: /^\.mcp\.json$/i, under: "env", reads: "braced" },
-  { source: /^\.codex\/config\.toml$/i, under: "shell_environment_policy/set", reads: "unknown" },
-  { source: /^\.codex\/config\.toml$/i, under: "env", reads: "unknown" },
+  { source: /^\.claude\/settings(?:\.local)?\.json$/i, under: ENV, reads: "literal" },
+  { source: /^\.mcp\.json$/i, under: ENV, reads: "braced" },
+  { source: CODEX, under: POLICY_SET, reads: "unknown" },
+  { source: CODEX, under: ENV, reads: "unknown" },
 ];
-
-/** The surface an object held under the keys `under` (the last two) is, or `undefined`. */
-function surfaceKey(under: readonly string[]): string | undefined {
-  if (under.join("/") === "shell_environment_policy/set") return "shell_environment_policy/set";
-  return under.at(-1) === "env" ? "env" : undefined;
-}
 
 /**
  * Whether an object held under the keys `under` (the last two) sets the environment a command runs
  * with: an `env` object (a settings file's, an MCP server's), Codex's `shell_environment_policy.set`.
  */
-export const isEnvSurface = (under: readonly string[]): boolean => surfaceKey(under) !== undefined;
+export const isEnvSurface = (under: readonly string[]): boolean =>
+  ENV_SURFACES.some((surface) => isUnder(surface, under));
 
 /**
  * Whether a key `key` of an object held under `under` surely sets PATH: spelled `PATH`; or, in any
@@ -51,9 +52,7 @@ export function surelySetsPath(key: string, under: readonly string[]): boolean {
 
 /** How the harness reads a value of an object held under `under` in the file `source`. */
 export function semanticsOf(source: string, under: readonly string[]): EnvSemantics {
-  const key = surfaceKey(under);
-  const row = ENV_SURFACES.find((s) => s.under === key && s.source.test(source));
-  return row?.reads ?? "unknown";
+  return ENV_SURFACES.find((surface) => at(surface, source, under))?.reads ?? "unknown";
 }
 
 /**

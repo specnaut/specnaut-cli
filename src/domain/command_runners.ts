@@ -1,3 +1,5 @@
+import { assignmentOf } from "./command_program.ts";
+
 /**
  * A program that runs what a manifest in its folder lists (`npm run lint`, `make`): when it is the
  * first word of a command, that manifest is a file the command runs. Only the first word counts:
@@ -19,7 +21,7 @@ export const RUNNERS: ReadonlyMap<string, readonly string[]> = new Map([
 
 /** Words before the program: a variable set for it (`CI=1`), or a program that runs the next. */
 const isPrelude = (word: string) =>
-  /^[A-Za-z_][A-Za-z0-9_]*=/.test(word) || ["exec", "env", "command"].includes(word);
+  assignmentOf(word)?.append === false || ["exec", "env", "command"].includes(word);
 
 /** The program one command (its `words`) starts: its first word that is not a prelude. */
 export const programOf = (words: readonly string[]): string | undefined =>
