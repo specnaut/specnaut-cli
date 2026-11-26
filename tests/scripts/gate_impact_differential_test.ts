@@ -5,7 +5,7 @@
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { type Case, CORPUS } from "./gate_impact_corpus.ts";
-import { ESCAPED } from "./gate_impact_corpus_escape.ts";
+import { ESCAPED, ESCAPES } from "./gate_impact_corpus_escape.ts";
 import { impactRepo, labelled, type Report } from "./gate_impact_fixture.ts";
 import { type Twin, TWINS } from "./run_gate_fixture.ts";
 
@@ -80,15 +80,18 @@ Deno.test("gate impact: every case of the corpus has a name of its own", () => {
 });
 
 // A raw lone surrogate would reach the file as U+FFFD, a string that decodes: the case would test
-// nothing. Each fixture must hold the escape as its six ASCII bytes, and no byte above ASCII.
+// nothing. Each fixture must hold the escape as its six ASCII bytes, and no byte above ASCII. The
+// texts are the ones the cases plant, both kinds occur, and some case must be read as it is: a scan
+// refusing every escape would otherwise pass.
 Deno.test("gate impact: each lone surrogate fixture holds the escape as ASCII bytes", () => {
-  const escape = ",92,117,100,56,48,48,"; // \ u d 8 0 0
-  assertEquals(ESCAPED.length, 6);
+  assert(Object.isFrozen(ESCAPED));
+  assertEquals(ESCAPED.length, ESCAPES.length);
   for (const text of ESCAPED) {
-    const bytes = new TextEncoder().encode(text);
-    assert(bytes.every((b) => b < 0x80), text);
-    assert(`,${bytes.join(",")},`.includes(escape), text);
+    assert(new TextEncoder().encode(text).every((b) => b < 0x80), text);
+    assert(/\\u[dD](800|[cC]00)/.test(text), text);
   }
+  for (const kind of ["\\ud800", "\\udc00"]) assert(ESCAPED.some((t) => t.includes(kind)), kind);
+  assert(ESCAPES.some((c) => c.fallback === undefined), "no case is read as it is");
 });
 
 for (const c of CORPUS) {

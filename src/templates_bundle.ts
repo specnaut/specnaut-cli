@@ -31415,6 +31415,11 @@ gate_candidate_read_refs() {
 # ASCII, \`~\` and a digit, or \`:\`, or a name ending in a dot or a space, is refused: the graph
 # never compares a changed path holding one (unreadable), so a root holding one could only
 # ever match a path by another reading.
+#
+# A file holding a lone surrogate escape is not JSON: jq would refuse a high one at parse
+# and turn a low one into U+FFFD, and the PowerShell twin reads both. So each validation
+# run reads the raw text once and scans it before parsing it: drop every escaped backslash,
+# then every high escape followed by a low one; any surrogate escape left is lone.
 GATE_READ_DEFS='
 def owner_id: type == "string" and test("\\\\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\\\z");
 def clean: type == "string" and length > 0 and (test("[\\\\x00-\\\\x1f\\\\x7f]") | not);
@@ -31422,18 +31427,20 @@ def path_ok: type == "string" and length > 0
   and (test("\\\\A/|\\\\\\\\|[*?\\\\[\\\\]{}]|[^\\\\x20-\\\\x7e]|~[0-9]|\\\\.\\\\.|//|[. ](/|\\\\z)|:") | not);
 def paths_ok: type == "array" and all(path_ok);
 def ids_ok: type == "array" and all(owner_id);
+def lone_surrogate: gsub("\\\\\\\\\\\\\\\\"; "")
+  | gsub("\\\\\\\\u[dD][89abAB][0-9a-fA-F]{2}\\\\\\\\u[dD][c-fC-F][0-9a-fA-F]{2}"; "")
+  | test("\\\\\\\\u[dD][89a-fA-F][0-9a-fA-F]{2}");
 '
 
 # gate_read_declaration <file> <normalized-out> - prints the first problem and
 # returns 1, or writes the normalized declaration.
 gate_read_declaration() {
   local problem
-  problem="\$(jq_lf -r --slurp "\$GATE_READ_DEFS"'
+  problem="\$(jq_lf -r -n --rawfile raw "\$1" "\$GATE_READ_DEFS"'
     def check_ok: type == "object" and (.gate | clean) and (.scoped | clean)
       and (.owners == null or ((.owners | ids_ok) and (.owners | length) > 0));
-    if length != 1 then "not-json"
-    elif (.[0] | type) != "object" then "not-an-object"
-    else .[0] |
+    if \$raw | lone_surrogate then "not-json"
+    else \$raw | fromjson | if type != "object" then "not-an-object" else
       if .schema != 1 then "schema"
       elif (.adapter | type) != "object" or (.adapter.command | clean | not) then "adapter.command"
       elif (.adapter.files | paths_ok | not) or (.adapter.files | length) == 0 then "adapter.files"
@@ -31443,8 +31450,8 @@ gate_read_declaration() {
       elif (.inert | paths_ok | not) then "inert"
       elif (.checks | type) != "array" or (.checks | all(check_ok) | not) then "checks"
       elif ([.checks[].gate] | length) != ([.checks[].gate] | unique | length) then "checks.gate-duplicated"
-      else "" end
-    end' "\$1" 2>/dev/null)" || { echo "not-json"; return 1; }
+      else "" end end
+    end' 2>/dev/null)" || { echo "not-json"; return 1; }
   if [ -n "\$problem" ]; then echo "\$problem"; return 1; fi
   jq_lf --slurp '.[0] | {adapter, scoped_tiers, full_on, inert, checks}' "\$1" >"\$2"
 }
@@ -31480,9 +31487,9 @@ gate_read_unknown_owner() {
 # first problem and returns 1, or writes \`{owners: {id: {roots, depends_on}}}\`.
 gate_read_snapshot() {
   local problem
-  problem="\$(jq_lf -r --slurp --arg commit "\$2" "\$GATE_READ_DEFS"'
-    if length != 1 or (.[0] | type) != "object" then "invalid-json"
-    else .[0] |
+  problem="\$(jq_lf -r -n --rawfile raw "\$1" --arg commit "\$2" "\$GATE_READ_DEFS"'
+    if \$raw | lone_surrogate then "invalid-json"
+    else \$raw | fromjson | if type != "object" then "invalid-json" else
       if .schema != 1 then "schema-mismatch"
       elif .complete != true then "incomplete"
       elif .commit != \$commit then "commit-mismatch"
@@ -31493,8 +31500,8 @@ gate_read_snapshot() {
       elif (.owners | all(.depends_on | ids_ok) | not) then "invalid-owner"
       elif ([.owners[].id] as \$ids | .owners | all(.depends_on | all(. as \$d | \$ids | any(. == \$d))) | not)
         then "dangling-depends-on"
-      else "" end
-    end' "\$1" 2>/dev/null)" || { echo "invalid-json"; return 1; }
+      else "" end end
+    end' 2>/dev/null)" || { echo "invalid-json"; return 1; }
   if [ -n "\$problem" ]; then echo "\$problem"; return 1; fi
   jq_lf --slurp '.[0] | {owners: (.owners | map({key: .id,
     value: {roots: (.roots | unique), depends_on: (.depends_on | unique)}}) | from_entries)}' "\$1" >"\$3"
@@ -38107,9 +38114,10 @@ function Read-SelectedRecords(\$Records) {
 # call, not this file's. Every catch below turns a parse failure into that named
 # report, which is how it reaches the run's \`fallback:\` line.
 #
-# A string holding a lone surrogate escape parses here, and throws only when GetString()
-# reads it; jq refuses the whole file at parse. So each reader's one try spans every
-# GetString() it reaches, the predicates' included, and the twins name the same widening.
+# jq refuses a lone high surrogate escape at parse and reads a lone low one as U+FFFD; here
+# both parse, and throw only when GetString() reads them. So Read-JsonRoot refuses a file
+# holding either, wherever it sits, as the bash twin does. Each reader's one try still spans
+# every GetString() it reaches, the predicates' included, for any other decode failure.
 # That try also spans this file's own code, so its catch writes the exception to stderr
 # first: the named problem alone would read a bug here as the user's file being malformed.
 
@@ -38165,8 +38173,17 @@ function Write-GateReadFailure([string]\$What, \$ErrorRecord) {
     [Console]::Error.WriteLine("gate-impact: \$What (\$(\$inner.GetType().Name): \$why)")
 }
 function Test-SchemaOne(\$Value) { return ((Test-JsonKind \$Value 'Number') -and \$Value.GetDouble() -eq 1) }
+# The bash twin's lone_surrogate, in its three steps and its patterns: drop every escaped
+# backslash, then every high escape followed by a low one; any surrogate escape left is lone.
+function Test-LoneSurrogate([string]\$Text) {
+    \$rest = \$Text -creplace '\\\\\\\\', ''
+    \$rest = \$rest -creplace '\\\\u[dD][89abAB][0-9a-fA-F]{2}\\\\u[dD][c-fC-F][0-9a-fA-F]{2}', ''
+    return (\$rest -cmatch '\\\\u[dD][89a-fA-F][0-9a-fA-F]{2}')
+}
 function Read-JsonRoot([string]\$File) {
-    return [System.Text.Json.JsonDocument]::Parse([System.IO.File]::ReadAllText(\$File), [System.Text.Json.JsonDocumentOptions]::new()).RootElement
+    \$text = [System.IO.File]::ReadAllText(\$File)
+    if (Test-LoneSurrogate \$text) { throw [System.FormatException]::new('a lone surrogate escape') }
+    return [System.Text.Json.JsonDocument]::Parse(\$text, [System.Text.Json.JsonDocumentOptions]::new()).RootElement
 }
 
 function Test-CheckOk(\$Check) {

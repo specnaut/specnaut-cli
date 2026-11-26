@@ -7,9 +7,10 @@
 # call, not this file's. Every catch below turns a parse failure into that named
 # report, which is how it reaches the run's `fallback:` line.
 #
-# A string holding a lone surrogate escape parses here, and throws only when GetString()
-# reads it; jq refuses the whole file at parse. So each reader's one try spans every
-# GetString() it reaches, the predicates' included, and the twins name the same widening.
+# jq refuses a lone high surrogate escape at parse and reads a lone low one as U+FFFD; here
+# both parse, and throw only when GetString() reads them. So Read-JsonRoot refuses a file
+# holding either, wherever it sits, as the bash twin does. Each reader's one try still spans
+# every GetString() it reaches, the predicates' included, for any other decode failure.
 # That try also spans this file's own code, so its catch writes the exception to stderr
 # first: the named problem alone would read a bug here as the user's file being malformed.
 
@@ -65,8 +66,17 @@ function Write-GateReadFailure([string]$What, $ErrorRecord) {
     [Console]::Error.WriteLine("gate-impact: $What ($($inner.GetType().Name): $why)")
 }
 function Test-SchemaOne($Value) { return ((Test-JsonKind $Value 'Number') -and $Value.GetDouble() -eq 1) }
+# The bash twin's lone_surrogate, in its three steps and its patterns: drop every escaped
+# backslash, then every high escape followed by a low one; any surrogate escape left is lone.
+function Test-LoneSurrogate([string]$Text) {
+    $rest = $Text -creplace '\\\\', ''
+    $rest = $rest -creplace '\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}', ''
+    return ($rest -cmatch '\\u[dD][89a-fA-F][0-9a-fA-F]{2}')
+}
 function Read-JsonRoot([string]$File) {
-    return [System.Text.Json.JsonDocument]::Parse([System.IO.File]::ReadAllText($File), [System.Text.Json.JsonDocumentOptions]::new()).RootElement
+    $text = [System.IO.File]::ReadAllText($File)
+    if (Test-LoneSurrogate $text) { throw [System.FormatException]::new('a lone surrogate escape') }
+    return [System.Text.Json.JsonDocument]::Parse($text, [System.Text.Json.JsonDocumentOptions]::new()).RootElement
 }
 
 function Test-CheckOk($Check) {
