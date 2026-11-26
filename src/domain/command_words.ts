@@ -3,7 +3,7 @@ import { pathAssignments, type PathValue } from "./command_search_path.ts";
 import { buildsPathUnread, joinedPathUnread, setsPathUnread } from "./powershell_path.ts";
 import { encodedWords } from "./powershell_forms.ts";
 import { isCommandLine, nestedSegments } from "./nested_commands.ts";
-import { runsAssembledCode } from "./assembled_code.ts";
+import { computedProgram, runsAssembledCode } from "./assembled_code.ts";
 import { carriedFiles } from "./sourced_files.ts";
 import { respellsProjectVariable } from "./project_variable.ts";
 import { bindsByExpansion } from "./variable_binders.ts";
@@ -115,14 +115,18 @@ export type Run = {
  * Notes in `read` whether what `run` runs assembles code at run time (`assembled_code.ts`), and the
  * files it runs in its own process, whose PATH carries back (`sourced_files.ts`): its code's
  * commands (`commands`, when already split), each argument that is a command line of its own read
- * as one, and each command started with no shell as one command.
+ * as one, and each command started with no shell as one command. A program it computes may be any
+ * binder (`$b "$n=…"`), so it rebinds the project's variable too; a string a harness never runs (a
+ * `matcher` of `*`) is in none of them, and computes nothing.
  */
 function ranCode(run: Run, commands: readonly string[][] | null, read: Reading): void {
   const lines = run.argv.flat().filter(isCommandLine);
   const texts = [...run.code, ...lines];
   const split = commands !== null && lines.length === 0 ? commands : nestedSegments(texts, read);
-  if (runsAssembledCode(texts, [...split, ...run.argv])) read.whole = false;
-  const carried = carriedFiles([...split, ...run.argv], run.moved);
+  const ran = [...split, ...run.argv];
+  if (runsAssembledCode(texts, ran)) read.whole = false;
+  if (ran.some((c) => computedProgram(c, ran.flat()))) read.rebindsProject = true;
+  const carried = carriedFiles(ran, run.moved);
   if (carried.unread) read.whole = false;
   carried.files.forEach((file) => read.sourced.add(file));
 }

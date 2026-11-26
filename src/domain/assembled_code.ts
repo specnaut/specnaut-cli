@@ -80,7 +80,7 @@ export function programAt(words: readonly string[]): number {
  * assigned (`$env:Path += …`, `$x = 1`) is no program, unless a word of the group binds the name a
  * shell would read there (`env=…`, `read x`), which would make it one.
  */
-function computedProgram(words: readonly string[], all: readonly string[]): boolean {
+export function computedProgram(words: readonly string[], all: readonly string[]): boolean {
   const at = programAt(words);
   if (at < 0) return false;
   const word = words[at];

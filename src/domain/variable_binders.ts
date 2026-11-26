@@ -25,11 +25,12 @@ export const bindsByExpansion = (words: readonly string[]): boolean =>
 
 /**
  * Whether one command's words hold a binder whose name holds an expansion (`export "$n=…"`,
- * `env ${n}DIR=…`, `read $n`, `mapfile $n`, `let "$n=1"`, `printf -v$n`): any variable, PATH and
- * the project's included, may be the one it binds.
+ * `env ${n}DIR=…`, `read $n`, `mapfile $n`, `let "$n=1"`, `printf -v$n`), or a name reference
+ * (`namerefAt`): any variable, PATH and the project's included, may be the one it binds.
  */
 export function bindsThroughExpansion(words: readonly string[]): boolean {
   return words.some((word, at) => {
+    if (namerefAt(words, at)) return true;
     const v = words[at + 1] ?? "";
     const names = BINDERS.has(word)
       ? words.slice(at + 1)
@@ -38,6 +39,25 @@ export function bindsThroughExpansion(words: readonly string[]): boolean {
       : [];
     return names.some((name) => EXPANDS.test(name.split("=")[0]));
   });
+}
+
+/** The binders that declare a name reference given `n` in an option before their first name. */
+const DECLARERS = new Set(["declare", "typeset", "local"]);
+
+/**
+ * Whether the word at `at` declares a name reference: ksh's `nameref`, or a {@link DECLARERS} word
+ * given `-n` in any cluster (`-n`, `-gn`, `-nr`) before its first name. Every assignment to the
+ * reference then sets the variable its value names, which a later word (`read r`) or a value built
+ * in pieces may choose when the command runs: any reference binds, whatever its value holds.
+ */
+function namerefAt(words: readonly string[], at: number): boolean {
+  if (words[at] === "nameref") return true;
+  if (!DECLARERS.has(words[at])) return false;
+  for (const word of words.slice(at + 1)) {
+    if (word === "--" || !/^-\w/.test(word)) return false;
+    if (word.includes("n")) return true;
+  }
+  return false;
 }
 
 /**

@@ -118,6 +118,39 @@ Deno.test("a binding through an expansion, or eval, cancels the project's variab
   assertEquals(bound.filter((command) => env(PATH, { statusLine: { command } }).whole), []);
 });
 
+const NAMEREFS = [
+  "declare -n r=$n; r=/tmp",
+  "typeset -n r=$n; r=/tmp",
+  "local -n r=$n; r=/tmp",
+  "declare -gn r; read r",
+  "declare -nr r=$n",
+  "nameref r=$n; r=/tmp",
+];
+
+Deno.test("a name reference cancels the project's variable", () => {
+  const PATH = "$CLAUDE_PROJECT_DIR/bin:$PATH";
+  const kept = NAMEREFS.filter((command) => env(PATH, { statusLine: { command } }).whole);
+  assertEquals(kept, []);
+});
+
+Deno.test("a binder a command computes cancels the project's variable", () => {
+  const PATH = "$CLAUDE_PROJECT_DIR/bin:$PATH";
+  const computed = ['$b "$n=/tmp"', '`echo export` "$n=/tmp"'];
+  const kept = computed.filter((command) => env(PATH, { statusLine: { command } }).rebindsProject);
+  assertEquals(kept, computed);
+});
+
+Deno.test("a string a harness never runs computes no binder", () => {
+  const command = "PATH=$CLAUDE_PROJECT_DIR/bin:$PATH lint";
+  const hook = { matcher: "*", hooks: [{ type: "command", command }] };
+  const found = commandPaths(
+    ".claude/settings.json",
+    json({ hooks: { PreToolUse: [hook] } }),
+    none,
+  );
+  assertEquals([found.whole, found.rebindsProject, found.leansOnProject], [true, false, true]);
+});
+
 Deno.test("reading the project's variable leaves it the project's folder", () => {
   const PATH = "$CLAUDE_PROJECT_DIR/bin:$PATH";
   const read = [

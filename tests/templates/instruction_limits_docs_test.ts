@@ -67,7 +67,10 @@ Deno.test("the row names the programs on a judged PATH, and the PATH a shell bui
     row,
   );
   assert(row.includes("while no judged source spells that name another way"), row);
-  assert(row.includes("or binds a variable through `eval` or an expansion"), row);
+  assert(
+    row.includes("binds a variable through `eval`, an expansion, a name reference or a program"),
+    row,
+  );
   assert(row.includes("a path with `..` after a variable (`tools/$OS/../run.sh`)"), row);
   const limits = notRead();
   assert(limits.includes("such a folder under another spelling (a key `path`"), limits);
@@ -159,7 +162,7 @@ Deno.test("the row names code a command assembles while it runs, and PATH bound 
   assert(row.includes("(no script, `-s`, `-`, `/dev/stdin`, a heredoc or a here-string)"), row);
   assert(row.includes("a process substitution (`<(…)`, `>(…)`, `=(…)`)"), row);
   assert(row.includes("(`read PATH`, `for PATH in`, `printf -v PATH`, `set -x PATH`"), row);
-  assert(row.includes("or a binder whose name holds an expansion"), row);
+  assert(row.includes("a binder whose name holds an expansion, or a name reference"), row);
   assert(row.includes("(a hook's `matcher`, a server's `url`, `cwd` or `headers`, an"), row);
   assert(notRead().includes("the code `python -c`, `node -e` or `perl -e` is handed"), notRead());
 });
