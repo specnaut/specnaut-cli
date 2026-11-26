@@ -20,6 +20,7 @@ const SINGLE = "'\u2018\u2019\u201A\u201B";
 const DOUBLE = '"\u201C\u201D\u201E';
 /** Each quote PowerShell's tokenizer reads, typographic ones included: every reader's set. */
 export const QUOTES = SINGLE + DOUBLE;
+export const TYPOGRAPHIC_QUOTES = QUOTES.replace(/['"]/g, "");
 const isSingle = (c: string | undefined) => c !== undefined && c !== "" && SINGLE.includes(c);
 const isDouble = (c: string | undefined) => c !== undefined && c !== "" && DOUBLE.includes(c);
 

@@ -176,6 +176,11 @@ Deno.test("a typographic quote in a PowerShell PATH value is not read whole", ()
   for (const command of unread) assertEquals(span(command).whole, false, command);
 });
 
+Deno.test("a character PowerShell does not read as a quote is read as written in a PATH value", () => {
+  const found = span("$env:Path = 'tool\u201Fs;' + $env:Path; lint");
+  assertEquals([found.onPath.includes("tool\u201Fs"), found.whole], [true, true]);
+});
+
 Deno.test("a PowerShell PATH assigned an empty value, its value on the next line, is not read whole", () => {
   const settings = commandPaths(
     ".claude/settings.json",

@@ -1,5 +1,5 @@
 import { EVERY_PS_PATH, PS_PATH } from "./powershell_forms.ts";
-import { quotedEnd, QUOTES } from "./powershell_text.ts";
+import { quotedEnd, QUOTES, TYPOGRAPHIC_QUOTES } from "./powershell_text.ts";
 
 /**
  * How a PowerShell PATH value is read, as text, never run: split into the items its parser reads
@@ -98,8 +98,8 @@ const inside = (item = ""): string =>
  * `&`, and a variable other than PATH (`$t`, `"${t};…"`), which a line before may have set to
  * anything (`$t = (Resolve-Path tools).Path`). A string PowerShell reads otherwise than its words
  * do is not read as written either: one holding a doubled quote (`'to''ols'`) or a backtick's
- * escape (``"tool`s"``), and one closed by a typographic quote, `‘’‚‛` for a `'…'` and `“”„` for
- * a `"…"`.
+ * escape (``"tool`s"``), and one closed by a typographic quote PowerShell reads as `'` or `"`
+ * (`TYPOGRAPHIC_QUOTES`). A character it does not read as one is a character of the string.
  */
 function readableItem(item: string): boolean {
   if (TYPOGRAPHIC_QUOTE.test(item)) return false;
@@ -108,5 +108,4 @@ function readableItem(item: string): boolean {
   return /^"[^"`]*"?$/.test(item) && !item.replace(EVERY_PS_PATH, "").includes("$");
 }
 
-/** The quotes PowerShell reads as `'` or `"` beside the ASCII ones, and `‟` with them. */
-const TYPOGRAPHIC_QUOTE = /[\u2018-\u201F]/;
+const TYPOGRAPHIC_QUOTE = new RegExp(`[${TYPOGRAPHIC_QUOTES}]`);
