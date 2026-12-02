@@ -13,8 +13,8 @@ import { groupStop, LEADS_A_GROUP } from "./sandbox_process_group.ts";
 export type ProcessSpec = {
   readonly cmd: string;
   readonly args: readonly string[];
-  /** Its whole environment; `host` (ours) only for a watchdog that runs nothing but host tools. */
-  readonly env: Readonly<Record<string, string>> | "host";
+  /** Its whole environment: never ours, which a branch's folders may be named in. */
+  readonly env: Readonly<Record<string, string>>;
   readonly cwd?: string;
   readonly stdin?: Uint8Array;
   /**
@@ -144,11 +144,10 @@ async function copy(
 }
 
 function command(spec: ProcessSpec, stdin: "piped" | "null"): Deno.Command {
-  const host = spec.env === "host";
   return new Deno.Command(spec.cmd, {
     args: [...spec.args],
-    clearEnv: !host,
-    env: host ? undefined : { ...spec.env as Record<string, string> },
+    clearEnv: true,
+    env: { ...spec.env },
     cwd: spec.cwd,
     stdin,
     stdout: spec.stdout === "discarded" ? "null" : "piped",

@@ -41,7 +41,7 @@ function reading(code: number | null = 0) {
   const handed: Handed[] = [];
   const launcher: ProcessLauncher = {
     start(spec) {
-      const path = spec.env === "host" ? undefined : spec.env.CONTAINERS_CONF_OVERRIDE;
+      const path = spec.env.CONTAINERS_CONF_OVERRIDE;
       handed.push(path !== undefined && exists(path) ? folderOf(path) : NOTHING(path));
       return fake.launcher.start(spec);
     },

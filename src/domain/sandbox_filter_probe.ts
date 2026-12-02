@@ -26,6 +26,7 @@ import {
   type Insn,
   insn,
   JEQ_K,
+  jump,
   LD_W_ABS,
   RET_ALLOW,
   RET_K,
@@ -111,8 +112,12 @@ function numberOf(arch: FilterArch, name: string): number | undefined {
 /** The probe's own filter: TRACE each traced call's number, allow the rest. */
 export function probeFilter(calls: readonly ProbeCall[]): Uint8Array {
   const traced = [...new Set(calls.filter((c) => c.traced).map((c) => c.nr))];
-  if (traced.length > 255) throw new Error("the probe's filter's jump is out of range");
-  const tests: Insn[] = traced.map((k, i) => ({ code: JEQ_K, jt: traced.length - i, jf: 0, k }));
+  const tests: Insn[] = traced.map((k, i) => ({
+    code: JEQ_K,
+    jt: jump(traced.length - i),
+    jf: 0,
+    k,
+  }));
   return encode([insn(LD_W_ABS, 0), ...tests, insn(RET_K, RET_ALLOW), insn(RET_K, RET_TRACE)]);
 }
 

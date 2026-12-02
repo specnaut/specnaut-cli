@@ -42,7 +42,7 @@ const ENGINE_ENV = {
 };
 /** A podman launch's environment: the engine's, with the override written for the run. */
 const podmanEnv = (l: Launch) => ({ ...ENGINE_ENV, CONTAINERS_CONF_OVERRIDE: overrideOf(l) });
-const overrideOf = (l: Launch) => l.spec.env === "host" ? "" : l.spec.env.CONTAINERS_CONF_OVERRIDE;
+const overrideOf = (l: Launch) => l.spec.env.CONTAINERS_CONF_OVERRIDE;
 const hostEnv = () => HOST_ENV;
 /** The engine's file, as the probe found it: what every launch of it is started at. */
 const [PODMAN, DOCKER] = ["/opt/engines/podman", "/opt/engines/docker"];

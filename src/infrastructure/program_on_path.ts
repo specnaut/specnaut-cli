@@ -27,7 +27,7 @@ const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
  * cmd.exe, which parses its arguments again, and an argument a branch controls (a path of the
  * tree, a ref) could then run a command. Every program the binary starts by name ships as `.exe`.
  */
-export const NATIVE = [".EXE", ".COM"];
+const NATIVE = [".EXE", ".COM"];
 
 /**
  * The one shape of PATHEXT entry tried: an extension. PATHEXT is the caller's to set, and an entry
@@ -98,7 +98,7 @@ const isNative = (file: string) => native(windows.extname(file));
  * case ignored on Windows. A link to a shell, or to a program that picks what it does from the
  * name it was started by, would otherwise run something else than the program asked for.
  */
-export function sameName(file: string, resolved: string, os: Os): boolean {
+function sameName(file: string, resolved: string, os: Os): boolean {
   if (os !== "windows") return posix.basename(resolved) === posix.basename(file);
   const stem = (f: string) => {
     const n = windows.basename(f);
