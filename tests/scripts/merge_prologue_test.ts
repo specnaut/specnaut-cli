@@ -86,28 +86,32 @@ Deno.test("a PATH _verifier.sh refuses is named by the script that ran, with its
 
 // Every git the landing and the push start, and the git-lfs the push runs, runs without the trace
 // and debug switches that print credentials: they are cleared once, by the prologue both source.
-Deno.test("the prologue clears git's and git-lfs's trace and debug variables for every git after it", async () => {
-  const prologue = new URL(
-    "../../templates/core/specnaut/scripts/bash/_hooks_off.sh",
-    import.meta.url,
-  );
-  const set = {
-    GIT_TRACE: "1",
-    GIT_TRACE_CURL: "1",
-    GIT_TRACE2_EVENT: "/tmp/x",
-    GIT_CURL_VERBOSE: "1",
-    GIT_TRANSFER_TRACE: "1",
-    LFS_DEBUG_HTTP: "1",
-    GODEBUG: "http2debug=2,x=1",
-  };
+const PROLOGUE = fromFileUrl(
+  new URL("../../templates/core/specnaut/scripts/bash/_hooks_off.sh", import.meta.url),
+);
+const TRACES: Record<string, string> = {
+  GIT_TRACE: "1",
+  GIT_TRACE_CURL: "1",
+  GIT_TRACE2_EVENT: "/tmp/x",
+  GIT_CURL_VERBOSE: "1",
+  GIT_TRANSFER_TRACE: "1",
+  LFS_DEBUG_HTTP: "1",
+};
+
+/** The environment a command started after the prologue sees, given `env`, one line each. */
+async function envAfterPrologue(env: Record<string, string>): Promise<string[]> {
   const out = await new Deno.Command("bash", {
-    args: ["-c", `. "$1" t; env`, "_", fromFileUrl(prologue)],
-    env: { ...hermetic(), ...set },
+    args: ["-c", `. "$1" t; env`, "_", PROLOGUE],
+    env: { ...hermetic(), ...env },
     clearEnv: true,
   }).output();
-  const env = new TextDecoder().decode(out.stdout).split("\n");
   assertEquals(out.code, 0, new TextDecoder().decode(out.stderr));
-  for (const name of Object.keys(set).filter((n) => n !== "GODEBUG")) {
+  return new TextDecoder().decode(out.stdout).split("\n");
+}
+
+Deno.test("the prologue clears git's and git-lfs's trace and debug variables for every git after it", async () => {
+  const env = await envAfterPrologue({ ...TRACES, GODEBUG: "http2debug=2,x=1" });
+  for (const name of Object.keys(TRACES)) {
     assert(!env.some((l) => l.startsWith(`${name}=`)), `${name} reached git`);
   }
   assertEquals(env.filter((l) => l.startsWith("GODEBUG=")), ["GODEBUG=x=1"]);
