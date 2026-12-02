@@ -49,7 +49,9 @@ inLayout("a link inside the tree on the way is refused, wherever the chain ends"
 inLayout("a link to a program of another name is refused", async (l) => {
   await Deno.symlink("/bin/sh", join(l.bin, "gh"));
   assertEquals(lookup(l).program, undefined);
-  assertEquals(lookup(l).refused?.why, 'resolves to "/bin/sh", a program of another name');
+  // Where the system's own links lead (`/bin` to `/usr/bin`, `sh` to `dash`), the file named.
+  const to = Deno.realPathSync("/bin/sh");
+  assertEquals(lookup(l).refused?.why, `resolves to "${to}", a program of another name`);
 });
 
 inLayout(`a chain of more than ${MAX_LINKS} links is refused`, async (l) => {
