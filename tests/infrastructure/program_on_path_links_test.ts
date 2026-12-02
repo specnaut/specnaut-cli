@@ -3,7 +3,11 @@ import { join } from "@std/path";
 import { programOnPath } from "../../src/infrastructure/program_on_path.ts";
 import { MAX_LINKS } from "../../src/infrastructure/program_resolve.ts";
 import { type Layout, withLayout } from "./program_link_fixture.ts";
+
 import { POSIX } from "./sandbox_runner_fixture.ts";
+
+/** Why a hit whose way passes through the tree is refused: the first folder of it reached. */
+const intoTree = ({ tree }: Layout) => `leads to "${tree}", whose folder is inside the repository`;
 
 /**
  * A program found on the PATH through links is started at the file the links lead to, and only
@@ -30,7 +34,7 @@ inLayout("a kept folder's link into the tree is refused, and the refusal says so
   await Deno.writeTextFile(join(l.tree, "gh"), "#!/bin/sh\n", { mode: 0o755 });
   await Deno.symlink(join(l.tree, "gh"), join(l.bin, "gh"));
   assertEquals(lookup(l), {
-    refused: { entry: join(l.tree, "gh"), why: "is inside the repository" },
+    refused: { entry: join(l.bin, "gh"), why: intoTree(l) },
   });
 });
 
@@ -38,7 +42,7 @@ inLayout("a link inside the tree on the way is refused, wherever the chain ends"
   await Deno.symlink(join(l.out, "gh"), join(l.tree, "tools", "gh"));
   await Deno.symlink(join(l.tree, "tools", "gh"), join(l.bin, "gh"));
   assertEquals(lookup(l), {
-    refused: { entry: join(l.tree, "tools", "gh"), why: "is a link inside the repository" },
+    refused: { entry: join(l.bin, "gh"), why: intoTree(l) },
   });
 });
 
@@ -68,4 +72,31 @@ inLayout(`a chain of more than ${MAX_LINKS} links is refused`, async (l) => {
 inLayout("a dangling link is not taken, and its spelling never stands in for it", async (l) => {
   await Deno.symlink(join(l.out, "gone"), join(l.bin, "gh"));
   assertEquals(lookup(l), { refused: undefined });
+});
+
+inLayout(
+  "a link through a folder link inside the tree is refused, though it leads out",
+  async (l) => {
+    // `<tree>/d` is a link to a folder outside: `<tree>/d/gh` is no link itself, but its folder is
+    // the tree's, and a branch says where it points.
+    await Deno.mkdir(join(l.tmp, "other"));
+    await Deno.writeTextFile(join(l.tmp, "other", "gh"), "#!/bin/sh\n", { mode: 0o755 });
+    await Deno.symlink(join(l.tmp, "other"), join(l.tree, "d"));
+    await Deno.symlink(join(l.tree, "d", "gh"), join(l.bin, "gh"));
+    const { program, refused } = lookup(l);
+    assertEquals([program, refused?.entry], [undefined, join(l.bin, "gh")]);
+    assertEquals(refused?.why, intoTree(l));
+  },
+);
+
+inLayout("a relative link is followed as the kernel would, never by its spelling", async (l) => {
+  // Spelled, `../out/d/../gh` is `out/gh`; followed, `out/d` is the tree's `sub`, and its `..`
+  // the tree, whose `gh` is a link out.
+  await Deno.mkdir(join(l.tree, "sub"));
+  await Deno.symlink(join(l.tree, "sub"), join(l.out, "d"));
+  await Deno.symlink(join(l.out, "gh"), join(l.tree, "gh"));
+  await Deno.symlink("../out/d/../gh", join(l.bin, "gh"));
+  const { program, refused } = lookup(l);
+  assertEquals(program, undefined);
+  assertEquals(refused, { entry: join(l.bin, "gh"), why: intoTree(l) });
 });
