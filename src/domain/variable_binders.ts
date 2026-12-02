@@ -63,8 +63,8 @@ function namerefAt(words: readonly string[], at: number): boolean {
 /**
  * Whether a word of one command names a variable `name` matches, as a binder's operand or a
  * nameref's value (`read PATH`, `for PATH in`, `p=PATH`, fish's `set -x PATH`), whole or as a
- * piece around `=`, a glued `-a` or `-v` before it (`-vPATH`) or not: any binder, one no list
- * names included, may set it. A word `assigns` says the reading reads (`PATH=…`) is not one.
+ * piece around `=`, a glued `-a` or `-v` before it (`-vPATH`) or not, a subscript after it or not
+ * (`declare PATH[0]=…`): any binder, one no list names included, may set it. A word `assigns` says the reading reads (`PATH=…`) is not one.
  */
 export function namesOtherwise(
   words: readonly string[],
@@ -76,9 +76,14 @@ export function namesOtherwise(
   );
 }
 
-/** A piece, and what follows each `a` or `v` of a glued option leading it (`-vPATH` is `PATH`). */
+/**
+ * A piece, and what follows each `a` or `v` of a glued option leading it (`-vPATH` is `PATH`), each
+ * without a subscript (`PATH[0]` sets `PATH`, as a shell sets an array's element).
+ */
 function tails(piece: string): string[] {
   const run = /^-([A-Za-z]*)/.exec(piece);
-  if (run === null) return [piece];
-  return [piece, ...[...run[1]].flatMap((c, i) => /[av]/.test(c) ? [piece.slice(i + 2)] : [])];
+  const all = run === null
+    ? [piece]
+    : [piece, ...[...run[1]].flatMap((c, i) => /[av]/.test(c) ? [piece.slice(i + 2)] : [])];
+  return all.map((t) => t.replace(/\[.*\]$/s, ""));
 }

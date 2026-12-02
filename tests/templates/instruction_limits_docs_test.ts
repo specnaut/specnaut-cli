@@ -163,6 +163,7 @@ Deno.test("the row names code a command assembles while it runs, and PATH bound 
   assert(row.includes("a process substitution (`<(…)`, `>(…)`, `=(…)`)"), row);
   assert(row.includes("(`read PATH`, `for PATH in`, `printf -v PATH`, `set -x PATH`"), row);
   assert(row.includes("a binder whose name holds an expansion, or a name reference"), row);
+  assert(row.includes("or an element of it, `declare PATH[0]=…`)"), row);
   assert(row.includes("(a hook's `matcher`, a server's `url`, `cwd` or `headers`, an"), row);
   assert(notRead().includes("the code `python -c`, `node -e` or `perl -e` is handed"), notRead());
 });
@@ -172,6 +173,11 @@ Deno.test("the row names the files a command runs in its own process, the one re
   assert(row.includes("(`.` or `source`, `--rcfile` or `--init-file`, a `.ps1` or `.psm1`"), row);
   assert(row.includes("a `.bat` or `.cmd` run or `call`ed, `BASH_ENV` or `ENV`)"), row);
   assert(row.includes("or `ZDOTDIR`, `HOME` or `XDG_CONFIG_HOME` set"), row);
+  assert(
+    row.includes("`CDPATH` (zsh's `cdpath`) or a folder a loader, git or zsh finds code"),
+    row,
+  );
+  assert(row.includes("set, appended to or bound without an assignment (`read HOME`"), row);
   assert(row.includes("a repository file named by a constant path from the project"), row);
   assert(row.includes("read at HEAD and at the tip for the `PATH` it sets when each of its"), row);
   assert(row.includes("the one target read for its text rather than judged by its bytes"), row);

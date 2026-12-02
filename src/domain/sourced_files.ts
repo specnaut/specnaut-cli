@@ -1,6 +1,8 @@
 import { assignmentOf, programAt } from "./command_program.ts";
 import { climb } from "./project_path.ts";
 import { READ_AS_WRITTEN } from "./project_variable.ts";
+import { psReadings } from "./powershell_text.ts";
+import { namesOtherwise } from "./variable_binders.ts";
 
 /**
  * The files a command runs in its own process, whose PATH, functions and aliases carry back into
@@ -8,7 +10,10 @@ import { READ_AS_WRITTEN } from "./project_variable.ts";
  * in the session (`.ps1` or `.psm1` called, dot-sourced or by its path, `Import-Module`, `using
  * module`), a batch file (`.bat` or `.cmd`, by its path or through `call`), and the file a variable
  * names for a shell to read at its start (`BASH_ENV`, `ENV`), or the folders it reads its start-up
- * files from (`ZDOTDIR`, `HOME`, `XDG_CONFIG_HOME`), set on a command or in a config's environment.
+ * files from (`ZDOTDIR`, `HOME`, `XDG_CONFIG_HOME`), set on a command or in a config's environment,
+ * or bound otherwise than by an assignment (`read HOME`, `export ZDOTDIR`, `declare -n r=ENV`).
+ * So are the folders `cd` searches (`CDPATH`) and those a loader or a program finds code in by a
+ * name the text does not hold (`LOADER_NAMES`).
  *
  * Each makes the reading not whole, but for a repository file named as a constant path from the
  * project (`./env.sh`, `tools/env.sh`): its bytes are read at HEAD and at the tip
@@ -25,14 +30,23 @@ export type Carried = { unread: boolean; readonly files: string[] };
  * The variables a shell reads its start-up from: the files `BASH_ENV` and `ENV` name, and the
  * folders it reads its start-up files from. The one list every test of them is built from.
  */
-export const START_NAMES: readonly string[] = "BASH_ENV ENV ZDOTDIR HOME XDG_CONFIG_HOME".split(
-  " ",
-);
-const START_SOURCE = START_NAMES.join("|");
-/** A start-up name in any letter case, as Windows reads a name. */
-const START_UP = new RegExp(`^(?:${START_SOURCE})$`, "i");
+export const START_NAMES: readonly string[] =
+  "BASH_ENV ENV ZDOTDIR HOME XDG_CONFIG_HOME CDPATH cdpath".split(" ");
+/**
+ * The folders a loader, git or zsh finds code in by a name the text does not hold: a library, a
+ * `git-<sub>` program, a function zsh loads on its first call. A closed set, unlike the module
+ * paths of interpreters, which the docs state as a limit.
+ */
+export const LOADER_NAMES: readonly string[] = `LD_LIBRARY_PATH LD_AUDIT DYLD_LIBRARY_PATH
+  DYLD_FALLBACK_LIBRARY_PATH DYLD_FRAMEWORK_PATH DYLD_FALLBACK_FRAMEWORK_PATH GIT_EXEC_PATH FPATH
+  fpath`.split(/\s+/);
+const NAMES_SOURCE = [...START_NAMES, ...LOADER_NAMES].join("|");
+/** One of them in any letter case, as Windows reads a name. */
+const START_UP = new RegExp(`^(?:${NAMES_SOURCE})$`, "i");
+/** One of them as a POSIX shell names it, in its exact case (`env -i` names no `ENV`). */
+const BOUND = new RegExp(`^(?:${NAMES_SOURCE})$`);
 /** PowerShell's spelling of one being set or read. */
-const PS_START_UP = new RegExp(`^\\$\\{?env:(?:${START_SOURCE})\\b`, "i");
+const PS_START_UP = new RegExp(`^\\$\\{?env:(?:${NAMES_SOURCE})\\b`, "i");
 /** Those naming a file read whole, rather than a folder of start-up files. */
 const START_FILE = /^(?:bash_env|env)$/i;
 /**
@@ -51,15 +65,28 @@ export function carriedFiles(commands: readonly (readonly string[])[], moved = f
   const carried: Carried = { unread: false, files: [] };
   for (const words of commands) {
     for (const operand of operandsOf(words)) note(carried, operand);
-    for (const word of words) {
-      const set = assignmentOf(word);
-      if (set !== undefined) noteKey(carried, set.name, set.append ? undefined : set.value);
-      if (PS_START_UP.test(word)) carried.unread = true;
-    }
+    noteWords(carried, words);
   }
   const moves = moved || commands.some((words) => words.some(movesFolder));
   if (moves && carried.files.length > 0) [carried.unread, carried.files.length] = [true, 0];
   return carried;
+}
+
+/**
+ * Notes in `carried` what one command's words set or bind of {@link START_NAMES} and
+ * {@link LOADER_NAMES}: an assignment is read as a key (`noteKey`); any other word naming one
+ * (`namesOtherwise`), or PowerShell's `$env:` spelling as written or as its tokenizer reads it,
+ * leaves the reading not whole.
+ */
+function noteWords(carried: Carried, words: readonly string[]): void {
+  for (const word of words) {
+    const set = assignmentOf(word);
+    if (set !== undefined) noteKey(carried, set.name, set.append ? undefined : set.value);
+    const read = [word, ...psReadings(word).map((r) => r.text)];
+    if (read.some((w) => PS_START_UP.test(w))) carried.unread = true;
+  }
+  const assigns = (word: string) => BOUND.test(assignmentOf(word)?.name ?? "");
+  if (namesOtherwise(words, BOUND, assigns)) carried.unread = true;
 }
 
 /**

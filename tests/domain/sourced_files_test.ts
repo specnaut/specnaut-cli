@@ -64,6 +64,41 @@ Deno.test("a form naming no repository file is not read whole", () => {
   assertEquals(read("cd sub && . ./env.sh && lint").sourced, []);
 });
 
+/** The variables that bring in code a command's text does not name: start-up, `cd` and loader folders. */
+const NAMES =
+  "BASH_ENV ENV ZDOTDIR HOME XDG_CONFIG_HOME CDPATH LD_LIBRARY_PATH DYLD_LIBRARY_PATH FPATH";
+const BINDINGS = [
+  (n: string) => `read ${n} < .x; lint`,
+  (n: string) => `for ${n} in ./x; do lint; done`,
+  (n: string) => `printf -v ${n} ./x; lint`,
+  (n: string) => `declare -n r=${n}; r=./x; lint`,
+  (n: string) => `mapfile -t ${n} < .x; lint`,
+  (n: string) => `getopts a ${n}; lint`,
+  (n: string) => `export ${n}; lint`,
+  (n: string) => `local ${n}[0]=./x; lint`,
+];
+
+Deno.test("a start-up, cd or loader variable bound without an assignment is not read whole", () => {
+  const forms = NAMES.split(" ").flatMap((n) => BINDINGS.map((bind) => bind(n)));
+  assertEquals(forms.filter((command) => read(command).whole), []);
+});
+
+Deno.test("a cd or loader variable set, or one PowerShell's tokenizer spells, is not read whole", () => {
+  const set = [
+    "CDPATH=./tools; cd bin && lint",
+    "cdpath=(tools); cd bin && lint",
+    "LD_LIBRARY_PATH=./lib lint",
+    "GIT_EXEC_PATH=./git lint",
+    "fpath=(./fns); lint",
+    "${env:ZDOTDI`R} = 'tools'; lint",
+  ];
+  assertEquals(set.filter((command) => read(command).whole), []);
+});
+
+Deno.test("a name only like a start-up one, or `env`'s own option, is read whole", () => {
+  assertEquals(["env -i lint", "HOME_BIN=x lint", "env lint"].filter((c) => !read(c).whole), []);
+});
+
 Deno.test("a script run in a process of its own carries nothing back", () => {
   assertEquals(carried("pwsh -NoProfile -File ./tools/x.ps1"), [true, []]);
   assertEquals(carried("bash ./tools/x.sh"), [true, []]);

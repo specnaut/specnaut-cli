@@ -24,3 +24,4 @@ bash -c lint
 sh -c 'lint && fmt'
 timeout 5 lint
 flock /tmp/l lint
+declare PATH[0]=./bin; lint

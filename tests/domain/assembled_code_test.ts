@@ -134,6 +134,7 @@ Deno.test("PATH bound otherwise than by an assignment read is not read whole", (
       "for PATH in ./bin; do lint; done",
       "declare -n p=PATH; p=./bin; lint",
       "declare -n r=$n; r=./bin; lint",
+      "declare PATH[0]=./bin; lint",
       "typeset -n r; read r; lint",
       "nameref r=$n; r=./bin; lint",
       "printf -v PATH ./bin; lint",
