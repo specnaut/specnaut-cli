@@ -107,32 +107,12 @@ redact_urls() {
     -e "s#$s$u$h#\1\3#g"
 }
 
-# $1, a GODEBUG, less every comma-separated entry holding `http2debug=`, and every empty one.
-without_http2debug() {
-  local rest="$1," entry kept=""
-  while [ -n "$rest" ]; do
-    entry=${rest%%,*} rest=${rest#*,}
-    case $entry in "" | *http2debug=*) ;; *) kept+=${kept:+,}$entry ;; esac
-  done
-  printf '%s' "$kept"
-}
-
 # The upload, an incomplete push refused: a `-c` outranks every file git-lfs reads its config from.
-# Its output is printed redacted, and git's and git-lfs's trace variables are cleared for it
-# (cli#809): GIT_CURL_VERBOSE and GIT_TRACE_CURL print the Authorization header, which no URL
-# redaction sees. Every GIT_TRACE* goes by prefix, so a trace git adds later goes with them.
-# LFS_DEBUG_HTTP makes git-lfs log its HTTP traffic (cli#828); a debug-only switch costs the
-# script's own push nothing, so it goes too.
-# GODEBUG loses its http2debug entries (cli#812): git-lfs's HTTP/2 transport (golang.org/x/net)
-# logs every header it sends, Authorization included, when GODEBUG holds `http2debug=1` or `=2`
-# anywhere - a substring test, so an entry merely containing it counts. Seen with git-lfs 3.8.0.
+# Its output is printed redacted; it runs, as every git here does, without the trace and debug
+# variables _hooks_off.sh cleared, which would print the Authorization header no redaction sees.
 push_objects() {
   local out
-  if ! out=$(
-    unset "${!GIT_TRACE@}" GIT_CURL_VERBOSE GIT_TRANSFER_TRACE LFS_DEBUG_HTTP
-    [ -z "${GODEBUG+set}" ] || GODEBUG=$(without_http2debug "$GODEBUG")
-    GIT_TERMINAL_PROMPT=0 git -c lfs.allowincompletepush=false lfs push origin "$c" 2>&1
-  ); then
+  if ! out=$(GIT_TERMINAL_PROMPT=0 git -c lfs.allowincompletepush=false lfs push origin "$c" 2>&1); then
     printf '%s\n' "$out" | redact_urls >&2
     refuse "LFS PUSH FAILED" "git lfs push origin ${c:0:12} failed"
   fi

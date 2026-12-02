@@ -15,6 +15,26 @@ shopt -s expand_aliases
 alias git='git -c core.hooksPath=/dev/null'
 me=$1
 
+# $1, a GODEBUG, less every comma-separated entry holding `http2debug=`, and every empty one.
+without_http2debug() {
+  local rest="$1," entry kept=""
+  while [ -n "$rest" ]; do
+    entry=${rest%%,*} rest=${rest#*,}
+    case $entry in "" | *http2debug=*) ;; *) kept+=${kept:+,}$entry ;; esac
+  done
+  printf '%s' "$kept"
+}
+
+# Every git the caller starts, and the git-lfs it runs, runs with no trace or debug switch:
+# GIT_CURL_VERBOSE and GIT_TRACE_CURL print the Authorization header, which no redaction sees, and
+# every GIT_TRACE* goes by prefix, so a trace git adds later goes with them. LFS_DEBUG_HTTP makes
+# git-lfs log its HTTP traffic. GODEBUG loses its http2debug entries: git-lfs's HTTP/2 transport
+# (golang.org/x/net) logs every header it sends, Authorization included, when GODEBUG holds
+# `http2debug=1` or `=2` anywhere - a substring test, so an entry merely containing it counts.
+# A user's own trace during a landing goes too: the caller's git handles its credentials.
+unset "${!GIT_TRACE@}" GIT_CURL_VERBOSE GIT_TRANSFER_TRACE LFS_DEBUG_HTTP
+[ -z "${GODEBUG+set}" ] || GODEBUG=$(without_http2debug "$GODEBUG")
+
 # `set -e` alone would exit with git's own code, which no exit table lists: 12 is the unexpected
 # failure in each. In a command substitution the trap only passes the code out: the line that ran
 # it decides, by its own `||` or by this trap, as it did before -E.

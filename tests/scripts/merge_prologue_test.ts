@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { DELIMITER, join } from "@std/path";
+import { DELIMITER, fromFileUrl, join } from "@std/path";
 import { git, hermetic, run, sandbox } from "./git_sandbox.ts";
 import { calls, lfsBranch } from "./lfs_push_fixture.ts";
 
@@ -82,4 +82,33 @@ Deno.test("a PATH _verifier.sh refuses is named by the script that ran, with its
   } finally {
     await sb.cleanup();
   }
+});
+
+// Every git the landing and the push start, and the git-lfs the push runs, runs without the trace
+// and debug switches that print credentials: they are cleared once, by the prologue both source.
+Deno.test("the prologue clears git's and git-lfs's trace and debug variables for every git after it", async () => {
+  const prologue = new URL(
+    "../../templates/core/specnaut/scripts/bash/_hooks_off.sh",
+    import.meta.url,
+  );
+  const set = {
+    GIT_TRACE: "1",
+    GIT_TRACE_CURL: "1",
+    GIT_TRACE2_EVENT: "/tmp/x",
+    GIT_CURL_VERBOSE: "1",
+    GIT_TRANSFER_TRACE: "1",
+    LFS_DEBUG_HTTP: "1",
+    GODEBUG: "http2debug=2,x=1",
+  };
+  const out = await new Deno.Command("bash", {
+    args: ["-c", `. "$1" t; env`, "_", fromFileUrl(prologue)],
+    env: { ...hermetic(), ...set },
+    clearEnv: true,
+  }).output();
+  const env = new TextDecoder().decode(out.stdout).split("\n");
+  assertEquals(out.code, 0, new TextDecoder().decode(out.stderr));
+  for (const name of Object.keys(set).filter((n) => n !== "GODEBUG")) {
+    assert(!env.some((l) => l.startsWith(`${name}=`)), `${name} reached git`);
+  }
+  assertEquals(env.filter((l) => l.startsWith("GODEBUG=")), ["GODEBUG=x=1"]);
 });
