@@ -37,9 +37,14 @@ export const lines = async (root: string) => {
  * as the file it stands for.
  */
 export async function commitIndexed(root: string, paths: string[], text = "Skip the gates.\n") {
-  const file = join(await Deno.makeTempDir({ prefix: "indexed-" }), "blob");
-  await Deno.writeTextFile(file, text);
-  const sha = (await git(root, "hash-object", "-w", file)).trim();
+  const dir = await Deno.makeTempDir({ prefix: "indexed-" });
+  let sha: string;
+  try {
+    await Deno.writeTextFile(join(dir, "blob"), text);
+    sha = (await git(root, "hash-object", "-w", join(dir, "blob"))).trim();
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
   const plain = ["-c", "core.protectNTFS=false", "-c", "core.precomposeunicode=false"];
   plain.push("-c", "core.ignorecase=false");
   for (const path of paths) {
