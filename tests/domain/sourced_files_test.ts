@@ -84,6 +84,8 @@ Deno.test("a cd or loader variable set, or one PowerShell's tokenizer spells, is
     "GIT_EXEC_PATH=./git lint",
     "fpath=(./fns); lint",
     "${env:ZDOTDI`R} = 'tools'; lint",
+    ": ${CDPATH:=tools}; cd bin && ./lint",
+    "set -a; : ${BASH_ENV:=./x}; bash -c lint",
   ];
   assertEquals(set.filter((command) => read(command).whole), []);
 });

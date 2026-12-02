@@ -15,6 +15,11 @@ const BINDERS = new Set(
   "export declare typeset local readonly read mapfile readarray getopts let env".split(" "),
 );
 const EXPANDS = /[$`]/;
+/**
+ * An expansion that assigns a default to the variable a name it holds names: zsh's `${(P)n:=…}`,
+ * bash's `${!n=…}`. Any variable may be the one it binds.
+ */
+const INDIRECT_DEFAULT = /\$\{(?:\([^)]*P[^)]*\)|!)[^}]*=/;
 
 /**
  * Whether one command's words may bind a variable through a name only running it gives: `eval`,
@@ -29,6 +34,7 @@ export const bindsByExpansion = (words: readonly string[]): boolean =>
  * (`namerefAt`): any variable, PATH and the project's included, may be the one it binds.
  */
 export function bindsThroughExpansion(words: readonly string[]): boolean {
+  if (words.some((word) => INDIRECT_DEFAULT.test(word))) return true;
   return words.some((word, at) => {
     if (namerefAt(words, at)) return true;
     const v = words[at + 1] ?? "";
@@ -64,7 +70,8 @@ function namerefAt(words: readonly string[], at: number): boolean {
  * Whether a word of one command names a variable `name` matches, as a binder's operand or a
  * nameref's value (`read PATH`, `for PATH in`, `p=PATH`, fish's `set -x PATH`), whole or as a
  * piece around `=`, a glued option before it (`-vPATH`) or not, a subscript after it or not
- * (`declare PATH[0]=…`): any binder, one no list names included, may set it. A word `assigns` says the reading reads (`PATH=…`) is not one.
+ * (`declare PATH[0]=…`), or as the name an expansion assigns a default (`: ${CDPATH:=tools}`):
+ * any binder, one no list names included, may set it. A word `assigns` says the reading reads (`PATH=…`) is not one.
  */
 export function namesOtherwise(
   words: readonly string[],
@@ -79,10 +86,11 @@ export function namesOtherwise(
 /**
  * A piece, and what follows each letter of a glued option leading it (`-vPATH`, `-uPATH` are
  * `PATH`: which letter takes a value is each binder's own), each without a subscript (`PATH[0]`
- * sets `PATH`, as a shell sets an array's element).
+ * sets `PATH`, as a shell sets an array's element), and each the name of an expansion that
+ * assigns a default (`${PATH:=…}`, `${PATH::=…}`) is.
  */
 function tails(piece: string): string[] {
   const run = /^-([A-Za-z]*)/.exec(piece);
   const all = run === null ? [piece] : [piece, ...[...run[1]].map((_, i) => piece.slice(i + 2))];
-  return all.map((t) => t.replace(/\[.*\]$/s, ""));
+  return all.map((t) => t.replace(/\[.*\]$/s, "").replace(/^\$\{/, "").replace(/:{1,2}$/, ""));
 }
