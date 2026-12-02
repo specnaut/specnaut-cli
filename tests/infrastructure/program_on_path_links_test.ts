@@ -2,6 +2,8 @@ import { assertEquals } from "@std/assert";
 import { join } from "@std/path";
 import { programOnPath } from "../../src/infrastructure/program_on_path.ts";
 import { MAX_LINKS } from "../../src/infrastructure/program_resolve.ts";
+import { type Layout, withLayout } from "./program_link_fixture.ts";
+import { POSIX } from "./sandbox_runner_fixture.ts";
 
 /**
  * A program found on the PATH through links is started at the file the links lead to, and only
@@ -10,31 +12,9 @@ import { MAX_LINKS } from "../../src/infrastructure/program_resolve.ts";
  * a kept `bin` outside it, and an `out` folder holding a real program of each name.
  */
 
-const POSIX = Deno.build.os !== "windows";
-
-type Layout = { tmp: string; tree: string; bin: string; out: string };
-
-/** `fn` given a fresh layout, removed after it. */
+/** A test, on POSIX, given a fresh layout with a real `gh` outside the tree. */
 function inLayout(name: string, fn: (l: Layout) => Promise<void>): void {
-  Deno.test({
-    name,
-    ignore: !POSIX,
-    fn: async () => {
-      const tmp = await Deno.realPath(await Deno.makeTempDir({ prefix: "program-links-" }));
-      const [tree, bin, out] = ["tree", "bin", "out"].map((d) => join(tmp, d));
-      for (const dir of [join(tree, ".git"), join(tree, "tools"), bin, out]) {
-        await Deno.mkdir(dir, { recursive: true });
-      }
-      for (const file of [join(out, "gh"), join(tree, "gh")]) {
-        await Deno.writeTextFile(file, "#!/bin/sh\n", { mode: 0o755 });
-      }
-      try {
-        await fn({ tmp, tree, bin, out });
-      } finally {
-        await Deno.remove(tmp, { recursive: true });
-      }
-    },
-  });
+  Deno.test({ name, ignore: !POSIX, fn: () => withLayout(["gh"], fn) });
 }
 
 /** `gh` looked up on `bin` alone, judged against `tree`. */
@@ -47,6 +27,7 @@ inLayout("a link pointing out of the tree is started at the file it leads to", a
 });
 
 inLayout("a kept folder's link into the tree is refused, and the refusal says so", async (l) => {
+  await Deno.writeTextFile(join(l.tree, "gh"), "#!/bin/sh\n", { mode: 0o755 });
   await Deno.symlink(join(l.tree, "gh"), join(l.bin, "gh"));
   assertEquals(lookup(l), {
     refused: { entry: join(l.tree, "gh"), why: "is inside the repository" },

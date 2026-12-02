@@ -2,6 +2,8 @@ import { assertEquals, assertThrows } from "@std/assert";
 import { join } from "@std/path";
 import { DenoSubprocessRunner } from "../../src/infrastructure/deno_subprocess.ts";
 import { GitRefused, untrustedGitEnv } from "../../src/infrastructure/untrusted_git.ts";
+import { withLayout } from "./program_link_fixture.ts";
+import { POSIX } from "./sandbox_runner_fixture.ts";
 
 /**
  * Every program the binary starts by name is looked up one way (`programOnPath`): one reached
@@ -9,33 +11,21 @@ import { GitRefused, untrustedGitEnv } from "../../src/infrastructure/untrusted_
  * told why the program they expect was not run.
  */
 
-const POSIX = Deno.build.os !== "windows";
-
 /**
- * `fn` given a tree (with `.git`), and a `bin` outside it whose `name` links to the tree's
- * `tools/<name>`, itself a link to a real program outside: the link inside the tree is the
- * only thing wrong with it.
+ * `fn` given a layout whose `bin/<name>` links to the tree's `tools/<name>`, itself a link to the
+ * real program outside: the link inside the tree is the only thing wrong with it.
  */
 function linkedIntoTree(
   name: string,
   fn: (tree: string, bin: string, link: string) => Promise<void>,
 ) {
-  return async () => {
-    const tmp = await Deno.realPath(await Deno.makeTempDir({ prefix: "program-link-" }));
-    const [tree, bin, out] = ["tree", "bin", "out"].map((d) => join(tmp, d));
-    try {
-      for (const d of [join(tree, ".git"), join(tree, "tools"), bin, out]) {
-        await Deno.mkdir(d, { recursive: true });
-      }
-      await Deno.writeTextFile(join(out, name), "#!/bin/sh\n", { mode: 0o755 });
+  return () =>
+    withLayout([name], async ({ tree, bin, out }) => {
       const link = join(tree, "tools", name);
       await Deno.symlink(join(out, name), link);
       await Deno.symlink(link, join(bin, name));
       await fn(tree, bin, link);
-    } finally {
-      await Deno.remove(tmp, { recursive: true });
-    }
-  };
+    });
 }
 
 const refusal = (link: string) =>
