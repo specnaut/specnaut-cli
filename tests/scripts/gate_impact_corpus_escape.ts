@@ -71,6 +71,7 @@ const SPELLED: Case[] = [
   ["in mixed case", "\\uDc00"],
   ["high, then an escaped backslash", "\\ud800\\\\udc00"],
   ["low, after an escaped backslash", "\\\\\\udc00"],
+  ["high and low, an escaped backslash between them", "\\ud800\\\\\\udc00"],
 ].map(([how, escape]) => inDeclaration(`a lone surrogate escape ${how}`, { note: MARK }, escape));
 
 /** What is not lone reads as it does today: the change selects its owner, nothing widens. */

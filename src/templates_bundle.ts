@@ -31418,8 +31418,9 @@ gate_candidate_read_refs() {
 #
 # A file holding a lone surrogate escape is not JSON: jq would refuse a high one at parse
 # and turn a low one into U+FFFD, and the PowerShell twin reads both. So each validation
-# run reads the raw text once and scans it before parsing it: drop every escaped backslash,
-# then every high escape followed by a low one; any surrogate escape left is lone.
+# run reads the raw text once and scans it before parsing it: every escaped backslash becomes a
+# \`_\`, never deleted, which would join the escapes on either side; then every high escape
+# followed by a low one goes; any surrogate escape left is lone.
 GATE_READ_DEFS='
 def owner_id: type == "string" and test("\\\\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\\\z");
 def clean: type == "string" and length > 0 and (test("[\\\\x00-\\\\x1f\\\\x7f]") | not);
@@ -31427,7 +31428,7 @@ def path_ok: type == "string" and length > 0
   and (test("\\\\A/|\\\\\\\\|[*?\\\\[\\\\]{}]|[^\\\\x20-\\\\x7e]|~[0-9]|\\\\.\\\\.|//|[. ](/|\\\\z)|:") | not);
 def paths_ok: type == "array" and all(path_ok);
 def ids_ok: type == "array" and all(owner_id);
-def lone_surrogate: gsub("\\\\\\\\\\\\\\\\"; "")
+def lone_surrogate: gsub("\\\\\\\\\\\\\\\\"; "_")
   | gsub("\\\\\\\\u[dD][89abAB][0-9a-fA-F]{2}\\\\\\\\u[dD][c-fC-F][0-9a-fA-F]{2}"; "")
   | test("\\\\\\\\u[dD][89a-fA-F][0-9a-fA-F]{2}");
 '
@@ -38183,10 +38184,10 @@ function Write-GateReadFailure([string]\$What, \$ErrorRecord) {
     [Console]::Error.WriteLine("gate-impact: \$What (\$(\$inner.GetType().Name): \$why)")
 }
 function Test-SchemaOne(\$Value) { return ((Test-JsonKind \$Value 'Number') -and \$Value.GetDouble() -eq 1) }
-# The bash twin's lone_surrogate, in its three steps and its patterns: drop every escaped
-# backslash, then every high escape followed by a low one; any surrogate escape left is lone.
+# The bash twin's lone_surrogate, in its three steps and its patterns: every escaped backslash
+# becomes a \`_\`, never joining its neighbours; every escape pair goes; any surrogate left is lone.
 function Test-LoneSurrogate([string]\$Text) {
-    \$rest = \$Text -creplace '\\\\\\\\', ''
+    \$rest = \$Text -creplace '\\\\\\\\', '_'
     \$rest = \$rest -creplace '\\\\u[dD][89abAB][0-9a-fA-F]{2}\\\\u[dD][c-fC-F][0-9a-fA-F]{2}', ''
     return (\$rest -cmatch '\\\\u[dD][89a-fA-F][0-9a-fA-F]{2}')
 }

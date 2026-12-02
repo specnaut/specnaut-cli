@@ -66,10 +66,10 @@ function Write-GateReadFailure([string]$What, $ErrorRecord) {
     [Console]::Error.WriteLine("gate-impact: $What ($($inner.GetType().Name): $why)")
 }
 function Test-SchemaOne($Value) { return ((Test-JsonKind $Value 'Number') -and $Value.GetDouble() -eq 1) }
-# The bash twin's lone_surrogate, in its three steps and its patterns: drop every escaped
-# backslash, then every high escape followed by a low one; any surrogate escape left is lone.
+# The bash twin's lone_surrogate, in its three steps and its patterns: every escaped backslash
+# becomes a `_`, never joining its neighbours; every escape pair goes; any surrogate left is lone.
 function Test-LoneSurrogate([string]$Text) {
-    $rest = $Text -creplace '\\\\', ''
+    $rest = $Text -creplace '\\\\', '_'
     $rest = $rest -creplace '\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}', ''
     return ($rest -cmatch '\\u[dD][89a-fA-F][0-9a-fA-F]{2}')
 }
