@@ -2,6 +2,7 @@ import type { CheckoutWalk } from "../domain/checkout_trust.ts";
 import {
   COMMITTED_INSTRUCTIONS,
   type CommittedInstruction,
+  INSTRUCTION_REASON,
   INSTRUCTION_SCOPE,
   judgeInstructions,
 } from "../domain/instruction_trust.ts";
@@ -14,7 +15,7 @@ import { importedAtHead, type ImportSources, readImports } from "./instruction_i
 import { keptAtHead, nestedRoots, outsideRoots, unwalked } from "../domain/instruction_scope.ts";
 import { headDigest } from "../domain/script_digest.ts";
 import { shippedReasons } from "../domain/shipped_skills.ts";
-import type { BaseEntry, CommitEntry } from "../domain/script_trust.ts";
+import type { BaseEntry, CommitEntry, Untrusted } from "../domain/script_trust.ts";
 import type { ConfigVerdict } from "../domain/config_trust.ts";
 import type { GitObjectReader } from "./script_trust_ports.ts";
 import { commitFile, type ConfigBase, type VerifyConfigDeps } from "./verify_config.ts";
@@ -101,8 +102,20 @@ async function readTargets(walk: Walk, sources: ImportSources): Promise<Walk> {
   return walk;
 }
 
-/** The walk's reasons: those that stand whatever the bytes say, the bytes', then the way's. */
-const walkReasons = (walk: Walk) => [...walk.named, ...importReasons(walk.files), ...walk.reasons];
+/**
+ * The walk's reasons: those that stand whatever the bytes say, the bytes', then the way's. A name
+ * standing so whose bytes hold invisible characters is named for both, those characters first.
+ */
+function walkReasons(walk: Walk): Untrusted[] {
+  const bytes = importReasons(walk.files);
+  const hidden = new Map(bytes.map((u) => [u.path, u.reason]));
+  const named = walk.named.map((u) => {
+    const said = hidden.get(u.path);
+    const both = said?.startsWith(INSTRUCTION_REASON.invisible) ? `${said}; ${u.reason}` : u.reason;
+    return { path: u.path, reason: both };
+  });
+  return [...named, ...bytes, ...walk.reasons];
+}
 
 /** The committed overrides the tip holds, as entries: a source of imports too. */
 function tipOverrides(committed: readonly CommittedInstruction[]): BaseEntry[] {

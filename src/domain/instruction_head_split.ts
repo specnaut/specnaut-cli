@@ -116,7 +116,9 @@ export function headAloneReasons(e: CommitEntry, against: Against): Untrusted[] 
     return [why(e.path, win32Reason(e.path) ?? SHORT_NAME_REASON)];
   }
   const reason = e.kind === "submodule"
-    ? atTip.kind === "submodule" && atTip.commit === e.commit ? null : REASON.differs
+    ? e.commit !== undefined && atTip.kind === "submodule" && atTip.commit === e.commit
+      ? null
+      : REASON.differs
     : headSideReason(e, atTip, against.mergeBase.get(e.path));
   return reason === null ? [] : [why(e.path, reason)];
 }

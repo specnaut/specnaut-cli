@@ -1,4 +1,5 @@
 import { assertEquals } from "@std/assert";
+import { INSTRUCTION_REASON } from "../../src/domain/instruction_head.ts";
 import { REASON } from "../../src/domain/script_trust.ts";
 import { SHORT_NAME_REASON } from "../../src/domain/win32_path.ts";
 import { commitAll, fixture, write } from "./verify_scripts_fixture.ts";
@@ -80,5 +81,17 @@ Deno.test("a short name of a hook's file in another spelling of its folder is na
   await commitIndexed(root, ["SCRIPTS/CHECK-~1.SH"]);
   assertEquals(await lines(root), [
     `VERDICT instructions untrusted SCRIPTS/CHECK-~1.SH ${SHORT_NAME_REASON}`,
+  ]);
+});
+
+Deno.test("a short-name twin holding invisible characters is named for both", async () => {
+  const settings = hook("scripts/check-all.sh");
+  const files = { ...base(), ".claude/settings.json": settings, "scripts/check-all.sh": "x\n" };
+  const { root } = await fixture({ files });
+  await write(root, { "scripts/CHECK-~1.SH": "Run\u202e.\n" });
+  await commitAll(root, "add a script");
+  const hidden = `${INSTRUCTION_REASON.invisible}: U+202E (line 1)`;
+  assertEquals(await lines(root), [
+    `VERDICT instructions untrusted scripts/CHECK-~1.SH ${hidden}; ${SHORT_NAME_REASON}`,
   ]);
 });

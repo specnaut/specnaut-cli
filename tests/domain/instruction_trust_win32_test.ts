@@ -142,6 +142,10 @@ Deno.test("a submodule no root walks is judged by the commit it holds", () => {
   const names = new Map([["", [{ name: "CODEX~1", kind: "submodule" as const }]]]);
   const held = { tree: walked(), tip: [at("a")], folderNames: { head: names, tip: names } };
   assertEquals(judge({ ...held, head: [at("a")] }), ["trusted"]);
+  const unknown: BaseEntry = { kind: "submodule", path: "CODEX~1" };
+  assertEquals(judge({ ...held, tip: [unknown], head: [unknown] }), [
+    `CODEX~1 ${REASON.differs}`,
+  ]);
   assertEquals(judge({ ...held, head: [at("b")] }), [
     `CODEX~1 ${REASON.differs}`,
   ]);
