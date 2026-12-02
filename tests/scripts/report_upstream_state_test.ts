@@ -196,9 +196,12 @@ for (const [pattern, cls] of SCANS) {
   Deno.test(`a grep that fails on ${pattern} refuses as ${cls}, and stores nothing`, async () => {
     const b = await box();
     try {
+      // The literal scan's arguments are the host's own names (its hostname may hold "192"): only
+      // its own case may fail it.
+      const own = pattern === "-iwF" ? "" : `*" -iwF "*) ;; `;
       await b.shim(
         "grep",
-        `case "$*" in *${
+        `case " $* " in ${own}*${
           JSON.stringify(pattern)
         }*) exit 2 ;; esac\nPATH=\${PATH#*:} exec grep "$@"`,
       );
