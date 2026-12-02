@@ -24,6 +24,7 @@
  */
 
 import { parseArgs } from "@std/cli/parse-args";
+import { fromFileUrl } from "@std/path";
 import { PROBE_CODE } from "../src/domain/sandbox_filter_probe_code.ts";
 import { probeCalls } from "../src/domain/sandbox_filter_probe.ts";
 import { type ProbeParameters, probeParameters } from "../src/domain/sandbox_filter_probe_elf.ts";
@@ -97,7 +98,7 @@ function main(): number {
     console.error("usage: check-probe-code.ts --arch x86_64|aarch64");
     return 2;
   }
-  const source = new URL(`./probe/${arch}.S`, import.meta.url).pathname;
+  const source = fromFileUrl(new URL(`./probe/${arch}.S`, import.meta.url));
   const dir = Deno.makeTempDirSync({ dir: "/tmp", prefix: "probe-code-" });
   try {
     return checked(arch as FilterArch, source, dir);

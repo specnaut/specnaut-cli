@@ -129,6 +129,9 @@ jobs:
       contents: read
     env:
       NO_COLOR: "1"
+      ARCH: ${{ matrix.arch }}
+      IMAGE_ARCH: ${{ matrix.image_arch }}
+      DOCKER_RUNTIME: ${{ matrix.docker_runtime }}
       PODMAN_RUNTIME: ${{ matrix.podman_runtime }}
     steps:
       - uses: actions/checkout@v6
@@ -152,11 +155,11 @@ jobs:
       - name: The filter probe's machine code is its assembly source
         run: |
           deno run --allow-read --allow-write=/tmp --allow-run=as,objcopy \
-            scripts/check-probe-code.ts --arch "${{ matrix.arch }}"
+            scripts/check-probe-code.ts --arch "$ARCH"
       - name: Each engine's version and OCI runtime, as the matrix names them
-        run: .github/sandbox-live/runtimes.sh "${{ matrix.docker_runtime }}" "${{ matrix.podman_runtime }}"
+        run: .github/sandbox-live/runtimes.sh "$DOCKER_RUNTIME" "$PODMAN_RUNTIME"
       - name: Pull the pinned live image into every engine
-        run: .github/sandbox-live/pull.sh "${{ matrix.image_arch }}"
+        run: .github/sandbox-live/pull.sh "$IMAGE_ARCH"
       - name: The image holds every tool the probe calls
         run: |
           docker run --rm --pull never --network none --user 65534:65534 "$SPECNAUT_LIVE_IMAGE" \
@@ -192,4 +195,4 @@ jobs:
               Deno.exit(1);
             }'
       - name: The live sandbox suites
-        run: .github/sandbox-live/suites.sh "${{ matrix.arch }}"
+        run: .github/sandbox-live/suites.sh "$ARCH"
