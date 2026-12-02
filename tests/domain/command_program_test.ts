@@ -83,6 +83,18 @@ Deno.test("an option's effect holds in every spelling of it", () => {
   }
 });
 
+Deno.test("a wrapper is known in any letter case and by any path to it", () => {
+  const spelled = [
+    '../../../usr/bin/env "$X"',
+    '~root/../../usr/bin/env "$X"',
+    'Env "$X"',
+    'SUDO -u u "$X"',
+    './tools/env "$X"',
+    'C:\\Windows\\System32\\nice.EXE "$X"',
+  ];
+  assertEquals(kept(spelled), []);
+});
+
 Deno.test("a wrapper running a program named as written is read whole", () => {
   const plain = ["timeout 5 lint", "env CI=1 nice -n 5 lint", "trap lint EXIT", "command -v lint"];
   assertEquals(plain.filter((c) => !read(c).whole), []);
@@ -121,5 +133,5 @@ Deno.test("each place a wrapper may leave its program is a candidate", () => {
   assertEquals(programsAt(["sudo", "--weird", "v", "lint"]), [2, 3]);
   assertEquals(programsAt(["command", "-v", "lint"]), []);
   assertEquals(programsAt(["CI=1", "if", "lint"]), [2]);
-  assertEquals(programsAt(["./tools/env", "x"]), [0]);
+  assertEquals(programsAt(["./tools/env", "x"]), [0, 1]);
 });

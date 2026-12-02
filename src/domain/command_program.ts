@@ -145,11 +145,14 @@ function programStep(words: readonly string[], at: number, out: Wrapped): Step[]
   let p = at;
   while (p < words.length && (assignmentOf(words[p]) !== undefined || LEADS.has(words[p]))) p++;
   if (p >= words.length || NOT_COMMANDS.has(words[p])) return [];
-  // A wrapper is named bare or by an absolute path; `./tools/env` is a file of the repository.
-  const name = words[p].startsWith("/") ? words[p].slice(words[p].lastIndexOf("/") + 1) : words[p];
-  if (WRAPPERS.has(name)) return [[p + 1, name]];
-  if (!out.programs.includes(p)) out.programs.push(p);
-  return [];
+  // By its base name in any letter case, as a path may lead to it from anywhere; one with a
+  // slash may be a file of the project too, so it stays a program as well.
+  const word = words[p];
+  const base = word.slice(Math.max(word.lastIndexOf("/"), word.lastIndexOf("\\")) + 1);
+  const name = base.toLowerCase().replace(/\.exe$/, "");
+  const wrapper = WRAPPERS.has(name);
+  if ((!wrapper || base !== word) && !out.programs.includes(p)) out.programs.push(p);
+  return wrapper ? [[p + 1, name]] : [];
 }
 
 /**
