@@ -1,4 +1,4 @@
-import { programAt } from "./command_program.ts";
+import { programsAt } from "./command_program.ts";
 
 /**
  * A program that runs what a manifest in its folder lists (`npm run lint`, `make`): when it is a
@@ -20,10 +20,12 @@ export const RUNNERS: ReadonlyMap<string, readonly string[]> = new Map([
   ["deno", ["deno.json", "deno.jsonc"]],
 ]);
 
-/** The manifests the program one command (its `words`) starts reads, by its name (`programAt`). */
+/**
+ * The manifests each program one command (its `words`) may start reads, by its name: every place
+ * `programsAt` reads as a program's, past lead words and wrappers (`timeout 5 make`).
+ */
 export function manifestsOf(words: readonly string[]): readonly string[] {
-  const at = programAt(words);
-  if (at < 0) return [];
-  const program = words[at];
-  return RUNNERS.get(program.slice(program.lastIndexOf("/") + 1)) ?? [];
+  return programsAt(words).flatMap((at) =>
+    RUNNERS.get(words[at].slice(words[at].lastIndexOf("/") + 1)) ?? []
+  );
 }

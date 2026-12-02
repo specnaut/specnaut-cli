@@ -6,7 +6,7 @@ import { isCommandLine, nestedSegments } from "./nested_commands.ts";
 import { computedProgram, runsAssembledCode } from "./assembled_code.ts";
 import { carriedFiles } from "./sourced_files.ts";
 import { respellsProjectVariable } from "./project_variable.ts";
-import { assignmentOf } from "./command_program.ts";
+import { assignmentOf, wrapped } from "./command_program.ts";
 import { bindsByExpansion } from "./variable_binders.ts";
 
 /**
@@ -88,7 +88,9 @@ export function parsedGroups(read: Reading, parse: () => string[][]): string[][]
 export function commandWords(strings: readonly string[], read: Reading, run?: Run): string[] {
   const commands = nestedSegments(strings, read);
   ranCode(run ?? { code: strings, argv: [] }, run === undefined ? commands : null, read);
-  for (const words of commands) read.pathValues.push(...pathAssignments(words));
+  for (const words of commands) {
+    read.pathValues.push(...pathAssignments(words), ...wrapperPath(words));
+  }
   for (const word of commands.flat()) {
     if (isProgram(word)) read.programs.add(word);
     if (setsPathUnread(word)) read.whole = false;
@@ -98,6 +100,20 @@ export function commandWords(strings: readonly string[], read: Reading, run?: Ru
   const respells = [...strings, ...commands.flat()].some(respellsProjectVariable);
   if (respells || commands.some(bindsByExpansion)) read.rebindsProject = true;
   return [...commands.flat(), ...commands.flatMap(manifestsOf)];
+}
+
+/**
+ * The folders a wrapper puts on PATH for the program it runs: where it clears the environment
+ * (`env -i`, `exec -c`), a shell's built-in default, which ends in `.`, so the project's folder is
+ * read as on PATH for the whole group, an over-read; and the folders BSD `env -P` searches.
+ */
+function wrapperPath(words: readonly string[]): PathValue[] {
+  const { clears, searched } = wrapped(words);
+  return [...(clears ? ["."] : []), ...searched].map((value) => ({
+    value,
+    sure: true,
+    semantics: "shell",
+  }));
 }
 
 /**

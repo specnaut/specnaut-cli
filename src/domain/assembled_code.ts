@@ -3,7 +3,7 @@ import { psPathAsShell } from "./powershell_path.ts";
 import { belowProject, READ_AS_WRITTEN } from "./project_variable.ts";
 import { bindsThroughExpansion, namesOtherwise } from "./variable_binders.ts";
 import { launch, shellOf } from "./shell_launch.ts";
-import { programAt } from "./command_program.ts";
+import { wrapped } from "./command_program.ts";
 
 /**
  * Code a command assembles while it runs, which no reading of its text gives: the reading of the
@@ -41,7 +41,8 @@ export function runsAssembledCode(
   const shells = commands.some((c) => c.some((w) => shellOf(w) !== undefined));
   if (shells && texts.some((t) => t.includes("<<"))) return true;
   return commands.some((command) =>
-    computedProgram(command, words) || codeBuilt(command) || bindsPathOtherwise(command)
+    computedProgram(command, words) || codeBuilt(command) || handsBuiltCode(command) ||
+    bindsPathOtherwise(command)
   );
 }
 
@@ -62,17 +63,20 @@ function expands(text: string, cmd = false): boolean {
 }
 
 /**
- * Whether one command's program is named by an expansion or a pattern (rule (a)). The project's
- * variable before its first `/` is the project's folder (`belowProject`). A PowerShell variable
- * assigned (`$env:Path += …`, `$x = 1`) is no program, unless a word of the group binds the name a
- * shell would read there (`env=…`, `read x`), which would make it one.
+ * Whether a program one command's words may run is named by an expansion or a pattern (rule (a)):
+ * any place `wrapped` reads as a program's, past every wrapper, or one holding what `xargs`
+ * replaces there (`xargs -I X X`). The project's variable before its first `/` is the project's
+ * folder (`belowProject`). A PowerShell variable assigned (`$env:Path += …`, `$x = 1`) is no
+ * program, unless a word of the group binds the name a shell would read there (`env=…`, `read x`).
  */
 export function computedProgram(words: readonly string[], all: readonly string[]): boolean {
-  const at = programAt(words);
-  if (at < 0) return false;
-  const word = words[at];
-  if (psAssigned(words, at, all)) return false;
-  return /[$`{*?[]/.test(belowProject(word) ?? word);
+  const { programs, replaced } = wrapped(words);
+  return programs.some((at) => {
+    const word = words[at];
+    if (psAssigned(words, at, all)) return false;
+    const pattern = /[$`{*?[]/.test(belowProject(word) ?? word);
+    return pattern || replaced.some((r) => r !== "" && word.includes(r));
+  });
 }
 
 const PS_VARIABLE = /^\$(?:\{([^}]+)\}|([\w:]+))/;
@@ -102,6 +106,44 @@ function codeBuilt(words: readonly string[]): boolean {
     const run = launch(shell, words.slice(at + 1));
     return run.stdin || (run.code !== undefined && expands(run.code, shell === "cmd"));
   });
+}
+
+/**
+ * The programs that hand code to a shell they start, and where it is among their words: `trap`'s
+ * first operand, every word of `watch` after its options (joined, as it hands them to `sh -c`),
+ * and an option's value. The one table of code a program other than a shell or `eval` is handed.
+ */
+export const HANDS_CODE: ReadonlyMap<string, "first" | "rest" | readonly string[]> = new Map<
+  string,
+  "first" | "rest" | readonly string[]
+>([
+  ["trap", "first"],
+  ["watch", "rest"],
+  ...["su", "runuser", "script", "flock"].map((p) => [p, ["-c", "--command"]] as const),
+  ["env", ["-S", "--split-string"]],
+]);
+
+/** Whether one command hands a program of {@link HANDS_CODE} code holding an expansion (rule (b)). */
+function handsBuiltCode(words: readonly string[]): boolean {
+  return words.some((word, at) => {
+    const where = HANDS_CODE.get(word.slice(word.lastIndexOf("/") + 1));
+    const rest = words.slice(at + 1);
+    if (where === undefined) return false;
+    if (where === "first") return expands(rest.find((w) => w !== "--") ?? "");
+    if (where === "rest") return expands(rest.filter((w) => !w.startsWith("-")).join(" "));
+    return rest.some((w, i) => expands(optionValue(w, rest[i + 1], where) ?? ""));
+  });
+}
+
+/** The value `word` gives one of `options`: after it, glued (`-cX`), or after a long one's `=`. */
+function optionValue(word: string, next: string | undefined, options: readonly string[]) {
+  for (const option of options) {
+    if (word === option) return next;
+    if (option.startsWith("--") && word.startsWith(`${option}=`)) {
+      return word.slice(option.length + 1);
+    }
+    if (!option.startsWith("--") && word.startsWith(option)) return word.slice(option.length);
+  }
 }
 
 /**
