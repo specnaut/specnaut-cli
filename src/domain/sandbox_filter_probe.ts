@@ -138,15 +138,19 @@ export function readProbe(
     const what = `${printed.length} answers to ${calls.length} calls`;
     return { kind: "unobserved", why: `the filter probe printed ${what}` };
   }
-  const blind = calls.find((c) => c.traced && answerOf(c.refusal) === answerOf(ENOSYS));
-  if (blind !== undefined) {
-    const why = `the filter probe cannot tell ${blind.name}'s refusal from a dropped rule`;
-    return { kind: "unobserved", why };
-  }
+  const blind = blindCall(calls);
+  if (blind !== undefined) return { kind: "unobserved", why: blind };
   const held = calls.map((call, i) => printed[i] === answerOf(call.refusal));
   return {
     kind: "observed",
     applied: calls.filter((_, i) => held[i]).map((c) => c.name),
     dropped: calls.filter((_, i) => !held[i]).map((c) => c.name),
   };
+}
+
+/** Why `calls` cannot be read: a traced call whose refusal prints as ENOSYS does; or undefined. */
+function blindCall(calls: readonly ProbeCall[]): string | undefined {
+  const blind = calls.find((c) => c.traced && answerOf(c.refusal) === answerOf(ENOSYS));
+  if (blind === undefined) return undefined;
+  return `the filter probe cannot tell ${blind.name}'s refusal from a dropped rule`;
 }

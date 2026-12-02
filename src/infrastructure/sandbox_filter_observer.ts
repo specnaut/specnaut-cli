@@ -74,27 +74,35 @@ async function probed(
   seconds: number,
   observed: ObservedRun,
 ): Promise<FilterRecord> {
-  const { launcher, program, runEnv, policy, run } = observed;
+  const { launcher } = observed;
+  const probe = probeRun(dir, seconds, observed);
+  // From here the probe's container may exist: an interrupt removes it and the folder, before
+  // the run's own trap, armed earlier, removes the run's (`exit_trap.ts` runs newest first).
+  const disarm = armExitTrap(() => {
+    launcher.runSync(probe.remove);
+    Deno.removeSync(dir, { recursive: true });
+  });
+  try {
+    return await answered(launcher, probe, calls);
+  } finally {
+    disarm();
+  }
+}
+
+/**
+ * The probe's container, started as the run's is, named after it, the probe's folder mounted
+ * beside the run's and its file the command; and its removal.
+ */
+function probeRun(dir: string, seconds: number, observed: ObservedRun): ProbeRun {
+  const { program, runEnv: { env, globals }, policy, run } = observed;
   const name = `${run.name}-filter`;
   const reads = [...policy.reads, dir];
   const args = containerArgs({ ...policy, reads }, { ...run, name }, [join(dir, PROBE)]);
-  const { env, globals } = runEnv;
-  const remove = removalOf(run.engine, program, name, env);
   const spec: ProcessSpec = {
     ...{ cmd: program, args: [...globals, ...args], env },
     ...{ stdout: "captured", stderr: "captured" },
   };
-  // From here the probe's container may exist: an interrupt removes it and the folder, before
-  // the run's own trap, armed earlier, removes the run's (`exit_trap.ts` runs newest first).
-  const disarm = armExitTrap(() => {
-    launcher.runSync(remove);
-    Deno.removeSync(dir, { recursive: true });
-  });
-  try {
-    return await answered(launcher, { spec, remove, seconds }, calls);
-  } finally {
-    disarm();
-  }
+  return { spec, remove: removalOf(run.engine, program, name, env), seconds };
 }
 
 /**
@@ -142,20 +150,19 @@ async function answered(
     return untilWallClock(started, seconds, () => removed(launcher, remove));
   });
   const left = outcome.kind === "exited" ? outcome.removalFailed : outcome.haltFailed;
-  const leftover = left === undefined ? {} : { probeLeft: left };
-  if (outcome.kind === "timed_out" || started === undefined) {
-    return {
-      kind: "unobserved",
-      why: `the filter probe did not end within ${seconds} s`,
-      ...leftover,
-    };
-  }
-  const record = readProbe(calls, await started.stdout, outcome.code);
+  const record: FilterRecord = outcome.kind === "timed_out" || started === undefined
+    ? { kind: "unobserved", why: `the filter probe did not end within ${seconds} s` }
+    : await told(calls, started, outcome.code);
+  return left === undefined ? record : { ...record, probeLeft: left };
+}
+
+/** What a probe that ended with `code` answered, and, when unobserved, what it said of why. */
+async function told(calls: readonly ProbeCall[], started: Started, code: number) {
+  const record = readProbe(calls, await started.stdout, code);
   const said = (await started.stderr).trim();
-  const told = record.kind === "observed" || said === ""
+  return record.kind === "observed" || said === ""
     ? record
     : { ...record, why: `${record.why}: ${said}` };
-  return { ...told, ...leftover };
 }
 
 const messageOf = (err: unknown) => err instanceof Error ? err.message : String(err);
