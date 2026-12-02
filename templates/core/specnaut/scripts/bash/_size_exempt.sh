@@ -76,7 +76,7 @@ _size_generated_name() { _size_generated_open "$1" && config_exempt "$1" "${SIZE
 size_generated_by_path() {
   _size_generated_name "$3" || return 1
   case "$1" in A*) ;; *) _size_generated_name "$2" || return 1 ;; esac
-  echo "  generated: $(c_quoted "$3") (path convention)"
+  printf '%s\n' "  generated: $(c_quoted "$3") (path convention)"
 }
 
 # 0 when <rev-spec>'s header holds a phrase. Read to a bounded window and matched
@@ -100,12 +100,12 @@ _size_generated_header() {
 size_generated_by_marker() {
   _size_generated_open "$3" && _size_generated_header "$4$3" || return 1
   case "$1" in
-    A*) echo "  generated: $(c_quoted "$3") (header marker, new file)" ;;
+    A*) printf '%s\n' "  generated: $(c_quoted "$3") (header marker, new file)" ;;
     *)
       if _size_generated_header "$5:$2"; then
-        echo "  generated: $(c_quoted "$3") (header marker, already at the base)"
+        printf '%s\n' "  generated: $(c_quoted "$3") (header marker, already at the base)"
       else
-        echo "  generated: $(c_quoted "$3") (header marker added - measured)"
+        printf '%s\n' "  generated: $(c_quoted "$3") (header marker added - measured)"
         return 1
       fi
       ;;

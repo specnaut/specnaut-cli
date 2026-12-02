@@ -61,18 +61,18 @@ here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "$here/_config.sh" && . "$here/_c_quoted.sh" && . "$here/_explicit_head.sh" &&
   . "$here/_size_ratchet_args.sh" && . "$here/_size_exempt.sh"; } || {
-  echo "size-ratchet: _config.sh, _c_quoted.sh, _explicit_head.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
+  printf '%s\n' "size-ratchet: _config.sh, _c_quoted.sh, _explicit_head.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
   exit 3
 }
 git() { explicit_head_git "$@"; } # every git call below: an --objects folder, read safely
 size_ratchet_options "$@"
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "size-ratchet: not inside a git work tree" >&2
+  printf '%s\n' "size-ratchet: not inside a git work tree" >&2
   exit 3
 }
 cd -- "$REPO_ROOT" || exit 3
-explicit_head_from_options git || { echo "size-ratchet: --head: $EXPLICIT_REFUSAL" >&2; exit 3; }
+explicit_head_from_options git || { printf '%s\n' "size-ratchet: --head: $EXPLICIT_REFUSAL" >&2; exit 3; }
 size_ratchet_since_id # before explicit_head_env: from this repository's own objects
 explicit_head_env
 CONSTITUTION="$CONFIG_CONSTITUTION"
@@ -81,7 +81,7 @@ LOCK=".specnaut/installed.lock"
 # The limits, defaults filled in: `<unit> <target> <ceiling> <source>` and
 # `exempt <glob>` lines. Captured before it is split, so its exit 2 is seen.
 limits="$(config_size_limits "$CONFIG_SIZE_LIMITS")" || {
-  echo "size-ratchet: $CONFIG_SIZE_LIMITS: $limits" >&2
+  printf '%s\n' "size-ratchet: $CONFIG_SIZE_LIMITS: $limits" >&2
   exit 2
 }
 while read -r unit rest; do
@@ -158,7 +158,7 @@ while IFS= read -r -d '' status; do
   checked=$((checked + 1))
   shown="$(c_quoted "$path")"
   line="$shown: $before → $after (target $t, ceiling $c)$label"
-  [ "$REPORT" = 1 ] && echo "  $shown: $before → $after"
+  [ "$REPORT" = 1 ] && printf '%s\n' "  $shown: $before → $after"
 
   verdict=""
   if [ "$c" != "none" ] && [ "$after" -gt "$c" ]; then
@@ -180,18 +180,18 @@ while IFS= read -r -d '' status; do
   fi
 done < <(changes)
 
-for n in ${notes[@]+"${notes[@]}"}; do echo "  note: $n"; done
+for n in ${notes[@]+"${notes[@]}"}; do printf '%s\n' "  note: $n"; done
 
 if [ "${#violations[@]}" -gt 0 ]; then
-  echo "size-ratchet: ${#violations[@]} of $checked $scope file(s) break the file limits (source: $source_label)" >&2
-  for v in "${violations[@]}"; do echo "  $v" >&2; done
-  echo "  extract before you add — .specnaut/memory/size-limits.md" >&2
+  printf '%s\n' "size-ratchet: ${#violations[@]} of $checked $scope file(s) break the file limits (source: $source_label)" >&2
+  for v in "${violations[@]}"; do printf '%s\n' "  $v" >&2; done
+  printf '%s\n' "  extract before you add — .specnaut/memory/size-limits.md" >&2
   if [ "$constitution_over" = 1 ]; then
-    echo "  the constitution keeps principles only: move delivery status, task and epic" >&2
-    echo "  narratives, dated incident history and every Sync Impact Report but the" >&2
-    echo "  latest out of it, and link the issue or spec instead" >&2
+    printf '%s\n' "  the constitution keeps principles only: move delivery status, task and epic" >&2
+    printf '%s\n' "  narratives, dated incident history and every Sync Impact Report but the" >&2
+    printf '%s\n' "  latest out of it, and link the issue or spec instead" >&2
   fi
   exit 1
 fi
-echo "size-ratchet: $checked $scope file(s) within the file limits (target $target, ceiling $ceiling, source: $source_label)"
+printf '%s\n' "size-ratchet: $checked $scope file(s) within the file limits (target $target, ceiling $ceiling, source: $source_label)"
 exit 0

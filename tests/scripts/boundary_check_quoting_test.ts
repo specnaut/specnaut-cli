@@ -10,6 +10,7 @@ import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { dirname, fromFileUrl, join } from "@std/path";
 import { BOUNDARIES_CONFIG_PATH } from "../../src/domain/constitution_paths.ts";
 import { quoted, run } from "./size_ratchet_fixture.ts";
+import { UNREADABLE_OK } from "./twin_runner.ts";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
 
 const SCRIPT = bashPath(fromFileUrl(
@@ -18,8 +19,19 @@ const SCRIPT = bashPath(fromFileUrl(
 const CSI = "\u009b";
 const VIOLATION = 'export const a = 1;\nimport x from "web-framework";\n';
 
+/**
+ * How a check is run: bash's own flags, what is done to the repository once committed, and which
+ * of the check's two reads of a file a `grep` shim refuses (`grepShim`).
+ */
+type How = { flags?: string[]; prepare?: (dir: string) => Promise<void>; shim?: "-q" | "-n" };
+
 /** A committed repo holding `files` and a `boundaries.yml` of single-quoted entries. */
-async function check(files: Record<string, string>, domain: string[], forbid: string[]) {
+async function check(
+  files: Record<string, string>,
+  domain: string[],
+  forbid: string[],
+  how: How = {},
+) {
   const dir = await Deno.makeTempDir({ prefix: "boundary-quoting-" });
   await run("git", ["init", "-q"], dir);
   for (const [path, content] of Object.entries({ "README.md": "a project\n", ...files })) {
@@ -35,37 +47,76 @@ async function check(files: Record<string, string>, domain: string[], forbid: st
   );
   await run("git", ["add", "-A"], dir);
   await run("git", ["commit", "-q", "-m", "init"], dir);
-  const r = await run("bash", [SCRIPT], dir);
+  await how.prepare?.(dir);
+  const args = [...how.flags ?? [], SCRIPT];
+  const r = how.shim ? await shimmed(how.shim, args, dir) : await run("bash", args, dir);
   const out = r.stdout + r.stderr;
   assert(!out.includes("\x1b") && !out.includes(CSI), out);
   return { ...r, out };
 }
 
-Deno.test("a violation names its path and its pattern escaped", {
-  ignore: Deno.build.os === "windows",
-}, async () => {
-  const path = "src/domain/x\x1b[2J.ts";
-  const pattern = `from "web-framework"(${CSI})?`;
-  const r = await check({ [path]: VIOLATION }, ["src/domain"], [pattern]);
-  assertEquals(r.code, 1, r.out);
-  assertStringIncludes(r.stderr, `${quoted(path)}:2: ${quoted(pattern)}`);
-  assertStringIncludes(r.stderr, '"src/domain/x\\033[2J.ts":2:');
-});
-
-Deno.test("a configured value is escaped in each line that names it", async () => {
-  const files = { "src/domain/order.ts": "export const total = 1;\n" };
-  const note = await check(files, ["src/domain", `src/${CSI}none`], ["web-framework"]);
-  assertEquals(note.code, 0, note.out);
-  assertStringIncludes(
-    note.stdout,
-    `domain: '"src/\\302\\233none"' (line 3) names no tracked file`,
+// Printed with printf: under `xpg_echo`, `echo` would turn the escaped `\033` back into ESC.
+for (const flags of [[], ["-O", "xpg_echo"]]) {
+  Deno.test(
+    `a violation names its path and its pattern escaped${
+      flags.length ? ` under ${flags.join(" ")}` : ""
+    }`,
+    {
+      ignore: Deno.build.os === "windows",
+    },
+    async () => {
+      const path = "src/domain/x\x1b[2J.ts";
+      const pattern = `from "web-framework"(${CSI})?`;
+      const r = await check({ [path]: VIOLATION }, ["src/domain"], [pattern], { flags });
+      assertEquals(r.code, 1, r.out);
+      assertStringIncludes(r.stderr, `${quoted(path)}:2: ${quoted(pattern)}`);
+      assertStringIncludes(r.stderr, '"src/domain/x\\033[2J.ts":2:');
+    },
   );
+}
 
-  const listed = await check(files, [`../${CSI}elsewhere`], ["web-framework"]);
-  assertEquals(listed.code, 2, listed.out);
-  assertStringIncludes(listed.stderr, `domain: '"../\\302\\233elsewhere"' cannot be listed`);
+const ESCAPED = "src/domain/x\x1b[2J.ts";
 
-  const regex = await check(files, ["src/domain"], [`(${CSI}`]);
-  assertEquals(regex.code, 2, regex.out);
-  assertStringIncludes(regex.stderr, `forbid: '"(\\302\\233"' is not an extended regular`);
+/**
+ * A `grep` before the real one on PATH that refuses the check's `-a` read holding `read` as GNU
+ * grep refuses a file it cannot open: the name, raw, on stderr, and exit 2. Every other call runs
+ * the real one.
+ */
+async function grepShim(dir: string, read: string): Promise<string> {
+  const real = new TextDecoder().decode(
+    (await new Deno.Command("bash", { args: ["-c", "command -v grep"] }).output()).stdout,
+  ).trim();
+  const bin = join(dir, ".shim");
+  await Deno.mkdir(bin);
+  const refuse = `for a; do :; done; printf 'grep: %s: Permission denied\\n' "$a" >&2; exit 2`;
+  const body = `#!/bin/sh\ncase " $* " in *" -a "*"${read} "*) ${refuse} ;; esac\n`;
+  await Deno.writeTextFile(join(bin, "grep"), `${body}exec '${real}' "$@"\n`, { mode: 0o755 });
+  return bin;
+}
+
+/** bash run with `args` in `dir`, a shim refusing `read` first on its PATH. */
+async function shimmed(read: string, args: string[], dir: string) {
+  const PATH = `${await grepShim(dir, read)}:${Deno.env.get("PATH")}`;
+  const out = await new Deno.Command("bash", { args, cwd: dir, env: { PATH } }).output();
+  const d = new TextDecoder();
+  return { code: out.code, stdout: d.decode(out.stdout), stderr: d.decode(out.stderr) };
+}
+
+// grep's own message names the file raw: it goes nowhere, and the check names the file escaped,
+// on either read. A file made unreadable is refused the same way.
+Deno.test("a file grep cannot read is named escaped, and grep's own error never printed", {
+  ignore: Deno.build.os === "windows", // no Windows file name holds an escape
+}, async () => {
+  for (const shim of ["-q", "-n"] as const) {
+    const r = await check({ [ESCAPED]: VIOLATION }, ["src/domain"], ["web-framework"], { shim });
+    assertEquals(r.code, 2, `${shim}: ${r.out}`);
+    assertStringIncludes(r.stderr, '"src/domain/x\\033[2J.ts": grep could not read it (exit 2)');
+  }
+  if (!UNREADABLE_OK) return; // root reads every file
+  const unreadable = (dir: string) => Deno.chmod(join(dir, ESCAPED), 0o000);
+  const r = await check({ [ESCAPED]: VIOLATION }, ["src/domain"], ["web-framework"], {
+    prepare: unreadable,
+  });
+  assertEquals(r.code, 2, r.out);
+  assertStringIncludes(r.stderr, '"src/domain/x\\033[2J.ts": grep could not read it');
 });

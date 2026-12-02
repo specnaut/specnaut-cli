@@ -12,13 +12,13 @@
 
 SINCE="" SINCE_ID="" REPORT=0
 
-usage() { echo "usage: size-ratchet.sh [--since <ref> [--head <sha> [--objects <dir>]]] [--report]" >&2; exit 3; }
+usage() { printf '%s\n' "usage: size-ratchet.sh [--since <ref> [--head <sha> [--objects <dir>]]] [--report]" >&2; exit 3; }
 
 size_ratchet_options() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --since) [ -n "${2:-}" ] || usage; SINCE="$2"; shift 2 ;;
-      --head | --objects) explicit_head_option "$@" || { echo "size-ratchet: $EXPLICIT_REFUSAL" >&2; usage; }; shift 2 ;;
+      --head | --objects) explicit_head_option "$@" || { printf '%s\n' "size-ratchet: $EXPLICIT_REFUSAL" >&2; usage; }; shift 2 ;;
       --report) REPORT=1; shift ;;
       *) usage ;;
     esac
@@ -26,7 +26,7 @@ size_ratchet_options() {
   # A head is judged against an explicit base.
   if [ -n "$EXPLICIT_HEAD_OPTION" ] && [ -z "$SINCE" ]; then usage; fi
   [ -z "$EXPLICIT_HEAD_OPTION$EXPLICIT_OBJECTS_OPTION" ] || explicit_head_clear_env || {
-    echo "size-ratchet: an inherited GIT_* variable cannot be dropped" >&2
+    printf '%s\n' "size-ratchet: an inherited GIT_* variable cannot be dropped" >&2
     exit 3
   }
 }
@@ -39,6 +39,6 @@ size_ratchet_since_id() {
   [ -n "$SINCE" ] || return 0
   SINCE_ID="$(EXPLICIT_OBJECTS="" git rev-parse --verify -q --end-of-options "$SINCE^{commit}")" &&
     return 0
-  echo "size-ratchet: not a commit: $SINCE" >&2
+  printf '%s\n' "size-ratchet: not a commit: $SINCE" >&2
   exit 3
 }

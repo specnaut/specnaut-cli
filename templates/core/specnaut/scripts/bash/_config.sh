@@ -71,7 +71,7 @@ function fail(m) { if (err == "") err = "line " NR ": " m; exit }
   sub(/\r$/, "", line)
   if (index(line, "\r")) fail("a carriage return inside a line")
   if (index(line, "\t")) fail("a tab — indent with two spaces")
-  if (line ~ /[[:cntrl:]]/) fail("a control character inside a line")
+  if (line ~ /[\001-\037\177]/) fail("a control character inside a line")
   if (line ~ /^ *$/ || line ~ /^ *#/) next
   if (line ~ /^[a-z_]+: *$/) {
     key = line; sub(/: *$/, "", key)
@@ -104,17 +104,17 @@ function fail(m) { if (err == "") err = "line " NR ": " m; exit }
 END {
   if (err != "") { print err; exit 2 }
   for (i = 1; i <= nk; i++) if (!(order[i] in has)) { print "line " seen[order[i]] ": '" order[i] "' has no value"; exit 2 }
-  printf "%s", out
+  printf("%s", out)
 }
 AWK
 
 config_parse() {
   local file="$1"
-  if [ -L "$file" ]; then echo "is a link — the config is read only from a regular file"; return 2; fi
+  if [ -L "$file" ]; then printf '%s\n' "is a link — the config is read only from a regular file"; return 2; fi
   [ -e "$file" ] || return 0
-  if [ ! -f "$file" ]; then echo "is not a regular file"; return 2; fi
-  if [ ! -r "$file" ]; then echo "cannot be read"; return 2; fi
-  # Bytes under LC_ALL=C, so [[:cntrl:]] is C0 and DEL only; a NUL, which awk ends a line at, as 0x01.
+  if [ ! -f "$file" ]; then printf '%s\n' "is not a regular file"; return 2; fi
+  if [ ! -r "$file" ]; then printf '%s\n' "cannot be read"; return 2; fi
+  # Bytes under LC_ALL=C, so the control range is C0 and DEL; a NUL, which awk ends a line at, as 0x01.
   tr '\000' '\001' <"$file" | LC_ALL=C awk -v maps="$2" -v lists="$3" "$_CONFIG_AWK" || return 2
 }
 
@@ -126,9 +126,9 @@ _config_unit() {
     [ "$kind" = M ] && [ "$key" = "$1" ] || continue
     case "$child" in target) t="$value" ;; ceiling) c="$value" ;; esac
   done <<<"$3"
-  [ -n "$t" ] || { echo "line $2: '$1' lacks its target"; return 2; }
-  [ -n "$c" ] || { echo "line $2: '$1' lacks its ceiling"; return 2; }
-  echo "$t $c"
+  [ -n "$t" ] || { printf '%s\n' "line $2: '$1' lacks its target"; return 2; }
+  [ -n "$c" ] || { printf '%s\n' "line $2: '$1' lacks its ceiling"; return 2; }
+  printf '%s\n' "$t $c"
 }
 
 # Every M record's setting name and value checked in file order: the first bad one's reason and 2.
@@ -138,26 +138,26 @@ _config_check_values() {
   while IFS=$'\t' read -r kind n key child value; do
     [ "$kind" = M ] || continue
     case "$child" in target | ceiling) ;; *)
-      echo "line $n: '$key.$child' is not a setting — expected target and ceiling"
+      printf '%s\n' "line $n: '$key.$child' is not a setting — expected target and ceiling"
       return 2
       ;;
     esac
     [[ $value =~ $re ]] && continue
     case "$value" in *[![:print:]]*) said="holds a control or non-ASCII character" ;; *) said="is '$value'" ;; esac
-    echo "line $n: '$key.$child' $said — expected a whole number of lines or none"
+    printf '%s\n' "line $n: '$key.$child' $said — expected a whole number of lines or none"
     return 2
   done <<<"$1"
 }
 
 config_size_limits() {
   local records kind n key child lim file="" function="" class="" constitution=""
-  records="$(config_parse "$1" "file function class constitution" "exempt")" || { echo "$records"; return 2; }
+  records="$(config_parse "$1" "file function class constitution" "exempt")" || { printf '%s\n' "$records"; return 2; }
   # Settings in file order, then each unit in key order — the order the
   # TypeScript reader checks them in, so both name the same first fault.
   _config_check_values "$records" || return 2
   while IFS=$'\t' read -r kind n key child; do
     [ "$kind" = K ] && [ "$key" != exempt ] || continue
-    lim="$(_config_unit "$key" "$n" "$records")" || { echo "$lim"; return 2; }
+    lim="$(_config_unit "$key" "$n" "$records")" || { printf '%s\n' "$lim"; return 2; }
     case "$key" in
       file) file="$lim config" ;;
       function) function="$lim config" ;;
@@ -165,10 +165,10 @@ config_size_limits() {
       constitution) constitution="$lim config" ;;
     esac
   done <<<"$records"
-  echo "file ${file:-$CONFIG_DEFAULT_FILE default}"
-  echo "function ${function:-$CONFIG_DEFAULT_FUNCTION default}"
-  echo "class ${class:-$CONFIG_DEFAULT_CLASS default}"
-  echo "constitution ${constitution:-$CONFIG_DEFAULT_CONSTITUTION default}"
+  printf '%s\n' "file ${file:-$CONFIG_DEFAULT_FILE default}"
+  printf '%s\n' "function ${function:-$CONFIG_DEFAULT_FUNCTION default}"
+  printf '%s\n' "class ${class:-$CONFIG_DEFAULT_CLASS default}"
+  printf '%s\n' "constitution ${constitution:-$CONFIG_DEFAULT_CONSTITUTION default}"
   while IFS=$'\t' read -r kind n key child; do
     [ "$kind" != L ] || printf 'exempt %s\n' "$child"
   done <<<"$records"
@@ -191,7 +191,7 @@ config_lock_entries() {
     /^entries:/ { inside = 1; next }
     inside && /^[^ ]/ { exit }
     inside && /^  [^ ]/ {
-      sub(/^  /, ""); sub(/:[[:space:]]*$/, "")
+      sub(/^  /, ""); sub(/:[ \t\r\f\v]*$/, "")
       gsub(/^["\047]|["\047]$/, "")
       print
     }

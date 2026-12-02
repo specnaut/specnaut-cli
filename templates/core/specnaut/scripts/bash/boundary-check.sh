@@ -49,8 +49,8 @@
 set -uo pipefail
 
 NAME=boundary-check
-fail() { echo "$NAME: $*" >&2; exit 2; }
-skip() { echo "$NAME: skipped — $*"; exit 4; }
+fail() { printf '%s\n' "$NAME: $*" >&2; exit 2; }
+skip() { printf '%s\n' "$NAME: skipped — $*"; exit 4; }
 
 usage() { fail "usage: boundary-check.sh [--head <sha> [--objects <dir>]]"; }
 
@@ -141,7 +141,7 @@ for i in "${!domains[@]}"; do
     if [ -z "$EXPLICIT_HEAD" ] && [ -L "$path" ]; then continue; fi
     is_exempt "$path" || { files+=("$path") && objects+=("$object"); }
   done <"$listing"
-  [ "$found" = 1 ] || echo "  note: domain: '$(c_quoted "$domain")' (line ${domain_lines[$i]}) names no tracked file"
+  [ "$found" = 1 ] || printf '%s\n' "  note: domain: '$(c_quoted "$domain")' (line ${domain_lines[$i]}) names no tracked file"
 done
 
 [ "$tracked" -gt 0 ] || skip "no tracked file under domain: in $CONFIG_BOUNDARIES"
@@ -161,14 +161,14 @@ for i in "${!files[@]}"; do
   fi
   # One pass with every pattern; only a file that matches is read again, per
   # pattern, to say which one. -a: a file holding a NUL is read as text, never skipped.
-  grep -E -a -q "${grep_args[@]}" -- "$src"
+  grep -E -a -q "${grep_args[@]}" -- "$src" 2>/dev/null
   status=$?
   [ "$status" -le 1 ] || fail "$(c_quoted "$file"): grep could not read it (exit $status)"
   [ "$status" = 0 ] || continue
   shown="$(c_quoted "$file")"
   for pat in "${patterns[@]}"; do
     # Only the line numbers: a line's own bytes, a NUL among them, never reach a variable.
-    hits="$(grep -E -a -n -e "$pat" -- "$src" | cut -d: -f1)"
+    hits="$(grep -E -a -n -e "$pat" -- "$src" 2>/dev/null | cut -d: -f1)"
     status=$?
     [ "$status" -le 1 ] || fail "$shown: grep could not read it (exit $status)"
     while IFS= read -r hit; do
@@ -178,10 +178,10 @@ for i in "${!files[@]}"; do
 done
 
 if [ "${#violations[@]}" -gt 0 ]; then
-  echo "$NAME: ${#violations[@]} forbidden import(s) in ${#files[@]} file(s) under domain:" >&2
-  for v in "${violations[@]}"; do echo "  $v" >&2; done
-  echo "  the domain stays free of frameworks — move the dependency behind a port" >&2
+  printf '%s\n' "$NAME: ${#violations[@]} forbidden import(s) in ${#files[@]} file(s) under domain:" >&2
+  for v in "${violations[@]}"; do printf '%s\n' "  $v" >&2; done
+  printf '%s\n' "  the domain stays free of frameworks — move the dependency behind a port" >&2
   exit 1
 fi
-echo "$NAME: ${#files[@]} file(s) under domain: clean of ${#patterns[@]} pattern(s)"
+printf '%s\n' "$NAME: ${#files[@]} file(s) under domain: clean of ${#patterns[@]} pattern(s)"
 exit 0

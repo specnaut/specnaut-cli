@@ -143,16 +143,16 @@ _explicit_head_objects_refusal() {
   shift
   # Only Git for Windows reads a drive letter as a path's start, not as a list's first item.
   ! _explicit_head_msys || list="${dir#[A-Za-z]:}"
-  case "$dir" in \"*) echo "a path git would unquote: $dir"; return 1 ;; esac
-  case "$list" in *[:\;]*) echo "a path git would split as a list: $dir"; return 1 ;; esac
-  case "$dir" in /* | [A-Za-z]:[/\\]*) ;; *) echo "not an absolute path: $dir"; return 1 ;; esac
-  [ -d "$dir" ] || { echo "not a folder: $dir"; return 1; }
+  case "$dir" in \"*) printf '%s\n' "a path git would unquote: $dir"; return 1 ;; esac
+  case "$list" in *[:\;]*) printf '%s\n' "a path git would split as a list: $dir"; return 1 ;; esac
+  case "$dir" in /* | [A-Za-z]:[/\\]*) ;; *) printf '%s\n' "not an absolute path: $dir"; return 1 ;; esac
+  [ -d "$dir" ] || { printf '%s\n' "not a folder: $dir"; return 1; }
   if [ -e "$info/http-alternates" ] || [ -L "$info/http-alternates" ]; then
-    echo "an objects folder naming http alternates: $dir"
+    printf '%s\n' "an objects folder naming http alternates: $dir"
     return 1
   fi
   _explicit_head_own_alternates "$info/alternates" "$@" ||
-    { echo "an objects folder borrowing from more than this repository: $dir"; return 1; }
+    { printf '%s\n' "an objects folder borrowing from more than this repository: $dir"; return 1; }
 }
 
 # _explicit_head_own_alternates <file> <git...> - true when <file> is absent, or a regular

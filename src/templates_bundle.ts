@@ -18472,16 +18472,16 @@ _explicit_head_objects_refusal() {
   shift
   # Only Git for Windows reads a drive letter as a path's start, not as a list's first item.
   ! _explicit_head_msys || list="\${dir#[A-Za-z]:}"
-  case "\$dir" in \\"*) echo "a path git would unquote: \$dir"; return 1 ;; esac
-  case "\$list" in *[:\\;]*) echo "a path git would split as a list: \$dir"; return 1 ;; esac
-  case "\$dir" in /* | [A-Za-z]:[/\\\\]*) ;; *) echo "not an absolute path: \$dir"; return 1 ;; esac
-  [ -d "\$dir" ] || { echo "not a folder: \$dir"; return 1; }
+  case "\$dir" in \\"*) printf '%s\\n' "a path git would unquote: \$dir"; return 1 ;; esac
+  case "\$list" in *[:\\;]*) printf '%s\\n' "a path git would split as a list: \$dir"; return 1 ;; esac
+  case "\$dir" in /* | [A-Za-z]:[/\\\\]*) ;; *) printf '%s\\n' "not an absolute path: \$dir"; return 1 ;; esac
+  [ -d "\$dir" ] || { printf '%s\\n' "not a folder: \$dir"; return 1; }
   if [ -e "\$info/http-alternates" ] || [ -L "\$info/http-alternates" ]; then
-    echo "an objects folder naming http alternates: \$dir"
+    printf '%s\\n' "an objects folder naming http alternates: \$dir"
     return 1
   fi
   _explicit_head_own_alternates "\$info/alternates" "\$@" ||
-    { echo "an objects folder borrowing from more than this repository: \$dir"; return 1; }
+    { printf '%s\\n' "an objects folder borrowing from more than this repository: \$dir"; return 1; }
 }
 
 # _explicit_head_own_alternates <file> <git...> - true when <file> is absent, or a regular
@@ -34019,7 +34019,7 @@ function fail(m) { if (err == "") err = "line " NR ": " m; exit }
   sub(/\\r\$/, "", line)
   if (index(line, "\\r")) fail("a carriage return inside a line")
   if (index(line, "\\t")) fail("a tab — indent with two spaces")
-  if (line ~ /[[:cntrl:]]/) fail("a control character inside a line")
+  if (line ~ /[\\001-\\037\\177]/) fail("a control character inside a line")
   if (line ~ /^ *\$/ || line ~ /^ *#/) next
   if (line ~ /^[a-z_]+: *\$/) {
     key = line; sub(/: *\$/, "", key)
@@ -34052,17 +34052,17 @@ function fail(m) { if (err == "") err = "line " NR ": " m; exit }
 END {
   if (err != "") { print err; exit 2 }
   for (i = 1; i <= nk; i++) if (!(order[i] in has)) { print "line " seen[order[i]] ": '" order[i] "' has no value"; exit 2 }
-  printf "%s", out
+  printf("%s", out)
 }
 AWK
 
 config_parse() {
   local file="\$1"
-  if [ -L "\$file" ]; then echo "is a link — the config is read only from a regular file"; return 2; fi
+  if [ -L "\$file" ]; then printf '%s\\n' "is a link — the config is read only from a regular file"; return 2; fi
   [ -e "\$file" ] || return 0
-  if [ ! -f "\$file" ]; then echo "is not a regular file"; return 2; fi
-  if [ ! -r "\$file" ]; then echo "cannot be read"; return 2; fi
-  # Bytes under LC_ALL=C, so [[:cntrl:]] is C0 and DEL only; a NUL, which awk ends a line at, as 0x01.
+  if [ ! -f "\$file" ]; then printf '%s\\n' "is not a regular file"; return 2; fi
+  if [ ! -r "\$file" ]; then printf '%s\\n' "cannot be read"; return 2; fi
+  # Bytes under LC_ALL=C, so the control range is C0 and DEL; a NUL, which awk ends a line at, as 0x01.
   tr '\\000' '\\001' <"\$file" | LC_ALL=C awk -v maps="\$2" -v lists="\$3" "\$_CONFIG_AWK" || return 2
 }
 
@@ -34074,9 +34074,9 @@ _config_unit() {
     [ "\$kind" = M ] && [ "\$key" = "\$1" ] || continue
     case "\$child" in target) t="\$value" ;; ceiling) c="\$value" ;; esac
   done <<<"\$3"
-  [ -n "\$t" ] || { echo "line \$2: '\$1' lacks its target"; return 2; }
-  [ -n "\$c" ] || { echo "line \$2: '\$1' lacks its ceiling"; return 2; }
-  echo "\$t \$c"
+  [ -n "\$t" ] || { printf '%s\\n' "line \$2: '\$1' lacks its target"; return 2; }
+  [ -n "\$c" ] || { printf '%s\\n' "line \$2: '\$1' lacks its ceiling"; return 2; }
+  printf '%s\\n' "\$t \$c"
 }
 
 # Every M record's setting name and value checked in file order: the first bad one's reason and 2.
@@ -34086,26 +34086,26 @@ _config_check_values() {
   while IFS=\$'\\t' read -r kind n key child value; do
     [ "\$kind" = M ] || continue
     case "\$child" in target | ceiling) ;; *)
-      echo "line \$n: '\$key.\$child' is not a setting — expected target and ceiling"
+      printf '%s\\n' "line \$n: '\$key.\$child' is not a setting — expected target and ceiling"
       return 2
       ;;
     esac
     [[ \$value =~ \$re ]] && continue
     case "\$value" in *[![:print:]]*) said="holds a control or non-ASCII character" ;; *) said="is '\$value'" ;; esac
-    echo "line \$n: '\$key.\$child' \$said — expected a whole number of lines or none"
+    printf '%s\\n' "line \$n: '\$key.\$child' \$said — expected a whole number of lines or none"
     return 2
   done <<<"\$1"
 }
 
 config_size_limits() {
   local records kind n key child lim file="" function="" class="" constitution=""
-  records="\$(config_parse "\$1" "file function class constitution" "exempt")" || { echo "\$records"; return 2; }
+  records="\$(config_parse "\$1" "file function class constitution" "exempt")" || { printf '%s\\n' "\$records"; return 2; }
   # Settings in file order, then each unit in key order — the order the
   # TypeScript reader checks them in, so both name the same first fault.
   _config_check_values "\$records" || return 2
   while IFS=\$'\\t' read -r kind n key child; do
     [ "\$kind" = K ] && [ "\$key" != exempt ] || continue
-    lim="\$(_config_unit "\$key" "\$n" "\$records")" || { echo "\$lim"; return 2; }
+    lim="\$(_config_unit "\$key" "\$n" "\$records")" || { printf '%s\\n' "\$lim"; return 2; }
     case "\$key" in
       file) file="\$lim config" ;;
       function) function="\$lim config" ;;
@@ -34113,10 +34113,10 @@ config_size_limits() {
       constitution) constitution="\$lim config" ;;
     esac
   done <<<"\$records"
-  echo "file \${file:-\$CONFIG_DEFAULT_FILE default}"
-  echo "function \${function:-\$CONFIG_DEFAULT_FUNCTION default}"
-  echo "class \${class:-\$CONFIG_DEFAULT_CLASS default}"
-  echo "constitution \${constitution:-\$CONFIG_DEFAULT_CONSTITUTION default}"
+  printf '%s\\n' "file \${file:-\$CONFIG_DEFAULT_FILE default}"
+  printf '%s\\n' "function \${function:-\$CONFIG_DEFAULT_FUNCTION default}"
+  printf '%s\\n' "class \${class:-\$CONFIG_DEFAULT_CLASS default}"
+  printf '%s\\n' "constitution \${constitution:-\$CONFIG_DEFAULT_CONSTITUTION default}"
   while IFS=\$'\\t' read -r kind n key child; do
     [ "\$kind" != L ] || printf 'exempt %s\\n' "\$child"
   done <<<"\$records"
@@ -34139,7 +34139,7 @@ config_lock_entries() {
     /^entries:/ { inside = 1; next }
     inside && /^[^ ]/ { exit }
     inside && /^  [^ ]/ {
-      sub(/^  /, ""); sub(/:[[:space:]]*\$/, "")
+      sub(/^  /, ""); sub(/:[ \\t\\r\\f\\v]*\$/, "")
       gsub(/^["\\047]|["\\047]\$/, "")
       print
     }
@@ -34888,18 +34888,18 @@ here="\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "\$here/_config.sh" && . "\$here/_c_quoted.sh" && . "\$here/_explicit_head.sh" &&
   . "\$here/_size_ratchet_args.sh" && . "\$here/_size_exempt.sh"; } || {
-  echo "size-ratchet: _config.sh, _c_quoted.sh, _explicit_head.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
+  printf '%s\\n' "size-ratchet: _config.sh, _c_quoted.sh, _explicit_head.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
   exit 3
 }
 git() { explicit_head_git "\$@"; } # every git call below: an --objects folder, read safely
 size_ratchet_options "\$@"
 
 REPO_ROOT="\$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "size-ratchet: not inside a git work tree" >&2
+  printf '%s\\n' "size-ratchet: not inside a git work tree" >&2
   exit 3
 }
 cd -- "\$REPO_ROOT" || exit 3
-explicit_head_from_options git || { echo "size-ratchet: --head: \$EXPLICIT_REFUSAL" >&2; exit 3; }
+explicit_head_from_options git || { printf '%s\\n' "size-ratchet: --head: \$EXPLICIT_REFUSAL" >&2; exit 3; }
 size_ratchet_since_id # before explicit_head_env: from this repository's own objects
 explicit_head_env
 CONSTITUTION="\$CONFIG_CONSTITUTION"
@@ -34908,7 +34908,7 @@ LOCK=".specnaut/installed.lock"
 # The limits, defaults filled in: \`<unit> <target> <ceiling> <source>\` and
 # \`exempt <glob>\` lines. Captured before it is split, so its exit 2 is seen.
 limits="\$(config_size_limits "\$CONFIG_SIZE_LIMITS")" || {
-  echo "size-ratchet: \$CONFIG_SIZE_LIMITS: \$limits" >&2
+  printf '%s\\n' "size-ratchet: \$CONFIG_SIZE_LIMITS: \$limits" >&2
   exit 2
 }
 while read -r unit rest; do
@@ -34985,7 +34985,7 @@ while IFS= read -r -d '' status; do
   checked=\$((checked + 1))
   shown="\$(c_quoted "\$path")"
   line="\$shown: \$before → \$after (target \$t, ceiling \$c)\$label"
-  [ "\$REPORT" = 1 ] && echo "  \$shown: \$before → \$after"
+  [ "\$REPORT" = 1 ] && printf '%s\\n' "  \$shown: \$before → \$after"
 
   verdict=""
   if [ "\$c" != "none" ] && [ "\$after" -gt "\$c" ]; then
@@ -35007,20 +35007,20 @@ while IFS= read -r -d '' status; do
   fi
 done < <(changes)
 
-for n in \${notes[@]+"\${notes[@]}"}; do echo "  note: \$n"; done
+for n in \${notes[@]+"\${notes[@]}"}; do printf '%s\\n' "  note: \$n"; done
 
 if [ "\${#violations[@]}" -gt 0 ]; then
-  echo "size-ratchet: \${#violations[@]} of \$checked \$scope file(s) break the file limits (source: \$source_label)" >&2
-  for v in "\${violations[@]}"; do echo "  \$v" >&2; done
-  echo "  extract before you add — .specnaut/memory/size-limits.md" >&2
+  printf '%s\\n' "size-ratchet: \${#violations[@]} of \$checked \$scope file(s) break the file limits (source: \$source_label)" >&2
+  for v in "\${violations[@]}"; do printf '%s\\n' "  \$v" >&2; done
+  printf '%s\\n' "  extract before you add — .specnaut/memory/size-limits.md" >&2
   if [ "\$constitution_over" = 1 ]; then
-    echo "  the constitution keeps principles only: move delivery status, task and epic" >&2
-    echo "  narratives, dated incident history and every Sync Impact Report but the" >&2
-    echo "  latest out of it, and link the issue or spec instead" >&2
+    printf '%s\\n' "  the constitution keeps principles only: move delivery status, task and epic" >&2
+    printf '%s\\n' "  narratives, dated incident history and every Sync Impact Report but the" >&2
+    printf '%s\\n' "  latest out of it, and link the issue or spec instead" >&2
   fi
   exit 1
 fi
-echo "size-ratchet: \$checked \$scope file(s) within the file limits (target \$target, ceiling \$ceiling, source: \$source_label)"
+printf '%s\\n' "size-ratchet: \$checked \$scope file(s) within the file limits (target \$target, ceiling \$ceiling, source: \$source_label)"
 exit 0
 `,
     executable: true,
@@ -35045,13 +35045,13 @@ exit 0
 
 SINCE="" SINCE_ID="" REPORT=0
 
-usage() { echo "usage: size-ratchet.sh [--since <ref> [--head <sha> [--objects <dir>]]] [--report]" >&2; exit 3; }
+usage() { printf '%s\\n' "usage: size-ratchet.sh [--since <ref> [--head <sha> [--objects <dir>]]] [--report]" >&2; exit 3; }
 
 size_ratchet_options() {
   while [ "\$#" -gt 0 ]; do
     case "\$1" in
       --since) [ -n "\${2:-}" ] || usage; SINCE="\$2"; shift 2 ;;
-      --head | --objects) explicit_head_option "\$@" || { echo "size-ratchet: \$EXPLICIT_REFUSAL" >&2; usage; }; shift 2 ;;
+      --head | --objects) explicit_head_option "\$@" || { printf '%s\\n' "size-ratchet: \$EXPLICIT_REFUSAL" >&2; usage; }; shift 2 ;;
       --report) REPORT=1; shift ;;
       *) usage ;;
     esac
@@ -35059,7 +35059,7 @@ size_ratchet_options() {
   # A head is judged against an explicit base.
   if [ -n "\$EXPLICIT_HEAD_OPTION" ] && [ -z "\$SINCE" ]; then usage; fi
   [ -z "\$EXPLICIT_HEAD_OPTION\$EXPLICIT_OBJECTS_OPTION" ] || explicit_head_clear_env || {
-    echo "size-ratchet: an inherited GIT_* variable cannot be dropped" >&2
+    printf '%s\\n' "size-ratchet: an inherited GIT_* variable cannot be dropped" >&2
     exit 3
   }
 }
@@ -35072,7 +35072,7 @@ size_ratchet_since_id() {
   [ -n "\$SINCE" ] || return 0
   SINCE_ID="\$(EXPLICIT_OBJECTS="" git rev-parse --verify -q --end-of-options "\$SINCE^{commit}")" &&
     return 0
-  echo "size-ratchet: not a commit: \$SINCE" >&2
+  printf '%s\\n' "size-ratchet: not a commit: \$SINCE" >&2
   exit 3
 }
 `,
@@ -35162,7 +35162,7 @@ _size_generated_name() { _size_generated_open "\$1" && config_exempt "\$1" "\${S
 size_generated_by_path() {
   _size_generated_name "\$3" || return 1
   case "\$1" in A*) ;; *) _size_generated_name "\$2" || return 1 ;; esac
-  echo "  generated: \$(c_quoted "\$3") (path convention)"
+  printf '%s\\n' "  generated: \$(c_quoted "\$3") (path convention)"
 }
 
 # 0 when <rev-spec>'s header holds a phrase. Read to a bounded window and matched
@@ -35186,12 +35186,12 @@ _size_generated_header() {
 size_generated_by_marker() {
   _size_generated_open "\$3" && _size_generated_header "\$4\$3" || return 1
   case "\$1" in
-    A*) echo "  generated: \$(c_quoted "\$3") (header marker, new file)" ;;
+    A*) printf '%s\\n' "  generated: \$(c_quoted "\$3") (header marker, new file)" ;;
     *)
       if _size_generated_header "\$5:\$2"; then
-        echo "  generated: \$(c_quoted "\$3") (header marker, already at the base)"
+        printf '%s\\n' "  generated: \$(c_quoted "\$3") (header marker, already at the base)"
       else
-        echo "  generated: \$(c_quoted "\$3") (header marker added - measured)"
+        printf '%s\\n' "  generated: \$(c_quoted "\$3") (header marker added - measured)"
         return 1
       fi
       ;;
@@ -35292,8 +35292,8 @@ c_quoted() (
 set -uo pipefail
 
 NAME=boundary-check
-fail() { echo "\$NAME: \$*" >&2; exit 2; }
-skip() { echo "\$NAME: skipped — \$*"; exit 4; }
+fail() { printf '%s\\n' "\$NAME: \$*" >&2; exit 2; }
+skip() { printf '%s\\n' "\$NAME: skipped — \$*"; exit 4; }
 
 usage() { fail "usage: boundary-check.sh [--head <sha> [--objects <dir>]]"; }
 
@@ -35384,7 +35384,7 @@ for i in "\${!domains[@]}"; do
     if [ -z "\$EXPLICIT_HEAD" ] && [ -L "\$path" ]; then continue; fi
     is_exempt "\$path" || { files+=("\$path") && objects+=("\$object"); }
   done <"\$listing"
-  [ "\$found" = 1 ] || echo "  note: domain: '\$(c_quoted "\$domain")' (line \${domain_lines[\$i]}) names no tracked file"
+  [ "\$found" = 1 ] || printf '%s\\n' "  note: domain: '\$(c_quoted "\$domain")' (line \${domain_lines[\$i]}) names no tracked file"
 done
 
 [ "\$tracked" -gt 0 ] || skip "no tracked file under domain: in \$CONFIG_BOUNDARIES"
@@ -35404,14 +35404,14 @@ for i in "\${!files[@]}"; do
   fi
   # One pass with every pattern; only a file that matches is read again, per
   # pattern, to say which one. -a: a file holding a NUL is read as text, never skipped.
-  grep -E -a -q "\${grep_args[@]}" -- "\$src"
+  grep -E -a -q "\${grep_args[@]}" -- "\$src" 2>/dev/null
   status=\$?
   [ "\$status" -le 1 ] || fail "\$(c_quoted "\$file"): grep could not read it (exit \$status)"
   [ "\$status" = 0 ] || continue
   shown="\$(c_quoted "\$file")"
   for pat in "\${patterns[@]}"; do
     # Only the line numbers: a line's own bytes, a NUL among them, never reach a variable.
-    hits="\$(grep -E -a -n -e "\$pat" -- "\$src" | cut -d: -f1)"
+    hits="\$(grep -E -a -n -e "\$pat" -- "\$src" 2>/dev/null | cut -d: -f1)"
     status=\$?
     [ "\$status" -le 1 ] || fail "\$shown: grep could not read it (exit \$status)"
     while IFS= read -r hit; do
@@ -35421,12 +35421,12 @@ for i in "\${!files[@]}"; do
 done
 
 if [ "\${#violations[@]}" -gt 0 ]; then
-  echo "\$NAME: \${#violations[@]} forbidden import(s) in \${#files[@]} file(s) under domain:" >&2
-  for v in "\${violations[@]}"; do echo "  \$v" >&2; done
-  echo "  the domain stays free of frameworks — move the dependency behind a port" >&2
+  printf '%s\\n' "\$NAME: \${#violations[@]} forbidden import(s) in \${#files[@]} file(s) under domain:" >&2
+  for v in "\${violations[@]}"; do printf '%s\\n' "  \$v" >&2; done
+  printf '%s\\n' "  the domain stays free of frameworks — move the dependency behind a port" >&2
   exit 1
 fi
-echo "\$NAME: \${#files[@]} file(s) under domain: clean of \${#patterns[@]} pattern(s)"
+printf '%s\\n' "\$NAME: \${#files[@]} file(s) under domain: clean of \${#patterns[@]} pattern(s)"
 exit 0
 `,
     executable: true,
@@ -35781,16 +35781,16 @@ _explicit_head_objects_refusal() {
   shift
   # Only Git for Windows reads a drive letter as a path's start, not as a list's first item.
   ! _explicit_head_msys || list="\${dir#[A-Za-z]:}"
-  case "\$dir" in \\"*) echo "a path git would unquote: \$dir"; return 1 ;; esac
-  case "\$list" in *[:\\;]*) echo "a path git would split as a list: \$dir"; return 1 ;; esac
-  case "\$dir" in /* | [A-Za-z]:[/\\\\]*) ;; *) echo "not an absolute path: \$dir"; return 1 ;; esac
-  [ -d "\$dir" ] || { echo "not a folder: \$dir"; return 1; }
+  case "\$dir" in \\"*) printf '%s\\n' "a path git would unquote: \$dir"; return 1 ;; esac
+  case "\$list" in *[:\\;]*) printf '%s\\n' "a path git would split as a list: \$dir"; return 1 ;; esac
+  case "\$dir" in /* | [A-Za-z]:[/\\\\]*) ;; *) printf '%s\\n' "not an absolute path: \$dir"; return 1 ;; esac
+  [ -d "\$dir" ] || { printf '%s\\n' "not a folder: \$dir"; return 1; }
   if [ -e "\$info/http-alternates" ] || [ -L "\$info/http-alternates" ]; then
-    echo "an objects folder naming http alternates: \$dir"
+    printf '%s\\n' "an objects folder naming http alternates: \$dir"
     return 1
   fi
   _explicit_head_own_alternates "\$info/alternates" "\$@" ||
-    { echo "an objects folder borrowing from more than this repository: \$dir"; return 1; }
+    { printf '%s\\n' "an objects folder borrowing from more than this repository: \$dir"; return 1; }
 }
 
 # _explicit_head_own_alternates <file> <git...> - true when <file> is absent, or a regular

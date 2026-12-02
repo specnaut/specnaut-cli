@@ -26,6 +26,18 @@ async function ratchets(dir: string, ...args: string[]) {
   return out;
 }
 
+/** The same, each shell also run with `xpg_echo`, where `echo` turns `\033` back into ESC. */
+async function ratchetsXpg(dir: string, ...args: string[]) {
+  const out = await ratchets(dir, ...args);
+  for (const bash of SHELLS) {
+    out.push({
+      bash: `${bash} -O xpg_echo`,
+      ...await run(bash, ["-O", "xpg_echo", SCRIPT, ...args], dir),
+    });
+  }
+  return out;
+}
+
 /** Commits `name` at `start` lines in a fresh repo held to target 300, ceiling 400. */
 async function committed(name: string, start: number): Promise<string> {
   const dir = await repo(10, FILE(300, 400));
@@ -138,14 +150,14 @@ Deno.test({
 
 // cli#807: a name is data. Every line that names a file, the refusal, the note on a pass and the
 // `--report` line, names it C-quoted as git does, so an escape sequence in it never reaches the
-// terminal as one.
+// terminal as one: printed with printf, so a shell whose `echo` reads backslashes never undoes it.
 Deno.test({
   name: "every line the ratchet prints names a file escaped, never raw",
   ignore: Deno.build.os === "windows", // no Windows file name holds an escape
   fn: async () => {
     const dir = await repo(10, FILE(200, 500));
     await stage(dir, "e\x1b[2J.ts", 600);
-    const overs = await ratchets(dir, "--report");
+    const overs = await ratchetsXpg(dir, "--report");
     for (const over of overs) {
       assertEquals(over.code, 1, `${over.bash}: ${over.stdout}${over.stderr}`);
       assertStringIncludes(
@@ -156,7 +168,7 @@ Deno.test({
     }
     await run("git", ["rm", "-q", "--cached", "e\x1b[2J.ts"], dir);
     await stage(dir, "n\x9b1m.ts", 300);
-    const notes = await ratchets(dir);
+    const notes = await ratchetsXpg(dir);
     for (const note of notes) {
       assertEquals(note.code, 0, `${note.bash}: ${note.stdout}${note.stderr}`);
       assertStringIncludes(

@@ -37,6 +37,8 @@ Deno.test("a value holding a control or non-ASCII character is refused without b
   const cases = [
     ["3\x9b[2J00", "'file.target' holds a control or non-ASCII character — expected"],
     ["3\x1b[2J\x9b00", "line 2: a control character inside a line"],
+    ["3\x0100", "line 2: a control character inside a line"],
+    ["3\x7f00", "line 2: a control character inside a line"],
   ];
   for (const [value, refusal] of cases) {
     const dir = await repo(10, UNIT("file", value, 500));
@@ -47,4 +49,16 @@ Deno.test("a value holding a control or non-ASCII character is refused without b
     const out = r.stdout + r.stderr;
     assert(!out.includes("\x1b") && !/[\u0080-\u009f]/.test(out), out);
   }
+});
+
+// The config reader's awk names its byte ranges as octal escapes: an awk that does not read a POSIX
+// bracket class, as some mawk builds do not, would read `[[:cntrl:]]` as a set of letters, and a
+// control byte would pass.
+Deno.test("the config reader's awk names no POSIX bracket class", async () => {
+  const text = await Deno.readTextFile(
+    new URL("../../templates/core/specnaut/scripts/bash/_config.sh", import.meta.url),
+  );
+  const code = text.split("\n").filter((l) => !l.trimStart().startsWith("#"));
+  assert(code.some((l) => l.includes("[\\001-\\037\\177]")), "the control range is gone");
+  assertEquals(code.filter((l) => l.includes("[[:")), []);
 });
