@@ -161,6 +161,10 @@ Deno.test({
   },
 });
 
+/** A file as Windows names it, letter case aside: the lookup appends PATHEXT's own spelling. */
+const spelled = (file: string | null | undefined) =>
+  Deno.build.os === "windows" ? file?.toLowerCase() : file;
+
 Deno.test("runnerFor: one runner per backend, each handed its program's file on the PATH", async () => {
   const { launcher } = fakeLauncher(0);
   await using planted = await plantedPrograms(["docker", "bwrap"]);
@@ -179,7 +183,7 @@ Deno.test("runnerFor: one runner per backend, each handed its program's file on 
   );
   assert(container instanceof ContainerRunner);
   assertEquals([container.options.engine, container.options.caps.dropped], ["docker", ["cpus"]]);
-  assertEquals(container.options.program, planted.at("docker"));
+  assertEquals(spelled(container.options.program), spelled(planted.at("docker")));
   assert(container.options.observe !== undefined, "a container run observes its filter");
   const oneCpu = {
     kind: "container",
@@ -192,7 +196,7 @@ Deno.test("runnerFor: one runner per backend, each handed its program's file on 
   assertEquals((runnerFor(oneCpu, launcher, host) as ContainerRunner).options.caps.cpus, 1);
   const bwrap = runnerFor({ kind: "bwrap", scope: false }, launcher, host);
   assert(bwrap instanceof BwrapRunner);
-  assertEquals([bwrap.bwrap, bwrap.systemdRun], [planted.at("bwrap"), null]);
+  assertEquals([spelled(bwrap.bwrap), bwrap.systemdRun], [spelled(planted.at("bwrap")), null]);
   const seatbelt = runnerFor({ kind: "seatbelt" }, launcher, host);
   assert(seatbelt instanceof SeatbeltRunner);
   // Its scratch is capped by a disk image, made through the run's own launcher.

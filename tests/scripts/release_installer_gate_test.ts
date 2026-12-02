@@ -138,26 +138,31 @@ Deno.test("the staged release is verified as users verify it, after staging and 
 
 // Only a proven fork skips the check: an unset or empty FORK, a mistyped or recreated id, must still
 // reach the verifier. The step's own text runs, with `deno` a stub that says it was reached.
-Deno.test("the verify step runs the verifier unless FORK is exactly true", async () => {
-  const run = (await buildSteps()).find((s) => s.name === VERIFY)!.run!;
-  const bin = await Deno.makeTempDir({ prefix: "verify-step-" });
-  try {
-    await Deno.writeTextFile(`${bin}/deno`, "#!/bin/sh\necho REACHED\n", { mode: 0o755 });
-    for (
-      const [fork, reached] of [[undefined, true], ["", true], ["false", true], ["true", false]]
-    ) {
-      const env: Record<string, string> = {
-        PATH: `${bin}:/usr/bin:/bin`,
-        GITHUB_REF_NAME: "v1.0.0",
-      };
-      if (fork !== undefined) env.FORK = fork as string;
-      const out = await new Deno.Command("bash", { args: ["-c", run], env, clearEnv: true })
-        .output();
-      const text = new TextDecoder().decode(out.stdout);
-      assertEquals(out.code, 0, text);
-      assertEquals(text.includes("REACHED"), reached, `FORK=${fork}: ${text}`);
+Deno.test({
+  name: "the verify step runs the verifier unless FORK is exactly true",
+  // The step runs on a Linux runner; its text is run here by bash with a POSIX PATH.
+  ignore: Deno.build.os === "windows",
+  fn: async () => {
+    const run = (await buildSteps()).find((s) => s.name === VERIFY)!.run!;
+    const bin = await Deno.makeTempDir({ prefix: "verify-step-" });
+    try {
+      await Deno.writeTextFile(`${bin}/deno`, "#!/bin/sh\necho REACHED\n", { mode: 0o755 });
+      for (
+        const [fork, reached] of [[undefined, true], ["", true], ["false", true], ["true", false]]
+      ) {
+        const env: Record<string, string> = {
+          PATH: `${bin}:/usr/bin:/bin`,
+          GITHUB_REF_NAME: "v1.0.0",
+        };
+        if (fork !== undefined) env.FORK = fork as string;
+        const out = await new Deno.Command("bash", { args: ["-c", run], env, clearEnv: true })
+          .output();
+        const text = new TextDecoder().decode(out.stdout);
+        assertEquals(out.code, 0, text);
+        assertEquals(text.includes("REACHED"), reached, `FORK=${fork}: ${text}`);
+      }
+    } finally {
+      await Deno.remove(bin, { recursive: true });
     }
-  } finally {
-    await Deno.remove(bin, { recursive: true });
-  }
+  },
 });

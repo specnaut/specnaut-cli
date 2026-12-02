@@ -128,7 +128,9 @@ Deno.test({
 
 /** The body of shell function `name` in `text`, its `local $1` spelled one way. */
 function body(text: string, name: string): string {
-  const m = new RegExp(`^${name}\\(\\) \\{\\n([\\s\\S]*?)\\n\\}$`, "m").exec(text);
+  // A Windows checkout may hold the scripts with CRLF line ends.
+  const lf = text.replaceAll("\r\n", "\n");
+  const m = new RegExp(`^${name}\\(\\) \\{\\n([\\s\\S]*?)\\n\\}$`, "m").exec(lf);
   if (!m) throw new Error(`no function ${name}`);
   return m[1].replaceAll('="$1"', "=$1");
 }
