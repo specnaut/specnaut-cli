@@ -95,6 +95,12 @@ Deno.test("a wrapper is known in any letter case and by any path to it", () => {
   assertEquals(kept(spelled), []);
 });
 
+Deno.test("code a shell is handed through xargs, which xargs fills, is not read whole", () => {
+  const filled = ["ls tools/hooks | xargs -I% sh -c 'tools/hooks/%'", "ls | xargs sh -c"];
+  assertEquals(kept(filled), []);
+  assertEquals(kept(["ls | xargs sh -c lint"]).length, 1);
+});
+
 Deno.test("a wrapper running a program named as written is read whole", () => {
   const plain = ["timeout 5 lint", "env CI=1 nice -n 5 lint", "trap lint EXIT", "command -v lint"];
   assertEquals(plain.filter((c) => !read(c).whole), []);

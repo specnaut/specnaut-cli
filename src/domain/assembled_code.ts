@@ -97,15 +97,21 @@ function psAssigned(words: readonly string[], at: number, all: readonly string[]
 
 /**
  * Whether one command hands code built from an expansion to `eval` or a shell, or starts a shell
- * that reads its code from its input (rules (b) and (c)).
+ * that reads its code from its input (rules (b) and (c)). Code `xargs` fills is built too: one
+ * holding the text it replaces (`xargs -I% sh -c 'tools/%'`), and a `-c` it hands no code, which
+ * its input then is (`… | xargs sh -c`).
  */
 function codeBuilt(words: readonly string[]): boolean {
+  const { feeds, replaced } = wrapped(words);
+  const filled = (code: string) =>
+    feeds && (code === "" || replaced.some((r) => r === "" || code.includes(r)));
   return words.some((word, at) => {
     if (word === "eval") return expands(words.slice(at + 1).join(" "));
     const shell = shellOf(word);
     if (shell === undefined) return false;
     const run = launch(shell, words.slice(at + 1));
-    return run.stdin || (run.code !== undefined && expands(run.code, shell === "cmd"));
+    if (run.stdin || run.code === undefined) return run.stdin;
+    return expands(run.code, shell === "cmd") || filled(run.code);
   });
 }
 
