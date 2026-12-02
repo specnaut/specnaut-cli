@@ -1,37 +1,36 @@
-import { assert } from "@std/assert";
-import { instructionsRow, notRead } from "./instruction_row.ts";
+import { assert, assertEquals } from "@std/assert";
+import { instructionsRow, missing, notRead } from "./instruction_row.ts";
 
 /**
  * The PowerShell forms the instruction class reads, and those it names as not read whole, are
  * stated in its row of `phases/script-gate.md`'s class table.
  */
 
+const PS_PHRASES = [
+  "its `=` or `+=` glued to the value or not (glued to `$env:Path`, a",
+  "shell's split cuts the value short, and it is not read whole), and a list",
+  "not read whole when an argument follows it, which `pwsh -c` joins to it",
+  "(`[Environment]::SetEnvironmentVariable('Path', …)`)",
+  "through a `(…)` (`(Resolve-Path tools).Path`, `(Join-Path $PWD",
+  "or a list holding anything but quoted strings and `$env:Path`",
+  "quoted strings and `$env:Path` joined at a `;` (`$env:Path += ';'",
+  "a pipeline (`|`) or a call (`&`), parts joined other than at a `;`",
+  "or by another operator (`-replace`, `-f`)",
+  'a variable other than `$env:Path` (`"$t;$env:Path"`)',
+  "a typographic quote (`’`, `”`), no item before the line's end",
+  "a string PowerShell reads otherwise than its words do (`'to''ols'`",
+  "or not ended by its `-join ';'`",
+  "assignment spelled across quotes a shell joins (`'$env:Path'' = …'`)",
+  "is read from its words, its value held to the same rules",
+];
+const PS_PHRASES_LIMITS = [
+  "a path built at run time for `cp`, `mv`, `cd` or `pushd`",
+  "reflection through none of those primitives",
+];
+
 Deno.test("the row names each PowerShell PATH form it reads, and each it does not read whole", () => {
-  const row = instructionsRow();
-  assert(row.includes("its `=` or `+=` glued to the value or not (glued to `$env:Path`, a"), row);
-  assert(
-    row.includes("shell's split cuts the value short, and it is not read whole), and a list"),
-    row,
-  );
-  assert(
-    row.includes("not read whole when an argument follows it, which `pwsh -c` joins to it"),
-    row,
-  );
-  assert(row.includes("(`[Environment]::SetEnvironmentVariable('Path', …)`)"), row);
-  assert(row.includes("through a `(…)` (`(Resolve-Path tools).Path`, `(Join-Path $PWD"), row);
-  assert(row.includes("or a list holding anything but quoted strings and `$env:Path`"), row);
-  assert(row.includes("quoted strings and `$env:Path` joined at a `;` (`$env:Path += ';'"), row);
-  assert(row.includes("a pipeline (`|`) or a call (`&`), parts joined other than at a `;`"), row);
-  assert(row.includes("or by another operator (`-replace`, `-f`)"), row);
-  assert(row.includes('a variable other than `$env:Path` (`"$t;$env:Path"`)'), row);
-  assert(row.includes("a typographic quote (`’`, `”`), no item before the line's end"), row);
-  assert(row.includes("a string PowerShell reads otherwise than its words do (`'to''ols'`"), row);
-  assert(row.includes("or not ended by its `-join ';'`"), row);
-  const limits = notRead();
-  assert(row.includes("assignment spelled across quotes a shell joins (`'$env:Path'' = …'`)"), row);
-  assert(row.includes("is read from its words, its value held to the same rules"), row);
-  assert(limits.includes("a path built at run time for `cp`, `mv`, `cd` or `pushd`"), limits);
-  assert(limits.includes("reflection through none of those primitives"), limits);
+  assertEquals(missing(instructionsRow(), PS_PHRASES), []);
+  assertEquals(missing(notRead(), PS_PHRASES_LIMITS), []);
 });
 
 Deno.test("the row names the PowerShell forms that set PATH no value is read from", () => {

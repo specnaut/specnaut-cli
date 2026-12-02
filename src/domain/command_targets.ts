@@ -156,11 +156,12 @@ export function entryPaths(
 ): string[] {
   const found = new Set<string>();
   for (const word of new Set(words)) {
-    if (word.length > MAX_WORD) read.whole = false;
+    if (word.length > MAX_WORD) {
+      read.whole = false;
+      continue;
+    }
     // A Windows shell completes an extension-less path: each file it may run is judged too.
-    else {for (const w of [word, ...windowsSiblings(word)]) {
-        pathsIn(w, read).forEach((p) => found.add(p));
-      }}
+    for (const w of [word, ...windowsSiblings(word)]) pathsIn(w, read).forEach((p) => found.add(p));
   }
   return underFolders([...found], isFolder, read);
 }

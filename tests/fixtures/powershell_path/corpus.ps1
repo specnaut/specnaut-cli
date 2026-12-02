@@ -73,4 +73,4 @@ Path
 cd ("en"+"v:"); si .\.\Path x
 pwsh -c '$env:Path = '"(gi evil).FullName + ';' + "'$env:Path; lint'
 pwsh -c '$env:Path = "tools;"' '+(gi evil).FullName'
-$env:Path = 'tool‟s;' + $env:Path
+$env:Path = "tool‟s;" + $env:Path

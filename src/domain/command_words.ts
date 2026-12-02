@@ -23,10 +23,10 @@ import { bindsByExpansion } from "./variable_binders.ts";
 
 /**
  * What a reading of one source found beside its words: whether it met no limit (a source that did
- * not parse, a word or an expansion past a cap), each value it sets PATH to, each word its
- * commands hold that may be a program named by name alone (`isProgram`), and each pattern a path
- * built around a variable reads as (`command_word_paths.ts`), and each repository file it runs in
- * its own process, to be read for the PATH it sets (`sourced_files.ts`). Whether it spells the project's
+ * not parse, a word or an expansion past a cap), each value it sets PATH to, each word its commands
+ * hold that may be a program named by name alone (`isProgram`), and each pattern a path built
+ * around a variable reads as (`command_word_paths.ts`), and each repository file it runs in its own
+ * process, to be read for the PATH it sets (`sourced_files.ts`). Whether it spells the project's
  * variable otherwise than reading it, and whether a folder it puts on PATH leans on that variable
  * (`project_variable.ts`). And the source's path, and how many folders the project sits below the
  * repository's top.
@@ -160,7 +160,9 @@ function ranCode(run: Run, commands: readonly string[][] | null, read: Reading):
 const isProgram = (word: string): boolean =>
   word.length <= MAX_WORD && !/[\\/]/.test(word) && !setsVariable(word);
 
-/** A word that sets a variable for the command (`CI=1`, `FLAGS+=-v`): no program, whatever follows. */
+/**
+ * A word that sets a variable for the command (`CI=1`, `FLAGS+=-v`): no program, whatever follows.
+ */
 const setsVariable = (word: string): boolean => assignmentOf(word) !== undefined;
 
 /** The text's words read as bytes: an escaped quote or backslash undone, split on punctuation. */

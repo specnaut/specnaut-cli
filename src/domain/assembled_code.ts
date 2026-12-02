@@ -3,7 +3,7 @@ import { psPathAsShell } from "./powershell_path.ts";
 import { belowProject, READ_AS_WRITTEN } from "./project_variable.ts";
 import { bindsThroughExpansion, namesOtherwise } from "./variable_binders.ts";
 import { launch, shellOf } from "./shell_launch.ts";
-import { wrapped } from "./command_program.ts";
+import { programName, wrapped } from "./command_program.ts";
 
 /**
  * Code a command assembles while it runs, which no reading of its text gives: the reading of the
@@ -89,10 +89,8 @@ function psAssigned(words: readonly string[], at: number, all: readonly string[]
   if (variable === null) return false;
   const after = words[at].slice(variable[0].length);
   if (!ASSIGN.test(after === "" ? words[at + 1] ?? "" : after)) return false;
-  const name = (variable[1] ?? variable[2]).split(":")[0];
-  return !all.some((w) =>
-    w === name || [`${name}=`, `${name}+=`, `${name}[`].some((b) => w.startsWith(b))
-  );
+  const name = (variable[1] ?? variable[2]).split(":")[0].replace(/\W/g, "");
+  return !namesOtherwise(all, new RegExp(`^${name}$`), () => false);
 }
 
 /**
@@ -130,13 +128,15 @@ export const HANDS_CODE: ReadonlyMap<string, "first" | "rest" | readonly string[
   ["env", ["-S", "--split-string"]],
 ]);
 
-/** Whether one command hands a program of {@link HANDS_CODE} code holding an expansion (rule (b)). */
+/**
+ * Whether one command hands a program of {@link HANDS_CODE} code holding an expansion (rule (b)).
+ */
 const handsBuiltCode = (words: readonly string[]): boolean =>
   words.some((word, at) => codeFor(word, words.slice(at + 1)).some((code) => expands(code)));
 
 /** The code a word of {@link HANDS_CODE} is handed by the words after it (`rest`). */
 function codeFor(word: string, rest: readonly string[]): string[] {
-  const where = HANDS_CODE.get(word.slice(word.lastIndexOf("/") + 1));
+  const where = HANDS_CODE.get(programName(word));
   if (where === undefined) return [];
   if (where === "first") return [rest.find((w) => w !== "--") ?? ""];
   if (where === "rest") return [rest.filter((w) => !w.startsWith("-")).join(" ")];

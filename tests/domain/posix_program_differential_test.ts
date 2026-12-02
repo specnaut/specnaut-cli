@@ -18,7 +18,9 @@ import { nestedSegments } from "../../src/domain/nested_commands.ts";
  */
 
 const CORPUS = fromFileUrl(new URL("../fixtures/posix_program/corpus.sh", import.meta.url));
-/** The wrappers run for real, which a stub would shadow; a line holding an absent one is skipped. */
+/**
+ * The wrappers run for real, which a stub would shadow; a line holding an absent one is skipped.
+ */
 const TOOLS = ["env", "nice", "nohup", "xargs", "timeout", "flock"];
 const BASE_PATH = ["/usr/bin", "/bin"];
 /** At least this many stubs run over the corpus: fewer, and the lines no longer test the reader. */
@@ -60,7 +62,9 @@ function stub(dir: string, name: string, log: string): void {
   Deno.writeTextFileSync(join(dir, name), body, { mode: 0o755 });
 }
 
-/** What bash did with a line: each stub that ran, as its name and folder, and its PATH at its end. */
+/**
+ * What bash did with a line: each stub that ran, as its name and folder, and its PATH at its end.
+ */
 type Ran = { readonly ran: [name: string, folder: string][]; readonly path: string[] };
 type Root = { root: string; project: string; stubs: string; log: string; out: string };
 
@@ -79,25 +83,26 @@ function projectFor(line: string, own: Set<string>): Root {
 
 async function run(line: string, own: Set<string>): Promise<Ran & { project: string }> {
   const at = projectFor(line, own);
-  const args = [
-    "--noprofile",
-    "--norc",
-    "-c",
-    `trap "declare -p PATH > '${at.out}'" EXIT; ${line}`,
-  ];
+  const code = `trap "declare -p PATH > '${at.out}'" EXIT; ${line}`;
   const env = { PATH: [at.stubs, ...BASE_PATH].join(":"), X: "tool", T: "tool", HOME: at.root };
   const signal = AbortSignal.timeout(10_000);
   const quiet = { stdin: "null", stdout: "null", stderr: "null" } as const;
+  const args = ["--noprofile", "--norc", "-c", code];
   await new Deno.Command("bash", { args, cwd: at.project, env, clearEnv: true, signal, ...quiet })
     .output();
   const ran = exists(at.log) ? Deno.readTextFileSync(at.log).split("\n").filter(Boolean) : [];
-  // A line that replaces the shell (`exec`) or its trap leaves no PATH: only what ran is checked.
-  const declared = exists(at.out)
-    ? /PATH="(.*)"$/s.exec(Deno.readTextFileSync(at.out).trim())
-    : null;
-  const path = (declared?.[1] ?? "").replace(/\\(["$`\\])/g, "$1").split(":").filter(Boolean);
+  const path = finalPath(at.out);
   Deno.removeSync(at.root, { recursive: true });
   return { ran: ran.map((l) => l.split(" ", 2) as [string, string]), path, project: at.project };
+}
+
+/**
+ * The folders of bash's PATH as its `declare -p` wrote it at its end. A line that replaces the
+ * shell (`exec`) or its trap leaves none: only what ran is checked.
+ */
+function finalPath(out: string): string[] {
+  const declared = exists(out) ? /PATH="(.*)"$/s.exec(Deno.readTextFileSync(out).trim()) : null;
+  return (declared?.[1] ?? "").replace(/\\(["$`\\])/g, "$1").split(":").filter(Boolean);
 }
 
 /** A folder as the reading names it, relative to the project; `undefined` when outside it. */

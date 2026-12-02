@@ -1,5 +1,5 @@
 import { isPathKey, isSurelyPath } from "./command_search_path.ts";
-import { at, type ConfigPlace, isUnder } from "./config_place.ts";
+import { at, CODEX, type ConfigPlace, isUnder, MCP, SETTINGS } from "./config_place.ts";
 
 /**
  * Where a judged config sets the environment a command runs with, and how its harness reads a value
@@ -26,11 +26,10 @@ type Surface = ConfigPlace & { readonly reads: EnvSemantics };
 /** An `env` object, wherever it is held, and Codex's `shell_environment_policy.set`. */
 const ENV = /(?:^|\/)env$/;
 const POLICY_SET = /^shell_environment_policy\/set$/;
-const CODEX = /^\.codex\/config\.toml$/i;
 
 const ENV_SURFACES: readonly Surface[] = [
-  { source: /^\.claude\/settings(?:\.local)?\.json$/i, under: ENV, reads: "literal" },
-  { source: /^\.mcp\.json$/i, under: ENV, reads: "braced" },
+  { source: SETTINGS, under: ENV, reads: "literal" },
+  { source: MCP, under: ENV, reads: "braced" },
   { source: CODEX, under: POLICY_SET, reads: "unknown" },
   { source: CODEX, under: ENV, reads: "unknown" },
 ];

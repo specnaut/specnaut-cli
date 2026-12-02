@@ -1,3 +1,4 @@
+import { programName } from "./command_program.ts";
 import { psOption } from "./powershell_options.ts";
 
 /**
@@ -13,8 +14,7 @@ const SHELL = /^(?:(?:ba|z|da|k|mk|y|c|tc|fi|a)?sh\d*|pwsh|powershell|cmd|busybo
 
 /** The shell `word` starts, or `undefined`. */
 export function shellOf(word: string): string | undefined {
-  const base = word.slice(Math.max(word.lastIndexOf("/"), word.lastIndexOf("\\")) + 1);
-  const name = base.toLowerCase().replace(/\.exe$/, "");
+  const name = programName(word);
   return SHELL.test(name) ? name : undefined;
 }
 

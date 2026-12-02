@@ -1,9 +1,9 @@
 import { isPathKey } from "./command_search_path.ts";
-import { commandWords, PARSE_LIMIT, type Reading } from "./command_words.ts";
+import { commandWords, PARSE_LIMIT, type Reading, type Run } from "./command_words.ts";
 import { isEnvSurface, semanticsOf, surelySetsPath } from "./env_surfaces.ts";
 import { respellsProjectVariable } from "./project_variable.ts";
 import { type Carried, noteKey } from "./sourced_files.ts";
-import { at, type ConfigPlace } from "./config_place.ts";
+import { at, CODEX, type ConfigPlace, HOOKS, MCP, SETTINGS } from "./config_place.ts";
 
 /**
  * The walk of a parsed command source (a JSON or TOML config, a YAML frontmatter): each object's
@@ -40,25 +40,39 @@ function stringsOf(value: unknown, walk: Walk, under: readonly string[]): string
   const carried: Carried = { unread: false, files: [] };
   const exec = execForm(value);
   for (const [key, v] of Object.entries(value)) {
-    if (respellsProjectVariable(key)) walk.read.rebindsProject = true;
-    if (isEnvSurface(under) && typeof v === "string") noteKey(carried, key, v);
-    if (isPathKey(key) && typeof v === "string") {
-      const [sure, semantics] = [surelySetsPath(key, under), semanticsOf(walk.read.source, under)];
-      walk.read.pathValues.push({ value: v, sure, semantics });
-    }
+    noteEntry(key, v, walk, under, carried);
     const own = stringsOf(v, walk, below(under, key));
     strings.push(...own);
     if (!(exec.length > 0 && key === "command") && runs(key, under, walk.read.source)) {
       code.push(...own);
     }
   }
-  const [argv, moved] = [exec.length > 0 ? [exec] : [], Object.hasOwn(value, "cwd")];
-  const { shell } = value as { shell?: unknown };
-  const run = { code, argv, moved, shell: typeof shell === "string" ? shell : undefined };
-  walk.entries.push(commandWords(strings, walk.read, run));
+  walk.entries.push(commandWords(strings, walk.read, runOf(value, code, exec)));
   if (carried.unread) walk.read.whole = false;
   carried.files.forEach((file) => walk.read.sourced.add(file));
   return [];
+}
+
+/**
+ * Notes in `walk` what a key of an object held under `under` says itself: a spelling of the
+ * project's variable, a start-up variable an environment sets (`noteKey`), a value PATH may be set
+ * to.
+ */
+function noteEntry(key: string, v: unknown, walk: Walk, under: readonly string[], c: Carried) {
+  if (respellsProjectVariable(key)) walk.read.rebindsProject = true;
+  if (isEnvSurface(under) && typeof v === "string") noteKey(c, key, v);
+  if (isPathKey(key) && typeof v === "string") {
+    const [sure, semantics] = [surelySetsPath(key, under), semanticsOf(walk.read.source, under)];
+    walk.read.pathValues.push({ value: v, sure, semantics });
+  }
+}
+
+/** What of an object a harness runs: its `code`, its exec form, its own folder, its `shell`. */
+function runOf(value: object, code: string[], exec: string[]): Run {
+  const { shell } = value as { shell?: unknown };
+  const argv = exec.length > 0 ? [exec] : [];
+  const moved = Object.hasOwn(value, "cwd");
+  return { code, argv, moved, shell: typeof shell === "string" ? shell : undefined };
 }
 
 /**
@@ -71,9 +85,6 @@ function execForm(value: object): string[] {
   return [command, ...args.filter((a): a is string => typeof a === "string")];
 }
 
-const HOOKS = /^\.claude\/settings(?:\.local)?\.json$|^\.codex\/hooks\.json$|\.md$/i;
-const CODEX = /^\.codex\/config\.toml$/i;
-
 /**
  * The keys whose string a harness never runs, each at its place in a config (`config_place.ts`),
  * as walking one config of each kind shows the keys above it: a hook's `matcher` (a pattern), a
@@ -84,9 +95,9 @@ const CODEX = /^\.codex\/config\.toml$/i;
 const NOT_RUN: readonly (ConfigPlace & { readonly keys: readonly string[] })[] = [
   { source: HOOKS, under: /^[^/]+\/$/, keys: ["matcher"] },
   { source: HOOKS, under: /^hooks\/$/, keys: ["type", "shell", "statusMessage", "url", "args"] },
-  { source: /^\.claude\/settings(?:\.local)?\.json$/i, under: /^statusLine$/, keys: ["type"] },
+  { source: SETTINGS, under: /^statusLine$/, keys: ["type"] },
   {
-    source: /^\.mcp\.json$/i,
+    source: MCP,
     under: /^mcpServers\/[^/]+$/,
     keys: ["type", "url", "cwd", "args", "description"],
   },

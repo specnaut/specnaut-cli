@@ -16,15 +16,16 @@ import { isPowerShell, shellOf } from "./shell_launch.ts";
  * So are the folders `cd` searches (`CDPATH`) and those a loader or a program finds code in by a
  * name the text does not hold (`LOADER_NAMES`).
  *
- * Each makes the reading not whole, but for a POSIX file of the repository named as a constant
- * path from the project (`./env.sh`, `tools/env.sh`), never a PowerShell or batch one: its bytes are read at HEAD and at the tip
- * (`instruction_commands.ts`), and it is whole when every line of it is blank, a comment, or an
- * assignment of a constant, `$PATH` or the project's variable (`onlyAssignments`). Anything else may
- * define a function, an alias or a hashed path that a bare name then runs, which no reading of PATH
- * gives. A `pwsh -File` script runs in a process of its own, and carries nothing back.
+ * Each makes the reading not whole, but for a POSIX file of the repository named as a constant path
+ * from the project (`./env.sh`, `tools/env.sh`), never a PowerShell or batch one: its bytes are
+ * read at HEAD and at the tip (`instruction_commands.ts`), and it is whole when every line of it is
+ * blank, a comment, or an assignment of a constant, `$PATH` or the project's variable
+ * (`onlyAssignments`). Anything else may define a function, an alias or a hashed path that a bare
+ * name then runs, which no reading of PATH gives. A `pwsh -File` script runs in a process of its
+ * own, and carries nothing back.
  */
 
-/** What the commands of a group carry over: whether one is not read whole, and the files to read. */
+/** What the commands of a group carry over: whether one is not read whole, the files to read. */
 export type Carried = { unread: boolean; readonly files: string[] };
 
 /**
@@ -113,6 +114,9 @@ function note(carried: Carried, written: string | undefined): void {
   else if (!carried.files.includes(file)) carried.files.push(file);
 }
 
+/** What makes a path no constant: an expansion, the home, a `%VAR%`, a pattern, a brace list. */
+const NOT_CONSTANT = /[$`~%*?[{]/;
+
 /**
  * A constant path from the project, as written: a slash in it (`./env.sh`), no expansion, no
  * pattern, not rooted, and inside the project. A bare name is searched on PATH first; any other
@@ -120,7 +124,7 @@ function note(carried: Carried, written: string | undefined): void {
  */
 function repositoryFile(written: string): string | undefined {
   const path = written.replaceAll("\\", "/");
-  if (!path.includes("/") || /[$`~%*?[{]/.test(path) || /^(?:[A-Za-z]:)?\//.test(path)) return;
+  if (!path.includes("/") || NOT_CONSTANT.test(path) || /^(?:[A-Za-z]:)?\//.test(path)) return;
   const parts = climb([], path);
   return parts.length === 0 || parts[0] === ".." ? undefined : parts.join("/");
 }
@@ -137,7 +141,7 @@ const WINDOWS_EXTENSIONS = [".ps1", ".psm1", ".bat", ".cmd", ".exe", ".com"];
  */
 export function windowsSiblings(word: string): string[] {
   const last = word.split(/[\\/]/).at(-1) ?? "";
-  if (!/[\\/]/.test(word) || /[$`%*?[{]/.test(word) || last === "" || /\.\w+$/.test(last)) {
+  if (!/[\\/]/.test(word) || NOT_CONSTANT.test(word) || last === "" || /\.\w+$/.test(last)) {
     return [];
   }
   return WINDOWS_EXTENSIONS.map((extension) => word + extension);

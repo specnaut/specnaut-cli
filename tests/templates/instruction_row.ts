@@ -17,3 +17,7 @@ export function notRead(): string {
   assert(start >= 0, "the `instructions` row states no limit");
   return row.slice(start, row.indexOf(" | ", start));
 }
+
+/** The phrases of `phrases` that `text` does not hold. */
+export const missing = (text: string, phrases: readonly string[]): string[] =>
+  phrases.filter((phrase) => !text.includes(phrase));

@@ -128,9 +128,12 @@ Deno.test("a wrapper that clears the environment puts the project's folder on PA
 });
 
 Deno.test("a runner a wrapper runs reads its manifest", () => {
-  for (const command of ["timeout 5 make", "nice -n 5 npm test", "sudo -u ci make"]) {
-    const paths = read(command).paths;
-    assertEquals(paths.includes("Makefile") || paths.includes("package.json"), true, command);
+  const runs = [["timeout 5 make", "Makefile"], ["nice -n 5 npm test", "package.json"], [
+    "sudo -u ci just",
+    "justfile",
+  ]];
+  for (const [command, manifest] of runs) {
+    assertEquals(read(command).paths.includes(manifest), true, command);
   }
 });
 

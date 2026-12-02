@@ -1,6 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { commandPaths } from "../../src/domain/command_targets.ts";
-import { onlyAssignments } from "../../src/domain/sourced_files.ts";
+import { LOADER_NAMES, onlyAssignments, START_NAMES } from "../../src/domain/sourced_files.ts";
 
 /**
  * A file a command runs in its own process carries its PATH, functions and aliases back into that
@@ -30,36 +30,37 @@ Deno.test("each form naming a repository file hands it to the caller, the readin
   for (const [command, file] of forms) assertEquals(carried(command), [true, [file]], command);
 });
 
+/** The forms that carry a file over without naming one of the repository. */
+const NO_FILE = [
+  ". ~/.cargo/env; lint",
+  "source env.sh; lint",
+  'source "$VENV/bin/activate"; lint',
+  ". /etc/profile; lint",
+  ". ../outside.sh; lint",
+  "source",
+  "bash --rcfile ~/.rc scripts/x.sh",
+  "Import-Module PSReadLine; lint",
+  "Import-Module -Force; lint",
+  "using module Tools",
+  "call env.bat",
+  "BASH_ENV=$HOME/.env bash scripts/x.sh",
+  "BASH_ENV+=./env.sh bash scripts/x.sh",
+  "ZDOTDIR=./z zsh scripts/x.zsh",
+  "HOME=. lint",
+  "XDG_CONFIG_HOME=./cfg lint",
+  "export ENV=env.sh; lint",
+  "$env:HOME = 'x'; lint",
+  "cd sub && . ./env.sh && lint",
+];
+
 Deno.test("a form naming no repository file is not read whole", () => {
-  const unread = [
-    ". ~/.cargo/env; lint",
-    "source env.sh; lint",
-    'source "$VENV/bin/activate"; lint',
-    ". /etc/profile; lint",
-    ". ../outside.sh; lint",
-    "source",
-    "bash --rcfile ~/.rc scripts/x.sh",
-    "Import-Module PSReadLine; lint",
-    "Import-Module -Force; lint",
-    "using module Tools",
-    "call env.bat",
-    "BASH_ENV=$HOME/.env bash scripts/x.sh",
-    "BASH_ENV+=./env.sh bash scripts/x.sh",
-    "ZDOTDIR=./z zsh scripts/x.zsh",
-    "HOME=. lint",
-    "XDG_CONFIG_HOME=./cfg lint",
-    "export ENV=env.sh; lint",
-    "$env:HOME = 'x'; lint",
-    "cd sub && . ./env.sh && lint",
-  ];
-  const kept = unread.filter((command) => read(command).whole);
+  const kept = NO_FILE.filter((command) => read(command).whole);
   assertEquals(kept, []);
   assertEquals(read("cd sub && . ./env.sh && lint").sourced, []);
 });
 
-/** The variables that bring in code a command's text does not name: start-up, `cd` and loader folders. */
-const NAMES =
-  "BASH_ENV ENV ZDOTDIR HOME XDG_CONFIG_HOME CDPATH LD_LIBRARY_PATH DYLD_LIBRARY_PATH FPATH";
+/** The variables that bring in code a command's text does not name, each of both lists. */
+const NAMES = [...START_NAMES, ...LOADER_NAMES];
 const BINDINGS = [
   (n: string) => `read ${n} < .x; lint`,
   (n: string) => `for ${n} in ./x; do lint; done`,
@@ -72,7 +73,7 @@ const BINDINGS = [
 ];
 
 Deno.test("a start-up, cd or loader variable bound without an assignment is not read whole", () => {
-  const forms = NAMES.split(" ").flatMap((n) => BINDINGS.map((bind) => bind(n)));
+  const forms = NAMES.flatMap((n) => BINDINGS.map((bind) => bind(n)));
   assertEquals(forms.filter((command) => read(command).whole), []);
 });
 
@@ -134,13 +135,8 @@ Deno.test("a script run in a process of its own carries nothing back", () => {
 Deno.test("a start-up variable set in a config's environment carries over too", () => {
   const settings = (env: Record<string, string>) =>
     commandPaths(".claude/settings.json", json({ env }), none);
-  assertEquals([
-    settings({ BASH_ENV: "./env.sh" }).whole,
-    settings({ BASH_ENV: "./env.sh" }).sourced,
-  ], [
-    true,
-    ["env.sh"],
-  ]);
+  const bashEnv = settings({ BASH_ENV: "./env.sh" });
+  assertEquals([bashEnv.whole, bashEnv.sourced], [true, ["env.sh"]]);
   for (const key of ["ZDOTDIR", "HOME", "XDG_CONFIG_HOME", "bash_env"]) {
     assertEquals(settings({ [key]: "~/x" }).whole, false, key);
   }
@@ -153,34 +149,38 @@ Deno.test("a start-up variable set in a config's environment carries over too", 
   assertEquals(read("env -C sub bash -c '. ./env.sh && lint'").whole, false);
 });
 
+/** Files of assignments of constants, `$PATH` or the project's variable. */
+const ASSIGNMENTS = [
+  "",
+  "# tools",
+  'export PATH="./bin:$PATH"',
+  "PATH=${CLAUDE_PROJECT_DIR}/bin:${PATH}",
+  "export NODE_ENV=production",
+  "LABEL='a b'",
+  "﻿X=1\r\nY=2",
+];
+
+/** Files holding anything else: a command, a source, a value built, a start-up name. */
+const NOT_ASSIGNMENTS = [
+  "lint",
+  ". ./more.sh",
+  "source ./env.sh",
+  'export PATH="$HOME/bin:$PATH"',
+  "PATH=$(pwd)/bin",
+  "PATH=`pwd`/bin",
+  "PATH=~/bin:$PATH",
+  "alias lint=./x",
+  "lint() { ./x; }",
+  "hash -p ./x lint",
+  "X=1; lint",
+  "X=a b",
+  "export BASH_ENV=./x",
+  "ZDOTDIR=./z",
+  "export PATH",
+  'X="$PATHX"',
+];
+
 Deno.test("a file of assignments of constants, PATH or the project's variable is all one may carry", () => {
-  const plain = [
-    "",
-    "# tools",
-    'export PATH="./bin:$PATH"',
-    "PATH=${CLAUDE_PROJECT_DIR}/bin:${PATH}",
-    "export NODE_ENV=production",
-    "LABEL='a b'",
-    "﻿X=1\r\nY=2",
-  ];
-  assertEquals(plain.filter((t) => !onlyAssignments(t)), []);
-  const other = [
-    "lint",
-    ". ./more.sh",
-    "source ./env.sh",
-    'export PATH="$HOME/bin:$PATH"',
-    "PATH=$(pwd)/bin",
-    "PATH=`pwd`/bin",
-    "PATH=~/bin:$PATH",
-    "alias lint=./x",
-    "lint() { ./x; }",
-    "hash -p ./x lint",
-    "X=1; lint",
-    "X=a b",
-    "export BASH_ENV=./x",
-    "ZDOTDIR=./z",
-    "export PATH",
-    'X="$PATHX"',
-  ];
-  assertEquals(other.filter(onlyAssignments), []);
+  assertEquals(ASSIGNMENTS.filter((t) => !onlyAssignments(t)), []);
+  assertEquals(NOT_ASSIGNMENTS.filter(onlyAssignments), []);
 });

@@ -109,18 +109,11 @@ type Step = readonly [at: number, wrapper: string | null];
 /**
  * Each place a program may start among one command's words, and what its wrappers do: a worklist
  * over the words, each place read once. A known flag steps one word, a known option with a value
- * two; one the table does not know steps both, so a program is never missed for guessing whether
- * it takes a value. Wrappers chain, `--` ends options, and a wrapper's leading operands are skipped.
+ * two; one the table does not know steps both, so a program is never missed for guessing whether it
+ * takes a value. Wrappers chain, `--` ends options, and a wrapper's leading operands are skipped.
  */
 export function wrapped(words: readonly string[]): Wrapped {
-  const out: Wrapped = {
-    programs: [],
-    clears: false,
-    searched: [],
-    replaced: [],
-    code: [],
-    feeds: false,
-  };
+  const out = fresh();
   const [seen, work] = [new Set<string>(), [[0, null]] as Step[]];
   while (work.length > 0) {
     const [at, wrapper] = work.pop()!;
@@ -133,6 +126,24 @@ export function wrapped(words: readonly string[]): Wrapped {
   out.programs.sort((a, b) => a - b);
   return out;
 }
+
+/**
+ * The program a word names, as a table of programs is looked up: its base name past any `/` or
+ * `\\`, in lower case, a Windows `.exe` taken off. The one reading every table of programs uses.
+ */
+export const programName = (word: string): string =>
+  word.slice(Math.max(word.lastIndexOf("/"), word.lastIndexOf("\\")) + 1).toLowerCase()
+    .replace(/\.exe$/, "");
+
+/** What no wrapper has done yet. */
+const fresh = (): Wrapped => ({
+  programs: [],
+  clears: false,
+  searched: [],
+  replaced: [],
+  code: [],
+  feeds: false,
+});
 
 /** Each place a program may start among one command's words (`wrapped`). */
 export const programsAt = (words: readonly string[]): number[] => wrapped(words).programs;
@@ -147,11 +158,9 @@ function programStep(words: readonly string[], at: number, out: Wrapped): Step[]
   if (p >= words.length || NOT_COMMANDS.has(words[p])) return [];
   // By its base name in any letter case, as a path may lead to it from anywhere; one with a
   // slash may be a file of the project too, so it stays a program as well.
-  const word = words[p];
-  const base = word.slice(Math.max(word.lastIndexOf("/"), word.lastIndexOf("\\")) + 1);
-  const name = base.toLowerCase().replace(/\.exe$/, "");
+  const [word, name] = [words[p], programName(words[p])];
   const wrapper = WRAPPERS.has(name);
-  if ((!wrapper || base !== word) && !out.programs.includes(p)) out.programs.push(p);
+  if ((!wrapper || /[\\/]/.test(word)) && !out.programs.includes(p)) out.programs.push(p);
   return wrapper ? [[p + 1, name]] : [];
 }
 

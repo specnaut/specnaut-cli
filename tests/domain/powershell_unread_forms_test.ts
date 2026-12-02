@@ -4,9 +4,9 @@ import { computedItemPath, PS_UNREAD_FORMS } from "../../src/domain/powershell_f
 import { psReadings } from "../../src/domain/powershell_text.ts";
 
 /**
- * Each PowerShell form that sets PATH, or may, in a way no reading of a value gives whole, names its
- * source on its own: a line holding that form alone is matched by it and by no other, as written or
- * as PowerShell reads it, so dropping any one form leaves a line read whole.
+ * Each PowerShell form that sets PATH, or may, in a way no reading of a value gives whole, names
+ * its source on its own: a line holding that form alone is matched by it and by no other, as
+ * written or as PowerShell reads it, so dropping any one form leaves a line read whole.
  */
 
 const none = (_path: string) => false;
@@ -40,7 +40,10 @@ const ONE_FORM_EACH = [
   "$c.ExecutionContext",
 ];
 
-/** The forms `line` matches, as written or as PowerShell reads it: `PS_UNREAD_FORMS`, then an item path. */
+/**
+ * The forms `line` matches, as written or as PowerShell reads it: `PS_UNREAD_FORMS`, then an item
+ * path.
+ */
 function formsOf(line: string): string[] {
   const texts = [line, ...psReadings(line).map((r) => r.text)];
   const forms = PS_UNREAD_FORMS.filter(([, p]) => texts.some((t) => p.test(t))).map(([f]) => f);

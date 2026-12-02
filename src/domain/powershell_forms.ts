@@ -16,7 +16,9 @@ import { quotedEnd, QUOTES } from "./powershell_text.ts";
  * variable's name. The one source every pattern naming it is built from.
  */
 export const PS_PATH = String.raw`\$(?:env:path\b|\{env:path\})`;
-/** Every PowerShell PATH in a text, for `replace` alone: a global regex keeps state across `test`. */
+/**
+ * Every PowerShell PATH in a text, for `replace` alone: a global regex keeps state across `test`.
+ */
 export const EVERY_PS_PATH = new RegExp(PS_PATH, "gi");
 
 const QUOTE = `[${QUOTES}]`;

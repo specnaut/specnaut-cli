@@ -1,4 +1,4 @@
-import { programsAt } from "./command_program.ts";
+import { programName, programsAt } from "./command_program.ts";
 
 /**
  * A program that runs what a manifest in its folder lists (`npm run lint`, `make`): when it is a
@@ -25,7 +25,5 @@ export const RUNNERS: ReadonlyMap<string, readonly string[]> = new Map([
  * `programsAt` reads as a program's, past lead words and wrappers (`timeout 5 make`).
  */
 export function manifestsOf(words: readonly string[]): readonly string[] {
-  return programsAt(words).flatMap((at) =>
-    RUNNERS.get(words[at].slice(words[at].lastIndexOf("/") + 1)) ?? []
-  );
+  return programsAt(words).flatMap((at) => RUNNERS.get(programName(words[at])) ?? []);
 }

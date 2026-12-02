@@ -68,10 +68,11 @@ function namerefAt(words: readonly string[], at: number): boolean {
 
 /**
  * Whether a word of one command names a variable `name` matches, as a binder's operand or a
- * nameref's value (`read PATH`, `for PATH in`, `p=PATH`, fish's `set -x PATH`), whole or as a
- * piece around `=`, a glued option before it (`-vPATH`) or not, a subscript after it or not
- * (`declare PATH[0]=…`), or as the name an expansion assigns a default (`: ${CDPATH:=tools}`):
- * any binder, one no list names included, may set it. A word `assigns` says the reading reads (`PATH=…`) is not one.
+ * nameref's value (`read PATH`, `for PATH in`, `p=PATH`, fish's `set -x PATH`), whole or as a piece
+ * around `=`, a glued option before it (`-vPATH`) or not, a subscript after it or not (`declare
+ * PATH[0]=…`), or as the name an expansion assigns a default (`: ${CDPATH:=tools}`): any binder,
+ * one no list names included, may set it. A word `assigns` says the reading reads (`PATH=…`) is not
+ * one.
  */
 export function namesOtherwise(
   words: readonly string[],

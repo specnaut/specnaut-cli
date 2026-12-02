@@ -12,3 +12,10 @@ export const isUnder = (place: ConfigPlace, under: readonly string[]): boolean =
 /** Whether a value held under `under` in the file `source` is at `place`. */
 export const at = (place: ConfigPlace, source: string, under: readonly string[]): boolean =>
   place.source.test(source) && isUnder(place, under);
+
+/** The judged configs a place is in: Claude Code's settings, `.mcp.json`, Codex's config. */
+export const SETTINGS = /^\.claude\/settings(?:\.local)?\.json$/i;
+export const MCP = /^\.mcp\.json$/i;
+export const CODEX = /^\.codex\/config\.toml$/i;
+/** Where hooks are declared: the settings, Codex's `hooks.json`, a command file's frontmatter. */
+export const HOOKS = new RegExp(`${SETTINGS.source}|^\\.codex\\/hooks\\.json$|\\.md$`, "i");
