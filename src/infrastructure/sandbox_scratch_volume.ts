@@ -1,7 +1,14 @@
 import { dirname, join } from "@std/path";
 import { SandboxRefused } from "../application/sandbox_ports.ts";
 import { armExitTrap } from "./exit_trap.ts";
-import { attachArgs, attachedDisk, createArgs, HDIUTIL, REMOVAL } from "./sandbox_hdiutil.ts";
+import {
+  attachArgs,
+  attachedDisk,
+  createArgs,
+  HDIUTIL,
+  HDIUTIL_ENV,
+  REMOVAL,
+} from "./sandbox_hdiutil.ts";
 import type { ProcessLauncher } from "./sandbox_process.ts";
 
 /**
@@ -18,6 +25,8 @@ export type ScratchVolume = {
    * deletion. It ends the volume when we were killed with SIGKILL and ran no exit trap.
    */
   readonly removal: readonly string[];
+  /** The environment `removal` runs in. */
+  readonly removalEnv: Readonly<Record<string, string>>;
   /** Detaches it, by force when a plain detach fails, then deletes its image; raises a failure. */
   detach(): Promise<void>;
 };
@@ -52,7 +61,8 @@ export class HdiutilVolumes implements ScratchVolumes {
       await this.#ended(mount, folder);
       disarm();
     };
-    return { removal: ["/bin/sh", "-c", REMOVAL, "sh", mount, folder, HDIUTIL], detach };
+    const removal = ["/bin/sh", "-c", REMOVAL, "sh", mount, folder, HDIUTIL];
+    return { removal, removalEnv: HDIUTIL_ENV, detach };
   }
 
   /** What a refused attach left goes now; what cannot go yet is tried again at exit. */
@@ -137,7 +147,7 @@ export class HdiutilVolumes implements ScratchVolumes {
   /** What hdiutil `args` answered on its output, and `failed` as `#hdiutil` gives it. */
   async #answered(args: string[]): Promise<{ failed: string | null; answer: string }> {
     try {
-      const spec = { cmd: HDIUTIL, args, env: "host" } as const;
+      const spec = { cmd: HDIUTIL, args, env: HDIUTIL_ENV };
       const started = this.launcher.start({ ...spec, stdout: "captured", stderr: "captured" });
       const code = await started.exited;
       const [answer, said] = [await started.stdout, (await started.stderr).trim()];
@@ -152,7 +162,7 @@ export class HdiutilVolumes implements ScratchVolumes {
   #endSync(mount: string, folder: string): void {
     if (this.host.mounted(mount)) {
       const args = ["detach", "-force", mount];
-      const code = this.launcher.runSync({ cmd: HDIUTIL, args, env: "host" });
+      const code = this.launcher.runSync({ cmd: HDIUTIL, args, env: HDIUTIL_ENV });
       if (code !== 0) {
         console.error(
           `warning: the scratch volume on ${mount} could not be detached (exited ${code})`,

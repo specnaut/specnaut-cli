@@ -1,6 +1,14 @@
-import { assertEquals } from "@std/assert";
-import { attachedDisk } from "../../src/infrastructure/sandbox_hdiutil.ts";
-import { attachAnswer, entity } from "./sandbox_scratch_volume_fixture.ts";
+import { assert, assertEquals } from "@std/assert";
+import { attachedDisk, HDIUTIL_ENV } from "../../src/infrastructure/sandbox_hdiutil.ts";
+import { HdiutilVolumes } from "../../src/infrastructure/sandbox_scratch_volume.ts";
+import {
+  attachAnswer,
+  entity,
+  hdiutil,
+  host,
+  MIB,
+  onMount,
+} from "./sandbox_scratch_volume_fixture.ts";
 
 /**
  * The disk an attach made, read from its `-plist` answer: the image's own whole disk, the one
@@ -25,4 +33,22 @@ Deno.test("attachedDisk: an answer naming no partitioned whole disk names none",
   assertEquals(attachedDisk(entity("/dev/disk4s1", "GUID_partition_scheme")), null);
   assertEquals(attachedDisk(entity("/dev/disk4", "Apple_APFS")), null);
   assertEquals(attachedDisk(""), null);
+});
+
+Deno.test({
+  name: "hdiutil: every start of it, and the watchdog's removal, get its fixed environment",
+  ignore: Deno.build.os === "windows",
+  fn: () =>
+    onMount(async (mount) => {
+      // Never ours: its PATH could name a folder of the checkout, a relative or an empty entry.
+      const fake = hdiutil({ "detach": [{ code: 1 }] });
+      const { volumeHost, traps, state } = host(true);
+      state.mounted = [true, true, true, true, false];
+      const volume = await new HdiutilVolumes(fake.launcher, volumeHost).attach(mount, MIB);
+      assertEquals(volume.removalEnv, HDIUTIL_ENV);
+      traps[0]();
+      await volume.detach();
+      assert(fake.envs.length >= 5, `${fake.envs.length} launches`);
+      assertEquals(fake.envs, fake.envs.map(() => HDIUTIL_ENV));
+    }),
 });

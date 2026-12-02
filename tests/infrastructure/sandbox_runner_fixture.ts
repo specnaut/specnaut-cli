@@ -83,8 +83,9 @@ export function seatbeltPolicy(scratch: string): SandboxPolicy {
   return { ...base, scratch: real, writes: [join(real, "home"), join(real, "tmp")] };
 }
 
-/** The removal a {@link fakeVolumes} volume gives the run's watchdog. */
+/** The removal a {@link fakeVolumes} volume gives the run's watchdog, and its environment. */
 export const VOLUME_REMOVAL = ["/bin/echo", "volume-removal"];
+export const VOLUME_ENV = { PATH: "/opt/volume/bin" };
 
 /**
  * Scratch volumes that record `attach <mount> <bytes>` and `detach <mount>` in `events`, and mount
@@ -103,7 +104,7 @@ export function fakeVolumes(
         events.push(`detach ${mount}`);
         return stuck === undefined ? Promise.resolve() : Promise.reject(new Error(stuck));
       };
-      return Promise.resolve({ removal: VOLUME_REMOVAL, detach });
+      return Promise.resolve({ removal: VOLUME_REMOVAL, removalEnv: VOLUME_ENV, detach });
     },
   };
 }

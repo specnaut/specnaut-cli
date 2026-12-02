@@ -1,5 +1,5 @@
 import { dirname } from "@std/path";
-import type { ProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
+import type { ProcessLauncher, ProcessSpec } from "../../src/infrastructure/sandbox_process.ts";
 import { HdiutilVolumes } from "../../src/infrastructure/sandbox_scratch_volume.ts";
 
 /** What the scratch volume tests share: hdiutil and the host standing in, and a mount to use. */
@@ -41,10 +41,13 @@ export function attachAnswer(disk: string, containerFirst = false): string {
 export function hdiutil(ends: Record<string, End[]> = {}, missing = false) {
   const calls: string[][] = [];
   const synced: string[][] = [];
+  /** The environment of every start and run, in order. */
+  const envs: ProcessSpec["env"][] = [];
   const launcher: ProcessLauncher = {
     start(spec) {
       if (missing) throw new Deno.errors.NotFound(`no ${spec.cmd}`);
       calls.push([spec.cmd, ...spec.args]);
+      envs.push(spec.env);
       const verb = spec.args.includes("-force") ? `${spec.args[0]} -force` : spec.args[0];
       const end = ends[verb]?.shift() ?? { code: 0 };
       const ended = Promise.resolve(end.code);
@@ -54,10 +57,11 @@ export function hdiutil(ends: Record<string, End[]> = {}, missing = false) {
     },
     runSync(spec) {
       synced.push([spec.cmd, ...spec.args]);
+      envs.push(spec.env);
       return ends["sync"]?.shift()?.code ?? 0;
     },
   };
-  return { launcher, calls, synced };
+  return { launcher, calls, synced, envs };
 }
 
 /**

@@ -4,6 +4,13 @@
  */
 
 export const HDIUTIL = "/usr/bin/hdiutil";
+
+/**
+ * hdiutil's whole environment, and the watchdog's that runs its removal: macOS keeps what they
+ * start in these folders. Ours could name a folder of the checkout, a relative entry or an empty
+ * one, each of which would let the branch supply a program started on the host.
+ */
+export const HDIUTIL_ENV = { PATH: "/usr/bin:/bin" } as const;
 const MIB = 1024 ** 2;
 
 /**

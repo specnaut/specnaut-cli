@@ -5,7 +5,7 @@ import { SECCOMP_FD, seccompFilter } from "../../src/domain/sandbox_seccomp.ts";
 import type { ProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
 import { BwrapRunner } from "../../src/infrastructure/sandbox_bwrap_runner.ts";
 import { ContainerRunner, runnerFor } from "../../src/infrastructure/sandbox_runners.ts";
-import { SeatbeltRunner, WATCHDOG_ENV } from "../../src/infrastructure/sandbox_seatbelt_runner.ts";
+import { SeatbeltRunner } from "../../src/infrastructure/sandbox_seatbelt_runner.ts";
 import { HdiutilVolumes } from "../../src/infrastructure/sandbox_scratch_volume.ts";
 import { DRAIN_GRACE_SECONDS } from "../../src/infrastructure/sandbox_wall_clock.ts";
 import { watchdogSpec } from "../../src/infrastructure/sandbox_watchdog.ts";
@@ -19,6 +19,7 @@ import {
   plantedPrograms,
   POSIX,
   seatbeltPolicy,
+  VOLUME_ENV,
   VOLUME_REMOVAL,
   withWallClock,
 } from "./sandbox_runner_fixture.ts";
@@ -83,10 +84,8 @@ Deno.test({
       // and is stopped after the run.
       const wall = policy.limits.wallClockSeconds;
       const deadline = wall + DRAIN_GRACE_SECONDS;
-      const watchdog = watchdogSpec(launches[0].pid, deadline, VOLUME_REMOVAL, WATCHDOG_ENV);
-      assertEquals(launches[1].spec, watchdog);
-      // Never our environment: its PATH would decide which `date` and `sleep` run on the host.
-      assertEquals(launches[1].spec.env, { PATH: "/usr/bin:/bin" });
+      const watchdog = watchdogSpec(launches[0].pid, deadline, VOLUME_REMOVAL, VOLUME_ENV);
+      assertEquals(launches[1].spec, watchdog, "in the volume's removal's environment, not ours");
       assertEquals([launches.length, launches[1].stopped], [2, 1]);
     } finally {
       await Deno.remove(scratch, { recursive: true });
