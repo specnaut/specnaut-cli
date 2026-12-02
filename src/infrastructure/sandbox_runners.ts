@@ -88,10 +88,10 @@ export class ContainerRunner implements SandboxRunner {
     const { engine, program, launcher } = this.options;
     const remove = removalOf(engine, program, name, runEnv.env);
     let clientStarted = false;
-    const disarm = armExitTrap(() => {
-      launcher.runSync(remove);
-      clientStarted ? runEnv.releaseOnExit() : runEnv.release();
-    });
+    const disarm = armExitTrap(
+      () => launcher.runSync(remove),
+      () => clientStarted ? runEnv.releaseOnExit() : runEnv.release(),
+    );
     return { remove, disarm, clientStarts: () => void (clientStarted = true) };
   }
 

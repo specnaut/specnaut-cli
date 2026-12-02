@@ -50,14 +50,15 @@ export const PROBE_SECONDS = 60;
 export function filterObserver(arch: FilterArch, seconds = PROBE_SECONDS): FilterObserver {
   return async (observed) => {
     const calls = probeCalls(arch);
-    let dir: string;
+    let folder: ProbeFolder;
     try {
-      dir = await probeFolder(probeElf(arch, calls));
+      folder = await probeFolder(probeElf(arch, calls));
     } catch (err) {
       return couldNotRun(err);
     }
-    const record = await probed(dir, calls, seconds, observed).catch(couldNotRun);
-    const left = await folderLeft(dir);
+    const record = await probed(folder.dir, calls, seconds, observed).catch(couldNotRun);
+    const left = await folderLeft(folder.dir);
+    folder.disarm();
     return left === undefined ? record : { ...record, probeFolderLeft: left };
   };
 }
@@ -76,12 +77,9 @@ async function probed(
 ): Promise<FilterRecord> {
   const { launcher } = observed;
   const probe = probeRun(dir, seconds, observed);
-  // From here the probe's container may exist: an interrupt removes it and the folder, before
-  // the run's own trap, armed earlier, removes the run's (`exit_trap.ts` runs newest first).
-  const disarm = armExitTrap(() => {
-    launcher.runSync(probe.remove);
-    Deno.removeSync(dir, { recursive: true });
-  });
+  // From here the probe's container may exist: an interrupt removes it, then the probe's folder
+  // and the run's container, whose traps were armed earlier (`exit_trap.ts` runs newest first).
+  const disarm = armExitTrap(() => launcher.runSync(probe.remove));
   try {
     return await answered(launcher, probe, calls);
   } finally {
@@ -119,17 +117,28 @@ async function folderLeft(dir: string): Promise<string | undefined> {
   }
 }
 
+/** The probe's folder, and the disarm of the exit trap that removes it. */
+type ProbeFolder = { readonly dir: string; readonly disarm: () => void };
+
 /**
  * A new folder holding the probe, both readable and executable by anyone: the container runs it
- * as `nobody`. Nothing in it is secret.
+ * as `nobody`. Nothing in it is secret. An exit trap removes it from the moment it exists; one
+ * that cannot be made whole is removed at once, and what is left of it named in the error.
  */
-async function probeFolder(probe: Uint8Array): Promise<string> {
+async function probeFolder(probe: Uint8Array): Promise<ProbeFolder> {
   const dir = await Deno.makeTempDir({ prefix: "specnaut-filter-probe-" });
-  const file = join(dir, PROBE);
-  await Deno.writeFile(file, probe, { mode: 0o755 });
-  await Deno.chmod(file, 0o755);
-  await Deno.chmod(dir, 0o755);
-  return dir;
+  const disarm = armExitTrap(() => Deno.removeSync(dir, { recursive: true }));
+  try {
+    const file = join(dir, PROBE);
+    await Deno.writeFile(file, probe, { mode: 0o755 });
+    await Deno.chmod(file, 0o755);
+    await Deno.chmod(dir, 0o755);
+    return { dir, disarm };
+  } catch (err) {
+    const left = await folderLeft(dir);
+    disarm();
+    throw left === undefined ? err : new Error(`${messageOf(err)}; ${left}`, { cause: err });
+  }
 }
 
 /** The probe's launch, the removal of its container, and how long it may take. */

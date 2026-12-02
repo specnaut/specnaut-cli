@@ -25,10 +25,10 @@ Deno.test("exit traps: a process that ends runs them newest first, a disarmed on
   assertEquals(new TextDecoder().decode(stdout), "armed\nthird\nfirst\n");
 });
 
-Deno.test("exit traps: a cleanup that throws is warned of, inert, and the others still run", async () => {
+Deno.test("exit traps: a step that throws is warned of, inert, and every other step still runs", async () => {
   const { code, stdout, stderr } = await probe("throw").output();
   assertEquals(code, 0);
-  assertEquals(new TextDecoder().decode(stdout), "armed\nthird\nfirst\n");
+  assertEquals(new TextDecoder().decode(stdout), "armed\nafter\nthird\nfirst\n");
   // Deno may warn of its own config on stderr first: only the trap's lines are read.
   const lines = new TextDecoder().decode(stderr).split("\n");
   assertEquals(lines.filter((l) => l.includes("cleanup")), [

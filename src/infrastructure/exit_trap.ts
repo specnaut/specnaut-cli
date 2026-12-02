@@ -5,8 +5,9 @@
  *
  * The cleanups armed at once run newest first, each once: what was set up last is torn down
  * first. A run's processes are stopped before the volume they write to is detached, and that
- * volume before the host removes the scratch folder it is mounted on. A cleanup that throws is
- * reported, made inert for the terminal, and the others still run.
+ * volume before the host removes the scratch folder it is mounted on. A cleanup of several steps
+ * is armed as one, its steps run in their order. A step that throws is reported, made inert for
+ * the terminal, and every other step, its own cleanup's and the others', still runs.
  */
 
 import { errorText } from "../domain/terminal_text.ts";
@@ -21,8 +22,8 @@ const armed: (() => void)[] = [];
 /** The listeners' removal while any cleanup is armed; `null` when none is. */
 let listening: (() => void) | null = null;
 
-export function armExitTrap(cleanup: () => void): () => void {
-  const entry = () => cleanup();
+export function armExitTrap(...steps: (() => void)[]): () => void {
+  const entry = () => steps.forEach(reported);
   armed.push(entry);
   listening ??= listen();
   return () => {
@@ -34,14 +35,17 @@ export function armExitTrap(cleanup: () => void): () => void {
 
 /** Runs every armed cleanup, newest first, and disarms them all. */
 function runAll(): void {
-  for (const cleanup of armed.splice(0).reverse()) {
-    try {
-      cleanup();
-    } catch (err) {
-      console.error(`warning: a cleanup at exit failed: ${errorText(err)}`);
-    }
-  }
+  for (const cleanup of armed.splice(0).reverse()) cleanup();
   stopListening();
+}
+
+/** Runs `step`; one that throws is warned of, and what follows it still runs. */
+function reported(step: () => void): void {
+  try {
+    step();
+  } catch (err) {
+    console.error(`warning: a cleanup at exit failed: ${errorText(err)}`);
+  }
 }
 
 function listen(): () => void {
