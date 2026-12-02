@@ -1,5 +1,9 @@
 import { assert, assertEquals } from "@std/assert";
-import { INSTRUCTION_SCOPE, keptAtHead } from "../../src/domain/instruction_scope.ts";
+import {
+  INSTRUCTION_SCOPE,
+  keptAtHead,
+  shortNameJudged,
+} from "../../src/domain/instruction_scope.ts";
 import { REASON } from "../../src/domain/script_trust.ts";
 import { SHORT_NAME_REASON, WIN32_ALIAS_REASON } from "../../src/domain/win32_path.ts";
 import { blob, enc, file, judge, walked } from "./instruction_trust_fixture.ts";
@@ -47,6 +51,24 @@ Deno.test("the short-name table holds a row for every root of the class", () => 
 Deno.test("HEAD's listing keeps a path holding a short name, for every root of the class", () => {
   for (const kept of Object.values(SHORT_NAMES).flat()) assert(keptAtHead(kept), kept);
   assert(!keptAtHead("src/notes~/a.md"));
+});
+
+Deno.test("a short name is judged when it may stand for a judged name: its folders always", () => {
+  const judged = [
+    ...Object.values(SHORT_NAMES).flat(),
+    "data/AGENTS~1.MD",
+    "data/AGENTS~1.MD.",
+    "data/AGENTS~1.MD:x",
+    "x/RUN~1",
+    "x/RUN~1.LOG/y.md",
+    ".claude/skills/x/RUN~1.LOG",
+    "docs/RUN~1.TXT",
+  ];
+  for (const path of judged) assert(shortNameJudged(path), path);
+  for (const path of ["data/RUN~1.LOG", ".claude/RUN~1.LOG", "src/A~1.TS"]) {
+    assert(!shortNameJudged(path), path);
+    assert(!keptAtHead(path), path);
+  }
 });
 
 Deno.test("a short name the tip lacks is named, for every root of the class", () => {

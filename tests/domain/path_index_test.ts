@@ -3,6 +3,7 @@ import {
   fold,
   type IndexedPath,
   linkOnTheWay,
+  namesIn,
   pathIndex,
   submoduleMoved,
   throughLinks,
@@ -23,18 +24,18 @@ Deno.test("a twin is any other path under the folded name, a folder aside", () =
     at("docs/RULES.MD", "tree"),
     at("docs/other.md"),
   ]);
-  assertEquals(twinsAtHead("docs/rules.md", index), [
+  assertEquals(twinsAtHead("docs/rules.md", index).folded, [
     "docs/Rules.md",
     "Docs/RULES.md",
     "DOCS/rules.md",
   ]);
-  assertEquals(twinsAtHead("docs/none.md", index), []);
+  assertEquals(twinsAtHead("docs/none.md", index).folded, []);
 });
 
 Deno.test("a name in another Unicode normalisation is a twin: the disk folds it too", () => {
   const nfd = "docs/café.md";
   const index = pathIndex([at("docs/café.md"), at(nfd)]);
-  assertEquals(twinsAtHead("docs/café.md", index), [nfd]);
+  assertEquals(twinsAtHead("docs/café.md", index).folded, [nfd]);
 });
 
 Deno.test("the first link on a path's way, the path itself included, folded", () => {
@@ -48,7 +49,7 @@ Deno.test("a link beside a folder spelled as written is no link on the way, but 
   const index = pathIndex([at("docs", "tree"), at("docs/rules.md"), at("Docs", "link", "evil")]);
   assertEquals(linkOnTheWay("docs/rules.md", index), undefined);
   assertEquals(linkOnTheWay("DOCS/rules.md", index)?.path, "Docs");
-  assertEquals(twinsAtHead("docs/rules.md", index), ["Docs/rules.md"]);
+  assertEquals(twinsAtHead("docs/rules.md", index).folded, ["Docs/rules.md"]);
 });
 
 Deno.test("a path leads through each link on its way to the file a session reads", () => {
@@ -84,7 +85,31 @@ Deno.test("a letter with two lower-case forms folds to one", () => {
     at("docs/\u017ftyle.md"),
     at("docs/stra\u00dfe.md"),
   ]);
-  assertEquals(twinsAtHead("docs/style.md", index), ["docs/\u017ftyle.md"]);
-  assertEquals(twinsAtHead("docs/strasse.md", index), ["docs/stra\u00dfe.md"]);
+  assertEquals(twinsAtHead("docs/style.md", index).folded, ["docs/\u017ftyle.md"]);
+  assertEquals(twinsAtHead("docs/strasse.md", index).folded, ["docs/stra\u00dfe.md"]);
   assertEquals(fold("\u03c2"), fold("\u03c3"));
+});
+
+Deno.test("a name shaped like a short name of a target, in its folder, is a twin of it", () => {
+  const index = pathIndex([
+    at("scripts/check-all.sh"),
+    at("scripts/CHECK-~1.SH"),
+    at("scripts/CHECK-~2", "link", "x"),
+    at("scripts/CHECK-~3.TXT"),
+    at("scripts/CHECK~4", "tree"),
+    at("tools/CHECK-~1.SH"),
+  ]);
+  assertEquals(twinsAtHead("scripts/check-all.sh", index), {
+    folded: [],
+    short: ["scripts/CHECK-~1.SH", "scripts/CHECK-~2"],
+  });
+  assertEquals(twinsAtHead("scripts/CHECK-~1.SH", index).short, ["scripts/CHECK-~2"]);
+  assertEquals(twinsAtHead("none/check-all.sh", index).short, []);
+});
+
+Deno.test("the names in a folder are listed with their kinds, and no folder is none", () => {
+  const index = pathIndex([at(".."), at("."), at("../x.md"), at("a.md"), at("src", "tree")]);
+  assertEquals(namesIn(index, ""), [{ name: "a.md", kind: "blob" }, { name: "src", kind: "tree" }]);
+  assertEquals(namesIn(index, ".."), [{ name: "x.md", kind: "blob" }]);
+  assertEquals(namesIn(index, "src"), undefined);
 });

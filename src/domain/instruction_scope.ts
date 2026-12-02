@@ -1,7 +1,7 @@
 import { inScopeRoot, isNestedSurface, NESTED_NAMES, type ScopeRoot } from "./checkout_scope.ts";
 import { asciiSkeleton, holdsNonAscii } from "./non_ascii_path.ts";
 import { APPROVALS_FILE } from "./skill_approvals.ts";
-import { holdsShortName, win32Fold } from "./win32_path.ts";
+import { shortExtensions, shortSegments, win32Fold } from "./win32_path.ts";
 
 /**
  * Which paths the instruction class (`instruction_trust.ts`) judges, and how HEAD's listing is
@@ -52,6 +52,30 @@ export const COMMITTED_INSTRUCTIONS = [
   ".claude/settings.local.json",
 ] as const;
 
+/**
+ * The extensions a short name of a judged name may carry ({@link shortExtensions}): each folder
+ * and name of {@link INSTRUCTION_SCOPE}, of the overrides, and of the nested names.
+ */
+const SHORT_EXTENSIONS: ReadonlySet<string> = new Set(
+  [
+    ...INSTRUCTION_SCOPE.flatMap((r) => [...r.dir.split("/"), ...r.names ?? []]),
+    ...COMMITTED_INSTRUCTIONS.flatMap((p) => p.split("/")),
+    ...NESTED_NAMES,
+  ].flatMap(shortExtensions),
+);
+
+/**
+ * Whether a name of `path` shaped like an 8.3 short name may stand for one this class judges. A
+ * folder on the way always may, whatever its extension: it may stand for any folder a judged file
+ * sits in (`tools/agent-hooks.d/`). A file may when it has no extension, sits in a folder compared
+ * whole, or carries an extension a short name of a judged name carries; `data/RUN~1.LOG` stands
+ * for none, so a project that commits such names is not asked about them.
+ */
+export const shortNameJudged = (path: string): boolean =>
+  shortSegments(path).some((s) =>
+    !s.leaf || s.ext === "" || inComparedRoot(s.prefix) || SHORT_EXTENSIONS.has(s.ext)
+  );
+
 /** The reason a folder holding instruction files gets when HEAD has something else there. */
 export const NOT_A_FOLDER = "not a folder at HEAD";
 
@@ -78,7 +102,7 @@ export const isNested = (path: string): boolean => isNestedSurface(path) && !inR
 
 /** Whether `path` is listed from a commit's whole tree, outside the roots: nested, or a short name. */
 export const outsideRoots = (path: string): boolean =>
-  isNested(path) || (holdsShortName(path) && !inRoots(path));
+  isNested(path) || (shortNameJudged(path) && !inRoots(path));
 
 /** Whether `path` is an instruction path, its letter case aside. */
 export const foldedInScope = (path: string): boolean => inRoots(path) || isNested(path);
@@ -119,5 +143,5 @@ export function keptAtHead(path: string): boolean {
 function keptFolded(path: string): boolean {
   const folded = win32Fold(path);
   return foldedInScope(folded) || OVERRIDES.includes(folded) || FOLDERS.includes(folded) ||
-    holdsShortName(path);
+    shortNameJudged(path);
 }

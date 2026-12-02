@@ -1,5 +1,6 @@
 import { canonical, climb } from "./project_path.ts";
 import type { CommitEntry } from "./script_trust.ts";
+import { shortExtensions, shortSegments } from "./win32_path.ts";
 
 /**
  * A commit's whole listing (`listPaths`) as the instruction walk looks a path up in it. A disk
@@ -35,22 +36,73 @@ export function pathIndex(paths: readonly IndexedPath[]): PathIndex {
   return index;
 }
 
+/** The other names HEAD holds that a session asking for a target may be given instead. */
+export type Twins = {
+  /** Under its folded name, or through a link under another spelling of one of its folders. */
+  readonly folded: readonly string[];
+  /** Shaped like an 8.3 short name of it, in its folder: named whatever both sides hold. */
+  readonly short: readonly string[];
+};
+
 /**
  * Every other spelling of `target` HEAD holds that a disk folding names may open instead: a path
  * under its folded name whatever its kind (a folder aside), and the target read through a link
  * under another spelling of one of its folders (`docs/rules.md` through a `Docs` link beside the
- * `docs/` folder). Whether or not HEAD also holds `target` as written.
+ * `docs/` folder). Whether or not HEAD also holds `target` as written. And each name in its folder
+ * shaped like a short name of it, which a volume that keeps them may open as it (`CHECK-~1.SH` for
+ * `check-all.sh`): its extension none, or one a short name of the target's carries.
  */
-export function twinsAtHead(target: string, head: PathIndex): string[] {
+export function twinsAtHead(target: string, head: PathIndex): Twins {
   const parts = target.split("/");
-  const out: string[] = [];
+  const folded: string[] = [];
   for (let i = 1; i <= parts.length; i++) {
     const step = parts.slice(0, i).join("/");
     const last = i === parts.length;
     for (const p of head.get(fold(step)) ?? []) {
       if (p.path === step || (last ? p.kind === "tree" : p.kind !== "link")) continue;
-      out.push([p.path, ...parts.slice(i)].join("/"));
+      folded.push([p.path, ...parts.slice(i)].join("/"));
     }
+  }
+  return { folded, short: shortTwins(parts, head) };
+}
+
+function shortTwins(parts: readonly string[], head: PathIndex): string[] {
+  const folder = parts.slice(0, -1).join("/");
+  const exts = ["", ...shortExtensions(parts[parts.length - 1])];
+  return (namesIn(head, folder) ?? []).flatMap(({ name, kind }) => {
+    const [s] = shortSegments(name);
+    if (kind === "tree" || s === undefined || !exts.includes(s.ext)) return [];
+    const path = folder === "" ? name : `${folder}/${name}`;
+    return path === parts.join("/") ? [] : [path];
+  });
+}
+
+/** One name in a folder, with the kind of what the commit holds under it. */
+export type NamedKind = { readonly name: string; readonly kind: IndexedPath["kind"] };
+
+/**
+ * The names `index` holds directly in `folder` (`""`: the project's own), each with its kind, or
+ * `undefined` when it holds nothing there: git keeps no empty folder, so that is no folder at all.
+ */
+export function namesIn(index: PathIndex, folder: string): readonly NamedKind[] | undefined {
+  let folders = BY_FOLDER.get(index);
+  if (folders === undefined) BY_FOLDER.set(index, folders = byFolder(index));
+  return folders.get(folder);
+}
+
+/** Each listing's names by folder, built at its first lookup: a listing is never changed. */
+const BY_FOLDER = new WeakMap<PathIndex, Map<string, NamedKind[]>>();
+
+function byFolder(index: PathIndex): Map<string, NamedKind[]> {
+  const out = new Map<string, NamedKind[]>();
+  for (const p of [...index.values()].flat()) {
+    const at = p.path.lastIndexOf("/");
+    const name = p.path.slice(at + 1);
+    if (name === "." || name === "..") continue; // the project's folder, and those above it
+    const holder = at < 0 ? "" : p.path.slice(0, at);
+    const names = out.get(holder) ?? [];
+    if (names.length === 0) out.set(holder, names);
+    names.push({ name, kind: p.kind });
   }
   return out;
 }

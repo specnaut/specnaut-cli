@@ -6,10 +6,11 @@ import {
   FOLDERS,
   NOT_A_FOLDER,
   OVERRIDES,
+  shortNameJudged,
 } from "./instruction_scope.ts";
 import { asciiSkeleton, holdsNonAscii, NON_ASCII_REASON } from "./non_ascii_path.ts";
 import { type BaseEntry, type CommitEntry, REASON, type Untrusted } from "./script_trust.ts";
-import { holdsShortName, shortNameReasons, win32Fold, win32Reason } from "./win32_path.ts";
+import { shortNameReasons, win32Fold, win32Reason } from "./win32_path.ts";
 
 /**
  * HEAD's kept listing (`keptAtHead` in `instruction_scope.ts`) split as the instruction class
@@ -53,9 +54,9 @@ function place(e: CommitEntry, tip: ReadonlyMap<string, BaseEntry>, split: Split
     else split.reasons.push(why(e.path, spelled(e.path)));
   } else if (foldedInScope(folded)) {
     split.entries.push(e);
-    const asWritten = exactlyInScope(e.path) && !holdsShortName(e.path);
+    const asWritten = exactlyInScope(e.path) && !shortNameJudged(e.path);
     if (!asWritten && !tip.has(e.path)) split.reasons.push(why(e.path, spelled(e.path)));
-  } else if (holdsShortName(e.path)) split.reasons.push(...shortNameReasons(e, tip.get(e.path)));
+  } else if (shortNameJudged(e.path)) split.reasons.push(...shortNameReasons(e, tip.get(e.path)));
 }
 
 /** Why a name in scope only once folded is named: Win32's spelling first, else its letter case. */

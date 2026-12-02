@@ -1,5 +1,10 @@
 import { assertEquals } from "@std/assert";
-import { holdsShortName, shortSegments, win32Fold } from "../../src/domain/win32_path.ts";
+import {
+  holdsShortName,
+  shortExtensions,
+  shortSegments,
+  win32Fold,
+} from "../../src/domain/win32_path.ts";
 import { win32Name } from "../../src/domain/tree_names.ts";
 
 /**
@@ -42,4 +47,10 @@ Deno.test("a short-name segment is read after Win32's reading of its name", () =
     { folder: "Data.", prefix: "data", ext: "md", leaf: true },
   ]);
   assertEquals(shortSegments("docs/constitution.md"), []);
+});
+
+Deno.test("a short name carries its long name's last extension, cut to three, or none", () => {
+  const read = ["settings.json", "AGENTS.md", ".mcp.json", "skills", ".claude", "a.b.TOML"]
+    .map(shortExtensions);
+  assertEquals(read, [["jso"], ["md"], ["jso"], [""], ["", "cla"], ["tom"]]);
 });

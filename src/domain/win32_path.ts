@@ -52,6 +52,18 @@ export function shortSegments(path: string): ShortSegment[] {
 }
 
 /**
+ * The extensions, in lower case, an 8.3 short name of the long `name` may carry: the first three
+ * characters of its last extension, its leading dots dropped; for a name whose only dot leads
+ * (`.claude`), none (`""`) and its first three characters, as a volume may write either.
+ */
+export function shortExtensions(name: string): string[] {
+  const bare = name.replace(/^\.+/, "");
+  const dot = bare.lastIndexOf(".");
+  if (dot >= 0) return [bare.slice(dot + 1, dot + 4).toLowerCase()];
+  return bare === name ? [""] : ["", bare.slice(0, 3).toLowerCase()];
+}
+
+/**
  * Whether a name of `path`, as Win32 opens it, is shaped like an 8.3 short name. Shape alone, on
  * purpose: it says which reason such a path gets (`win32Reason`), never whether it is judged.
  */

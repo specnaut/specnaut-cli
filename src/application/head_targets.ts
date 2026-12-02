@@ -12,6 +12,7 @@ import {
   twinsAtHead,
 } from "../domain/path_index.ts";
 import { canonical } from "../domain/project_path.ts";
+import { SHORT_NAME_REASON } from "../domain/win32_path.ts";
 import type { BaseEntry, Untrusted } from "../domain/script_trust.ts";
 import type { BaseFile, GitObjectReader } from "./script_trust_ports.ts";
 
@@ -36,6 +37,11 @@ export type ImportRead = {
 
 export type Source = { readonly path: string; readonly bytes: Uint8Array };
 export type Walk = ImportRead & {
+  /**
+   * Reasons that stand whatever the bytes say, so they come before the bytes' own: each short
+   * name of a target in its folder (`twinsAtHead`), which earns no exemption.
+   */
+  readonly named: Untrusted[];
   readonly git: GitObjectReader;
   readonly base: ImportBase;
   /** Each commit's whole listing as a lookup (`path_index.ts`), read once, at the first target. */
@@ -43,7 +49,7 @@ export type Walk = ImportRead & {
 };
 
 export function targetWalk(git: GitObjectReader, base: ImportBase): Walk {
-  return { git, base, files: new Map(), reasons: [], indexes: new Map() };
+  return { git, base, files: new Map(), reasons: [], named: [], indexes: new Map() };
 }
 
 /**
@@ -70,16 +76,18 @@ export function indexAt(walk: Walk, commit: string): Promise<PathIndex> {
 
 /**
  * Reads `written`'s three sides, records them, and returns every path it recorded: the target,
- * then the end of each link it leads through and each of HEAD's names that fold to it (its twins),
- * each visited in turn. A path already recorded is not visited again: two twins name each other.
- * The path is written one way first (`canonical`): `../app/x.md` from the project `app/` is `x.md`.
+ * then the end of each link it leads through and each of HEAD's names that fold to it or are
+ * shaped like a short name of it (its twins, the short ones named), each visited in turn. A path
+ * already recorded is not visited again: two twins name each other. The path is written one way
+ * first (`canonical`): `../app/x.md` from the project `app/` is `x.md`.
  */
 export async function visit(walk: Walk, written: string): Promise<string[]> {
   const target = canonical(walk.git.projectPrefix, written);
   if (target === null || walk.files.has(target)) return [];
-  const { sides, ends, twins, reason } = await targetSides(walk, target);
+  const { sides, ends, twins, short, reason } = await targetSides(walk, target);
   walk.files.set(target, sides);
   if (reason !== null) walk.reasons.push({ path: target, reason });
+  walk.named.push(...short.map((path) => ({ path, reason: SHORT_NAME_REASON })));
   const recorded = [target];
   for (const next of [...ends, ...twins]) recorded.push(...await visit(walk, next));
   return recorded;
@@ -87,14 +95,16 @@ export async function visit(walk: Walk, written: string): Promise<string[]> {
 
 /**
  * `target`'s three sides as {@link visit} reads them, recording nothing: the end of each link it
- * leads through, HEAD's names that fold to it, and the reason its way gives (`wayReason`).
+ * leads through, HEAD's names a session may be given for it (`twins`, its `short` ones among
+ * them), and the reason its way gives (`wayReason`).
  */
 export async function targetSides(walk: Walk, target: string) {
   const { sides, ends, outside } = await readSides(walk, target);
   const head = await indexAt(walk, walk.base.head);
-  const twins = twinsAtHead(target, head);
+  const { folded, short } = twinsAtHead(target, head);
   const moved = submoduleMoved(target, head, await indexAt(walk, walk.base.tip));
-  return { sides, ends, twins, reason: wayReason(sides, { outside, moved, twin: twins[0] }) };
+  const reason = wayReason(sides, { outside, moved, twin: folded[0] });
+  return { sides, ends, twins: [...folded, ...short], short, reason };
 }
 
 /**

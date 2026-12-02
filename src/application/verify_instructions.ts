@@ -57,7 +57,7 @@ export async function verifyInstructions(
     tip: [...tip, ...parents.tip, ...tipOverrides(committed)],
   });
   const extra = [...await shippedReasons(files, shipped.copies), ...shipped.reasons];
-  extra.push(...parentReasons(parents), ...importReasons(targets.files), ...targets.reasons);
+  extra.push(...parentReasons(parents), ...walkReasons(targets));
   const verdicts = judgeInstructions({ tree, tip, mergeBase, head, committed, symlinks, extra });
   const landing = [...files, ...parents.head, ...importedAtHead(targets.files), ...shipped.covers];
   return { verdicts, digest: await digestOf(deps.git, base.head, landing, verdicts) };
@@ -90,6 +90,9 @@ async function readTargets(walk: Walk, sources: ImportSources): Promise<Walk> {
   await readCommands(walk, sources);
   return walk;
 }
+
+/** The walk's reasons: those that stand whatever the bytes say, the bytes', then the way's. */
+const walkReasons = (walk: Walk) => [...walk.named, ...importReasons(walk.files), ...walk.reasons];
 
 /** The committed overrides the tip holds, as entries: a source of imports too. */
 function tipOverrides(committed: readonly CommittedInstruction[]): BaseEntry[] {
