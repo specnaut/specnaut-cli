@@ -1,8 +1,9 @@
-import { assignmentOf } from "./command_program.ts";
+import { programAt } from "./command_program.ts";
 
 /**
- * A program that runs what a manifest in its folder lists (`npm run lint`, `make`): when it is the
- * first word of a command, that manifest is a file the command runs. Only the first word counts:
+ * A program that runs what a manifest in its folder lists (`npm run lint`, `make`): when it is a
+ * command's program, past its assignments and lead words (`CI=1 time make`, `if npm test`), that
+ * manifest is a file the command runs. Only the program's place counts:
  * `npm` in a permission rule's text (`Bash(npm test:*)`) runs nothing, and reading it as a runner
  * would judge `package.json` on every dependency bump. The table is closed: a runner it does not
  * list names no manifest, a limit `phases/script-gate.md`'s `instructions` row states by naming
@@ -19,17 +20,10 @@ export const RUNNERS: ReadonlyMap<string, readonly string[]> = new Map([
   ["deno", ["deno.json", "deno.jsonc"]],
 ]);
 
-/** Words before the program: a variable set for it (`CI=1`), or a program that runs the next. */
-const isPrelude = (word: string) =>
-  assignmentOf(word) !== undefined || ["exec", "env", "command"].includes(word);
-
-/** The program one command (its `words`) starts: its first word that is not a prelude. */
-export const programOf = (words: readonly string[]): string | undefined =>
-  words.find((w) => !isPrelude(w));
-
-/** The manifests the program one command (its `words`) starts reads, by its name. */
+/** The manifests the program one command (its `words`) starts reads, by its name (`programAt`). */
 export function manifestsOf(words: readonly string[]): readonly string[] {
-  const program = programOf(words);
-  if (program === undefined) return [];
+  const at = programAt(words);
+  if (at < 0) return [];
+  const program = words[at];
   return RUNNERS.get(program.slice(program.lastIndexOf("/") + 1)) ?? [];
 }

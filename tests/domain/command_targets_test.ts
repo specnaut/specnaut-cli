@@ -71,6 +71,16 @@ Deno.test("a command's first word that is a runner reads its folder's manifest",
   has(read(hook("npm run lint")).paths, "package.json");
   has(read(hook("CI=1 exec make -C web"), undefined, (p) => p === "web").paths, "web/GNUmakefile");
   has(read(hook("FLAGS+=-v npm test")).paths, "package.json");
+  for (
+    const command of [
+      "time make",
+      "if npm test; then :; fi",
+      "! make check",
+      "builtin command make",
+    ]
+  ) {
+    has(read(hook(command)).paths, command.includes("npm") ? "package.json" : "Makefile");
+  }
   assertEquals(read(hook("FLAGS+=-v lint")).programs.includes("FLAGS+=-v"), false);
   has(read(hook("just check")).paths, "justfile", ".justfile");
   has(read(hook("deno task check")).paths, "deno.json", "deno.jsonc");
