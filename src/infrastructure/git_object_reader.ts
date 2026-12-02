@@ -118,7 +118,8 @@ export class GitObjects implements GitObjectReader {
 
   async listParents(commit: string, filter: ParentFilter): Promise<ParentListing> {
     const parts = this.projectPrefix.split("/").filter(Boolean);
-    const out = { entries: [] as BaseEntry[], levels: new Map(), notFolders: [] as string[] };
+    const levels = new Map<string, NamedKind[]>();
+    const out = { entries: [] as BaseEntry[], levels, notFolders: [] as string[] };
     for (let up = 1; up <= parts.length; up++) {
       const dir = parts.slice(0, parts.length - up).map((p) => `${p}/`).join("");
       const [level, chain] = ["../".repeat(up), parts[parts.length - up]];

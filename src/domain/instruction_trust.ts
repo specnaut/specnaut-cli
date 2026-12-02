@@ -82,14 +82,13 @@ export function judgeInstructions(input: InstructionInput): ConfigVerdict[] {
   return found.map((u) => ({ class: INSTRUCTION_CLASS, ...u, trusted: false }));
 }
 
+/**
+ * The work tree's reasons against the tip, then HEAD's. A path no root walks is judged at HEAD
+ * alone (`splitHead`), so the tip's copy of it is never compared with the tree.
+ */
 function treeReasons(input: InstructionInput, head: HeadSplit): Untrusted[] {
   const holds = holdsBytes(input.symlinks);
-  const ctx = {
-    tree: treeEntries(input.tree),
-    tip: byPath(input.tip),
-    old: byPath(input.mergeBase),
-  };
-  // A path no root walks is judged at HEAD alone (`splitHead`), never against the tree.
+  const ctx = contextOf(input);
   const tip = input.tip.filter((e) => !unwalked(e.path));
   const found = configReasons(input.tree, tip, holds, inComparedRoot)
     .map((u) => ({ path: u.path, reason: refined(u, ctx) }));
@@ -131,6 +130,10 @@ function committedReason(c: CommittedInstruction, atHead: ConfigFile | undefined
   const mergeBase = c.mergeBase.kind === "file" ? c.mergeBase.bytes : undefined;
   const otherwise = c.tip.kind === "absent" ? REASON.notOnBase : REASON.differs;
   return why(refinedReason(atHead.bytes, { copies: [tip], mergeBase }, otherwise));
+}
+
+function contextOf(input: InstructionInput): Context {
+  return { tree: treeEntries(input.tree), tip: byPath(input.tip), old: byPath(input.mergeBase) };
 }
 
 type Context = {

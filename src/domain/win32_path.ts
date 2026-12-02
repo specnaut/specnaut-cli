@@ -86,9 +86,9 @@ export type FolderNames = {
 
 /**
  * Whether every folder holding a short name of `path` holds the same names, of the same kinds, at
- * HEAD and at the tip (`names`). Which long name a short one stands for is decided by its folder's
- * other names, so a short name the base holds is trusted only while its folder holds the same
- * entries. A folder either side does not list is not held: a missing fact never trusts.
+ * HEAD and at the tip (`names`): a short name the base holds is trusted only while its folder
+ * holds the same names. A folder either side does not list is not held: a missing fact never
+ * trusts.
  */
 export function foldersHeld(path: string, names: FolderNames): boolean {
   return shortNameFolders(path).every((f) => sameNames(names.head.get(f), names.tip.get(f)));
