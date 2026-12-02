@@ -9,7 +9,7 @@ import type { FilterArch } from "../../src/domain/sandbox_syscalls.ts";
 import { engineRunEnv } from "../../src/infrastructure/sandbox_engine_env.ts";
 import { filterObserver } from "../../src/infrastructure/sandbox_filter_observer.ts";
 import { DenoProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
-import { ENGINE_FILE } from "./sandbox_live_engine.ts";
+import { engineFile } from "./sandbox_live_engine.ts";
 import { containerRunner } from "./sandbox_runner_fixture.ts";
 import { capture, live, LIVE_IMAGE, probed, runIn, withLayout } from "./sandbox_live_fixture.ts";
 
@@ -51,7 +51,7 @@ async function recorded(engine: Engine): Promise<FilterRecord | undefined> {
   await withLayout("container", async ({ policy }) => {
     const observe = filterObserver(archOf(engine));
     const runner = (l: DenoProcessLauncher) =>
-      containerRunner(l, { engine, program: ENGINE_FILE[engine], image: LIVE_IMAGE, observe });
+      containerRunner(l, { engine, program: engineFile(engine), image: LIVE_IMAGE, observe });
     const { outcome, err } = await runIn(runner, policy, ["/bin/sh", "-c", "exit 0"]);
     assertEquals(outcome.kind === "exited" && outcome.code, 0, err);
     filter = outcome.filter;
@@ -86,7 +86,7 @@ async function recordedWithout(engine: Engine, left: string): Promise<FilterReco
       // Its own sinks: a launcher on the process's stdout holds its writer for life.
       const launcher = new DenoProcessLauncher(capture().stream, capture().stream);
       const observe = filterObserver(archOf(engine));
-      record = await observe({ launcher, program: ENGINE_FILE[engine], runEnv, policy, run });
+      record = await observe({ launcher, program: engineFile(engine), runEnv, policy, run });
     } finally {
       runEnv.release();
     }

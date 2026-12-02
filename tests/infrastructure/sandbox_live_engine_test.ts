@@ -1,7 +1,9 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertThrows } from "@std/assert";
+import { join } from "@std/path";
 import { type BackendProbe, chooseBackend } from "../../src/domain/sandbox.ts";
 import { MAC } from "../cli/sandbox_handler_fixture.ts";
-import { liveEngine } from "./sandbox_live_engine.ts";
+import { withPath } from "../helpers/planted_git.ts";
+import { engineFile, liveEngine } from "./sandbox_live_engine.ts";
 
 /** The live container tests run on the engine a run would be offered, whichever hosts offer both. */
 
@@ -26,4 +28,21 @@ Deno.test("live engine: with no engine offered, any podman is still driven by ha
   const probe: BackendProbe = { ...MAC, podman: "rootless", podmanLimits: NONE, docker: false };
   assertEquals(liveEngine(probe), "podman");
   assertEquals(liveEngine({ ...probe, podman: "absent" }), null);
+});
+
+Deno.test({
+  name: "live engine: an engine found but refused fails the test, never started by its bare name",
+  ignore: Deno.build.os === "windows",
+  fn: async () => {
+    const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "live-engine-" }));
+    try {
+      await Deno.symlink("/bin/sh", join(dir, "podman"));
+      await withPath([dir], () => {
+        assertThrows(() => engineFile("podman"), Error, "a program of another name");
+        return Promise.resolve();
+      });
+    } finally {
+      await Deno.remove(dir, { recursive: true });
+    }
+  },
 });

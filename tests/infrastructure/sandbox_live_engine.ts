@@ -1,6 +1,7 @@
 import { enginePath } from "../../src/cli/handlers/sandbox_host_deps.ts";
 import type { BackendProbe, Engine } from "../../src/domain/sandbox.ts";
 import { containerEngine } from "../../src/domain/sandbox_container.ts";
+import { gitMissing } from "../../src/infrastructure/git_path.ts";
 import { programOnPath } from "../../src/infrastructure/program_on_path.ts";
 
 /**
@@ -13,10 +14,12 @@ export function liveEngine(probe: BackendProbe): Engine | null {
 }
 
 /**
- * Each engine's file, as a run finds it (`enginePath`): what a live test starts, as a run does.
- * An engine this host lacks keeps its name, and every test that would start it is skipped.
+ * The engine's file, as a run finds it (`enginePath`): what a live test starts, as a run does. An
+ * engine not found, or found and refused, fails the test that asks, saying why: started by its
+ * bare name, it would be looked up again, past the rules a run is held to.
  */
-export const ENGINE_FILE: Readonly<Record<Engine, string>> = {
-  podman: programOnPath("podman", enginePath()).program ?? "podman",
-  docker: programOnPath("docker", enginePath()).program ?? "docker",
-};
+export function engineFile(engine: Engine): string {
+  const { program, refused } = programOnPath(engine, enginePath());
+  if (program !== undefined) return program;
+  throw new Error(gitMissing(`${engine} is not on the PATH`, undefined, refused));
+}

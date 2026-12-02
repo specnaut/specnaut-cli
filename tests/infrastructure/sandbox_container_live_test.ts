@@ -15,7 +15,7 @@ import {
   NO_CONTAINER,
   withLayout,
 } from "./sandbox_live_fixture.ts";
-import { ENGINE_FILE } from "./sandbox_live_engine.ts";
+import { engineFile } from "./sandbox_live_engine.ts";
 
 /**
  * A container on a real engine outlives the client that started it: these show it is removed
@@ -83,7 +83,7 @@ Deno.test({
       };
       const timed = { ...policy, limits: { ...policy.limits, wallClockSeconds: 60 } };
       try {
-        const program = ENGINE_FILE[engine];
+        const program = engineFile(engine);
         const options = { engine, program, image: LIVE_IMAGE, name: () => name };
         const runner = containerRunner(killing, options);
         const outcome = await runner.run(timed, TICKS);
