@@ -21,6 +21,8 @@ fi
 for want in 'isolation live: on container' 'isolation live: on bwrap' \
   'caps live: on container' 'caps live: on bwrap' 'bwrap live: in a user scope' 'podman hooks live' \
   "podman filter live ($arch)" "docker filter live ($arch)"; do
-  grep -F "$want" sandbox.log | grep -q ' ok (' ||
-    { echo "::error::no passing test for: $want"; exit 1; }
+  # One reader of the whole log: a `grep -q` after a pipe would end it early, and pipefail would
+  # read the writer's broken pipe as a failure.
+  awk -v want="$want" 'index($0, want) && index($0, " ok (") { found = 1 } END { exit !found }' \
+    sandbox.log || { echo "::error::no passing test for: $want"; exit 1; }
 done
