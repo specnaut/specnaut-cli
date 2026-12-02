@@ -103,11 +103,17 @@ function tipOverrides(committed: readonly CommittedInstruction[]): BaseEntry[] {
   );
 }
 
-/** The files above the project ({@link PARENT_FILTER}) at HEAD, the tip and the merge base. */
+/**
+ * The files above the project ({@link PARENT_FILTER}) at HEAD, the tip and the merge base, and,
+ * at HEAD and the tip, the folders on the way that are not folders and each level's names.
+ */
 async function readParents(git: GitObjectReader, base: InstructionBase): Promise<ParentSides> {
   const head = await git.listParents(base.head, PARENT_FILTER);
   const tip = await git.listParents(base.tip, PARENT_FILTER);
-  return { head, tip, mergeBase: await git.listParents(base.mergeBase, PARENT_FILTER) };
+  const mergeBase = (await git.listParents(base.mergeBase, PARENT_FILTER)).entries;
+  const notFolders = { head: head.notFolders, tip: tip.notFolders };
+  const levels = { head: head.levels, tip: tip.levels };
+  return { head: head.entries, tip: tip.entries, mergeBase, notFolders, levels };
 }
 
 /**
@@ -139,8 +145,8 @@ export type InstructionBase = ConfigBase & { readonly head: string };
  * Each {@link INSTRUCTION_SCOPE} root walked in the tree and listed at the tip and the merge base,
  * then the files outside them (`outsideRoots`: nested, or judged at HEAD alone as no root walks
  * them), listed whole at the tip and the merge base, the nested ones walked in each folder that
- * holds one at any of the three commits (`nestedRoots`). HEAD is listed whole by the caller (`keptAtHead`), so a name in another
- * letter case is seen.
+ * holds one at any of the three commits (`nestedRoots`). HEAD is listed whole by the caller
+ * (`keptAtHead`), so a name in another letter case is seen.
  */
 async function listRoots(deps: VerifyConfigDeps, base: InstructionBase, head: CommitEntry[]) {
   const tree: CheckoutWalk[] = [];

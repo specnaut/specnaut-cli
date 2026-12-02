@@ -1,10 +1,10 @@
 import type { BaseFile, GitObjectReader } from "../application/script_trust_ports.ts";
 import { inScopeRoot, type ScopeRoot } from "../domain/checkout_scope.ts";
 import { isFullSha } from "../domain/commit_sha.ts";
-import type { IndexedPath } from "../domain/path_index.ts";
+import type { IndexedPath, NamedKind } from "../domain/path_index.ts";
 import { fromTop, toProject } from "../domain/project_path.ts";
 import type { BaseEntry, CommitEntry } from "../domain/script_trust.ts";
-import type { ParentFilter } from "../domain/instruction_parents.ts";
+import type { ParentFilter, ParentListing } from "../domain/instruction_parents.ts";
 import { catFiles, lsTree, type TreeRecord, withBytes } from "./git_tree_records.ts";
 import { decode, firstLine } from "./git_text.ts";
 import { UntrustedGit } from "./untrusted_git.ts";
@@ -116,32 +116,40 @@ export class GitObjects implements GitObjectReader {
     });
   }
 
-  async listParents(commit: string, filter: ParentFilter): Promise<BaseEntry[]> {
+  async listParents(commit: string, filter: ParentFilter): Promise<ParentListing> {
     const parts = this.projectPrefix.split("/").filter(Boolean);
-    const out: BaseEntry[] = [];
+    const out = { entries: [] as BaseEntry[], levels: new Map(), notFolders: [] as string[] };
     for (let up = 1; up <= parts.length; up++) {
       const dir = parts.slice(0, parts.length - up).map((p) => `${p}/`).join("");
-      const kept = await this.#parentLevel(commit, dir, parts[parts.length - up], filter);
+      const [level, chain] = ["../".repeat(up), parts[parts.length - up]];
+      const { kept, names } = await this.#parentLevel(commit, dir, chain, filter);
+      out.levels.set(level.slice(0, -1), names);
+      if (!names.some((n) => n.kind === "tree" && n.name === chain)) {
+        out.notFolders.push(`${level}${chain}`);
+      }
       const entries = await withBytes(this.#git, commit, kept);
-      out.push(...entries.map((e) => ({ ...e, path: `${"../".repeat(up)}${e.path}` })));
+      out.entries.push(...entries.map((e) => ({ ...e, path: `${level}${e.path}` })));
     }
     return out;
   }
 
   /**
-   * The records of folder `dir` that `filter` keeps, relative to it, with everything below each
-   * folder it keeps beside `chain`. That folder is listed by its tree's id, so its name is never
-   * handed back to git as a pathspec, which git on macOS would precompose.
+   * The records of folder `dir` that `filter` keeps, relative to it: a file it keeps by name, a
+   * record that is not a folder that it keeps beside `chain`, and everything below each folder it
+   * keeps beside `chain`; with every name the folder holds and its kind. Such a folder is listed by
+   * its tree's id, so its name is never handed back to git as a pathspec, which git on macOS would
+   * precompose.
    */
   async #parentLevel(commit: string, dir: string, chain: string, filter: ParentFilter) {
     const listed = await lsTree(this.#git, dir, commit, dir === "" ? [] : ["--", dir], true);
-    const kept: TreeRecord[] = listed.filter((r) => r.kind !== "tree" && filter.file(r.path));
+    const keeps = (r: TreeRecord) => filter.file(r.path) || filter.folder(r.path, chain);
+    const kept: TreeRecord[] = listed.filter((r) => r.kind !== "tree" && keeps(r));
     for (const r of listed) {
       if (r.kind !== "tree" || !filter.folder(r.path, chain)) continue;
       const below = await lsTree(this.#git, "", r.sha, ["-r"]);
       kept.push(...below.map((b) => ({ ...b, path: `${r.path}/${b.path}` })));
     }
-    return kept;
+    return { kept, names: listed.map((r): NamedKind => ({ name: r.path, kind: r.kind })) };
   }
 
   async readFile(commit: string, path: string): Promise<BaseFile> {

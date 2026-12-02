@@ -79,6 +79,9 @@ export const shortNameJudged = (path: string): boolean =>
 /** The reason a folder holding instruction files gets when HEAD has something else there. */
 export const NOT_A_FOLDER = "not a folder at HEAD";
 
+/** The reason a folder on the way to a subfolder project gets when the base's tip has no folder. */
+export const NOT_A_FOLDER_ON_BASE = "not a folder on base";
+
 /** Each folder on the way to a root's files: HEAD must hold a folder there, not a link or a file. */
 export const FOLDERS: readonly string[] = [
   ...new Set(INSTRUCTION_SCOPE.flatMap((r) => {
