@@ -45,14 +45,47 @@ Deno.test("a name with a separator is a path already, given back as it is", () =
   assertEquals(found("tools/gh", "C:\\a", win), "tools/gh");
 });
 
-Deno.test("on Windows a bare name is tried with each PATHEXT extension, entry by entry", () => {
+Deno.test("on Windows a bare name is tried only with a native executable's extension", () => {
+  // A batch file is started through cmd.exe, which parses its arguments again.
   const resolve = holds("C:\\a\\gh.CMD", "C:\\b\\gh.EXE");
   const host = { os: "windows", pathext: ".COM;.EXE;;.CMD", resolve } as const;
-  assertEquals(found("gh", "C:\\a;C:\\b", host), "C:\\a\\gh.CMD");
-  assertEquals(found("gh", "C:\\b;C:\\a", host), "C:\\b\\gh.EXE");
-  // No PATHEXT: Windows' own default list.
+  assertEquals(found("gh", "C:\\a;C:\\b", host), "C:\\b\\gh.EXE");
+  // No PATHEXT: Windows' own default list, its batch extensions left out the same way.
   const unset = { os: "windows", pathext: undefined, resolve } as const;
-  assertEquals(found("gh", "C:\\b", unset), "C:\\b\\gh.EXE");
+  assertEquals(found("gh", "C:\\a;C:\\b", unset), "C:\\b\\gh.EXE");
+  assertEquals(found("gh", "C:\\a", { ...host, pathext: ".BAT;.CMD" }), undefined);
+  assertEquals(found("gh.cmd", "C:\\a", { ...host, resolve: holds("C:\\a\\gh.cmd") }), undefined);
+});
+
+Deno.test("on Windows the file a native name resolves to must be native too", () => {
+  const resolve = (f: string) => ({ file: f.replace(/\.EXE$/, ".CMD") });
+  const host = { os: "windows", pathext: ".EXE", resolve } as const;
+  assertEquals(
+    programOnPath("gh", { kept: "C:\\a", dropped: undefined, top: "C:\\t" }, host),
+    {
+      refused: {
+        entry: "C:\\a\\gh.EXE",
+        why: 'resolves to "C:\\a\\gh.CMD", which is not a native executable',
+      },
+    },
+  );
+});
+
+Deno.test({
+  name: "on Windows a native name linked to a batch file is refused",
+  ignore: Deno.build.os !== "windows",
+  fn: async () => {
+    const tmp = await Deno.realPath(await Deno.makeTempDir({ prefix: "program-on-path-" }));
+    try {
+      await Deno.writeTextFile(join(tmp, "gh.CMD"), "@echo off\r\n");
+      await Deno.symlink(join(tmp, "gh.CMD"), join(tmp, "gh.EXE"));
+      const path = { kept: tmp, dropped: undefined, top: join(tmp, "no-tree") };
+      const { program, refused } = programOnPath("gh", path, { os: "windows", pathext: ".EXE" });
+      assertEquals([program, refused?.entry], [undefined, join(tmp, "gh.EXE")]);
+    } finally {
+      await Deno.remove(tmp, { recursive: true });
+    }
+  },
 });
 
 Deno.test("on Windows a name whose extension PATHEXT lists is tried as it is, alone", () => {
