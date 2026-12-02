@@ -69,15 +69,43 @@ Deno.test("code a program is handed, built from an expansion, is not read whole"
   assertEquals(kept(handed), []);
 });
 
+Deno.test("an option's effect holds in every spelling of it", () => {
+  const spelled = [
+    "xargs -rI% %",
+    "xargs -0IX X",
+    "xargs --repl=X X",
+    'env --split="$X"',
+    "xargs -Z lint",
+  ];
+  assertEquals(kept(spelled), []);
+  for (const command of ["env -P ./bin lint", "env -iP ./bin lint", "env -vP ./bin lint"]) {
+    assertEquals(read(command).onPath.includes("bin"), true, command);
+  }
+});
+
 Deno.test("a wrapper running a program named as written is read whole", () => {
   const plain = ["timeout 5 lint", "env CI=1 nice -n 5 lint", "trap lint EXIT", "command -v lint"];
   assertEquals(plain.filter((c) => !read(c).whole), []);
 });
 
+/** Each spelling of an option that clears the environment, or unsets PATH. */
+const CLEARING = [
+  "env -i bash -c lint",
+  "env - lint",
+  "exec -c lint",
+  "env -vi bash -c lint",
+  "exec -lc bash -c lint",
+  "env --ignore-env bash -c lint",
+  "env -uPATH bash -c lint",
+  "env --unset=PATH bash -c lint",
+  "env -Z bash -c lint",
+];
+
 Deno.test("a wrapper that clears the environment puts the project's folder on PATH", () => {
-  for (const command of ["env -i bash -c lint", "env - lint", "exec -c lint"]) {
+  assertEquals(kept(["env -i bash -c lint", "exec -lc bash -c lint"]).length, 2);
+  for (const command of CLEARING) {
     const found = read(command);
-    assertEquals([found.whole, found.onPath.includes("")], [true, true], command);
+    assertEquals(found.onPath.includes(""), true, command);
   }
 });
 

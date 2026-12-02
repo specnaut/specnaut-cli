@@ -36,6 +36,7 @@ Deno.test("the row names exactly the wrappers whose program is read, and the pro
   assertEquals(namedAfter("to a program that hands a shell code ("), [...HANDS_CODE.keys()].sort());
   const row = instructionsRow();
   assert(row.includes("an option it does not know read both as a flag and as taking a value"), row);
+  assert(row.includes("in every spelling (a cluster, a glued value, a long name's unique"), row);
   assert(row.includes("a wrapper that clears the environment leaves the program to find"), row);
 });
 

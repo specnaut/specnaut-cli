@@ -43,7 +43,7 @@ export function runsAssembledCode(
   if (shells && texts.some((t) => t.includes("<<"))) return true;
   return commands.some((command) =>
     computedProgram(command, words) || codeBuilt(command) || handsBuiltCode(command) ||
-    bindsPathOtherwise(command)
+    wrapped(command).code.some((code) => expands(code)) || bindsPathOtherwise(command)
   );
 }
 
@@ -76,7 +76,7 @@ export function computedProgram(words: readonly string[], all: readonly string[]
     const word = words[at];
     if (psAssigned(words, at, all)) return false;
     const pattern = /[$`{*?[]/.test(belowProject(word) ?? word);
-    return pattern || replaced.some((r) => r !== "" && word.includes(r));
+    return pattern || replaced.some((r) => r === "" || word.includes(r));
   });
 }
 
