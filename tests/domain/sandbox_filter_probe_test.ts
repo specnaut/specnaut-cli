@@ -42,29 +42,14 @@ Deno.test("probeCalls: each call with its machine's number, its first rule's arg
   const byName = (arch: "x86_64" | "aarch64") =>
     Object.fromEntries(probeCalls(arch).map((c) => [c.name, c]));
   const x86 = byName("x86_64");
-  assertEquals(x86.mount, { name: "mount", nr: 165, args: [0, 0], refusal: EPERM, traced: true });
-  assertEquals(x86.clone, {
-    name: "clone",
-    nr: 56,
-    args: [0x20000, 0],
-    refusal: EPERM,
-    traced: true,
-  });
-  assertEquals(x86.socket, {
-    name: "socket",
-    nr: 41,
-    args: [AF_VSOCK, 1],
-    refusal: EPERM,
-    traced: true,
-  });
+  const want = {
+    mount: { nr: 165, args: [0, 0], refusal: EPERM, traced: true },
+    clone: { nr: 56, args: [0x20000, 0], refusal: EPERM, traced: true },
+    socket: { nr: 41, args: [AF_VSOCK, 1], refusal: EPERM, traced: true },
+    clone3: { nr: 435, args: [0, 0], refusal: ENOSYS, traced: false },
+  } as const;
+  for (const [name, call] of Object.entries(want)) assertEquals(x86[name], { name, ...call });
   assertEquals(x86.personality.args, [1, 0]);
-  assertEquals(x86.clone3, {
-    name: "clone3",
-    nr: 435,
-    args: [0, 0],
-    refusal: ENOSYS,
-    traced: false,
-  });
   const arm = byName("aarch64");
   assertEquals([arm.mount.nr, arm.clone.nr, arm.socket.nr, arm.personality.nr], [40, 220, 198, 92]);
 });

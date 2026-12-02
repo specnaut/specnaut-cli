@@ -17,7 +17,7 @@ import {
  */
 
 const NAME = "specnaut-sandbox-r1";
-const RM = `docker rm --force ${NAME}`;
+const RM = `/opt/engines/docker rm --force ${NAME}`;
 
 /** A removal's end: its exit code and what it wrote to its standard error. */
 type Removal = { readonly code: number; readonly stderr?: string };
@@ -56,7 +56,7 @@ async function quiet<T>(fn: () => Promise<T>): Promise<{ result: T; errors: unkn
 }
 
 const runOn = (launcher: ProcessLauncher, seconds = 60) =>
-  containerRunner(launcher, { program: "docker", name: () => NAME }).run(
+  containerRunner(launcher, { name: () => NAME }).run(
     withWallClock(policyOf("container"), seconds),
     COMMAND,
   );

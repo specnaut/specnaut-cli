@@ -17,18 +17,19 @@ const MARKER = "sleep 30.241";
 const NAME = "specnaut-sandbox-i1";
 
 /**
- * A fake engine. On `run` it records the command's last word in `<base>/command`, then the
- * profile it is handed in `<base>/handed`, then hangs; on `rm`, it appends its words to
- * `<base>/removed`.
+ * A fake engine, handed first the file it stands in for. On `run` it records the command's last
+ * word in `<base>/command`, then the profile it is handed in `<base>/handed`, then hangs; on `rm`,
+ * it appends that file and its words to `<base>/removed`.
  */
 function fakeEngine(base: string): string {
   const at = (file: string) => `"${join(base, file)}"`;
   return [
     "#!/bin/sh",
+    "program=$1; shift",
     "seccomp=; last=",
     'for a in "$@"; do case "$a" in seccomp=*) seccomp=$a;; esac; last=$a; done',
     'if [ "$1" = --default-mounts-file ]; then shift 2; fi',
-    `case "$1" in rm) echo "$*" >> ${at("removed")} ;; run)`,
+    `case "$1" in rm) echo "$program $*" >> ${at("removed")} ;; run)`,
     `  printf '%s' "$last" > ${at("command")}`,
     `  printf '%s' "$seccomp" > ${at("handed.tmp")} && mv ${at("handed.tmp")} ${at("handed")}`,
     `  exec ${MARKER} ;;`,
@@ -77,9 +78,10 @@ async function stopped(engine: string, stage: string, check: (s: Stopped) => voi
   }
 }
 
-/** The words of `engine`'s removal of container `name`. */
+/** The words of `engine`'s removal of container `name`, started at the engine's file. */
 const removal = (engine: string, name: string) =>
-  ["rm", "--force", ...(engine === "podman" ? ["--ignore"] : []), name].join(" ");
+  [`/opt/engines/${engine}`, "rm", "--force", ...(engine === "podman" ? ["--ignore"] : []), name]
+    .join(" ");
 
 for (const [engine, kept] of [["podman", true], ["docker", false]] as const) {
   Deno.test({

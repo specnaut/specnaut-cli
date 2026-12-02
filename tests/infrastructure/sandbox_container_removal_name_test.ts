@@ -20,7 +20,7 @@ containerTest(
   async () => {
     const { launcher, launches } = fakeLauncher(0);
     const name = () => "specnaut-sandbox-x6";
-    await containerRunner(launcher, { program: "docker", name }).run(
+    await containerRunner(launcher, { name }).run(
       policyOf("container"),
       COMMAND,
     );
@@ -42,7 +42,6 @@ containerTest(
       },
     };
     const runner = containerRunner(failing, {
-      program: "docker",
       name: () => "specnaut-sandbox-x7",
     });
     await assertRejects(() => runner.run(policyOf("container"), COMMAND), Error, "no /bin/sh");
@@ -66,14 +65,13 @@ containerTest(
       },
     };
     const runner = containerRunner(refusing, {
-      program: "docker",
       name: () => "specnaut-sandbox-x5",
     });
     const outcome = await runner.run(withWallClock(policyOf("container"), 0.01), COMMAND);
     assertEquals(outcome, {
       kind: "timed_out",
       seconds: 0.01,
-      haltFailed: "docker rm --force specnaut-sandbox-x5 exited 1",
+      haltFailed: "/opt/engines/docker rm --force specnaut-sandbox-x5 exited 1",
     });
   },
 );

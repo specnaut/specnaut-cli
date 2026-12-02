@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
+import { ENGINE_FILE } from "./sandbox_live_engine.ts";
 import { containerRunner } from "./sandbox_runner_fixture.ts";
 import { live, LIVE_IMAGE, runIn, withEnv, withLayout } from "./sandbox_live_fixture.ts";
 import { NO_LOCAL_PODMAN, plainPodman } from "./sandbox_podman_live.ts";
@@ -93,7 +94,7 @@ Deno.test({
           (l) =>
             containerRunner(l, {
               engine: "podman",
-              program: "podman",
+              program: ENGINE_FILE.podman,
               image: LIVE_IMAGE,
               name: () => NAME,
             }),

@@ -9,6 +9,7 @@ import type { FilterArch } from "../../src/domain/sandbox_syscalls.ts";
 import { engineRunEnv } from "../../src/infrastructure/sandbox_engine_env.ts";
 import { filterObserver } from "../../src/infrastructure/sandbox_filter_observer.ts";
 import { DenoProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
+import { ENGINE_FILE } from "./sandbox_live_engine.ts";
 import { containerRunner } from "./sandbox_runner_fixture.ts";
 import { capture, live, LIVE_IMAGE, probed, runIn, withLayout } from "./sandbox_live_fixture.ts";
 
@@ -50,12 +51,28 @@ async function recorded(engine: Engine): Promise<FilterRecord | undefined> {
   await withLayout("container", async ({ policy }) => {
     const observe = filterObserver(archOf(engine));
     const runner = (l: DenoProcessLauncher) =>
-      containerRunner(l, { engine, program: engine, image: LIVE_IMAGE, observe });
+      containerRunner(l, { engine, program: ENGINE_FILE[engine], image: LIVE_IMAGE, observe });
     const { outcome, err } = await runIn(runner, policy, ["/bin/sh", "-c", "exit 0"]);
     assertEquals(outcome.kind === "exited" && outcome.code, 0, err);
     filter = outcome.filter;
   });
   return filter;
+}
+
+/** The CLI's profile without the name `left`, as a runtime whose libseccomp skips it applies it. */
+function profileWithout(left: string) {
+  const profile = seccompProfile();
+  const syscalls = profile.syscalls.map((r) => ({
+    ...r,
+    names: r.names.filter((n) => n !== left),
+  }));
+  return { ...profile, syscalls: syscalls.filter((r) => r.names.length > 0) };
+}
+
+/** A live run on `engine`, under a fresh name, its profile file aside. */
+function liveRun(engine: Engine) {
+  const name = `specnaut-sandbox-live${crypto.randomUUID().slice(0, 8)}`;
+  return { image: LIVE_IMAGE, name, engine, dropped: [], cpus: null };
 }
 
 /** What the probe records on `engine` under the CLI's profile without the name `left`. */
@@ -64,31 +81,12 @@ async function recordedWithout(engine: Engine, left: string): Promise<FilterReco
   await withLayout("container", async ({ policy }) => {
     const runEnv = await engineRunEnv(engine, Deno.env.toObject());
     try {
-      const profile = seccompProfile();
-      const syscalls = profile.syscalls.map((r) => ({
-        ...r,
-        names: r.names.filter((n) => n !== left),
-      }));
-      const short = { ...profile, syscalls: syscalls.filter((r) => r.names.length > 0) };
-      await Deno.writeTextFile(runEnv.seccomp, JSON.stringify(short));
-      const name = `specnaut-sandbox-live${crypto.randomUUID().slice(0, 8)}`;
-      const run = {
-        image: LIVE_IMAGE,
-        name,
-        engine,
-        dropped: [],
-        cpus: null,
-        seccomp: runEnv.seccomp,
-      };
+      await Deno.writeTextFile(runEnv.seccomp, JSON.stringify(profileWithout(left)));
+      const run = { ...liveRun(engine), seccomp: runEnv.seccomp };
       // Its own sinks: a launcher on the process's stdout holds its writer for life.
       const launcher = new DenoProcessLauncher(capture().stream, capture().stream);
-      record = await filterObserver(archOf(engine))({
-        launcher,
-        program: engine,
-        runEnv,
-        policy,
-        run,
-      });
+      const observe = filterObserver(archOf(engine));
+      record = await observe({ launcher, program: ENGINE_FILE[engine], runEnv, policy, run });
     } finally {
       runEnv.release();
     }

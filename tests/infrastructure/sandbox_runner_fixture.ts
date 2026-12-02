@@ -11,7 +11,6 @@ import {
   type ContainerRunnerOptions,
 } from "../../src/infrastructure/sandbox_runners.ts";
 import type { ScratchVolumes } from "../../src/infrastructure/sandbox_scratch_volume.ts";
-import { programOnPath } from "../../src/infrastructure/program_on_path.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
 import { plantGit } from "../helpers/planted_git.ts";
 
@@ -35,7 +34,8 @@ export async function plantedPrograms(names: readonly string[]) {
   const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "specnaut-programs-" }));
   for (const name of names) await plantGit(dir, join(dir, "fired"), name);
   const path = { kept: dir, dropped: undefined, top: join(dir, "no-tree") };
-  const at = (name: string) => programOnPath(name, path).program ?? `${name} was not planted`;
+  // Spelled here, never asked of the lookup under test.
+  const at = (name: string) => join(dir, Deno.build.os === "windows" ? `${name}.exe` : name);
   return { dir, path, at, [Symbol.asyncDispose]: () => Deno.remove(dir, { recursive: true }) };
 }
 

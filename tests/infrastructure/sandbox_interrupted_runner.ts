@@ -12,8 +12,9 @@ import { containerRunner } from "./sandbox_runner_fixture.ts";
 
 /**
  * A stand-in for the CLI, for `sandbox_engine_interrupt_test.ts`, which stops it with SIGTERM: a
- * container run on `<engine>` whose every launch is made by the fake engine at `<fake>`, under a
- * 60 s wall clock. Not a test file.
+ * container run on `<engine>`, its file `/opt/engines/<engine>`, whose every launch is made by the
+ * fake engine at `<fake>`, handed the file it was meant to start as its first word, under a 60 s
+ * wall clock. Not a test file.
  *
  *   <engine> <fake> client   no filter probe: the run is stopped in its client
  *   <engine> <fake> probe    the filter probe runs first: the run is stopped in the probe
@@ -24,8 +25,8 @@ import { containerRunner } from "./sandbox_runner_fixture.ts";
 const [engine, fake, stage] = Deno.args;
 const real = new DenoProcessLauncher();
 const launcher: ProcessLauncher = {
-  start: (spec) => real.start({ ...spec, cmd: fake }),
-  runSync: (spec) => real.runSync({ ...spec, cmd: fake }),
+  start: (spec) => real.start({ ...spec, cmd: fake, args: [spec.cmd, ...spec.args] }),
+  runSync: (spec) => real.runSync({ ...spec, cmd: fake, args: [spec.cmd, ...spec.args] }),
 };
 
 /** An observer that says where the run's profile is, then never ends. */
@@ -43,7 +44,7 @@ const policy = policyOf("container");
 const timed = { ...policy, limits: { ...policy.limits, wallClockSeconds: 60 } };
 const runner = containerRunner(launcher, {
   engine: engine as "podman" | "docker",
-  program: engine,
+  program: `/opt/engines/${engine}`,
   name: () => "specnaut-sandbox-i1",
   observe: observers[stage],
 });

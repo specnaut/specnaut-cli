@@ -5,12 +5,10 @@ import { answerOf, probeCalls } from "../../src/domain/sandbox_filter_probe.ts";
 import { probeElf } from "../../src/domain/sandbox_filter_probe_elf.ts";
 import { removalOf } from "../../src/infrastructure/sandbox_container_removal.ts";
 import { filterObserver, PROBE } from "../../src/infrastructure/sandbox_filter_observer.ts";
-import type {
-  ProcessLauncher,
-  ProcessSpec,
-  Started,
-} from "../../src/infrastructure/sandbox_process.ts";
+import type { ProcessSpec } from "../../src/infrastructure/sandbox_process.ts";
+import type { SandboxPolicy } from "../../src/domain/sandbox.ts";
 import { policyOf } from "../domain/sandbox_fixture.ts";
+import { type Fake, probeLauncher } from "./sandbox_filter_observer_fixture.ts";
 import { containerTest, IMAGE } from "./sandbox_runner_fixture.ts";
 
 /**
@@ -28,60 +26,10 @@ const RUN = {
   cpus: null,
   seccomp: "/tmp/specnaut-engine-x/seccomp.json",
 } as const;
+const FILTER = `${RUN.name}-filter`;
 const RUN_ENV = { env: { PATH: "/usr/bin:/bin" }, globals: ["--global"] };
 const CALLS = probeCalls("x86_64");
 const HELD = CALLS.map((c) => answerOf(c.refusal)).join("");
-
-/** What the probe's launch does: answers, cannot start, or never ends until it is stopped. */
-type Answer = { code: number; stdout: string; stderr?: string } | Error | "hangs";
-/** The probe's answer; how every removal ends; whether the probe's folder can be removed. */
-type Fake = { answer: Answer; removal?: { code: number; stderr: string }; stuck?: boolean };
-
-/** A process that has ended with `code`, having printed `stdout` and `stderr`. */
-function ended(code: number, stdout = "", stderr = ""): Started {
-  const end = Promise.resolve(code);
-  const [out, err] = [stdout, stderr].map((t) => Promise.resolve(t));
-  return { pid: 4001, ended: end, exited: end, stdout: out, stderr: err, stop() {}, release() {} };
-}
-
-/** A process that ends, with 137, only once it is stopped. */
-function hanging(): Started {
-  let stop = () => {};
-  const end = new Promise<number>((ok) => (stop = () => ok(137)));
-  const none = Promise.resolve("");
-  return { pid: 4001, ended: end, exited: end, stdout: none, stderr: none, stop, release() {} };
-}
-
-/**
- * A launcher whose first launch, the probe's, does as `answer` says, having read the probe file it
- * is handed (and, when `stuck`, left a folder in its folder that cannot be emptied); every later
- * one, a removal, ends as `removal` says.
- */
-function probeLauncher({ answer, removal = { code: 0, stderr: "" }, stuck = false }: Fake) {
-  const launches: ProcessSpec[] = [];
-  const probe: { bytes?: Uint8Array; mode?: number | null; dirMode?: number | null } = {};
-  const launcher: ProcessLauncher = {
-    start(spec): Started {
-      launches.push(spec);
-      if (launches.length > 1) return ended(removal.code, "", removal.stderr);
-      if (answer instanceof Error) throw answer;
-      const file = spec.args.at(-1)!;
-      [probe.bytes, probe.mode] = [Deno.readFileSync(file), Deno.statSync(file).mode];
-      probe.dirMode = Deno.statSync(dirname(file)).mode;
-      if (stuck) stuckIn(dirname(file));
-      return answer === "hangs" ? hanging() : ended(answer.code, answer.stdout, answer.stderr);
-    },
-    runSync: () => 0,
-  };
-  return { launcher, launches, probe };
-}
-
-/** A folder in `dir` holding a file, and closed to writes: `dir` cannot be removed. */
-function stuckIn(dir: string): void {
-  Deno.mkdirSync(join(dir, "stuck"));
-  Deno.writeTextFileSync(join(dir, "stuck", "file"), "");
-  Deno.chmodSync(join(dir, "stuck"), 0o500);
-}
 
 /** The record the observer makes of a run on `fake`; it must write nothing to the terminal. */
 async function observed(fake: Fake, seconds?: number) {
@@ -101,6 +49,14 @@ async function observed(fake: Fake, seconds?: number) {
   }
 }
 
+/** The probe's launch for the run, its folder `dir` mounted beside the run's. */
+function probeLaunch(policy: SandboxPolicy, dir: string): ProcessSpec {
+  const reads = [...policy.reads, dir];
+  const args = containerArgs({ ...policy, reads }, { ...RUN, name: FILTER }, [join(dir, PROBE)]);
+  const env = RUN_ENV.env;
+  return { cmd: PROGRAM, args: ["--global", ...args], env, stdout: "captured", stderr: "captured" };
+}
+
 containerTest(
   "filterObserver: the probe runs as the run's container would, then is removed",
   async () => {
@@ -108,19 +64,10 @@ containerTest(
       answer: { code: 0, stdout: HELD },
     });
     const dir = dirname(launches[0].args.at(-1)!);
-    const reads = [...policy.reads, dir];
-    const name = `${RUN.name}-filter`;
-    const args = containerArgs({ ...policy, reads }, { ...RUN, name }, [join(dir, PROBE)]);
-    assertEquals(launches[0], {
-      cmd: PROGRAM,
-      args: ["--global", ...args],
-      env: RUN_ENV.env,
-      stdout: "captured",
-      stderr: "captured",
-    });
+    assertEquals(launches[0], probeLaunch(policy, dir));
     assertEquals(probe.bytes, probeElf("x86_64", CALLS));
     assertEquals([(probe.mode ?? 0) & 0o777, (probe.dirMode ?? 0) & 0o777], [0o755, 0o755]);
-    assertEquals(launches.slice(1), [removalOf("docker", PROGRAM, name, RUN_ENV.env)]);
+    assertEquals(launches.slice(1), [removalOf("docker", PROGRAM, FILTER, RUN_ENV.env)]);
     assertEquals(record, { kind: "observed", applied: CALLS.map((c) => c.name), dropped: [] });
     assert(!(await exists(dir)), "the probe's folder is removed after the run");
   },
@@ -159,7 +106,6 @@ containerTest(
   },
 );
 
-const FILTER = `${RUN.name}-filter`;
 const FAILED = { code: 1, stderr: "boom" };
 const REMOVAL_FAILED = `${PROGRAM} rm --force ${FILTER} exited 1: boom`;
 

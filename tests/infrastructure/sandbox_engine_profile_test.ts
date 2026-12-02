@@ -49,7 +49,6 @@ function fileAt(path: string): Handed {
 const runner = (engine: typeof ENGINES[number], launcher: ProcessLauncher) =>
   containerRunner(launcher, {
     engine,
-    program: engine,
     name: () => "specnaut-sandbox-p1",
     hostEnv: () => HOST_ENV,
   });
@@ -112,7 +111,7 @@ Deno.test("engine profile: a run refused before its launch leaves nothing behind
   try {
     await withEnv({ TMPDIR: temp }, async () => {
       const { launcher, handed } = reading(0);
-      const unpinned = containerRunner(launcher, { program: "docker", image: "acme/dev:latest" });
+      const unpinned = containerRunner(launcher, { image: "acme/dev:latest" });
       await assertRejects(
         () => unpinned.run(policyOf("container"), COMMAND),
         Error,

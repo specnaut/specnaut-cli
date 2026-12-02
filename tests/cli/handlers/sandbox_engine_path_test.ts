@@ -17,7 +17,7 @@ import { plantGit, ran, withPath } from "../../helpers/planted_git.ts";
  */
 
 const ENGINES = ["podman", "docker", "bwrap", "systemd-run", "git"];
-const POSIX_ONLY = Deno.build.os === "windows";
+const ON_WINDOWS = Deno.build.os === "windows";
 
 /** `fn` given a planted `bin` under the working folder, first on the PATH, then a folder outside. */
 async function inCheckout(fn: (outside: string) => Promise<void>): Promise<void> {
@@ -36,13 +36,13 @@ async function inCheckout(fn: (outside: string) => Promise<void>): Promise<void>
 
 Deno.test({
   name: "the sandbox probe starts no engine the checkout holds",
-  ignore: POSIX_ONLY,
+  ignore: ON_WINDOWS,
   fn: () => inCheckout(async () => void await sandboxHostDeps().probe()),
 });
 
 Deno.test({
   name: "the sandbox run is handed the PATH the probe searched and the engine's file outside",
-  ignore: POSIX_ONLY,
+  ignore: ON_WINDOWS,
   fn: () =>
     inCheckout(async (outside) => {
       for (const name of ["podman", "bwrap"]) await plantGit(outside, join(outside, "x"), name);

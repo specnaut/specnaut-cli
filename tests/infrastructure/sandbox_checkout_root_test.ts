@@ -23,11 +23,11 @@ async function inRepo(fn: (tmp: string, repo: string, fired: string) => Promise<
   }
 }
 
-const POSIX_ONLY = Deno.build.os === "windows";
+const ON_WINDOWS = Deno.build.os === "windows";
 
 Deno.test({
   name: "the checkout's top is asked of a git the checkout does not supply",
-  ignore: POSIX_ONLY,
+  ignore: ON_WINDOWS,
   fn: () =>
     inRepo(async (_, repo, fired) => {
       const path = [join(repo, "bin"), ...callerPath()];
@@ -41,7 +41,7 @@ Deno.test({
 
 Deno.test({
   name: "with no git to ask, the checkout is the folder holding the .git, never a narrower one",
-  ignore: POSIX_ONLY,
+  ignore: ON_WINDOWS,
   fn: () =>
     inRepo(async (_, repo, fired) => {
       const top = await withPath([join(repo, "bin")], () => checkoutRoot(join(repo, "sub")));
@@ -52,7 +52,7 @@ Deno.test({
 
 Deno.test({
   name: "in a submodule the checkout is the superproject's top, whether git answers or not",
-  ignore: POSIX_ONLY,
+  ignore: ON_WINDOWS,
   fn: () =>
     inRepo(async (_, repo, fired) => {
       // A submodule as git lays one out: a `.git` file naming its folder under the superproject's.

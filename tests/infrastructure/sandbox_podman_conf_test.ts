@@ -69,7 +69,6 @@ const read = (path: string) => Deno.readTextFileSync(path);
 const runner = (engine: "podman" | "docker", launcher: ProcessLauncher) =>
   containerRunner(launcher, {
     engine,
-    program: engine,
     name: () => "specnaut-sandbox-c1",
     hostEnv: () => HOST_ENV,
   });
