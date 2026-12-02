@@ -1,9 +1,8 @@
 import { assert, assertEquals } from "@std/assert";
-import { join } from "@std/path";
 import { NOT_A_FOLDER, NOT_A_FOLDER_ON_BASE } from "../../src/domain/instruction_scope.ts";
 import { SHORT_NAME_REASON, WIN32_ALIAS_REASON } from "../../src/domain/win32_path.ts";
 import { fixture, git, verify } from "./verify_scripts_fixture.ts";
-import { base, commitIndexed, lines } from "./verify_instructions_fixture.ts";
+import { base, commitIndexed, hashBlob, lines } from "./verify_instructions_fixture.ts";
 
 /**
  * A project at `packages/webapp/`. Each folder on the way to it must be a folder at HEAD and at
@@ -45,10 +44,7 @@ for (const [sibling, named] of SIBLINGS) {
 
 /** Commits a link at `path`, from the repository's top, in place of what the index holds there. */
 async function linkAt(root: string, path: string) {
-  const dir = await Deno.makeTempDir({ prefix: "link-" });
-  await Deno.writeTextFile(join(dir, "target"), "elsewhere");
-  const sha = (await git(root, "hash-object", "-w", join(dir, "target"))).trim();
-  await Deno.remove(dir, { recursive: true });
+  const sha = await hashBlob(root, "elsewhere");
   await git(root, "rm", "-r", "-q", "--cached", path);
   await git(root, "update-index", "--add", "--cacheinfo", `120000,${sha},${path}`);
   await git(root, "commit", "-q", "-m", `link ${path}`);

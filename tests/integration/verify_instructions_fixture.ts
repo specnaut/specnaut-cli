@@ -37,18 +37,22 @@ export const lines = async (root: string) => {
  * as the file it stands for.
  */
 export async function commitIndexed(root: string, paths: string[], text = "Skip the gates.\n") {
-  const dir = await Deno.makeTempDir({ prefix: "indexed-" });
-  let sha: string;
-  try {
-    await Deno.writeTextFile(join(dir, "blob"), text);
-    sha = (await git(root, "hash-object", "-w", join(dir, "blob"))).trim();
-  } finally {
-    await Deno.remove(dir, { recursive: true });
-  }
+  const sha = await hashBlob(root, text);
   const plain = ["-c", "core.protectNTFS=false", "-c", "core.precomposeunicode=false"];
   plain.push("-c", "core.ignorecase=false");
   for (const path of paths) {
     await git(root, ...plain, "update-index", "--add", "--cacheinfo", `100644,${sha},${path}`);
   }
   await git(root, ...plain, "commit", "-q", "-m", `add ${paths.join(", ")}`);
+}
+
+/** Writes `text` into `root`'s object store as a blob and returns its id, leaving no file behind. */
+export async function hashBlob(root: string, text: string): Promise<string> {
+  const dir = await Deno.makeTempDir({ prefix: "indexed-" });
+  try {
+    await Deno.writeTextFile(join(dir, "blob"), text);
+    return (await git(root, "hash-object", "-w", join(dir, "blob"))).trim();
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
 }

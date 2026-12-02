@@ -5,9 +5,8 @@ import { commitAll, fixture, git, write } from "./verify_scripts_fixture.ts";
 import { base, commitIndexed, lines } from "./verify_instructions_fixture.ts";
 
 /**
- * Which long name a short name stands for is decided by the other names of its folder. A short
- * name the base holds as written is trusted only while each folder holding one of its short names
- * holds the same names, of the same kinds, at HEAD and at the base's tip.
+ * A short name the base holds as written is trusted only while its folder holds the same names, of
+ * the same kinds, at HEAD and at the base's tip.
  */
 
 const SETTINGS = "CLAUDE~1/settings.json";

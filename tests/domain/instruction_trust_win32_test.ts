@@ -5,6 +5,7 @@ import {
   shortNameJudged,
 } from "../../src/domain/instruction_scope.ts";
 import { INSTRUCTION_REASON } from "../../src/domain/instruction_head.ts";
+import { NON_ASCII_REASON } from "../../src/domain/non_ascii_path.ts";
 import { type BaseEntry, REASON } from "../../src/domain/script_trust.ts";
 import { SHORT_NAME_REASON, WIN32_ALIAS_REASON } from "../../src/domain/win32_path.ts";
 import { blob, enc, file, judge, walked } from "./instruction_trust_fixture.ts";
@@ -159,4 +160,11 @@ Deno.test("a path no root walks that the tip holds and HEAD lacks is missing, or
       `${path} ${REASON.behind}`,
     ]);
   }
+});
+
+Deno.test("a Win32 alias holding a code point outside ASCII keeps the non-ASCII reading", () => {
+  const path = ".claude /skills/caf\u00e9/SKILL.md";
+  assertEquals(judge({ tree: walked(), tip: [], head: [blob(path)] }), [
+    `${path} ${NON_ASCII_REASON}`,
+  ]);
 });
