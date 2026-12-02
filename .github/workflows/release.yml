@@ -422,10 +422,22 @@ jobs:
         # no gate expects. `bundle-path` is outside the workspace, so each is
         # copied in. Then each bundle must cover exactly its own assets: a
         # binary bundle that also covers the installer fails the release here.
+        env:
+          BINARY_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          INSTALLER_BUNDLE: ${{ steps.attest-installer.outputs.bundle-path }}
         run: |
-          cp "${{ steps.attest.outputs.bundle-path }}" dist/specnaut.attestation.sigstore.json
-          cp "${{ steps.attest-installer.outputs.bundle-path }}" dist/installer.attestation.sigstore.json
+          cp "$BINARY_BUNDLE" dist/specnaut.attestation.sigstore.json
+          cp "$INSTALLER_BUNDLE" dist/installer.attestation.sigstore.json
           deno run --allow-read scripts/release/attestation-bundles.ts dist
+      - name: Verify the staged release with the shipped verifier
+        # Every asset's digest, signature and signer, as users' binaries check
+        # them, before anything is published. Only a proven fork skips it: its
+        # bundles can never name this repository's workflow as their signer.
+        env:
+          FORK: ${{ github.event.repository.fork == true && github.repository_id != '1218483524' }}
+        run: |
+          if [ "$FORK" = true ]; then echo "::warning::A fork cannot sign as this repository; the staged release is not verified."; exit 0; fi
+          deno run --allow-read scripts/verify-release.ts --tag "$GITHUB_REF_NAME" --dir dist
       - name: Generate release notes
         env:
           # Authenticate `gh pr view` so each feat PR's `## Agent adoption`
@@ -484,26 +496,9 @@ jobs:
           # and exit green having published nothing. Pinned, so the thing two
           # distribution channels depend on is stated rather than inherited.
           make_latest: true
-      # NOTHING IS PUSHED FROM HERE ANY MORE.
-      #
-      # Two steps used to live at this point: a Homebrew tap bump and a
-      # marketplace catalog bump, each reading a fine-grained PAT held as a
-      # secret on THIS repository — which is public. A repository publishing a
-      # release should not need write access to everything that packages or
-      # lists it, and the credentials enabling that should not sit in a public
-      # repo at all.
-      #
-      # The direction is inverted. `specnaut/homebrew-tap` and
-      # `specnaut/specnaut-marketplace` each run their own `sync from
-      # specnaut-cli` workflow, reading this repository's Releases API — which
-      # needs no authentication, because this repository is public — and
-      # committing to themselves with their own run-scoped GITHUB_TOKEN. Zero
-      # secrets, in either direction.
-      #
-      # `HOMEBREW_TAP_TOKEN`, `MARKETPLACE_SYNC_TOKEN` and `CODEX_SYNC_TOKEN`
-      # were deleted from this repository's secrets on 2026-08-22. Do not
-      # re-provision any of them.
-      #
-      # Latency is the trade: each target syncs on its own cron. postflight.sh
-      # dispatches both at once with the operator's own credentials, and
-      # verifies the published artefacts rather than trusting an exit code.
+      # Nothing is pushed from here: the tap and the marketplace each sync
+      # themselves from this repository's public Releases API with their own
+      # run-scoped token, so this public repository holds no credential for
+      # them. `HOMEBREW_TAP_TOKEN`, `MARKETPLACE_SYNC_TOKEN` and
+      # `CODEX_SYNC_TOKEN` are retired: do not re-provision any of them.
+      # postflight.sh dispatches both syncs and verifies what they published.

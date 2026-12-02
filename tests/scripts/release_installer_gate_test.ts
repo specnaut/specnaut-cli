@@ -19,7 +19,13 @@ import { TARGETS } from "../../scripts/build.ts";
 
 const ROOT = fromFileUrl(new URL("../../", import.meta.url));
 
-type Step = { name?: string; uses?: string; run?: string; with?: Record<string, unknown> };
+type Step = {
+  name?: string;
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  env?: Record<string, string>;
+};
 
 async function buildSteps(): Promise<Step[]> {
   const wf = parse(await Deno.readTextFile(`${ROOT}.github/workflows/release.yml`)) as {
@@ -102,5 +108,56 @@ Deno.test("the release check reads each asset against its own bundle", async () 
     assert(binaries.every((r) => r.reason !== "no-bundle" && !r.ok), "binaries lost their bundle");
   } finally {
     await Deno.remove(dir, { recursive: true });
+  }
+});
+
+const VERIFY = "Verify the staged release with the shipped verifier";
+const VERIFY_RUN =
+  'deno run --allow-read scripts/verify-release.ts --tag "$GITHUB_REF_NAME" --dir dist';
+const FORK = "${{ github.event.repository.fork == true && github.repository_id != '1218483524' }}";
+
+Deno.test("the staged release is verified as users verify it, after staging and before upload", async () => {
+  const steps = await buildSteps();
+  const verify = steps.findIndex((s) => s.name === VERIFY);
+  const staged = steps.findIndex((s) => (s.run ?? "").includes("attestation-bundles.ts dist"));
+  const upload = steps.findIndex((s) => s.name === "Create release");
+  assert(verify >= 0, "the staged release is not verified");
+  assert(
+    staged < verify && verify < upload,
+    "verified before its bundles are staged, or after upload",
+  );
+  assertEquals(steps[verify].env, { FORK });
+  const lines = steps[verify].run!.trim().split("\n");
+  assertEquals(lines.length, 2, steps[verify].run);
+  assert(
+    /^if \[ "\$FORK" = true \]; then echo "::warning::[^"]*"; exit 0; fi$/.test(lines[0]),
+    lines[0],
+  );
+  assertEquals(lines[1], VERIFY_RUN);
+});
+
+// Only a proven fork skips the check: an unset or empty FORK, a mistyped or recreated id, must still
+// reach the verifier. The step's own text runs, with `deno` a stub that says it was reached.
+Deno.test("the verify step runs the verifier unless FORK is exactly true", async () => {
+  const run = (await buildSteps()).find((s) => s.name === VERIFY)!.run!;
+  const bin = await Deno.makeTempDir({ prefix: "verify-step-" });
+  try {
+    await Deno.writeTextFile(`${bin}/deno`, "#!/bin/sh\necho REACHED\n", { mode: 0o755 });
+    for (
+      const [fork, reached] of [[undefined, true], ["", true], ["false", true], ["true", false]]
+    ) {
+      const env: Record<string, string> = {
+        PATH: `${bin}:/usr/bin:/bin`,
+        GITHUB_REF_NAME: "v1.0.0",
+      };
+      if (fork !== undefined) env.FORK = fork as string;
+      const out = await new Deno.Command("bash", { args: ["-c", run], env, clearEnv: true })
+        .output();
+      const text = new TextDecoder().decode(out.stdout);
+      assertEquals(out.code, 0, text);
+      assertEquals(text.includes("REACHED"), reached, `FORK=${fork}: ${text}`);
+    }
+  } finally {
+    await Deno.remove(bin, { recursive: true });
   }
 });
