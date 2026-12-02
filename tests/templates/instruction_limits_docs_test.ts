@@ -121,6 +121,31 @@ Deno.test("the row names code a command assembles while it runs, and PATH bound 
   assert(row.includes("(a hook's `matcher`, a server's `url`, `cwd` or `headers`, an"), row);
   assert(row.includes("such a key is known at its place in each config, and the same key"), row);
   assert(notRead().includes("the code `python -c`, `node -e` or `perl -e` is handed"), notRead());
+  const limits = notRead();
+  assert(
+    limits.includes("a program the check does not know as a wrapper (it runs a command"),
+    limits,
+  );
+  assert(
+    limits.includes("`find -exec`, `parallel`, `npx -c`, `sg`, macOS `script file cmd`"),
+    limits,
+  );
+});
+
+Deno.test("the row names the search paths and env values whose code it does not read", () => {
+  const limits = notRead();
+  assert(
+    limits.includes("own search path (`PYTHONPATH`, `NODE_PATH`, `PERL5LIB`, `RUBYLIB`)"),
+    limits,
+  );
+  assert(
+    limits.includes("(`GIT_SSH_COMMAND`, `GIT_EDITOR`, `GIT_PAGER`, `GIT_CONFIG_KEY_n`"),
+    limits,
+  );
+  assert(
+    limits.includes("judged only when its path is a constant (`LD_PRELOAD=./$LIB/x.so`"),
+    limits,
+  );
 });
 
 Deno.test("the row names the files a command runs in its own process, the one read, and its cost", () => {
@@ -143,4 +168,6 @@ Deno.test("the row names the files a command runs in its own process, the one re
   assert(row.includes("the one target read for its text rather than judged by its bytes"), row);
   assert(row.includes("(a virtualenv's `activate`, nvm's or cargo's environment)"), row);
   assert(row.includes("so names its config on every merge"), row);
+  assert(row.includes("or names a shell anywhere among its words, read as one reading its"), row);
+  assert(row.includes("(`command -v bash`, `lint --shell bash`), so names its config"), row);
 });

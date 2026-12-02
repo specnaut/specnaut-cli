@@ -76,3 +76,10 @@ Deno.test("a PATH a shell sets is read as a shell expands it, and as written too
   const found = commandPaths(".claude/settings.json", exec, none);
   assertEquals(sorted(found.onPath), ["$PATH", "bin"]);
 });
+
+Deno.test("a file an env value names is judged by its bytes, after a `=` or a blank", () => {
+  for (const NODE_OPTIONS of ["--require ./tools/pre.js", "--require=./tools/pre.js"]) {
+    const found = commandPaths(".claude/settings.json", json({ env: { NODE_OPTIONS } }), none);
+    assertEquals(found.paths.includes("tools/pre.js"), true, NODE_OPTIONS);
+  }
+});

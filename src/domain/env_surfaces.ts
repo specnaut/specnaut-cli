@@ -14,7 +14,7 @@ import { at, type ConfigPlace, isUnder } from "./config_place.ts";
  * - Codex's `shell_environment_policy.set` and an MCP server's `env`: not documented (`unknown`).
  *
  * A word a shell splits a command into (`PATH=./bin:$PATH lint`) is read as a shell reads it
- * (`shell`). A value is read both as expanded and as written (`command_targets.ts`): a semantics
+ * (`shell`). A value is read both as expanded and as written (`path_folders.ts`): a semantics
  * only adds a reason not to read it whole, never removes a folder.
  */
 

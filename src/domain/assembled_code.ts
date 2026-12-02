@@ -15,7 +15,8 @@ import { wrapped } from "./command_program.ts";
  * - (b) code built from an expansion: a word read as a command line of its own
  *   (`nested_commands.ts`), or the code handed to `eval`, to a shell's `-c` (`bash -c "$X"`), to
  *   PowerShell's `-Command`, or to `cmd /c`, holding any expansion but exact `$PATH`, `${PATH}`
- *   and the project's variable;
+ *   and the project's variable, and to a program of {@link HANDS_CODE}; PowerShell's own
+ *   `iex`/`Invoke-Expression` is a form of `powershell_forms.ts`;
  * - (c) a shell reading its code from its input: one started with no script (`curl … | sh`), or
  *   with `-s`, `-`, `/dev/stdin`, a `/dev/fd/` file, a heredoc or a here-string;
  * - (d) a process substitution (`<(…)`, `>(…)`, zsh's `=(…)`), whose output a command reads as a
