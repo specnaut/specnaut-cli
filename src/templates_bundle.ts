@@ -35380,25 +35380,33 @@ for i in "\${!domains[@]}"; do
     [ "\$key" != "\$prev" ] || continue
     prev="\$key"
     found=1 tracked=\$((tracked + 1))
-    # The work tree's copy is what is read, never through a link.
-    if [ -z "\$EXPLICIT_HEAD" ] && [ -L "\$path" ]; then continue; fi
     is_exempt "\$path" || { files+=("\$path") && objects+=("\$object"); }
   done <"\$listing"
   [ "\$found" = 1 ] || printf '%s\\n' "  note: domain: '\$(c_quoted "\$domain")' (line \${domain_lines[\$i]}) names no tracked file"
 done
 
 [ "\$tracked" -gt 0 ] || skip "no tracked file under domain: in \$CONFIG_BOUNDARIES"
-[ "\${#files[@]}" -gt 0 ] || skip "every tracked file under domain: is exempt or a link"
+[ "\${#files[@]}" -gt 0 ] || skip "every tracked file under domain: is exempt"
+
+# Whether \$1, or a folder on the way to it, is a link: the branch decides where a link of the tree
+# points, so the work tree's copy of a file reached through one is not the file judged.
+linked_on_the_way() {
+  local p=\$1
+  while [ ! -L "\$p" ]; do
+    case \$p in */*) p=\${p%/*} ;; *) return 1 ;; esac
+  done
+}
 
 grep_args=()
 for pat in "\${patterns[@]}"; do grep_args+=(-e "\$pat"); done
 
-# A head's file is its blob, written out by id, and so is an index entry the work tree lacks:
-# no file passes unread. The work tree's own copy is read in place.
+# A head's file is its blob, written out by id, and so is an index entry the work tree lacks or
+# reaches through a link: no file passes unread, and none is read where a link points. The work
+# tree's own copy is read in place.
 violations=()
 for i in "\${!files[@]}"; do
   file="\${files[\$i]}" src="\${files[\$i]}"
-  if [ -n "\$EXPLICIT_HEAD" ] || [ ! -e "\$file" ]; then
+  if [ -n "\$EXPLICIT_HEAD" ] || [ ! -e "\$file" ] || linked_on_the_way "\$file"; then
     git cat-file blob "\${objects[\$i]}" >"\$blob" || fail "\$(c_quoted "\$file"): git could not read its blob"
     src="\$blob"
   fi

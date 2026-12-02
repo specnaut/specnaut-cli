@@ -153,3 +153,44 @@ Deno.test(
     assertStringIncludes(r.stderr, "1 forbidden import(s) in 2 file(s)");
   }),
 );
+
+/** Whether this file system reads `D` as `d`: the case-folded variant means anything only there. */
+async function caseBlind(): Promise<boolean> {
+  const dir = await Deno.makeTempDir({ prefix: "boundary-case-" });
+  try {
+    await Deno.mkdir(join(dir, "d"));
+    return await Deno.lstat(join(dir, "D")).then(() => true, () => false);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+}
+const CASE_BLIND = Deno.build.os !== "windows" && await caseBlind();
+
+/**
+ * A tracked `src/domain/d/x.ts`, clean, whose folder the work tree has swapped for a link named
+ * `link` to a folder outside holding a violating `x.ts`. The branch decides where a link of the
+ * tree points: the file is read from its blob, never from where the link leads.
+ */
+async function linkedFolder(link: string): Promise<string> {
+  const dir = await repo({ "src/domain/d/x.ts": enc("export const a = 1;\n") });
+  const outside = await Deno.makeTempDir({ prefix: "boundary-outside-" });
+  made.push(outside);
+  await Deno.writeTextFile(join(outside, "x.ts"), IMPORT);
+  await Deno.remove(join(dir, "src/domain/d"), { recursive: true });
+  await Deno.symlink(outside, join(dir, "src/domain", link));
+  return dir;
+}
+
+for (const link of ["d", "D"]) {
+  Deno.test({
+    name:
+      `boundary check: a tracked file under a folder the work tree made a link (${link}) is read from its blob`,
+    // Symlinks need a privilege Windows runners lack; `D` names another folder where case counts.
+    ignore: Deno.build.os === "windows" || (link === "D" && !CASE_BLIND),
+    fn: scoped(async () => {
+      const r = await check(await linkedFolder(link));
+      assertEquals(r.code, 0, r.stdout + r.stderr);
+      assertStringIncludes(r.stdout, "1 file(s) under domain: clean");
+    }),
+  });
+}

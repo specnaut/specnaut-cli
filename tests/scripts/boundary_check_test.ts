@@ -142,12 +142,12 @@ Deno.test("a symlink, committed or in the work tree, is never followed out of th
   await Deno.symlink(target, join(dir, "src/domain/link.ts"));
   await run("git", ["add", "src/domain/link.ts"], dir);
   await run("git", ["commit", "-q", "-m", "a link"], dir);
-  // A tracked regular file the work tree has since swapped for a link.
+  // A tracked regular file the work tree has since swapped for a link: read from its blob.
   await Deno.remove(join(dir, "src/domain/later.ts"));
   await Deno.symlink(target, join(dir, "src/domain/later.ts"));
   const r = await check(dir);
   assertEquals(r.code, 0, r.stdout + r.stderr);
-  assertStringIncludes(r.stdout, `1 file(s) under domain: ${CLEAN}`);
+  assertStringIncludes(r.stdout, `2 file(s) under domain: ${CLEAN}`);
 });
 
 Deno.test("only regular files are read: a submodule under the domain is not", async () => {
