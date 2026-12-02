@@ -131,15 +131,36 @@ export const HANDS_CODE: ReadonlyMap<string, "first" | "rest" | readonly string[
 ]);
 
 /** Whether one command hands a program of {@link HANDS_CODE} code holding an expansion (rule (b)). */
-function handsBuiltCode(words: readonly string[]): boolean {
-  return words.some((word, at) => {
-    const where = HANDS_CODE.get(word.slice(word.lastIndexOf("/") + 1));
-    const rest = words.slice(at + 1);
-    if (where === undefined) return false;
-    if (where === "first") return expands(rest.find((w) => w !== "--") ?? "");
-    if (where === "rest") return expands(rest.filter((w) => !w.startsWith("-")).join(" "));
-    return rest.some((w, i) => expands(optionValue(w, rest[i + 1], where) ?? ""));
-  });
+const handsBuiltCode = (words: readonly string[]): boolean =>
+  words.some((word, at) => codeFor(word, words.slice(at + 1)).some((code) => expands(code)));
+
+/** The code a word of {@link HANDS_CODE} is handed by the words after it (`rest`). */
+function codeFor(word: string, rest: readonly string[]): string[] {
+  const where = HANDS_CODE.get(word.slice(word.lastIndexOf("/") + 1));
+  if (where === undefined) return [];
+  if (where === "first") return [rest.find((w) => w !== "--") ?? ""];
+  if (where === "rest") return [rest.filter((w) => !w.startsWith("-")).join(" ")];
+  return rest.flatMap((w, i) => optionValue(w, rest[i + 1], where) ?? []);
+}
+
+/**
+ * Each text one command hands as code to run: to `eval`, to a shell (`launch`), to a program of
+ * {@link HANDS_CODE}, or through a wrapper's option (`env -S`). Its commands are its own.
+ */
+export function handedCode(words: readonly string[]): string[] {
+  return [
+    ...wrapped(words).code,
+    ...words.flatMap((word, at) => {
+      const rest = words.slice(at + 1);
+      const shell = shellOf(word);
+      const code = shell === undefined ? undefined : launch(shell, rest).code;
+      return [
+        ...(word === "eval" ? [rest.join(" ")] : []),
+        ...(code === undefined ? [] : [code]),
+        ...codeFor(word, rest),
+      ];
+    }),
+  ];
 }
 
 /** The value `word` gives one of `options`: after it, glued (`-cX`), or after a long one's `=`. */

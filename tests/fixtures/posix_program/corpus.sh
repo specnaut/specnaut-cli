@@ -9,7 +9,7 @@ $X
 "$X" --fix
 `echo lint`
 $(echo lint)
-if lint; then fmt; fi
+if lint; then zzfmt; fi
 env lint
 env CI=1 lint
 exec lint
@@ -21,9 +21,9 @@ echo a | xargs lint
 trap lint EXIT
 eval lint
 bash -c lint
-sh -c 'lint && fmt'
+sh -c 'lint && zzfmt'
 timeout 5 lint
-flock /tmp/l lint
+flock ./l lint
 declare PATH[0]=./bin; lint
 env -i "$X"
 env -u N $X
@@ -36,3 +36,16 @@ echo a | xargs -I{} $X {}
 echo a | xargs -n 1 $X
 env -i bash -c lint
 env -P ./bin lint
+echo a | xargs -r -n 1 $X
+flock -x -n ./l $X
+timeout -v -s KILL 5 $X
+echo a | xargs -I X X
+env -vi bash -c lint
+exec -lc bash -c lint
+env -iP ./bin lint
+env -vP ./bin lint
+echo a | xargs -rI% %
+env -uPATH bash -c lint
+env --ignore-env bash -c lint
+echo lint | xargs -I% sh -c 'tools/%'
+echo lint | xargs sh -c

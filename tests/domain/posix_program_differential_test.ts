@@ -1,6 +1,9 @@
 import { assert, assertEquals } from "@std/assert";
 import { fromFileUrl, isAbsolute, join, relative } from "@std/path";
 import { commandPaths } from "../../src/domain/command_targets.ts";
+import { programsAt } from "../../src/domain/command_program.ts";
+import { handedCode } from "../../src/domain/assembled_code.ts";
+import { nestedSegments } from "../../src/domain/nested_commands.ts";
 
 /**
  * The reader of a command's program checked against bash and the real tools, on a fixed corpus
@@ -8,14 +11,18 @@ import { commandPaths } from "../../src/domain/command_targets.ts";
  * project where every word that names no real program is a stub, on the test's PATH, in the
  * project's root and in its `bin/` and `tools/`; a stub logs its name and its folder. The reading
  * of a hook holding the line must then be not whole, or hold what bash did: each stub that ran is
- * a word it may run, each project folder one ran from is on its PATH, and so is each project
- * folder of bash's PATH at its end. `X` and `T` name a stub no line spells.
+ * a word at a place the reading reads as a program's (`programsAt`, in the code each command
+ * hands on too), each project folder one ran from is on its PATH, and so is each project folder
+ * of bash's PATH at its end. `X` and `T` name a stub no line spells. A line reads no input and
+ * stops within its time.
  */
 
 const CORPUS = fromFileUrl(new URL("../fixtures/posix_program/corpus.sh", import.meta.url));
-/** The wrappers the corpus runs for real, which a stub would shadow; a line holding an absent one is skipped. */
+/** The wrappers run for real, which a stub would shadow; a line holding an absent one is skipped. */
 const TOOLS = ["env", "nice", "nohup", "xargs", "timeout", "flock"];
 const BASE_PATH = ["/usr/bin", "/bin"];
+/** At least this many stubs run over the corpus: fewer, and the lines no longer test the reader. */
+const MIN_RAN = 30;
 
 const REQUIRED = Deno.build.os === "linux" && Deno.env.get("CI") === "true";
 const IGNORED = Deno.build.os === "windows";
@@ -53,30 +60,44 @@ function stub(dir: string, name: string, log: string): void {
   Deno.writeTextFileSync(join(dir, name), body, { mode: 0o755 });
 }
 
-/** What bash did with `line`: each stub that ran, as its name and folder, and its PATH at the end. */
+/** What bash did with a line: each stub that ran, as its name and folder, and its PATH at its end. */
 type Ran = { readonly ran: [name: string, folder: string][]; readonly path: string[] };
+type Root = { root: string; project: string; stubs: string; log: string; out: string };
 
-async function run(line: string, own: Set<string>): Promise<Ran & { project: string }> {
+/** A fresh project for `line`, a stub standing for each of its names in every folder. */
+function projectFor(line: string, own: Set<string>): Root {
   const root = Deno.realPathSync(Deno.makeTempDirSync());
-  const [project, stubs, log] = [join(root, "p"), join(root, "stubs"), join(root, "ran.log")];
+  const at = { root, project: join(root, "p"), stubs: join(root, "stubs") };
+  const [log, out] = [join(root, "ran.log"), join(root, "path.out")];
   for (const name of stubNames(line, own)) {
-    for (const dir of [stubs, project, join(project, "bin"), join(project, "tools")]) {
+    for (const dir of [at.stubs, at.project, join(at.project, "bin"), join(at.project, "tools")]) {
       stub(dir, name, log);
     }
   }
-  const out = join(root, "path.out");
-  const code = `trap "declare -p PATH > '${out}'" EXIT; ${line}`;
-  const env = { PATH: [stubs, ...BASE_PATH].join(":"), X: "tool", T: "tool", HOME: root };
-  const args = ["--noprofile", "--norc", "-c", code];
-  const opts = { args, cwd: project, env, clearEnv: true, stdout: "null", stderr: "null" } as const;
-  await new Deno.Command("bash", opts).output();
-  const ran = exists(log) ? Deno.readTextFileSync(log).split("\n").filter(Boolean) : [];
+  return { ...at, log, out };
+}
+
+async function run(line: string, own: Set<string>): Promise<Ran & { project: string }> {
+  const at = projectFor(line, own);
+  const args = [
+    "--noprofile",
+    "--norc",
+    "-c",
+    `trap "declare -p PATH > '${at.out}'" EXIT; ${line}`,
+  ];
+  const env = { PATH: [at.stubs, ...BASE_PATH].join(":"), X: "tool", T: "tool", HOME: at.root };
+  const signal = AbortSignal.timeout(10_000);
+  const quiet = { stdin: "null", stdout: "null", stderr: "null" } as const;
+  await new Deno.Command("bash", { args, cwd: at.project, env, clearEnv: true, signal, ...quiet })
+    .output();
+  const ran = exists(at.log) ? Deno.readTextFileSync(at.log).split("\n").filter(Boolean) : [];
   // A line that replaces the shell (`exec`) or its trap leaves no PATH: only what ran is checked.
-  const declared = exists(out) ? /PATH="(.*)"$/s.exec(Deno.readTextFileSync(out).trim())?.[1] : "";
-  const path = (declared ?? "").replace(/\\(["$`\\])/g, "$1").split(":").filter(Boolean);
-  const pairs = ran.map((l) => l.split(" ", 2) as [string, string]);
-  Deno.removeSync(root, { recursive: true });
-  return { ran: pairs, path, project };
+  const declared = exists(at.out)
+    ? /PATH="(.*)"$/s.exec(Deno.readTextFileSync(at.out).trim())
+    : null;
+  const path = (declared?.[1] ?? "").replace(/\\(["$`\\])/g, "$1").split(":").filter(Boolean);
+  Deno.removeSync(at.root, { recursive: true });
+  return { ran: ran.map((l) => l.split(" ", 2) as [string, string]), path, project: at.project };
 }
 
 /** A folder as the reading names it, relative to the project; `undefined` when outside it. */
@@ -85,21 +106,43 @@ function inProject(folder: string, project: string): string | undefined {
   return rel.startsWith("..") || isAbsolute(rel) ? undefined : rel;
 }
 
+/** The words at a program's place in `texts`' commands, and in the code each hands on. */
+function programWords(texts: readonly string[], depth = 0): Set<string> {
+  const found = new Set<string>();
+  for (const words of nestedSegments(texts, { whole: true })) {
+    programsAt(words).forEach((at) => found.add(words[at]));
+    const code = handedCode(words);
+    if (depth < 8 && code.length > 0) programWords(code, depth + 1).forEach((w) => found.add(w));
+  }
+  return found;
+}
+
 const hook = (command: string) =>
   new TextEncoder().encode(
     JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command }] }] } }),
   );
+const readingOf = (line: string) => commandPaths(".claude/settings.json", hook(line), () => false);
 
 /** What the reading of a hook holding `line` misses of what bash did; nothing when not whole. */
 function missed(line: string, did: Ran & { project: string }): string[] {
-  const found = commandPaths(".claude/settings.json", hook(line), () => false);
+  const found = readingOf(line);
   if (!found.whole) return [];
-  const onPath = new Set(found.onPath);
-  const unnamed = did.ran.filter(([name]) => !found.programs.includes(name)).map(([n]) => n);
+  const [onPath, programs] = [new Set(found.onPath), programWords([line])];
+  const unnamed = did.ran.filter(([name]) => !programs.has(name)).map(([n]) => `ran ${n}`);
   const folders = [...did.ran.map(([, folder]) => folder), ...did.path]
     .map((f) => inProject(f, did.project))
     .filter((f): f is string => f !== undefined && !onPath.has(f));
-  return [...unnamed.map((n) => `ran ${n}`), ...folders.map((f) => `on PATH ${f || "."}`)];
+  return [...unnamed, ...folders.map((f) => `on PATH ${f || "."}`)];
+}
+
+/** The corpus lines whose tools are all here, each absent one named in a warning. */
+function runnable(): string[] {
+  const lines = Deno.readTextFileSync(CORPUS).split("\n").filter((l) => l.trim() !== "");
+  const absent = TOOLS.filter((t) => !real(t));
+  assert(!REQUIRED || absent.length === 0, `required here: ${absent.join(", ")}`);
+  const skipped = lines.filter((l) => absent.some((t) => l.split(/\s+/).includes(t)));
+  for (const l of skipped) console.warn(`WARN posix_program_differential_test: SKIPPED: ${l}`);
+  return lines.filter((l) => !skipped.includes(l));
 }
 
 Deno.test({
@@ -107,18 +150,24 @@ Deno.test({
   ignore: IGNORED,
   async fn() {
     const own = await bashOwn();
-    const lines = Deno.readTextFileSync(CORPUS).split("\n").filter((l) => l.trim() !== "");
-    const absent = TOOLS.filter((t) => !real(t));
-    assert(!REQUIRED || absent.length === 0, `required here: ${absent.join(", ")}`);
-    const runnable = lines.filter((l) => !absent.some((t) => l.split(/\s+/).includes(t)));
-    for (const l of lines.filter((l) => !runnable.includes(l))) {
-      console.warn(`WARN posix_program_differential_test: SKIPPED, its tool is absent: ${l}`);
-    }
-    const failures: string[] = [];
-    for (const line of runnable) {
-      const misses = missed(line, await run(line, own));
+    const [failures, ran]: [string[], number[]] = [[], []];
+    for (const line of runnable()) {
+      const did = await run(line, own);
+      ran.push(did.ran.length);
+      const misses = missed(line, did);
       if (misses.length > 0) failures.push(`${line} => ${misses.join(", ")}`);
     }
     assertEquals(failures, []);
+    assert(ran.reduce((a, b) => a + b, 0) >= MIN_RAN, `stubs ran: ${ran.join(" ")}`);
+  },
+});
+
+Deno.test({
+  name: "a plain line runs its stub, and is read whole: the differential is live",
+  ignore: IGNORED,
+  async fn() {
+    const did = await run("lint", await bashOwn());
+    assertEquals(did.ran.map(([name]) => name), ["lint"]);
+    assertEquals([readingOf("lint").whole, missed("lint", did)], [true, []]);
   },
 });
