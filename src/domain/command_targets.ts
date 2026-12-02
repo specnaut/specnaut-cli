@@ -16,6 +16,7 @@ import { pathsIn } from "./command_word_paths.ts";
 import { pathFolders } from "./path_folders.ts";
 import { isCommandMarkdown, markdownEntries } from "./markdown_commands.ts";
 import { respellsProjectVariable } from "./project_variable.ts";
+import { windowsSiblings } from "./sourced_files.ts";
 
 /**
  * The repository files a judged config makes a harness run: a hook's or a status line's command,
@@ -156,7 +157,10 @@ export function entryPaths(
   const found = new Set<string>();
   for (const word of new Set(words)) {
     if (word.length > MAX_WORD) read.whole = false;
-    else for (const p of pathsIn(word, read)) found.add(p);
+    // A Windows shell completes an extension-less path: each file it may run is judged too.
+    else {for (const w of [word, ...windowsSiblings(word)]) {
+        pathsIn(w, read).forEach((p) => found.add(p));
+      }}
   }
   return underFolders([...found], isFolder, read);
 }

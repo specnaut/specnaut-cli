@@ -52,7 +52,9 @@ function stringsOf(value: unknown, walk: Walk, under: readonly string[]): string
     }
   }
   const [argv, moved] = [exec.length > 0 ? [exec] : [], Object.hasOwn(value, "cwd")];
-  walk.entries.push(commandWords(strings, walk.read, { code, argv, moved }));
+  const { shell } = value as { shell?: unknown };
+  const run = { code, argv, moved, shell: typeof shell === "string" ? shell : undefined };
+  walk.entries.push(commandWords(strings, walk.read, run));
   if (carried.unread) walk.read.whole = false;
   carried.files.forEach((file) => walk.read.sourced.add(file));
   return [];

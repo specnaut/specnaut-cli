@@ -43,10 +43,16 @@ const settings = (command: string): BaseEntry => ({
  * What the walk visits and the sources it names, for `env.sh` as each commit holds it, with
  * `real.sh` holding `X=1` beside it.
  */
-async function walked(head: string | undefined, tip?: string, command = ". ./env.sh && lint") {
+async function walked(
+  head: string | undefined,
+  tip?: string,
+  command = ". ./env.sh && lint",
+  more: Record<string, string> = {},
+) {
   const files = (text: string | undefined): Record<string, string> => ({
     "bin/lint": "x",
     "real.sh": "X=1",
+    ...more,
     ...(text === undefined ? {} : { "env.sh": text }),
   });
   const walk = targetWalk(reader({ H: files(head), T: files(tip) }), BASE);
@@ -85,5 +91,26 @@ Deno.test("a sourced file that cannot be read whole names its source", async () 
   ];
   for (const [name, head, tip, command] of cases) {
     assertEquals((await walked(head, tip, command)).named, [".claude/settings.json"], name);
+  }
+});
+
+Deno.test("a carried PowerShell or batch file of assignments alone names its source", async () => {
+  const files = {
+    "e.ps1": "X=1",
+    "m.psm1": "#requires -Version 7",
+    "tools/e.bat": "X=1",
+    "tools/e.cmd": "X=1",
+  };
+  const forms = [
+    ". ./e.ps1; lint",
+    "./e.ps1; lint",
+    "Import-Module ./m.psm1; lint",
+    "using module ./m.psm1",
+    "call tools\\e && lint",
+    "tools/e.cmd && lint",
+  ];
+  for (const command of forms) {
+    const found = await walked("X=1", "X=1", command, files);
+    assertEquals(found.named, [".claude/settings.json"], command);
   }
 });

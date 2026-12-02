@@ -126,6 +126,7 @@ export type Run = {
   readonly code: readonly string[];
   readonly argv: readonly string[][];
   readonly moved?: boolean;
+  readonly shell?: string;
 };
 
 /**
@@ -143,7 +144,7 @@ function ranCode(run: Run, commands: readonly string[][] | null, read: Reading):
   const ran = [...split, ...run.argv];
   if (runsAssembledCode(texts, ran)) read.whole = false;
   if (ran.some((c) => computedProgram(c, ran.flat()))) read.rebindsProject = true;
-  const carried = carriedFiles(ran, run.moved);
+  const carried = carriedFiles(ran, run.moved, run.shell);
   if (carried.unread) read.whole = false;
   carried.files.forEach((file) => read.sourced.add(file));
 }

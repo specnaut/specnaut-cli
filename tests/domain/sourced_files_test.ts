@@ -24,13 +24,6 @@ Deno.test("each form naming a repository file hands it to the caller, the readin
     ["source -- ./env.sh; lint", "env.sh"],
     ["bash --rcfile ./rc.sh scripts/x.sh", "rc.sh"],
     ["bash --init-file=./rc.sh scripts/x.sh", "rc.sh"],
-    ["./tools/env.ps1; lint", "tools/env.ps1"],
-    ["& .\\tools\\env.ps1; lint", "tools/env.ps1"],
-    [". ./tools/env.ps1; lint", "tools/env.ps1"],
-    ["Import-Module ./tools/m.psm1; lint", "tools/m.psm1"],
-    ["using module ./tools/m.psm1", "tools/m.psm1"],
-    ["call tools\\env.bat && lint", "tools/env.bat"],
-    ["tools/env.cmd && lint", "tools/env.cmd"],
     ["BASH_ENV=./env.sh bash scripts/x.sh", "env.sh"],
     ["ENV=./env.sh lint", "env.sh"],
   ];
@@ -97,6 +90,38 @@ Deno.test("a cd or loader variable set, or one PowerShell's tokenizer spells, is
 
 Deno.test("a name only like a start-up one, or `env`'s own option, is read whole", () => {
   assertEquals(["env -i lint", "HOME_BIN=x lint", "env lint"].filter((c) => !read(c).whole), []);
+});
+
+/** The forms that run a PowerShell or batch file in the caller's session or process. */
+const WINDOWS_CARRIED = [
+  "./tools/env.ps1; lint",
+  "& .\\tools\\env.ps1; lint",
+  ". ./tools/env.ps1; lint",
+  "source tools/env.psm1; lint",
+  "Import-Module ./tools/m.psm1; lint",
+  "using module ./tools/m.psm1",
+  "call tools\\env.bat && lint",
+  "call tools\\env && lint",
+  "tools/env.cmd && lint",
+];
+
+Deno.test("a carried PowerShell or batch file is never read whole, nor handed to the caller", () => {
+  const read_ = WINDOWS_CARRIED.map((command) => [command, ...carried(command)]);
+  assertEquals(read_.filter(([, whole, files]) => whole || (files as string[]).length > 0), []);
+});
+
+Deno.test("a path a Windows shell completes with an extension is carried, and its siblings judged", () => {
+  const windows = ["pwsh -c './tools/env; lint'", "powershell -Command '. ./tools/env; lint'"];
+  assertEquals(windows.filter((command) => read(command).whole), []);
+  const shell = { type: "command", shell: "powershell", command: ". ./tools/env; lint" };
+  const hook = commandPaths(".claude/settings.json", json({ hooks: hooks(shell) }), none);
+  assertEquals([hook.whole, hook.sourced], [false, []]);
+  const paths = read("./tools/env; lint").paths;
+  assertEquals(
+    ["ps1", "psm1", "bat", "cmd", "exe", "com"].every((e) => paths.includes(`tools/env.${e}`)),
+    true,
+  );
+  assertEquals(carried(". ./tools/env && lint"), [true, ["tools/env"]]);
 });
 
 Deno.test("a script run in a process of its own carries nothing back", () => {

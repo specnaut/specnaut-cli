@@ -124,7 +124,8 @@ function programStep(words: readonly string[], at: number, out: Wrapped): Step[]
   let p = at;
   while (p < words.length && (assignmentOf(words[p]) !== undefined || LEADS.has(words[p]))) p++;
   if (p >= words.length || NOT_COMMANDS.has(words[p])) return [];
-  const name = words[p].slice(words[p].lastIndexOf("/") + 1);
+  // A wrapper is named bare or by an absolute path; `./tools/env` is a file of the repository.
+  const name = words[p].startsWith("/") ? words[p].slice(words[p].lastIndexOf("/") + 1) : words[p];
   if (WRAPPERS.has(name)) return [[p + 1, name]];
   if (!out.programs.includes(p)) out.programs.push(p);
   return [];

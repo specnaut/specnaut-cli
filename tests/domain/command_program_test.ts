@@ -93,4 +93,5 @@ Deno.test("each place a wrapper may leave its program is a candidate", () => {
   assertEquals(programsAt(["sudo", "--weird", "v", "lint"]), [2, 3]);
   assertEquals(programsAt(["command", "-v", "lint"]), []);
   assertEquals(programsAt(["CI=1", "if", "lint"]), [2]);
+  assertEquals(programsAt(["./tools/env", "x"]), [0]);
 });

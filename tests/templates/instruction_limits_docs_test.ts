@@ -133,6 +133,11 @@ Deno.test("the row names the files a command runs in its own process, the one re
   );
   assert(row.includes("set, appended to or bound without an assignment (`read HOME`"), row);
   assert(row.includes("a repository file named by a constant path from the project"), row);
+  assert(row.includes("that is not a PowerShell or batch file, which is never read whole"), row);
+  assert(
+    row.includes("each file a Windows shell may run for a constant path written with no"),
+    row,
+  );
   assert(row.includes("read at HEAD and at the tip for the `PATH` it sets when each of its"), row);
   assert(row.includes("the one target read for its text rather than judged by its bytes"), row);
   assert(row.includes("(a virtualenv's `activate`, nvm's or cargo's environment)"), row);

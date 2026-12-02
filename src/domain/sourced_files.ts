@@ -3,6 +3,7 @@ import { climb } from "./project_path.ts";
 import { READ_AS_WRITTEN } from "./project_variable.ts";
 import { psReadings } from "./powershell_text.ts";
 import { namesOtherwise } from "./variable_binders.ts";
+import { isPowerShell, shellOf } from "./shell_launch.ts";
 
 /**
  * The files a command runs in its own process, whose PATH, functions and aliases carry back into
@@ -15,8 +16,8 @@ import { namesOtherwise } from "./variable_binders.ts";
  * So are the folders `cd` searches (`CDPATH`) and those a loader or a program finds code in by a
  * name the text does not hold (`LOADER_NAMES`).
  *
- * Each makes the reading not whole, but for a repository file named as a constant path from the
- * project (`./env.sh`, `tools/env.sh`): its bytes are read at HEAD and at the tip
+ * Each makes the reading not whole, but for a POSIX file of the repository named as a constant
+ * path from the project (`./env.sh`, `tools/env.sh`), never a PowerShell or batch one: its bytes are read at HEAD and at the tip
  * (`instruction_commands.ts`), and it is whole when every line of it is blank, a comment, or an
  * assignment of a constant, `$PATH` or the project's variable (`onlyAssignments`). Anything else may
  * define a function, an alias or a hashed path that a bare name then runs, which no reading of PATH
@@ -59,12 +60,18 @@ const movesFolder = (word: string) =>
 
 /**
  * What the commands of a group carry over. `moved`: the group runs from a folder of its own (a
- * server's `cwd`), from which a relative path is not the project's.
+ * server's `cwd`), from which a relative path is not the project's. `shell`: the shell a harness
+ * runs it with (a hook's `shell`), a Windows one as much as a group starting `pwsh` or `cmd`.
  */
-export function carriedFiles(commands: readonly (readonly string[])[], moved = false): Carried {
+export function carriedFiles(
+  commands: readonly (readonly string[])[],
+  moved = false,
+  shell?: string,
+): Carried {
   const carried: Carried = { unread: false, files: [] };
+  const windows = [shell ?? "", ...commands.flat()].some(isWindowsShell);
   for (const words of commands) {
-    for (const operand of operandsOf(words)) note(carried, operand);
+    for (const operand of operandsOf(words, windows)) note(carried, operand);
     noteWords(carried, words);
   }
   const moves = moved || commands.some((words) => words.some(movesFolder));
@@ -120,26 +127,49 @@ function repositoryFile(written: string): string | undefined {
 
 /** A script PowerShell runs in its session, or cmd in its own, when named as a program. */
 const IN_PROCESS = /\.(?:ps1|psm1|bat|cmd)$/i;
+const isWindowsShell = (word: string) => isPowerShell(word) || shellOf(word) === "cmd";
+/** What PowerShell, then cmd's `PATHEXT`, try for a path written without an extension. */
+const WINDOWS_EXTENSIONS = [".ps1", ".psm1", ".bat", ".cmd", ".exe", ".com"];
 
-/** The file operands of one command that run a file in its process (the module's doc). */
-function operandsOf(words: readonly string[]): (string | undefined)[] {
-  const out: (string | undefined)[] = [];
-  words.forEach((word, i) => {
-    const glued = /^--(?:rcfile|init-file)=(.*)$/s.exec(word);
-    if (glued !== null) out.push(glued[1]);
-    else if (word === "--rcfile" || word === "--init-file") out.push(words[i + 1]);
-  });
+/**
+ * The files a Windows shell may run for `word`, a constant path with a slash and no extension
+ * (`./tools/env` runs `tools/env.ps1`, `tools\env` runs `env.cmd`): none for another word.
+ */
+export function windowsSiblings(word: string): string[] {
+  const last = word.split(/[\\/]/).at(-1) ?? "";
+  if (!/[\\/]/.test(word) || /[$`%*?[{]/.test(word) || last === "" || /\.\w+$/.test(last)) {
+    return [];
+  }
+  return WINDOWS_EXTENSIONS.map((extension) => word + extension);
+}
+
+/**
+ * The file operands of one command that run a file in its process (the module's doc), each
+ * `undefined` that is a PowerShell or batch file: its lines are no POSIX shell's, so no reading of
+ * them is whole. In a group a Windows shell runs (`windows`), so is a path it completes with an
+ * extension (`windowsSiblings`), run or dot-sourced.
+ */
+function operandsOf(words: readonly string[], windows: boolean): (string | undefined)[] {
+  const out = rcFiles(words);
   const at = programAt(words);
   if (at < 0) return out;
   const [program, rest] = [words[at].toLowerCase(), words.slice(at + 1)];
+  const script = (w = "") => IN_PROCESS.test(w) || (windows && windowsSiblings(w).length > 0);
   const operand = rest[0] === "--" ? rest[1] : rest[0];
-  if (program === "." || program === "source" || program === "call") out.push(operand);
-  else if (program === "import-module" || program === "ipmo") {
-    const names = rest.filter((w) => !w.startsWith("-"));
-    out.push(...(names.length > 0 ? names : [undefined]));
-  } else if (program === "using" && rest[0]?.toLowerCase() === "module") out.push(rest[1]);
-  else if (IN_PROCESS.test(program)) out.push(words[at]);
+  if (program === "." || program === "source") out.push(script(operand) ? undefined : operand);
+  else if (["call", "import-module", "ipmo"].includes(program)) out.push(undefined);
+  else if (program === "using" && rest[0]?.toLowerCase() === "module") out.push(undefined);
+  else if (script(words[at])) out.push(undefined);
   return out;
+}
+
+/** The files bash's `--rcfile` and `--init-file` name among one command's words. */
+function rcFiles(words: readonly string[]): (string | undefined)[] {
+  return words.flatMap((word, i) => {
+    const glued = /^--(?:rcfile|init-file)=(.*)$/s.exec(word);
+    if (glued !== null) return [glued[1]];
+    return word === "--rcfile" || word === "--init-file" ? [words[i + 1]] : [];
+  });
 }
 
 /** A file larger than this is not read: no file of assignments is. */
