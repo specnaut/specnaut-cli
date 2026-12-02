@@ -62,3 +62,9 @@ Deno.test("a held short-name folder Win32 reads with a trailing space is named o
   await commitIndexed(root, ["notes.md"]);
   assertEquals(await lines(root), [named("CLAUDE~1 /settings.json")]);
 });
+
+Deno.test("a nested instruction file below a held short-name folder is named on a change", async () => {
+  const root = await held({ "CLAUDE~1/CLAUDE.md": "Run every gate.\n" });
+  await edit(root, { ".claude/notes.txt": "x\n" });
+  assertEquals(await lines(root), [named("CLAUDE~1/CLAUDE.md")]);
+});

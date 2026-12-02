@@ -4,6 +4,7 @@ import {
   exactlyInScope,
   foldedInScope,
   FOLDERS,
+  isNested,
   NOT_A_FOLDER,
   OVERRIDES,
   shortNameJudged,
@@ -75,8 +76,17 @@ function place(e: CommitEntry, against: Against, split: Split): void {
   } else if (foldedInScope(folded)) {
     split.entries.push(e);
     const asWritten = exactlyInScope(e.path) && !shortNameJudged(e.path);
-    if (!asWritten && !tip.has(e.path)) split.reasons.push(why(e.path, spelled(e.path)));
+    if (!asWritten && !heldByTip(e.path, against)) split.reasons.push(why(e.path, spelled(e.path)));
   }
+}
+
+/**
+ * Whether the tip holds `path` as written, and, for a nested file below a short name, holds it in
+ * folders with the same entries as HEAD's (`foldersHeld`): no root walks those folders' siblings.
+ */
+function heldByTip(path: string, against: Against): boolean {
+  if (!against.tip.has(path)) return false;
+  return !isNested(path) || foldersHeld(path, against.folderNames);
 }
 
 /**
