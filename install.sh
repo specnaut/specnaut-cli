@@ -25,11 +25,8 @@ BUNDLE_NAME="specnaut.attestation.sigstore.json"
 RELEASE_TAG='__SPECNAUT_RELEASE_TAG__'
 case "$RELEASE_TAG" in __*) RELEASE_TAG="" ;; esac
 
-if [[ -t 1 ]]; then
-  BOLD=$'\033[1m'; DIM=$'\033[2m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; CYAN=$'\033[36m'; RESET=$'\033[0m'
-else
-  BOLD=""; DIM=""; GREEN=""; YELLOW=""; RED=""; CYAN=""; RESET=""
-fi
+BOLD=""; DIM=""; GREEN=""; YELLOW=""; RED=""; CYAN=""; RESET=""
+[[ ! -t 1 ]] || { BOLD=$'\033[1m'; DIM=$'\033[2m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; CYAN=$'\033[36m'; RESET=$'\033[0m'; }
 
 step()  { printf "%s→%s %s\n" "$CYAN$BOLD" "$RESET" "$*"; }
 info()  { printf "  %s\n" "$*"; }
@@ -44,8 +41,7 @@ fetch() { curl --proto '=https' --tlsv1.2 -fsSL "$@"; }
 
 detect_target() {
   local os arch
-  os="$(uname -s)"
-  arch="$(uname -m)"
+  os="$(uname -s)"; arch="$(uname -m)"
   case "$os" in
     Darwin) os="macos" ;;
     Linux)  os="linux" ;;
@@ -53,18 +49,13 @@ detect_target() {
     *) abort "unsupported OS: $os" ;;
   esac
   case "$arch" in
-    x86_64|amd64) arch="x64" ;;
-    arm64|aarch64) arch="arm64" ;;
-    *) abort "unsupported arch: $arch" ;;
+    x86_64|amd64) arch="x64" ;; arm64|aarch64) arch="arm64" ;; *) abort "unsupported arch: $arch" ;;
   esac
   printf "specnaut-%s-%s" "$os" "$arch"
 }
 
 latest_version() {
-  fetch "https://api.github.com/repos/${REPO}/releases/latest" \
-    | grep -Eo '"tag_name":\s*"[^"]+"' \
-    | head -n1 \
-    | sed -E 's/.*"([^"]+)"$/\1/'
+  fetch "https://api.github.com/repos/${REPO}/releases/latest" | grep -Eo '"tag_name":\s*"[^"]+"' | head -n1 | sed -E 's/.*"([^"]+)"$/\1/'
 }
 
 # Aborts unless $1 is a version, by the pattern of src/domain/release.ts, leaving its parts in
@@ -74,9 +65,8 @@ require_release_version() {
   [[ "$1" =~ $re ]] || abort "not a release version: '$1'"
 }
 
-# Succeeds when $1 is older than 4.3.0, the first release carrying an attestation
-# (FIRST_SIGNED_VERSION in src/domain/sigstore/trust_anchor.ts), compared as integers with a
-# prerelease before its release, as SemVer.compare orders them.
+# Succeeds when $1 is older than 4.3.0, the first attested release (FIRST_SIGNED_VERSION in
+# src/domain/sigstore/trust_anchor.ts), compared as SemVer.compare orders them: a prerelease first.
 predates_signing() {
   local floor=(4 3 0) i n
   require_release_version "$1"
@@ -120,20 +110,15 @@ dry_run() {
   info "DRY_RUN=1 - would download:"
   info "  $(release_url "$TARGET")"
   info "  $(release_url "$TARGET.sha256")"
-  if [[ -n "$ATTEST" ]]; then
-    info "  $(release_url "$BUNDLE_NAME")"
-    info "verify the attestation for $(signer_identity) (issuer $SIGNER_ISSUER)"
-  else
-    info "check the checksum only: $VERSION_TAG predates signed releases"
-  fi
+  if [[ -n "$ATTEST" ]]; then info "  $(release_url "$BUNDLE_NAME")"; info "verify the attestation for $(signer_identity) (issuer $SIGNER_ISSUER)"
+  else info "check the checksum only: $VERSION_TAG predates signed releases"; fi
   info "and install to ${PREFIX}/specnaut"
   exit 0
 }
 
-# Creates the folder $1 as the user when it is missing and its nearest existing parent is a folder
-# the user can write, as under $HOME (cli#816): `sudo mkdir -p` there leaves a root-owned folder in
-# the home, and a refused sudo aborted an explicit PREFIX. Anywhere else, sudo is asked as before,
-# as when the walk meets its own dirname unfound ("." in an unsearchable folder, cli#825).
+# Creates the folder $1 as the user when it is missing and its nearest existing parent is one the
+# user can write, as under $HOME (cli#816): `sudo mkdir -p` would leave it root-owned. Anywhere
+# else, sudo is asked, as when the walk meets its own dirname unfound (cli#825).
 make_dir_as_user() {
   local parent="$1"
   [[ -e "$1" ]] && return 0
@@ -142,26 +127,47 @@ make_dir_as_user() {
   mkdir -p "$1" || warn "could not create $1 as you."
 }
 
-# Moves $1 to $2 with sudo, its password read from the tty even when stdin is the curl pipe.
-# Returns 1 when there is no tty or no sudo, and when sudo fails, having said so.
-# shellcheck disable=SC2024 # the redirects are meant as the user: sudo reads its password from the tty
+# Runs $2... as the user, or as root when $1 is `sudo`, its password read from the tty.
+# shellcheck disable=SC2024 # the redirect is meant as the user: sudo reads its password from the tty
+run_as() { if [[ -n "$1" ]]; then shift; sudo "$@" </dev/tty; else shift; "$@"; fi; }
+
+# Sets MV_FLAG to the flag that keeps runner $1's mv off a link at its destination (GNU -T, BSD -h),
+# or none. Probed in $tmp through that runner: sudo's PATH may find another mv than the user's.
+probe_mv() {
+  local f
+  MV_FLAG=""
+  for f in -T -h; do
+    : >"$tmp/probe.a"
+    if run_as "$1" mv -f "$f" "$tmp/probe.a" "$tmp/probe.b" 2>/dev/null; then MV_FLAG=$f; return 0; fi
+  done
+}
+
+# Moves $2 to $3 as runner $1, only onto a free name or a regular file: a link or a folder there
+# would carry the binary to what it names. The check is the runner's own, and a refusal aborts.
+# Returns 1, having said so, when sudo's mv cannot be kept off a link.
+move_binary() {
+  if run_as "$1" test -L "$3" || { run_as "$1" test -e "$3" && ! run_as "$1" test -f "$3"; }; then
+    abort "$3 is a link or not a regular file - refusing to install through it."
+  fi
+  probe_mv "$1"
+  [[ -n "$MV_FLAG" || -z "$1" ]] || { warn "sudo's mv cannot be kept off a link at $3."; return 1; }
+  run_as "$1" mv -f ${MV_FLAG:+"$MV_FLAG"} "$2" "$3"
+}
+
+# Moves $1 to $2 with sudo. Returns 1 when there is no tty or no sudo, and when sudo fails.
+# shellcheck disable=SC2024 # the redirect is meant as the user: sudo reads its password from the tty
 install_with_sudo() {
   local src="$1" dest="$2" dest_dir
   dest_dir="$(dirname "$dest")"
   [[ -e /dev/tty ]] && command -v sudo >/dev/null 2>&1 || return 1
   info "${dest_dir} requires admin access - you'll be prompted for your password."
-  if sudo -p "  [sudo] password for %u: " mkdir -p "$dest_dir" </dev/tty \
-     && sudo mv -f "$src" "$dest" </dev/tty; then
-    return 0
-  fi
+  sudo -p "  [sudo] password for %u: " mkdir -p "$dest_dir" </dev/tty && move_binary sudo "$src" "$dest" && return 0
   warn "sudo failed - falling back to a user-writable location."
   return 1
 }
 
-# Move $1 to $2, handling permission elevation transparently.
-# Sets FINAL_DEST to the actual install path (may differ from $2 on fallback).
-# The mode is set once, on the file the user owns, before any move carries it (cli#825), so no
-# chmod runs as root after the move, where it would follow a link at $2 to whatever it names.
+# Moves $1 to $2, with sudo when needed; FINAL_DEST is where it went (another place on fallback).
+# The mode is set once, on the user's file, before any move carries it: no chmod runs as root.
 install_binary() {
   local src="$1" dest="$2" dest_dir
   dest_dir="$(dirname "$dest")"
@@ -170,14 +176,12 @@ install_binary() {
   make_dir_as_user "$dest_dir"
 
   # A writable folder, else sudo, else (unless PREFIX was set) $HOME/.local/bin.
-  if [[ -d "$dest_dir" && -w "$dest_dir" ]]; then mv -f "$src" "$dest"; FINAL_DEST="$dest"; return 0; fi
+  if [[ -d "$dest_dir" && -w "$dest_dir" ]]; then move_binary "" "$src" "$dest"; FINAL_DEST="$dest"; return 0; fi
   if install_with_sudo "$src" "$dest"; then FINAL_DEST="$dest"; return 0; fi
-
-  if [[ -n "${PREFIX_EXPLICIT:-}" && "$PREFIX" != "/usr/local/bin" ]]; then
+  [[ -z "${PREFIX_EXPLICIT:-}" || "$PREFIX" == "/usr/local/bin" ]] ||
     abort "cannot write to ${dest_dir} and you set PREFIX explicitly — aborting."
-  fi
   mkdir -p "$HOME/.local/bin"
-  mv -f "$src" "$HOME/.local/bin/specnaut"
+  move_binary "" "$src" "$HOME/.local/bin/specnaut"
   warn "installed to $HOME/.local/bin instead of ${dest_dir}."
   FINAL_DEST="$HOME/.local/bin/specnaut"
 }
@@ -220,13 +224,9 @@ verify_download() {
   VERIFY_LATER=""
   download_checked "$1"
   [[ -n "$ATTEST" ]] || { warn "$VERSION_TAG predates signed releases: checked against its checksum only."; return 0; }
-  if command -v gh >/dev/null 2>&1 && gh attestation verify --help >/dev/null 2>&1; then
-    verify_attestation "$1"
-  elif [[ -n "$REQUIRE_ATTESTATION" ]]; then
-    abort "REQUIRE_ATTESTATION is set, and gh with \`gh attestation\` is not on PATH."
-  else
-    VERIFY_LATER=1
-  fi
+  if command -v gh >/dev/null 2>&1 && gh attestation verify --help >/dev/null 2>&1; then verify_attestation "$1"
+  elif [[ -n "$REQUIRE_ATTESTATION" ]]; then abort "REQUIRE_ATTESTATION is set, and gh with \`gh attestation\` is not on PATH."
+  else VERIFY_LATER=1; fi
 }
 
 # Tells how to put the folder of $1 on PATH, when it is not there yet.

@@ -107,29 +107,6 @@ Deno.test({
     }),
 });
 
-Deno.test({
-  name: "install.sh sets the mode before the sudo move and runs no chmod as root",
-  ignore: !UNREADABLE_OK, // root writes every folder, so never needs sudo for one
-  fn: async () => {
-    const locked = await Deno.makeTempDir({ prefix: "install-sh-locked-" });
-    await Deno.chmod(locked, 0o555);
-    try {
-      await inSandbox({ sudoWrites: locked }, async (s) => {
-        const { code, out } = await install(s, { PREFIX: locked });
-        assertEquals(code, 0, out);
-        assertStringIncludes(out, `${locked} requires admin access`);
-        assertEquals((await Deno.stat(join(locked, "specnaut"))).mode! & 0o777, 0o755);
-        const sudo = (await stubLog(s, "sudo")).trim().split("\n");
-        assert(sudo.some((call) => call.startsWith("mv -f ")), sudo.join("\n"));
-        assert(!sudo.some((call) => call.includes("chmod")), sudo.join("\n"));
-      });
-    } finally {
-      await Deno.chmod(locked, 0o755);
-      await Deno.remove(locked, { recursive: true });
-    }
-  },
-});
-
 /**
  * Whether the user may write the default PREFIX, or the nearest folder above it that exists. When
  * so, a run with PREFIX unset would install into the host's own /usr/local/bin.

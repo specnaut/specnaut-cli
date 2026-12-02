@@ -20,7 +20,7 @@ export const ignore = Deno.build.os === "windows"; // install.sh refuses Windows
 
 const TOOLS = [
   ...["uname", "mktemp", "awk", "grep", "sed", "head", "chmod", "mv", "mkdir", "rm", "cat", "cp"],
-  ...["dirname", "shasum", "sha256sum"],
+  ...["dirname", "shasum", "sha256sum", "test"],
 ];
 
 /** How gh behaves: a verifier that accepts, one that refuses, one without `attestation`, none. */
