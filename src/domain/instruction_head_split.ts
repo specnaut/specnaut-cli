@@ -54,7 +54,20 @@ export type Against = {
 export function splitHead(listing: readonly CommitEntry[], against: Against): HeadSplit {
   const split: Split = { entries: [], overrides: new Map(), reasons: [] };
   for (const e of listing) place(e, against, split);
+  split.reasons.push(...lostAtHead(listing, against));
   return split;
+}
+
+/**
+ * Each path no root walks that the tip holds and HEAD does not: the branch's deletion (`missing`),
+ * or, when the merge base lacked it too, the base's addition since the branch left it (`behind`).
+ */
+function lostAtHead(listing: readonly CommitEntry[], against: Against): Untrusted[] {
+  const atHead = new Set(listing.map((e) => e.path));
+  return [...against.tip.keys()].flatMap((path) => {
+    if (atHead.has(path) || !unwalked(path)) return [];
+    return [why(path, against.mergeBase.has(path) ? REASON.missing : REASON.behind)];
+  });
 }
 
 type Split = { entries: BaseEntry[]; overrides: Map<string, ConfigFile>; reasons: Untrusted[] };

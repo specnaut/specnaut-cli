@@ -146,3 +146,13 @@ Deno.test("a submodule no root walks is judged by the commit it holds", () => {
     `CODEX~1 ${REASON.differs}`,
   ]);
 });
+
+Deno.test("a path no root walks that the tip holds and HEAD lacks is missing, or behind", () => {
+  for (const path of ["CLAUDE~1/settings.json", "AGENTS.md."]) {
+    const tip = [blob(path)];
+    assertEquals(judge({ tree: walked(), tip, head: [] }), [`${path} ${REASON.missing}`]);
+    assertEquals(judge({ tree: walked(), tip, mergeBase: [], head: [] }), [
+      `${path} ${REASON.behind}`,
+    ]);
+  }
+});
