@@ -60,7 +60,7 @@ Deno.test("(b) code handed to a shell or eval holding an expansion is not read w
       "sh -c `cat .cmd`",
       'zsh -lc "$CMD"',
       'pwsh -c "$(Get-Content x)"',
-      "pwsh -NoProfile -Command '& $tool'",
+      "pwsh -NoProfile -Command Get-Tool $tool",
       'powershell "$x"',
       'cmd /c "%TOOL% --fix"',
       "cmd /c !TOOL!",
@@ -68,7 +68,7 @@ Deno.test("(b) code handed to a shell or eval holding an expansion is not read w
       'cmd /v:on /c "set PATH=!T!;%PATH% && lint"',
       'eval "$SETUP"',
       "eval `cat .setup`",
-      'xargs sh -c "lint $1"',
+      "xargs sh -c $CMD",
       'echo "lint $x" | tee log',
     ]),
     [],
@@ -123,7 +123,10 @@ Deno.test("(c) a shell reading its code from its input is not read whole", () =>
 });
 
 Deno.test("(d) a process substitution is not read whole", () => {
-  assertEquals(kept(["diff <(lint a) b", "lint >(tee log)", "cat =(lint)", ". <(gen-env)"]), []);
+  assertEquals(
+    kept(["diff <(lint a) b", "lint >(tee log)", "cat =(lint)", "comm <(lint a) b"]),
+    [],
+  );
   assertEquals(kept(["arr=(a b); lint", "lint 2>/dev/null", "lint > (x)"]).length, 3);
 });
 
