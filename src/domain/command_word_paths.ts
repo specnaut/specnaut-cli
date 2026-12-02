@@ -29,7 +29,7 @@ const VAR = "\0";
  */
 export function pathsIn(word: string, read: Reading): string[] {
   const pieces = new Set([word, ...word.split("="), ...word.split(":")]);
-  if (assignmentOf(word)?.append === false) pieces.delete(word);
+  if (assignmentOf(word) !== undefined) pieces.delete(word);
   return [...pieces].flatMap(readings).flatMap((p) => pathOf(p, read));
 }
 

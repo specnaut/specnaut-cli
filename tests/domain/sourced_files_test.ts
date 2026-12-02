@@ -51,6 +51,7 @@ Deno.test("a form naming no repository file is not read whole", () => {
     "using module Tools",
     "call env.bat",
     "BASH_ENV=$HOME/.env bash scripts/x.sh",
+    "BASH_ENV+=./env.sh bash scripts/x.sh",
     "ZDOTDIR=./z zsh scripts/x.zsh",
     "HOME=. lint",
     "XDG_CONFIG_HOME=./cfg lint",

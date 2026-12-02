@@ -143,8 +143,8 @@ function ranCode(run: Run, commands: readonly string[][] | null, read: Reading):
 const isProgram = (word: string): boolean =>
   word.length <= MAX_WORD && !/[\\/]/.test(word) && !setsVariable(word);
 
-/** A word that sets a variable for the command (`CI=1`): no program, whatever follows. */
-const setsVariable = (word: string): boolean => assignmentOf(word)?.append === false;
+/** A word that sets a variable for the command (`CI=1`, `FLAGS+=-v`): no program, whatever follows. */
+const setsVariable = (word: string): boolean => assignmentOf(word) !== undefined;
 
 /** The text's words read as bytes: an escaped quote or backslash undone, split on punctuation. */
 export function rawWords(text: string): string[] {

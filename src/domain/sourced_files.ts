@@ -53,7 +53,7 @@ export function carriedFiles(commands: readonly (readonly string[])[], moved = f
     for (const operand of operandsOf(words)) note(carried, operand);
     for (const word of words) {
       const set = assignmentOf(word);
-      if (set !== undefined && !set.append) noteKey(carried, set.name, set.value);
+      if (set !== undefined) noteKey(carried, set.name, set.append ? undefined : set.value);
       if (PS_START_UP.test(word)) carried.unread = true;
     }
   }
@@ -62,8 +62,11 @@ export function carriedFiles(commands: readonly (readonly string[])[], moved = f
   return carried;
 }
 
-/** Notes in `carried` what a key `key` set to `value` carries: a start-up file, or not whole. */
-export function noteKey(carried: Carried, key: string, value: string): void {
+/**
+ * Notes in `carried` what a key `key` set to `value` carries: a start-up file, or not whole. An
+ * appended value (`undefined`) adds to one no reading names, so it names no file.
+ */
+export function noteKey(carried: Carried, key: string, value: string | undefined): void {
   if (!START_UP.test(key)) return;
   if (START_FILE.test(key)) note(carried, value);
   else carried.unread = true;

@@ -70,6 +70,8 @@ Deno.test("(e) a word naming a folder puts the others under it; `./` and `\\` no
 Deno.test("a command's first word that is a runner reads its folder's manifest", () => {
   has(read(hook("npm run lint")).paths, "package.json");
   has(read(hook("CI=1 exec make -C web"), undefined, (p) => p === "web").paths, "web/GNUmakefile");
+  has(read(hook("FLAGS+=-v npm test")).paths, "package.json");
+  assertEquals(read(hook("FLAGS+=-v lint")).programs.includes("FLAGS+=-v"), false);
   has(read(hook("just check")).paths, "justfile", ".justfile");
   has(read(hook("deno task check")).paths, "deno.json", "deno.jsonc");
 });

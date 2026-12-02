@@ -21,7 +21,7 @@ export const RUNNERS: ReadonlyMap<string, readonly string[]> = new Map([
 
 /** Words before the program: a variable set for it (`CI=1`), or a program that runs the next. */
 const isPrelude = (word: string) =>
-  assignmentOf(word)?.append === false || ["exec", "env", "command"].includes(word);
+  assignmentOf(word) !== undefined || ["exec", "env", "command"].includes(word);
 
 /** The program one command (its `words`) starts: its first word that is not a prelude. */
 export const programOf = (words: readonly string[]): string | undefined =>
