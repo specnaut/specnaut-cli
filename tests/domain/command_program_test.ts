@@ -131,7 +131,7 @@ Deno.test("a runner a wrapper runs reads its manifest", () => {
   const runs = [["timeout 5 make", "Makefile"], ["nice -n 5 npm test", "package.json"], [
     "sudo -u ci just",
     "justfile",
-  ]];
+  ], ["NPM test", "package.json"]];
   for (const [command, manifest] of runs) {
     assertEquals(read(command).paths.includes(manifest), true, command);
   }
