@@ -14,7 +14,8 @@ const none: ConfigFile = { kind: "absent" };
 
 function judge(path: (typeof COMMITTED_INSTRUCTIONS)[number], tip: ConfigFile, mergeBase = tip) {
   const head: BaseEntry[] = [];
-  const input = { tree: [], tip: [], mergeBase: [], head, symlinks: true };
+  const folderNames = { head: new Map(), tip: new Map() };
+  const input = { tree: [], tip: [], mergeBase: [], head, symlinks: true, folderNames };
   return judgeInstructions({ ...input, committed: [{ path, tip, mergeBase }] })
     .map((v) => v.trusted ? "trusted" : `${v.path} ${v.reason}`);
 }

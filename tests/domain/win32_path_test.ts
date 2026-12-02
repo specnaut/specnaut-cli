@@ -1,11 +1,13 @@
 import { assertEquals } from "@std/assert";
 import {
+  foldersHeld,
   holdsShortName,
   shortExtensions,
   shortSegments,
   win32Fold,
 } from "../../src/domain/win32_path.ts";
 import { win32Name } from "../../src/domain/tree_names.ts";
+import type { NamedKind } from "../../src/domain/path_index.ts";
 
 /**
  * A path as Win32 opens it: each name without a stream suffix or trailing dots and spaces, in one
@@ -53,4 +55,20 @@ Deno.test("a short name carries its long name's last extension, cut to three, or
   const read = ["settings.json", "AGENTS.md", ".mcp.json", "skills", ".claude", "a.b.TOML"]
     .map(shortExtensions);
   assertEquals(read, [["jso"], ["md"], ["jso"], [""], ["", "cla"], ["tom"]]);
+});
+
+Deno.test("a short name's folders are held only with the same names and kinds on both sides", () => {
+  const names = (...l: [string, NamedKind["kind"]][]) => l.map(([name, kind]) => ({ name, kind }));
+  const at = (head: NamedKind[], tip: NamedKind[]) => ({
+    head: new Map([["data", head]]),
+    tip: new Map([["data", tip]]),
+  });
+  const same = names(["AGENTS~1.MD", "blob"], ["notes", "tree"]);
+  assertEquals(foldersHeld("data/AGENTS~1.MD", at(same, [...same].reverse())), true);
+  assertEquals(foldersHeld("data/AGENTS~1.MD", at(same, same.slice(0, 1))), false);
+  const kinds = names(["AGENTS~1.MD", "blob"], ["notes", "blob"]);
+  assertEquals(foldersHeld("data/AGENTS~1.MD", at(same, kinds)), false);
+  const none = { head: new Map(), tip: new Map() };
+  assertEquals(foldersHeld("data/AGENTS~1.MD", none), false);
+  assertEquals(foldersHeld("docs/constitution.md", none), true);
 });

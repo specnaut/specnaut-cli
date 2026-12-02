@@ -1,3 +1,4 @@
+import type { NamedKind } from "./path_index.ts";
 import { win32Name } from "./tree_names.ts";
 
 /**
@@ -71,4 +72,31 @@ export const holdsShortName = (path: string): boolean => shortSegments(path).len
 export function win32Reason(path: string): string | null {
   if (holdsShortName(path)) return SHORT_NAME_REASON;
   return win32Fold(path) === path.toLowerCase() ? null : WIN32_ALIAS_REASON;
+}
+
+/** The folders holding a short name of `path`, as written (`""`: the project's own). */
+export const shortNameFolders = (path: string): string[] =>
+  shortSegments(path).map((s) => s.folder);
+
+/** The names, with their kinds, HEAD and the base's tip hold in some folders, by folder. */
+export type FolderNames = {
+  readonly head: ReadonlyMap<string, readonly NamedKind[]>;
+  readonly tip: ReadonlyMap<string, readonly NamedKind[]>;
+};
+
+/**
+ * Whether every folder holding a short name of `path` holds the same names, of the same kinds, at
+ * HEAD and at the tip (`names`). Which long name a short one stands for is decided by its folder's
+ * other names, so a short name the base holds is trusted only while its folder holds the same
+ * entries. A folder either side does not list is not held: a missing fact never trusts.
+ */
+export function foldersHeld(path: string, names: FolderNames): boolean {
+  return shortNameFolders(path).every((f) => sameNames(names.head.get(f), names.tip.get(f)));
+}
+
+function sameNames(a?: readonly NamedKind[], b?: readonly NamedKind[]): boolean {
+  if (a === undefined || b === undefined || a.length !== b.length) return false;
+  const keys = (l: readonly NamedKind[]) => l.map((n) => `${n.kind}\0${n.name}`).sort();
+  const [x, y] = [keys(a), keys(b)];
+  return x.every((k, i) => k === y[i]);
 }

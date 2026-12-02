@@ -12,7 +12,13 @@ import {
 import { headSideReason } from "./instruction_head.ts";
 import { asciiSkeleton, holdsNonAscii, NON_ASCII_REASON } from "./non_ascii_path.ts";
 import { type BaseEntry, type CommitEntry, REASON, type Untrusted } from "./script_trust.ts";
-import { SHORT_NAME_REASON, win32Fold, win32Reason } from "./win32_path.ts";
+import {
+  type FolderNames,
+  foldersHeld,
+  SHORT_NAME_REASON,
+  win32Fold,
+  win32Reason,
+} from "./win32_path.ts";
 
 /**
  * HEAD's kept listing (`keptAtHead` in `instruction_scope.ts`) split as the instruction class
@@ -33,10 +39,14 @@ export type HeadSplit = {
   readonly reasons: readonly Untrusted[];
 };
 
-/** What HEAD's listing is judged against: the base's tip and the merge base, each by path. */
+/**
+ * What HEAD's listing is judged against: the base's tip and the merge base, each by path, and the
+ * names HEAD and the tip hold in each folder holding a short name (`foldersHeld`).
+ */
 export type Against = {
   readonly tip: ReadonlyMap<string, BaseEntry>;
   readonly mergeBase: ReadonlyMap<string, BaseEntry>;
+  readonly folderNames: FolderNames;
 };
 
 /** Splits HEAD's kept listing (`keptAtHead`) against the instruction roots at the tip. */
@@ -71,14 +81,17 @@ function place(e: CommitEntry, against: Against, split: Split): void {
 
 /**
  * A path no root walks (`unwalked`), judged at HEAD alone: named for its spelling unless the tip
- * holds it as written, then by what it is. A file by its verdict against the tip and the merge base
+ * holds it as written and each folder holding a short name of it holds the same entries at both
+ * (`foldersHeld`), then by what it is. A file by its verdict against the tip and the merge base
  * (`headSideReason`), so invisible characters keep their reason; a link by its target, its end
  * judged by the walk of the class's targets; a submodule by the commit it holds.
  */
 export function headAloneReasons(e: CommitEntry, against: Against): Untrusted[] {
   if (e.kind === "tree") return [];
   const atTip = against.tip.get(e.path);
-  if (atTip === undefined) return [why(e.path, win32Reason(e.path) ?? SHORT_NAME_REASON)];
+  if (atTip === undefined || !foldersHeld(e.path, against.folderNames)) {
+    return [why(e.path, win32Reason(e.path) ?? SHORT_NAME_REASON)];
+  }
   const reason = e.kind === "submodule"
     ? atTip.kind === "submodule" && atTip.commit === e.commit ? null : REASON.differs
     : headSideReason(e, atTip, against.mergeBase.get(e.path));

@@ -9,6 +9,7 @@ import { PARENT_FILTER, parentReasons, type ParentSides } from "../domain/instru
 import { importReasons } from "../domain/claude_imports.ts";
 import { targetWalk, type Walk } from "./head_targets.ts";
 import { readCommands } from "./instruction_commands.ts";
+import { readFolderNames } from "./short_name_folders.ts";
 import { importedAtHead, type ImportSources, readImports } from "./instruction_imports.ts";
 import { keptAtHead, nestedRoots, outsideRoots } from "../domain/instruction_scope.ts";
 import { linkEnd } from "../domain/head_link.ts";
@@ -51,14 +52,15 @@ export async function verifyInstructions(
   const { head, files, parents, walk } = await readHeadSides(deps.git, base);
   const { tree, tip, mergeBase } = await listRoots(deps, base, head);
   const committed = await readCommitted(deps.git, base);
-  const symlinks = await deps.git.symlinks();
+  const folderNames = await readFolderNames(walk, head);
   const targets = await readTargets(walk, {
     head: [...files, ...parents.head],
     tip: [...tip, ...parents.tip, ...tipOverrides(committed)],
   });
   const extra = [...await shippedReasons(files, shipped.copies), ...shipped.reasons];
   extra.push(...parentReasons(parents), ...walkReasons(targets));
-  const verdicts = judgeInstructions({ tree, tip, mergeBase, head, committed, symlinks, extra });
+  const input = { tree, tip, mergeBase, head, committed, folderNames, extra };
+  const verdicts = judgeInstructions({ ...input, symlinks: await deps.git.symlinks() });
   const landing = [...files, ...parents.head, ...importedAtHead(targets.files), ...shipped.covers];
   return { verdicts, digest: await digestOf(deps.git, base.head, landing, verdicts) };
 }

@@ -23,9 +23,19 @@ export const walked = (
   ...entries: CheckoutEntry[]
 ): CheckoutWalk[] => [{ kind: "walked", entries }];
 
+/** No folder's names known: a short name the tip holds is asked about unless a test gives them. */
+export const NO_NAMES = { head: new Map(), tip: new Map() };
+
 /** The verdicts for this tree and HEAD, against a tip that holds `AGENTS.md` unless given. */
 export function judge(over: Partial<InstructionInput> & Pick<InstructionInput, "tree" | "head">) {
   const tip = over.tip ?? [blob(A)];
-  const input = { tip, mergeBase: tip, committed: [], symlinks: true, ...over };
+  const input = {
+    tip,
+    mergeBase: tip,
+    committed: [],
+    symlinks: true,
+    folderNames: NO_NAMES,
+    ...over,
+  };
   return judgeInstructions(input).map((v) => v.trusted ? "trusted" : `${v.path} ${v.reason}`);
 }

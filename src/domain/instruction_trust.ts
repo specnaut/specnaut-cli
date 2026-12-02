@@ -13,6 +13,7 @@ import { headReasons, invisibleReason, invisibleReasons } from "./instruction_he
 import { type COMMITTED_INSTRUCTIONS, inComparedRoot, unwalked } from "./instruction_scope.ts";
 import { type HeadSplit, splitHead } from "./instruction_head_split.ts";
 import { headLinkReasons } from "./head_link.ts";
+import type { FolderNames } from "./win32_path.ts";
 
 export { INSTRUCTION_REASON } from "./instruction_head.ts";
 export { COMMITTED_INSTRUCTIONS, INSTRUCTION_SCOPE } from "./instruction_scope.ts";
@@ -54,6 +55,11 @@ export type InstructionInput = {
   /** HEAD's whole tree, kept by `keptAtHead` (`instruction_scope.ts`): what lands. */
   readonly head: readonly CommitEntry[];
   readonly committed: readonly CommittedInstruction[];
+  /**
+   * The names HEAD and the tip hold in each folder holding a short name of HEAD's listing: a short
+   * name the base holds is trusted only while they are the same (`foldersHeld`).
+   */
+  readonly folderNames: FolderNames;
   /** Whether git checks a link out as a link here (`core.symlinks`). */
   readonly symlinks: boolean;
   /**
@@ -67,10 +73,9 @@ export type InstructionInput = {
 
 /** One trusted line, or one untrusted line per path, each with its most specific reason. */
 export function judgeInstructions(input: InstructionInput): ConfigVerdict[] {
-  const head = splitHead(input.head, {
-    tip: byPath(input.tip),
-    mergeBase: byPath(input.mergeBase),
-  });
+  const { folderNames } = input;
+  const against = { tip: byPath(input.tip), mergeBase: byPath(input.mergeBase), folderNames };
+  const head = splitHead(input.head, against);
   const committed = input.committed.flatMap((c) => committedReason(c, head.overrides.get(c.path)));
   const found = withExtra([...treeReasons(input, head), ...committed], input.extra ?? []);
   if (found.length === 0) return [{ class: INSTRUCTION_CLASS, path: ".", trusted: true }];

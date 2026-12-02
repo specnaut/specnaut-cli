@@ -80,13 +80,27 @@ Deno.test("a short name the tip lacks is named, for every root of the class", ()
   }
 });
 
+/** The project's folder holding `CLAUDE~1/` and `.claude/` at HEAD and at the tip alike. */
+const ROOT_NAMES = new Map([["", [
+  { name: "CLAUDE~1", kind: "tree" as const },
+  { name: ".claude", kind: "tree" as const },
+]]]);
+const HELD = { head: ROOT_NAMES, tip: ROOT_NAMES };
+
 Deno.test("a short name outside the roots that the tip holds as written is judged by its bytes", () => {
   const path = "CLAUDE~1/settings.json";
   const tip = [blob(path)];
-  assertEquals(judge({ tree: walked(), tip, head: tip }), ["trusted"]);
-  assertEquals(judge({ tree: walked(), tip, head: [blob(path, enc("{}"))] }), [
+  assertEquals(judge({ tree: walked(), tip, head: tip, folderNames: HELD }), ["trusted"]);
+  const head = [blob(path, enc("{}"))];
+  assertEquals(judge({ tree: walked(), tip, head, folderNames: HELD }), [
     `${path} ${REASON.differs}`,
   ]);
+});
+
+Deno.test("a short name the tip holds is named when its folder's names are not known", () => {
+  const path = "CLAUDE~1/settings.json";
+  const tip = [blob(path)];
+  assertEquals(judge({ tree: walked(), tip, head: tip }), [`${path} ${SHORT_NAME_REASON}`]);
 });
 
 Deno.test("a short name inside a root that the tip holds as written is judged as any other", () => {
@@ -118,13 +132,17 @@ Deno.test("a Win32 alias the tip holds as written is judged at HEAD alone, by it
 
 Deno.test("a short name below a folder the tree walks, held by the tip, is not read in the tree", () => {
   const tip = [blob(".claude/SETTIN~1.JSO")];
-  assertEquals(judge({ tree: walked(), tip, head: tip }), ["trusted"]);
+  const names = new Map([[".claude", [{ name: "SETTIN~1.JSO", kind: "blob" as const }]]]);
+  const folderNames = { head: names, tip: names };
+  assertEquals(judge({ tree: walked(), tip, head: tip, folderNames }), ["trusted"]);
 });
 
 Deno.test("a submodule no root walks is judged by the commit it holds", () => {
   const at = (commit: string): BaseEntry => ({ kind: "submodule", path: "CODEX~1", commit });
-  assertEquals(judge({ tree: walked(), tip: [at("a")], head: [at("a")] }), ["trusted"]);
-  assertEquals(judge({ tree: walked(), tip: [at("a")], head: [at("b")] }), [
+  const names = new Map([["", [{ name: "CODEX~1", kind: "submodule" as const }]]]);
+  const held = { tree: walked(), tip: [at("a")], folderNames: { head: names, tip: names } };
+  assertEquals(judge({ ...held, head: [at("a")] }), ["trusted"]);
+  assertEquals(judge({ ...held, head: [at("b")] }), [
     `CODEX~1 ${REASON.differs}`,
   ]);
 });

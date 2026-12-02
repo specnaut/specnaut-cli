@@ -23,7 +23,9 @@ const committedTree = (tree: CheckoutWalk[]): BaseEntry[] =>
   });
 
 function judge(tree: CheckoutWalk[], tip: BaseEntry[], mergeBase: BaseEntry[] = tip) {
-  const input = { tree, tip, mergeBase, head: committedTree(tree), committed: [], symlinks: true };
+  const folderNames = { head: new Map(), tip: new Map() };
+  const head = committedTree(tree);
+  const input = { tree, tip, mergeBase, head, committed: [], symlinks: true, folderNames };
   return judgeInstructions(input).map((v) => v.trusted ? "trusted" : `${v.path} ${v.reason}`);
 }
 
