@@ -125,7 +125,8 @@ Deno.test("the project's variable alone on PATH is the project's folder; another
 
 Deno.test("a variable past the start of another key `path` skips that folder, and stays whole", () => {
   const args = ["--out-path=a/$X/b", "--out-PATH=c/$X/d"];
-  const found = read(json({ servers: { x: { path: "docs/$LANG/bin", args } } }));
+  const server = { command: "serve", path: "docs/$LANG/bin", args };
+  const found = read(json({ mcpServers: { x: server } }), ".mcp.json");
   assertEquals(found.whole, true);
   // A command's span is read through its words alone: no raw line sees the `PATH=` there.
   const span = read(enc("Run !`PATH=./tools/$OS/bin:$PATH lint`\n"), ".claude/commands/c.md");

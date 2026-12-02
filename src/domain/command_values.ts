@@ -3,6 +3,7 @@ import { commandWords, PARSE_LIMIT, type Reading } from "./command_words.ts";
 import { isEnvSurface, semanticsOf, surelySetsPath } from "./env_surfaces.ts";
 import { respellsProjectVariable } from "./project_variable.ts";
 import { type Carried, noteKey } from "./sourced_files.ts";
+import { at, type ConfigPlace } from "./config_place.ts";
 
 /**
  * The walk of a parsed command source (a JSON or TOML config, a YAML frontmatter): each object's
@@ -47,7 +48,7 @@ function stringsOf(value: unknown, walk: Walk, under: readonly string[]): string
     }
     const own = stringsOf(v, walk, below(under, key));
     strings.push(...own);
-    if (!(exec.length > 0 && key === "command") && runs(key, under)) {
+    if (!(exec.length > 0 && key === "command") && runs(key, under, walk.read.source)) {
       code.push(...own);
     }
   }
@@ -70,26 +71,43 @@ function execForm(value: object): string[] {
   return [command, ...args.filter((a): a is string => typeof a === "string")];
 }
 
-/**
- * The keys whose string a harness never runs: a hook's `matcher` (a pattern), `type`, `shell` and
- * `statusMessage`, a server's `url` and `cwd`, a `description`, Codex's environment filters
- * (`include_only`, `exclude`, `env_vars`), and `args`, a command's arguments, run with it alone
- * (`execForm`).
- */
-const NOT_RUN = new Set(
-  "matcher type shell statusMessage url cwd description include_only exclude env_vars args"
-    .split(" "),
-);
+const HOOKS = /^\.claude\/settings(?:\.local)?\.json$|^\.codex\/hooks\.json$|\.md$/i;
+const CODEX = /^\.codex\/config\.toml$/i;
 
 /**
- * Whether a harness may run the string of `key` in an object held under `under`: not a key of
- * {@link NOT_RUN} or a key `path` (a folder), a value of an object that sets the environment
- * (`env_surfaces.ts`) or of a `headers` object, nor a permission rule, which grants a command
- * rather than runs one. A string it never runs is read for its paths as any other, but no rule on
- * code a command runs holds it.
+ * The keys whose string a harness never runs, each at its place in a config (`config_place.ts`),
+ * as walking one config of each kind shows the keys above it: a hook's `matcher` (a pattern), a
+ * handler's `type`, `shell`, `statusMessage`, `url` and `args` (run with its `command` alone,
+ * `execForm`), a status line's `type`, an MCP server's `type`, `url`, `cwd`, `args` and
+ * `description`, and Codex's environment filters. The same key anywhere else is read as run.
  */
-function runs(key: string, under: readonly string[]): boolean {
-  if (NOT_RUN.has(key) || isPathKey(key) || isEnvSurface(under)) return false;
+const NOT_RUN: readonly (ConfigPlace & { readonly keys: readonly string[] })[] = [
+  { source: HOOKS, under: /^[^/]+\/$/, keys: ["matcher"] },
+  { source: HOOKS, under: /^hooks\/$/, keys: ["type", "shell", "statusMessage", "url", "args"] },
+  { source: /^\.claude\/settings(?:\.local)?\.json$/i, under: /^statusLine$/, keys: ["type"] },
+  {
+    source: /^\.mcp\.json$/i,
+    under: /^mcpServers\/[^/]+$/,
+    keys: ["type", "url", "cwd", "args", "description"],
+  },
+  {
+    source: CODEX,
+    under: /^mcp_servers\/[^/]+$/,
+    keys: ["url", "cwd", "args", "env_vars", "description"],
+  },
+  { source: CODEX, under: /^shell_environment_policy$/, keys: ["include_only", "exclude"] },
+];
+
+/**
+ * Whether a harness may run the string of `key` in an object held under `under` in `source`: not
+ * a key {@link NOT_RUN} holds at that place or a key `path` (a folder), a value of an object that
+ * sets the environment (`env_surfaces.ts`) or of a `headers` object, nor a permission rule, which
+ * grants a command rather than runs one. A string it never runs is read for its paths as any
+ * other, but no rule on code a command runs holds it.
+ */
+function runs(key: string, under: readonly string[], source: string): boolean {
+  if (NOT_RUN.some((row) => row.keys.includes(key) && at(row, source, under))) return false;
+  if (isPathKey(key) || isEnvSurface(under)) return false;
   if (/headers$/i.test(under.at(-1) ?? "")) return false;
   return !(under.at(-1) === "permissions" && ["allow", "deny", "ask"].includes(key));
 }

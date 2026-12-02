@@ -119,6 +119,7 @@ Deno.test("the row names code a command assembles while it runs, and PATH bound 
   assert(row.includes("a binder whose name holds an expansion, or a name reference"), row);
   assert(row.includes("or an element of it, `declare PATH[0]=…`)"), row);
   assert(row.includes("(a hook's `matcher`, a server's `url`, `cwd` or `headers`, an"), row);
+  assert(row.includes("such a key is known at its place in each config, and the same key"), row);
   assert(notRead().includes("the code `python -c`, `node -e` or `perl -e` is handed"), notRead());
 });
 
