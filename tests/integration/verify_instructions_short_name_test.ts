@@ -2,7 +2,7 @@ import { assertEquals } from "@std/assert";
 import { REASON } from "../../src/domain/script_trust.ts";
 import { SHORT_NAME_REASON } from "../../src/domain/win32_path.ts";
 import { commitAll, fixture, write } from "./verify_scripts_fixture.ts";
-import { base, lines } from "./verify_instructions_fixture.ts";
+import { base, commitIndexed, lines } from "./verify_instructions_fixture.ts";
 
 /**
  * A volume that keeps 8.3 short names opens `CLAUDE~1/` as `.claude/`. A path holding a name of
@@ -70,5 +70,15 @@ Deno.test("a short name of a file a hook runs, in its folder, is named", async (
   await commitAll(root, "add a script");
   assertEquals(await lines(root), [
     `VERDICT instructions untrusted scripts/CHECK-~1.SH ${SHORT_NAME_REASON}`,
+  ]);
+});
+
+Deno.test("a short name of a hook's file in another spelling of its folder is named", async () => {
+  const settings = hook("scripts/check-all.sh");
+  const files = { ...base(), ".claude/settings.json": settings, "scripts/check-all.sh": "x\n" };
+  const { root } = await fixture({ files });
+  await commitIndexed(root, ["SCRIPTS/CHECK-~1.SH"]);
+  assertEquals(await lines(root), [
+    `VERDICT instructions untrusted SCRIPTS/CHECK-~1.SH ${SHORT_NAME_REASON}`,
   ]);
 });

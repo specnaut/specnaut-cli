@@ -67,41 +67,52 @@ export function twinsAtHead(target: string, head: PathIndex): Twins {
 }
 
 function shortTwins(parts: readonly string[], head: PathIndex): string[] {
-  const folder = parts.slice(0, -1).join("/");
   const exts = ["", ...shortExtensions(parts[parts.length - 1])];
-  return (namesIn(head, folder) ?? []).flatMap(({ name, kind }) => {
-    const [s] = shortSegments(name);
-    if (kind === "tree" || s === undefined || !exts.includes(s.ext)) return [];
-    const path = folder === "" ? name : `${folder}/${name}`;
-    return path === parts.join("/") ? [] : [path];
-  });
+  const out: string[] = [];
+  for (const [folder, names] of spellingsOf(head, parts.slice(0, -1).join("/"))) {
+    for (const { name, kind } of names) {
+      const [s] = shortSegments(name);
+      if (kind === "tree" || s === undefined || !exts.includes(s.ext)) continue;
+      const path = folder === "" ? name : `${folder}/${name}`;
+      if (path !== parts.join("/")) out.push(path);
+    }
+  }
+  return out;
 }
 
 /** One name in a folder, with the kind of what the commit holds under it. */
 export type NamedKind = { readonly name: string; readonly kind: IndexedPath["kind"] };
 
 /**
- * The names `index` holds directly in `folder` (`""`: the project's own), each with its kind, or
- * `undefined` when it holds nothing there: git keeps no empty folder, so that is no folder at all.
+ * The names `index` holds directly in `folder` (`""`: the project's own) and in every other
+ * spelling of it a case-blind disk opens as one folder (`DATA/` beside `data/`), each with its
+ * kind, or `undefined` when it holds nothing there: git keeps no empty folder.
  */
 export function namesIn(index: PathIndex, folder: string): readonly NamedKind[] | undefined {
-  let folders = BY_FOLDER.get(index);
-  if (folders === undefined) BY_FOLDER.set(index, folders = byFolder(index));
-  return folders.get(folder);
+  const names = [...spellingsOf(index, folder).values()].flat();
+  return names.length === 0 ? undefined : names;
 }
 
-/** Each listing's names by folder, built at its first lookup: a listing is never changed. */
-const BY_FOLDER = new WeakMap<PathIndex, Map<string, NamedKind[]>>();
+/** Each spelling of `folder` that holds names in `index`, folded as one, with its names. */
+function spellingsOf(index: PathIndex, folder: string): ReadonlyMap<string, NamedKind[]> {
+  let folders = BY_FOLDER.get(index);
+  if (folders === undefined) BY_FOLDER.set(index, folders = byFolder(index));
+  return folders.get(fold(folder)) ?? new Map();
+}
 
-function byFolder(index: PathIndex): Map<string, NamedKind[]> {
-  const out = new Map<string, NamedKind[]>();
+/** Each listing's names by folder, grouped by the folder's folded name: built at first lookup. */
+const BY_FOLDER = new WeakMap<PathIndex, Map<string, Map<string, NamedKind[]>>>();
+
+function byFolder(index: PathIndex): Map<string, Map<string, NamedKind[]>> {
+  const out = new Map<string, Map<string, NamedKind[]>>();
   for (const p of [...index.values()].flat()) {
     const at = p.path.lastIndexOf("/");
     const name = p.path.slice(at + 1);
     if (name === "." || name === "..") continue; // the project's folder, and those above it
     const holder = at < 0 ? "" : p.path.slice(0, at);
-    const names = out.get(holder) ?? [];
-    if (names.length === 0) out.set(holder, names);
+    const spellings = out.get(fold(holder)) ?? new Map<string, NamedKind[]>();
+    const names = spellings.get(holder) ?? [];
+    out.set(fold(holder), spellings.set(holder, names));
     names.push({ name, kind: p.kind });
   }
   return out;

@@ -113,3 +113,9 @@ Deno.test("the names in a folder are listed with their kinds, and no folder is n
   assertEquals(namesIn(index, ".."), [{ name: "x.md", kind: "blob" }]);
   assertEquals(namesIn(index, "src"), undefined);
 });
+
+Deno.test("the names of every spelling of a folder a case-blind disk merges are listed as one", () => {
+  const index = pathIndex([at("data/a.md"), at("DATA/b.md"), at("Data/CHECK-~1.SH")]);
+  assertEquals(namesIn(index, "data")?.map((n) => n.name).sort(), ["CHECK-~1.SH", "a.md", "b.md"]);
+  assertEquals(twinsAtHead("data/check-all.sh", index).short, ["Data/CHECK-~1.SH"]);
+});

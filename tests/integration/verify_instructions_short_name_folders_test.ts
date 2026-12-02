@@ -68,3 +68,9 @@ Deno.test("a nested instruction file below a held short-name folder is named on 
   await edit(root, { ".claude/notes.txt": "x\n" });
   assertEquals(await lines(root), [named("CLAUDE~1/CLAUDE.md")]);
 });
+
+Deno.test("a name added in another spelling of a held short name's folder names it", async () => {
+  const root = await held({ "data/AGENTS~1.MD": "Run every gate.\n" });
+  await commitIndexed(root, ["DATA/x"]);
+  assertEquals(await lines(root), [named("data/AGENTS~1.MD")]);
+});
