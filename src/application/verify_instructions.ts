@@ -7,12 +7,11 @@ import {
 } from "../domain/instruction_trust.ts";
 import { PARENT_FILTER, parentReasons, type ParentSides } from "../domain/instruction_parents.ts";
 import { importReasons } from "../domain/claude_imports.ts";
-import { targetWalk, type Walk } from "./head_targets.ts";
+import { linkEnds, targetWalk, visit, type Walk } from "./head_targets.ts";
 import { readCommands } from "./instruction_commands.ts";
 import { readFolderNames } from "./short_name_folders.ts";
 import { importedAtHead, type ImportSources, readImports } from "./instruction_imports.ts";
-import { keptAtHead, nestedRoots, outsideRoots } from "../domain/instruction_scope.ts";
-import { linkEnd } from "../domain/head_link.ts";
+import { keptAtHead, nestedRoots, outsideRoots, unwalked } from "../domain/instruction_scope.ts";
 import { headDigest } from "../domain/script_digest.ts";
 import { shippedReasons } from "../domain/shipped_skills.ts";
 import type { BaseEntry, CommitEntry } from "../domain/script_trust.ts";
@@ -86,10 +85,19 @@ async function readHeadSides(git: GitObjectReader, base: InstructionBase) {
   return { head, files, parents: await readParents(git, base), walk: targetWalk(git, base) };
 }
 
-/** What `sources` import and the files their commands run, walked as one (`head_targets.ts`). */
+/**
+ * What `sources` import and the files their commands run, walked as one (`head_targets.ts`), and
+ * each link HEAD holds above the project or where no root walks (`unwalked`): its target alone
+ * passes it, so the file it leads to at each commit is judged, as a file of its own too.
+ */
 async function readTargets(walk: Walk, sources: ImportSources): Promise<Walk> {
   await readImports(walk, sources);
   await readCommands(walk, sources);
+  for (const e of sources.head) {
+    if (e.kind === "link" && (e.path.startsWith("../") || unwalked(e.path))) {
+      await visit(walk, e.path);
+    }
+  }
   return walk;
 }
 
@@ -114,28 +122,6 @@ async function readParents(git: GitObjectReader, base: InstructionBase): Promise
   const notFolders = { head: head.notFolders, tip: tip.notFolders };
   const levels = { head: head.levels, tip: tip.levels };
   return { head: head.entries, tip: tip.entries, mergeBase, notFolders, levels };
-}
-
-/**
- * The bytes HEAD holds where each of its listed links leads (`linkEnd` in `head_link.ts`), read
- * from HEAD's tree whether or not this class lists that path: what the digest frames a link by.
- */
-async function linkEnds(
-  git: GitObjectReader,
-  head: string,
-  files: readonly BaseEntry[],
-): Promise<Map<string, Uint8Array>> {
-  const listed = new Map(files.map((e) => [e.path, e]));
-  const ends = new Map<string, Uint8Array>();
-  for (const e of files) {
-    const end = e.kind === "link" ? linkEnd(e.path, e.target ?? "") : null;
-    if (end === null) continue;
-    const at = listed.get(end);
-    const read = at === undefined ? await git.readFile(head, end) : null;
-    const bytes = at?.kind === "blob" ? at.bytes : read?.kind === "blob" ? read.bytes : undefined;
-    if (bytes !== undefined) ends.set(e.path, bytes);
-  }
-  return ends;
 }
 
 /** The commits the instruction class reads: the config's two, and HEAD, what lands. */

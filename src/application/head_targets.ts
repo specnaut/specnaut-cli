@@ -11,6 +11,7 @@ import {
   throughLinks,
   twinsAtHead,
 } from "../domain/path_index.ts";
+import { linkEnd } from "../domain/head_link.ts";
 import { canonical } from "../domain/project_path.ts";
 import { SHORT_NAME_REASON } from "../domain/win32_path.ts";
 import type { BaseEntry, Untrusted } from "../domain/script_trust.ts";
@@ -151,4 +152,29 @@ async function sideAt(walk: Walk, commit: string, path: string, found: Found) {
 
 function imported(file: BaseFile): ImportedFile {
   return file.kind === "blob" ? file.bytes : file.kind;
+}
+
+/**
+ * The bytes HEAD holds where each of its listed links inside the project leads (`linkEnd` in
+ * `head_link.ts`), read from HEAD's tree whether or not this class lists that path: what the
+ * digest frames a link by. A link above the project is left out: `linkEnd` reads no path that
+ * climbs above it, and the walk's record of that link (`importedAtHead`) frames its end.
+ */
+export async function linkEnds(
+  git: GitObjectReader,
+  head: string,
+  files: readonly BaseEntry[],
+): Promise<Map<string, Uint8Array>> {
+  const listed = new Map(files.map((e) => [e.path, e]));
+  const ends = new Map<string, Uint8Array>();
+  for (const e of files) {
+    const inside = e.kind === "link" && !e.path.startsWith("../");
+    const end = inside ? linkEnd(e.path, e.target ?? "") : null;
+    if (end === null) continue;
+    const at = listed.get(end);
+    const read = at === undefined ? await git.readFile(head, end) : null;
+    const bytes = at?.kind === "blob" ? at.bytes : read?.kind === "blob" ? read.bytes : undefined;
+    if (bytes !== undefined) ends.set(e.path, bytes);
+  }
+  return ends;
 }
