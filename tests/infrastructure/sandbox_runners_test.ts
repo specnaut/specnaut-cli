@@ -165,7 +165,7 @@ Deno.test({
 Deno.test("runnerFor: one runner per backend, each handed its program's file on the PATH", async () => {
   const { launcher } = fakeLauncher(0);
   await using planted = await plantedPrograms(["docker", "bwrap"]);
-  const host = { arch: "x86_64", path: planted.dir, bus: {} };
+  const host = { arch: "x86_64", path: planted.path, bus: {} };
   const container = runnerFor(
     {
       kind: "container",

@@ -1,17 +1,22 @@
 import * as posix from "@std/path/posix";
 import * as windows from "@std/path/windows";
-import { attempt, spellingUnsafe } from "./git_path.ts";
+import { type Dropped, type FilteredPath, spellingUnsafe } from "./git_path.ts";
+import { type Resolved, resolvedProgram } from "./program_resolve.ts";
 
 type Os = typeof Deno.build.os;
-type PathApi = Pick<typeof posix, "join" | "extname" | "dirname">;
+type PathApi = Pick<typeof posix, "join" | "extname" | "dirname" | "basename">;
 
-/** Where a program is looked for: the platform, its PATHEXT, and what counts as a program there. */
+/** Where a program is looked for: the platform, its PATHEXT, and what a hit resolves to there. */
 export type LookupHost = {
   readonly os: Os;
   /** Windows' PATHEXT; ours when not given, Windows' own default when we have none. */
   readonly pathext?: string;
-  readonly isProgram?: (file: string) => boolean;
+  /** What a hit is, given the tree's top: the real file system's `resolvedProgram` by default. */
+  readonly resolve?: (file: string, top: string) => Resolved | undefined;
 };
+
+/** The program a lookup found, as the file to start, and the first hit it refused. */
+export type Lookup = { readonly program?: string; readonly refused?: Dropped };
 
 /** What Windows appends to a bare name when PATHEXT is not set. */
 const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
@@ -24,30 +29,64 @@ const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
 const EXTENSION = /^\.[A-Za-z0-9]+$/;
 
 /**
- * The absolute path of the program `name` names, found on `path`'s entries alone, in their order;
- * undefined when none holds it. A program started by its bare name is handed this path, so the
- * spawn looks nothing up itself: Windows would search the working folder first, which no PATH
- * filter covers. An entry the spelling rule refuses is never searched. On Windows a name is tried
- * with each PATHEXT extension unless it ends in one already. A file is taken only when its folder
- * is the entry searched. A name with a separator is a path already: given back as it is.
+ * The program `name` names, found on `filtered`'s kept entries alone, in their order, as the file
+ * it resolves to: the spawn is handed that file, so it looks nothing up itself (Windows would
+ * search the working folder first, which no PATH filter covers), and no link is left for a branch
+ * to repoint between the lookup and the start. An entry the spelling rule refuses is never
+ * searched. On Windows a name is tried with each PATHEXT extension unless it ends in one already.
+ * A file is taken only when its folder is the entry searched, and only as `resolvedProgram` and
+ * {@link sameName} allow; a hit refused is skipped, the lookup goes on, and the first refusal is
+ * returned for the message (`gitMissing`). A name with a separator is a path already: given back
+ * as it is.
  */
 export function programOnPath(
   name: string,
-  path: string,
+  filtered: FilteredPath,
   host: LookupHost = { os: Deno.build.os },
-): string | undefined {
+): Lookup {
   const win = host.os === "windows";
-  if ((win ? /[\\/]/ : /\//).test(name)) return name;
+  if ((win ? /[\\/]/ : /\//).test(name)) return { program: name };
   const api: PathApi = win ? windows : posix;
-  const isProgram = host.isProgram ?? ((file: string) => isProgramFile(file, win));
-  const names = win ? withExtensions(name, host, api) : [name];
-  for (const entry of path.split(win ? ";" : ":")) {
-    if (spellingUnsafe(entry, host.os) !== undefined) continue;
-    const inEntry = (file: string) => api.dirname(file) === api.join(entry, ".");
-    const found = names.map((n) => api.join(entry, n)).find((f) => inEntry(f) && isProgram(f));
-    if (found !== undefined) return found;
+  const resolve = host.resolve ?? ((file, top) => resolvedProgram(file, top, host.os));
+  let refused: Dropped | undefined;
+  for (const file of hits(name, filtered.kept, host, api)) {
+    const hit = judged(file, resolve(file, filtered.top), host.os);
+    if (hit !== undefined && "file" in hit) return { program: hit.file, refused };
+    if (hit !== undefined) refused ??= hit.refused;
   }
-  return undefined;
+  return { refused };
+}
+
+/** Each file `name` could be on `path`'s entries, in their order, its folder the entry searched. */
+function hits(name: string, path: string, host: LookupHost, api: PathApi): string[] {
+  const win = host.os === "windows";
+  const names = win ? withExtensions(name, host, api) : [name];
+  return path.split(win ? ";" : ":").filter((entry) => spellingUnsafe(entry, host.os) === undefined)
+    .flatMap((entry) =>
+      names.map((n) => api.join(entry, n)).filter((f) => api.dirname(f) === api.join(entry, "."))
+    );
+}
+
+/** `resolved`, refused when the file it resolves to has another name than the hit `file`. */
+function judged(file: string, resolved: Resolved | undefined, os: Os) {
+  if (resolved === undefined || !("file" in resolved)) return resolved;
+  if (sameName(file, resolved.file, os)) return resolved;
+  const why = `resolves to "${resolved.file}", a program of another name`;
+  return { refused: { entry: file, why } };
+}
+
+/**
+ * Whether `resolved` is the program the hit `file` names: its name equal, the extension aside and
+ * case ignored on Windows. A link to a shell, or to a program that picks what it does from the
+ * name it was started by, would otherwise run something else than the program asked for.
+ */
+export function sameName(file: string, resolved: string, os: Os): boolean {
+  if (os !== "windows") return posix.basename(resolved) === posix.basename(file);
+  const stem = (f: string) => {
+    const n = windows.basename(f);
+    return n.slice(0, n.length - windows.extname(n).length).toUpperCase();
+  };
+  return stem(resolved) === stem(file);
 }
 
 /** `name` alone when it ends in an extension PATHEXT lists, else `name` with each of them. */
@@ -57,10 +96,4 @@ function withExtensions(name: string, host: LookupHost, api: PathApi): string[] 
   const ext = api.extname(name).toUpperCase();
   if (ext !== "" && exts.some((e) => e.toUpperCase() === ext)) return [name];
   return exts.map((e) => name + e);
-}
-
-/** A file, followed through its links, that this process could execute (any x bit on POSIX). */
-function isProgramFile(file: string, win: boolean): boolean {
-  const info = attempt(() => Deno.statSync(file));
-  return info?.isFile === true && (win || ((info.mode ?? 0) & 0o111) !== 0);
 }

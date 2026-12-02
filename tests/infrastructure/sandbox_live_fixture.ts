@@ -12,6 +12,7 @@ import { userBus } from "../../src/domain/sandbox_bwrap_args.ts";
 import { isPinned } from "../../src/domain/sandbox_image.ts";
 import { DenoSubprocessRunner } from "../../src/infrastructure/deno_subprocess.ts";
 import { FsSandboxHost } from "../../src/infrastructure/fs_sandbox_host.ts";
+import { filterGitPath } from "../../src/infrastructure/git_path.ts";
 import { DenoProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
 import { HostBackendProber } from "../../src/infrastructure/sandbox_probe.ts";
 import { liveEngine } from "./sandbox_live_engine.ts";
@@ -54,10 +55,10 @@ export function skipOf(status: BackendStatus): string | null {
   return status.kind === "container" ? NO_CONTAINER : null;
 }
 
-/** The host facts a live runner is built with, read from this process. */
+/** The host facts a live runner is built with, read from this process, its PATH as a run's. */
 export const RUNNER_HOST = {
   arch: Deno.build.arch,
-  path: Deno.env.get("PATH") ?? "",
+  path: filterGitPath(Deno.env.get("PATH") ?? "", Deno.cwd()),
   bus: userBus(Deno.env.get),
 };
 

@@ -159,13 +159,14 @@ export function untrustedGitEnv(source: EnvSource, tree: string): GitEnv {
     const value = source(name);
     if (value !== undefined) env[name] = value;
   }
-  const { kept, dropped } = filterGitPath(env.PATH ?? "", tree);
+  const filtered = filterGitPath(env.PATH ?? "", tree);
+  const { kept, dropped } = filtered;
   // Nothing left is refused, never passed on: an empty entry can mean the working folder.
   if (kept === "") {
     throw new GitRefused(gitMissing("no PATH entry outside the repository", dropped));
   }
-  const git = programOnPath("git", kept);
-  if (git === undefined) throw new GitRefused(gitMissing(NOT_ON_PATH, dropped));
+  const { program: git, refused } = programOnPath("git", filtered);
+  if (git === undefined) throw new GitRefused(gitMissing(NOT_ON_PATH, dropped, refused));
   return { env: { ...env, PATH: kept, ...UNTRUSTED_GIT_ENV }, git, dropped };
 }
 

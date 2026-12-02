@@ -46,11 +46,13 @@ Deno.test({
   fn: () =>
     inCheckout(async (outside) => {
       for (const name of ["podman", "bwrap"]) await plantGit(outside, join(outside, "x"), name);
-      assertEquals(enginePath(), outside);
+      assertEquals(enginePath().kept, outside);
       const prober = { probe: () => Promise.reject(new Error("not asked")) };
       const deps = execDeps(prober, () => Promise.resolve(outside), null);
       const bwrap = deps.runnerFor({ kind: "bwrap", scope: false }) as BwrapRunner;
-      assertEquals([bwrap.path, bwrap.bwrap], [outside, join(outside, "bwrap")]);
+      // Each engine is started at the file it resolves to.
+      const real = Deno.realPathSync(outside);
+      assertEquals([bwrap.path, bwrap.bwrap], [outside, join(real, "bwrap")]);
       const backend = {
         engine: "podman",
         image: "x",
@@ -61,7 +63,7 @@ Deno.test({
       const container = deps.runnerFor({ kind: "container", ...backend }) as ContainerRunner;
       assertEquals([container.options.hostEnv?.().PATH, container.options.program], [
         outside,
-        join(outside, "podman"),
+        join(real, "podman"),
       ]);
     }),
 });

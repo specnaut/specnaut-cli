@@ -28,13 +28,15 @@ export const SYSTEMD_RUN = "/opt/sandbox/bin/systemd-run";
 
 /**
  * A folder holding a stand-in of each program `names` names, for `runnerFor` to find with it as
- * the PATH; `at` is the file a name is found as there. Nothing is run: the launcher is a fake.
+ * the PATH (`path`, kept outside a tree that is not there); `at` is the file a name is found as
+ * there. Nothing is run: the launcher is a fake.
  */
 export async function plantedPrograms(names: readonly string[]) {
-  const dir = await Deno.makeTempDir({ prefix: "specnaut-programs-" });
+  const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "specnaut-programs-" }));
   for (const name of names) await plantGit(dir, join(dir, "fired"), name);
-  const at = (name: string) => programOnPath(name, dir) ?? `${name} was not planted`;
-  return { dir, at, [Symbol.asyncDispose]: () => Deno.remove(dir, { recursive: true }) };
+  const path = { kept: dir, dropped: undefined, top: join(dir, "no-tree") };
+  const at = (name: string) => programOnPath(name, path).program ?? `${name} was not planted`;
+  return { dir, path, at, [Symbol.asyncDispose]: () => Deno.remove(dir, { recursive: true }) };
 }
 
 export type Launch = { spec: ProcessSpec; pid: number; stopped: number; released: number };

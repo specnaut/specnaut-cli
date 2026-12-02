@@ -116,7 +116,7 @@ Deno.test({
   ignore: !POSIX,
   fn: async () => {
     await using planted = await plantedPrograms(["bwrap", "systemd-run"]);
-    const host = { arch: "x86_64", path: planted.dir, bus: BUS };
+    const host = { arch: "x86_64", path: planted.path, bus: BUS };
     const policy = policyOf("bwrap");
     const scoped = startingScope(0);
     await runnerFor({ kind: "bwrap", scope: true }, scoped.launcher, host).run(policy, COMMAND);
@@ -134,7 +134,7 @@ Deno.test({
 Deno.test("runnerFor: a program gone from the PATH since the probe is refused, not guessed", async () => {
   const { launcher, launches } = fakeLauncher(0);
   await using planted = await plantedPrograms(["bwrap"]);
-  const host = { arch: "x86_64", path: planted.dir, bus: {} };
+  const host = { arch: "x86_64", path: planted.path, bus: {} };
   const podman = {
     kind: "container",
     engine: "podman",

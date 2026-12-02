@@ -33,8 +33,8 @@ export class DenoGit implements GitAdapter {
   }
 
   async init(dir: string): Promise<void> {
-    const { command, missing, dropped } = projectGit(dir, ["init", "--quiet"], "null");
-    if (command === undefined) throw new Error(gitMissing(missing, dropped));
+    const { command, missing, dropped, refused } = projectGit(dir, ["init", "--quiet"], "null");
+    if (command === undefined) throw new Error(gitMissing(missing, dropped, refused));
     const status = await answered(command);
     if (status === undefined) throw new Error(gitMissing(NOT_ON_PATH, dropped));
     if (!status.success) throw new Error("git init failed");
@@ -70,6 +70,8 @@ type ProjectGit = {
   readonly command: Deno.Command | undefined;
   readonly missing: string;
   readonly dropped?: Dropped;
+  /** The first git found and refused (`programOnPath`). */
+  readonly refused?: Dropped;
 };
 
 /**
@@ -79,10 +81,11 @@ type ProjectGit = {
  * working folder too.
  */
 function projectGit(dir: string, args: string[], stdout: "null" | "piped"): ProjectGit {
-  const { kept, dropped } = filterGitPath(Deno.env.get("PATH") ?? "", dir);
-  const git = programOnPath("git", kept);
+  const filtered = filterGitPath(Deno.env.get("PATH") ?? "", dir);
+  const { kept, dropped } = filtered;
+  const { program: git, refused } = programOnPath("git", filtered);
   const missing = kept === "" ? "no PATH entry outside the repository" : NOT_ON_PATH;
-  if (git === undefined) return { command: undefined, missing, dropped };
+  if (git === undefined) return { command: undefined, missing, dropped, refused };
   // Every spelling of the caller's PATH goes: Windows would see `Path` and `PATH` as two.
   const env = Object.entries(Deno.env.toObject()).filter(([k]) => k.toUpperCase() !== "PATH");
   const command = new Deno.Command(git, {

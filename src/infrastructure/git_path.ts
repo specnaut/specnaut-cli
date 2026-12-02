@@ -26,8 +26,15 @@ const WINDOWS_ABSOLUTE = /^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])/;
 /** A PATH entry left out of git's, and why. */
 export type Dropped = { readonly entry: string; readonly why: string };
 
-/** git's PATH, and the first entry left out of it: a git not found names it (`gitMissing`). */
-export type FilteredPath = { readonly kept: string; readonly dropped: Dropped | undefined };
+/**
+ * git's PATH, the first entry left out of it (a git not found names it, `gitMissing`), and the top
+ * of the tree it was kept outside of, which a program found on it is judged against too.
+ */
+export type FilteredPath = {
+  readonly kept: string;
+  readonly dropped: Dropped | undefined;
+  readonly top: string;
+};
 
 /**
  * `path`'s entries that cannot supply a program from the tree `cwd` is in, in their order, split
@@ -35,14 +42,14 @@ export type FilteredPath = { readonly kept: string; readonly dropped: Dropped | 
  */
 export function filterGitPath(path: string, cwd: string, os: Os = Deno.build.os): FilteredPath {
   const top = treeTop(cwd, os);
-  return sortEntries(path, os, (entry) => entryUnsafe(entry, top, os));
+  return { ...sortEntries(path, os, (entry) => entryUnsafe(entry, top, os)), top };
 }
 
 function sortEntries(
   path: string,
   os: Os,
   unsafe: (entry: string) => string | undefined,
-): FilteredPath {
+): Omit<FilteredPath, "top"> {
   const separator = os === "windows" ? ";" : ":";
   const kept: string[] = [];
   let dropped: Dropped | undefined;
@@ -55,13 +62,23 @@ function sortEntries(
 }
 
 /**
- * What a git that cannot be started is refused with: `missing`, then the first entry left out and
- * why. The git the user expects may sit on that entry, and "not on the PATH" alone would send them
- * looking for it where it is.
+ * What a program that cannot be started is refused with: `missing`, then the first entry left out
+ * and why, then the first file found on the PATH and refused (`programOnPath`), and why. The
+ * program the user expects may sit on that entry, or be that file, and "not on the PATH" alone
+ * would send them looking for it where it is.
  */
-export function gitMissing(missing: string, dropped: Dropped | undefined): string {
-  if (dropped === undefined) return missing;
-  return `${missing}; the entry "${dropped.entry}" was left out because it ${dropped.why}`;
+export function gitMissing(
+  missing: string,
+  dropped: Dropped | undefined,
+  refused?: Dropped,
+): string {
+  const left = dropped === undefined
+    ? ""
+    : `; the entry "${dropped.entry}" was left out because it ${dropped.why}`;
+  const not = refused === undefined
+    ? ""
+    : `; "${refused.entry}" was not started because it ${refused.why}`;
+  return `${missing}${left}${not}`;
 }
 
 /** Why `entry` can supply a program from the tree whose top is `top`; undefined when it cannot. */
@@ -70,7 +87,7 @@ export function entryUnsafe(
   top: string,
   os: Os = Deno.build.os,
 ): string | undefined {
-  return spellingUnsafe(entry, os) ?? entryInTree(entry, top, pathApi(os));
+  return spellingUnsafe(entry, os) ?? entryInTree(entry, top, os);
 }
 
 /** What the spelling alone says: empty, not absolute, or with a `.` or `..` component. */
@@ -121,7 +138,12 @@ function isGitFolder(git: string, path: PathApi): boolean {
  * walked up the same way. A part that is there and is not a folder this process can enter (a file,
  * a dangling link) could be made one: it counts in.
  */
-function entryInTree(entry: string, top: string, path: PathApi): string | undefined {
+export function entryInTree(
+  entry: string,
+  top: string,
+  os: Os = Deno.build.os,
+): string | undefined {
+  const path = pathApi(os);
   const isTop = sameAs(top);
   if (upFrom(entry, path).some(isTop)) return INSIDE;
   const there = upFrom(entry, path).find((p) => attempt(() => Deno.lstatSync(p)) !== undefined);

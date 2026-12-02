@@ -61,7 +61,8 @@ Deno.test("the variables the script exports are set, and no system configuration
 
 Deno.test("only the allowlist of the caller's environment reaches git, and no GIT_* variable", () => {
   // The folder of the caller's own git: a PATH holding no git is refused before any env is made.
-  const bin = dirname(programOnPath("git", Deno.env.get("PATH") ?? "")!);
+  const ours = { kept: Deno.env.get("PATH") ?? "", dropped: undefined, top: "/nowhere" };
+  const bin = dirname(programOnPath("git", ours).program!);
   const caller: Record<string, string> = {
     PATH: bin,
     HOME: "/home/u",

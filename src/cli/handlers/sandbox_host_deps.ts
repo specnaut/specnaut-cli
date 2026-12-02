@@ -13,7 +13,7 @@ import { baseTipOf } from "../../application/verify_scripts.ts";
 import type { ImageSource } from "../../domain/sandbox_image.ts";
 import { readDevcontainerImage } from "../../infrastructure/devcontainer_image.ts";
 import { GitObjects } from "../../infrastructure/git_object_reader.ts";
-import { filterGitPath, treeTop } from "../../infrastructure/git_path.ts";
+import { type FilteredPath, filterGitPath, treeTop } from "../../infrastructure/git_path.ts";
 import { decode } from "../../infrastructure/git_text.ts";
 import { GitRefused, type GitResult, UntrustedGit } from "../../infrastructure/untrusted_git.ts";
 import { FsSandboxHost } from "../../infrastructure/fs_sandbox_host.ts";
@@ -94,8 +94,8 @@ async function execWithLog(
  * An entry in the checkout would supply the engine meant to isolate it, and a run that searched
  * another PATH than the probe could start an engine the probe never saw.
  */
-export function enginePath(): string {
-  return filterGitPath(Deno.env.get("PATH") ?? "", Deno.cwd()).kept;
+export function enginePath(): FilteredPath {
+  return filterGitPath(Deno.env.get("PATH") ?? "", Deno.cwd());
 }
 
 /** The real host's folders and runners; each engine is found on `enginePath`, as the probe was. */

@@ -13,6 +13,7 @@ import { BwrapRunner } from "./sandbox_bwrap_runner.ts";
 import { engineRunEnv, type RunEnv } from "./sandbox_engine_env.ts";
 import { type FilterObserver, filterObserver } from "./sandbox_filter_observer.ts";
 import type { ProcessLauncher, ProcessSpec } from "./sandbox_process.ts";
+import { type FilteredPath, gitMissing } from "./git_path.ts";
 import { programOnPath } from "./program_on_path.ts";
 import { SeatbeltRunner } from "./sandbox_seatbelt_runner.ts";
 import { DRAIN_GRACE_SECONDS } from "./sandbox_wall_clock.ts";
@@ -136,7 +137,7 @@ function containerName(): string {
  */
 export type RunnerHost = {
   readonly arch: string;
-  readonly path: string;
+  readonly path: FilteredPath;
   readonly bus: Readonly<Record<string, string>>;
 };
 
@@ -151,7 +152,7 @@ export function runnerFor(
     case "bwrap": {
       const systemdRun = backend.scope ? programAt("systemd-run", host.path) : null;
       const bwrap = programAt("bwrap", host.path);
-      return new BwrapRunner(host.arch, launcher, host.path, bwrap, systemdRun, host.bus);
+      return new BwrapRunner(host.arch, launcher, host.path.kept, bwrap, systemdRun, host.bus);
     }
     case "seatbelt":
       return new SeatbeltRunner(launcher);
@@ -165,9 +166,9 @@ export function runnerFor(
 function containerRunner(
   backend: Extract<RunnableBackend, { kind: "container" }>,
   launcher: ProcessLauncher,
-  path: string,
+  path: FilteredPath,
 ): ContainerRunner {
-  const hostEnv = () => ({ ...Deno.env.toObject(), PATH: path });
+  const hostEnv = () => ({ ...Deno.env.toObject(), PATH: path.kept });
   const { engine, image } = backend;
   const program = programAt(engine, path);
   const observe = filterObserver(backend.arch);
@@ -175,8 +176,9 @@ function containerRunner(
 }
 
 /** The file `name` is on `path`, as the probe found it; one gone since is refused, never guessed. */
-function programAt(name: string, path: string): string {
-  const program = programOnPath(name, path);
-  if (program === undefined) throw new SandboxRefused(`${name} is no longer on the PATH`);
+function programAt(name: string, path: FilteredPath): string {
+  const { program, refused } = programOnPath(name, path);
+  const missing = gitMissing(`${name} is no longer on the PATH`, undefined, refused);
+  if (program === undefined) throw new SandboxRefused(missing);
   return program;
 }

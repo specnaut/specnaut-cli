@@ -3,7 +3,7 @@ import type {
   SubprocessResult,
   SubprocessRunner,
 } from "../application/ports.ts";
-import { type Dropped, filterGitPath, gitMissing } from "./git_path.ts";
+import { type Dropped, type FilteredPath, filterGitPath, gitMissing } from "./git_path.ts";
 import { programOnPath } from "./program_on_path.ts";
 
 export type RunnerOptions = {
@@ -14,12 +14,8 @@ export type RunnerOptions = {
   readonly wholeEnv?: boolean;
 };
 
-/** The child's environment, the PATH entries kept in it, and the first entry left out. */
-type Launch = {
-  readonly env: Record<string, string>;
-  readonly kept: string;
-  readonly dropped?: Dropped;
-};
+/** The child's environment, and its PATH as kept outside the tree. */
+type Launch = { readonly env: Record<string, string>; readonly path: FilteredPath };
 
 /**
  * Programs started by their bare name (`gh`, the toolchain `specnaut check` probes), looked up
@@ -32,10 +28,11 @@ export class DenoSubprocessRunner implements SubprocessRunner {
   constructor(readonly options: RunnerOptions = {}) {}
 
   async run(cmd: string, args: string[], opts?: SubprocessOptions): Promise<SubprocessResult> {
-    const { env, kept, dropped } = this.launch(opts);
+    const { env, path } = this.launch(opts);
+    const { kept, dropped } = path;
     // No entry left finds nothing: a child with no PATH is looked up on ours, unfiltered.
-    const program = programOnPath(cmd, kept);
-    if (program === undefined) return notFound(gitMissing(missing(cmd, kept), dropped));
+    const { program, refused } = programOnPath(cmd, path);
+    if (program === undefined) return notFound(gitMissing(missing(cmd, kept), dropped, refused));
     const p = new Deno.Command(program, {
       args,
       cwd: opts?.cwd,
@@ -67,9 +64,9 @@ function outsideTree(given: Record<string, string>, cwd: string): Launch {
   const entries = Object.entries(given);
   const rest = Object.fromEntries(entries.filter(([k]) => k.toUpperCase() !== "PATH"));
   const path = entries.findLast(([k]) => k.toUpperCase() === "PATH")?.[1] ?? "";
-  const { kept, dropped } = filterGitPath(path, cwd);
-  if (kept === "") return { env: rest, kept, dropped };
-  return { env: { ...rest, PATH: kept }, kept, dropped };
+  const filtered = filterGitPath(path, cwd);
+  if (filtered.kept === "") return { env: rest, path: filtered };
+  return { env: { ...rest, PATH: filtered.kept }, path: filtered };
 }
 
 /** Why `cmd` was not found on the entries `kept`. */

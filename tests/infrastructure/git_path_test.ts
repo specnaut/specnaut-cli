@@ -2,6 +2,7 @@ import { assertEquals } from "@std/assert";
 import { basename, DELIMITER, join } from "@std/path";
 import {
   entryUnsafe,
+  type FilteredPath,
   filterGitPath,
   gitMissing,
   spellingUnsafe,
@@ -54,8 +55,9 @@ Deno.test("on Windows an entry is absolute only with its drive's root or a share
 
 Deno.test("the entries are split on the platform passed in, whichever runs the test", () => {
   const empty = { kept: "", dropped: { entry: "", why: "is empty" } };
-  assertEquals(filterGitPath(";rel;C:\\x\\..", Deno.cwd(), "windows"), empty);
-  assertEquals(filterGitPath(":rel:/x/..", Deno.cwd(), "darwin"), empty);
+  const sorted = ({ kept, dropped }: FilteredPath) => ({ kept, dropped });
+  assertEquals(sorted(filterGitPath(";rel;C:\\x\\..", Deno.cwd(), "windows")), empty);
+  assertEquals(sorted(filterGitPath(":rel:/x/..", Deno.cwd(), "darwin")), empty);
 });
 
 /** A `.git` folder at `dir` laid out as git opens one: `HEAD`, `objects/` and `refs/`. */
@@ -153,8 +155,9 @@ Deno.test("the PATH git gets names the first entry it left out, and why", () =>
     assertEquals(filterGitPath(path, repo), {
       kept: [join(tmp, "out"), tmp].join(DELIMITER),
       dropped: { entry: join(repo, "bin"), why: "is inside the repository" },
+      top: treeTop(repo),
     });
-    assertEquals(filterGitPath(tmp, repo), { kept: tmp, dropped: undefined });
+    assertEquals(filterGitPath(tmp, repo), { kept: tmp, dropped: undefined, top: treeTop(repo) });
   }));
 
 Deno.test("a git not found names the entry left out, which may be where it is", () => {
