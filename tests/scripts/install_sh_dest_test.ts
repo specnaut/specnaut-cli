@@ -3,9 +3,11 @@ import { join } from "@std/path";
 import { UNREADABLE_OK } from "./twin_runner.ts";
 import {
   inSandbox,
+  INSTALL,
   install,
   type Sandbox,
   stubLog,
+  type World,
   writeExecutable,
 } from "./install_sh_sandbox.ts";
 
@@ -23,6 +25,7 @@ import {
 async function inLocked(
   plant: (locked: string, elsewhere: string) => Promise<void>,
   fn: (s: Sandbox, locked: string, elsewhere: string) => Promise<void>,
+  world: (locked: string) => Promise<World> = () => Promise.resolve({}),
 ) {
   const [locked, elsewhere] = await Promise.all(
     ["locked", "elsewhere"].map((p) => Deno.makeTempDir({ prefix: `install-sh-${p}-` })),
@@ -30,7 +33,8 @@ async function inLocked(
   await plant(locked, elsewhere);
   await Deno.chmod(locked, 0o555);
   try {
-    await inSandbox({ sudoWrites: locked }, (s) => fn(s, locked, elsewhere));
+    const w = { ...await world(locked), sudoWrites: locked };
+    await inSandbox(w, (s) => fn(s, locked, elsewhere));
   } finally {
     await Deno.chmod(locked, 0o755);
     for (const dir of [locked, elsewhere]) await Deno.remove(dir, { recursive: true });
@@ -130,4 +134,49 @@ Deno.test({
       assertEquals(await snapshot(elsewhere), [], "the move followed the link");
       assert((await Deno.lstat(dest)).isFile, "the planted link is still there");
     }),
+});
+
+/** Replaces the sandbox's `mv` with one that takes neither -T nor -h, as some systems' mv does. */
+async function plainMv(s: Sandbox) {
+  const real = await Deno.readLink(join(s.bin, "mv"));
+  await Deno.remove(join(s.bin, "mv"));
+  const refuse = `echo "mv: illegal option" >&2; exit 1`;
+  await writeExecutable(
+    join(s.bin, "mv"),
+    `#!/bin/sh\ncase " $* " in *" -T "* | *" -h "*) ${refuse} ;; esac\nexec '${real}' "$@"\n`,
+  );
+}
+
+const PLAIN = "sudo's mv cannot be kept off a link";
+
+Deno.test({
+  name:
+    "install.sh refuses a sudo move whose mv cannot be kept off a link; an explicit PREFIX aborts",
+  ignore: !UNREADABLE_OK, // root writes every folder, so never needs sudo for one
+  fn: () =>
+    inLocked(none, async (s, locked) => {
+      await plainMv(s);
+      const { code, out } = await install(s, { PREFIX: locked });
+      assertEquals(code, 1, out);
+      assertStringIncludes(out, `${PLAIN} at ${join(locked, "specnaut")}`);
+      assertStringIncludes(out, "you set PREFIX explicitly");
+      assertEquals(await snapshot(locked), [], "the binary was moved without the flag");
+    }),
+});
+
+Deno.test({
+  name: "install.sh falls back to ~/.local/bin when the default PREFIX's sudo mv has no such flag",
+  ignore: !UNREADABLE_OK, // root writes every folder, so never needs sudo for one
+  fn: () =>
+    inLocked(none, async (s, locked) => {
+      await plainMv(s);
+      const { code, out } = await install(s, { PREFIX: "" }); // unset: the default, here `locked`
+      assertEquals(code, 0, out);
+      assertStringIncludes(out, PLAIN);
+      assertStringIncludes(out, `installed to ${join(s.home, ".local/bin")} instead of ${locked}`);
+      assertEquals(await snapshot(locked), [], "the binary was moved without the flag");
+    }, async (locked) => ({
+      // The default PREFIX is the sandbox's own locked folder, never the host's.
+      script: (await Deno.readTextFile(INSTALL)).replaceAll("/usr/local/bin", locked),
+    })),
 });
