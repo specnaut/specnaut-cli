@@ -100,9 +100,22 @@ const inRoots = (path: string) => INSTRUCTION_SCOPE.some((r) => inScopeRoot(r, p
  */
 export const isNested = (path: string): boolean => isNestedSurface(path) && !inRoots(path);
 
-/** Whether `path` is listed from a commit's whole tree, outside the roots: nested, or a short name. */
-export const outsideRoots = (path: string): boolean =>
-  isNested(path) || (shortNameJudged(path) && !inRoots(path));
+/**
+ * Whether no root walks `path` though HEAD's listing keeps it: outside every root, not nested, and
+ * a short name that may stand for a judged one, or an ASCII name Win32 opens as a judged path
+ * (`AGENTS.md.`, `.claude /settings.json`). Such a path is judged at HEAD alone, against the base
+ * as written (`instruction_head_split.ts`), and never against the work tree. A name outside ASCII
+ * that is not a short name keeps its own reading (`non_ascii_path.ts`).
+ */
+export function unwalked(path: string): boolean {
+  if (inRoots(path) || isNested(path)) return false;
+  if (shortNameJudged(path)) return true;
+  const folded = win32Fold(path);
+  return !holdsNonAscii(path) && foldedInScope(folded) && folded !== path.toLowerCase();
+}
+
+/** Whether `path` is listed from a commit's whole tree, outside the roots: nested, or unwalked. */
+export const outsideRoots = (path: string): boolean => isNested(path) || unwalked(path);
 
 /** Whether `path` is an instruction path, its letter case aside. */
 export const foldedInScope = (path: string): boolean => inRoots(path) || isNested(path);

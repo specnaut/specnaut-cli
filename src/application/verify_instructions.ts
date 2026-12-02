@@ -135,9 +135,9 @@ export type InstructionBase = ConfigBase & { readonly head: string };
 
 /**
  * Each {@link INSTRUCTION_SCOPE} root walked in the tree and listed at the tip and the merge base,
- * then the files outside them (`outsideRoots`: nested, or a short name), listed whole at the tip
- * and the merge base, the nested ones walked in each folder that holds one at any of the three
- * commits (`nestedRoots`). HEAD is listed whole by the caller (`keptAtHead`), so a name in another
+ * then the files outside them (`outsideRoots`: nested, or judged at HEAD alone as no root walks
+ * them), listed whole at the tip and the merge base, the nested ones walked in each folder that
+ * holds one at any of the three commits (`nestedRoots`). HEAD is listed whole by the caller (`keptAtHead`), so a name in another
  * letter case is seen.
  */
 async function listRoots(deps: VerifyConfigDeps, base: InstructionBase, head: CommitEntry[]) {

@@ -7,10 +7,12 @@ import {
   NOT_A_FOLDER,
   OVERRIDES,
   shortNameJudged,
+  unwalked,
 } from "./instruction_scope.ts";
+import { headSideReason } from "./instruction_head.ts";
 import { asciiSkeleton, holdsNonAscii, NON_ASCII_REASON } from "./non_ascii_path.ts";
 import { type BaseEntry, type CommitEntry, REASON, type Untrusted } from "./script_trust.ts";
-import { shortNameReasons, win32Fold, win32Reason } from "./win32_path.ts";
+import { SHORT_NAME_REASON, win32Fold, win32Reason } from "./win32_path.ts";
 
 /**
  * HEAD's kept listing (`keptAtHead` in `instruction_scope.ts`) split as the instruction class
@@ -31,20 +33,28 @@ export type HeadSplit = {
   readonly reasons: readonly Untrusted[];
 };
 
-/** Splits HEAD's kept listing (`keptAtHead`); `tip` holds the instruction roots at the tip. */
-export function splitHead(
-  listing: readonly CommitEntry[],
-  tip: ReadonlyMap<string, BaseEntry>,
-): HeadSplit {
+/** What HEAD's listing is judged against: the base's tip and the merge base, each by path. */
+export type Against = {
+  readonly tip: ReadonlyMap<string, BaseEntry>;
+  readonly mergeBase: ReadonlyMap<string, BaseEntry>;
+};
+
+/** Splits HEAD's kept listing (`keptAtHead`) against the instruction roots at the tip. */
+export function splitHead(listing: readonly CommitEntry[], against: Against): HeadSplit {
   const split: Split = { entries: [], overrides: new Map(), reasons: [] };
-  for (const e of listing) place(e, tip, split);
+  for (const e of listing) place(e, against, split);
   return split;
 }
 
 type Split = { entries: BaseEntry[]; overrides: Map<string, ConfigFile>; reasons: Untrusted[] };
 
-/** Where one listed entry goes: a folder that is not one, an override, an instruction path. */
-function place(e: CommitEntry, tip: ReadonlyMap<string, BaseEntry>, split: Split): void {
+/**
+ * Where one listed entry goes: a path no root walks, judged at HEAD alone, before any other
+ * reading; a folder that is not one, an override, an instruction path.
+ */
+function place(e: CommitEntry, against: Against, split: Split): void {
+  if (unwalked(e.path)) return void split.reasons.push(...headAloneReasons(e, against));
+  const tip = against.tip;
   if (holdsNonAscii(e.path)) return placeNonAscii(e, tip, split);
   const folded = win32Fold(e.path);
   if (FOLDERS.includes(folded) && e.kind !== "tree") split.reasons.push(why(e.path, NOT_A_FOLDER));
@@ -56,7 +66,23 @@ function place(e: CommitEntry, tip: ReadonlyMap<string, BaseEntry>, split: Split
     split.entries.push(e);
     const asWritten = exactlyInScope(e.path) && !shortNameJudged(e.path);
     if (!asWritten && !tip.has(e.path)) split.reasons.push(why(e.path, spelled(e.path)));
-  } else if (shortNameJudged(e.path)) split.reasons.push(...shortNameReasons(e, tip.get(e.path)));
+  }
+}
+
+/**
+ * A path no root walks (`unwalked`), judged at HEAD alone: named for its spelling unless the tip
+ * holds it as written, then by what it is. A file by its verdict against the tip and the merge base
+ * (`headSideReason`), so invisible characters keep their reason; a link by its target, its end
+ * judged by the walk of the class's targets; a submodule by the commit it holds.
+ */
+export function headAloneReasons(e: CommitEntry, against: Against): Untrusted[] {
+  if (e.kind === "tree") return [];
+  const atTip = against.tip.get(e.path);
+  if (atTip === undefined) return [why(e.path, win32Reason(e.path) ?? SHORT_NAME_REASON)];
+  const reason = e.kind === "submodule"
+    ? atTip.kind === "submodule" && atTip.commit === e.commit ? null : REASON.differs
+    : headSideReason(e, atTip, against.mergeBase.get(e.path));
+  return reason === null ? [] : [why(e.path, reason)];
 }
 
 /** Why a name in scope only once folded is named: Win32's spelling first, else its letter case. */

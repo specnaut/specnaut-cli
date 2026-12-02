@@ -1,5 +1,3 @@
-import { sameEntry } from "./instruction_head.ts";
-import { type BaseEntry, REASON, type Untrusted } from "./script_trust.ts";
 import { win32Name } from "./tree_names.ts";
 
 /**
@@ -73,13 +71,4 @@ export const holdsShortName = (path: string): boolean => shortSegments(path).len
 export function win32Reason(path: string): string | null {
   if (holdsShortName(path)) return SHORT_NAME_REASON;
   return win32Fold(path) === path.toLowerCase() ? null : WIN32_ALIAS_REASON;
-}
-
-/**
- * A path holding a short name outside the instruction roots is walked in no tree, so it is judged
- * at HEAD alone (`e`): named unless the tip holds it as written (`atTip`), then by that entry.
- */
-export function shortNameReasons(e: BaseEntry, atTip: BaseEntry | undefined): Untrusted[] {
-  if (atTip === undefined) return [{ path: e.path, reason: SHORT_NAME_REASON }];
-  return sameEntry(e, atTip) ? [] : [{ path: e.path, reason: REASON.differs }];
 }

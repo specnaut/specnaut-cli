@@ -10,7 +10,7 @@ import type { ConfigFile, ConfigVerdict } from "./config_trust.ts";
 import { type BaseEntry, type CommitEntry, REASON, type Untrusted } from "./script_trust.ts";
 import { refinedReason } from "./trust_reason.ts";
 import { headReasons, invisibleReason, invisibleReasons } from "./instruction_head.ts";
-import { type COMMITTED_INSTRUCTIONS, inComparedRoot } from "./instruction_scope.ts";
+import { type COMMITTED_INSTRUCTIONS, inComparedRoot, unwalked } from "./instruction_scope.ts";
 import { type HeadSplit, splitHead } from "./instruction_head_split.ts";
 import { headLinkReasons } from "./head_link.ts";
 
@@ -67,7 +67,10 @@ export type InstructionInput = {
 
 /** One trusted line, or one untrusted line per path, each with its most specific reason. */
 export function judgeInstructions(input: InstructionInput): ConfigVerdict[] {
-  const head = splitHead(input.head, byPath(input.tip));
+  const head = splitHead(input.head, {
+    tip: byPath(input.tip),
+    mergeBase: byPath(input.mergeBase),
+  });
   const committed = input.committed.flatMap((c) => committedReason(c, head.overrides.get(c.path)));
   const found = withExtra([...treeReasons(input, head), ...committed], input.extra ?? []);
   if (found.length === 0) return [{ class: INSTRUCTION_CLASS, path: ".", trusted: true }];
@@ -81,7 +84,9 @@ function treeReasons(input: InstructionInput, head: HeadSplit): Untrusted[] {
     tip: byPath(input.tip),
     old: byPath(input.mergeBase),
   };
-  const found = configReasons(input.tree, input.tip, holds, inComparedRoot)
+  // A path no root walks is judged at HEAD alone (`splitHead`), never against the tree.
+  const tip = input.tip.filter((e) => !unwalked(e.path));
+  const found = configReasons(input.tree, tip, holds, inComparedRoot)
     .map((u) => ({ path: u.path, reason: refined(u, ctx) }));
   const atHead = [
     ...head.reasons,

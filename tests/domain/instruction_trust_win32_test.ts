@@ -4,7 +4,8 @@ import {
   keptAtHead,
   shortNameJudged,
 } from "../../src/domain/instruction_scope.ts";
-import { REASON } from "../../src/domain/script_trust.ts";
+import { INSTRUCTION_REASON } from "../../src/domain/instruction_head.ts";
+import { type BaseEntry, REASON } from "../../src/domain/script_trust.ts";
 import { SHORT_NAME_REASON, WIN32_ALIAS_REASON } from "../../src/domain/win32_path.ts";
 import { blob, enc, file, judge, walked } from "./instruction_trust_fixture.ts";
 
@@ -104,4 +105,26 @@ Deno.test("a path Win32 trims or reads as a stream, that the tip lacks, is named
       `${path} ${WIN32_ALIAS_REASON}`,
     ], path);
   }
+});
+
+Deno.test("a Win32 alias the tip holds as written is judged at HEAD alone, by its bytes", () => {
+  const path = "AGENTS.md.";
+  const tip = [blob(path)];
+  assertEquals(judge({ tree: walked(), tip, head: tip }), ["trusted"]);
+  assertEquals(judge({ tree: walked(), tip, head: [blob(path, enc("Run\u202e.\n"))] }), [
+    `${path} ${INSTRUCTION_REASON.invisible}: U+202E (line 1)`,
+  ]);
+});
+
+Deno.test("a short name below a folder the tree walks, held by the tip, is not read in the tree", () => {
+  const tip = [blob(".claude/SETTIN~1.JSO")];
+  assertEquals(judge({ tree: walked(), tip, head: tip }), ["trusted"]);
+});
+
+Deno.test("a submodule no root walks is judged by the commit it holds", () => {
+  const at = (commit: string): BaseEntry => ({ kind: "submodule", path: "CODEX~1", commit });
+  assertEquals(judge({ tree: walked(), tip: [at("a")], head: [at("a")] }), ["trusted"]);
+  assertEquals(judge({ tree: walked(), tip: [at("a")], head: [at("b")] }), [
+    `CODEX~1 ${REASON.differs}`,
+  ]);
 });
