@@ -4,7 +4,7 @@ import { programOnPath } from "../../src/infrastructure/program_on_path.ts";
 import { MAX_LINKS } from "../../src/infrastructure/program_resolve.ts";
 import { type Layout, withLayout } from "./program_link_fixture.ts";
 
-import { POSIX } from "./sandbox_runner_fixture.ts";
+const POSIX = Deno.build.os !== "windows";
 
 /** Why a hit whose way passes through the tree is refused: the first folder of it reached. */
 const intoTree = ({ tree }: Layout) => `leads to "${tree}", whose folder is inside the repository`;

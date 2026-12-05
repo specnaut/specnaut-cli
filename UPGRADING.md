@@ -40,6 +40,9 @@ or `--objects`. Review a contributor's branch with your forge and your harness.
   and reviews a branch it cannot trust. Review an outside contribution with your harness and your
   forge. `specnaut upgrade` removes `.claude/hooks/review-gate.sh` and `review-lock.sh` and their
   `settings.json` entries; a copy you changed is kept and reported.
+- `specnaut sandbox probe` and `specnaut sandbox exec` are gone, with Specnaut's own sandbox
+  (bubblewrap, Seatbelt, container). Gates run as plain commands; the sandbox your harness provides
+  is the one that applies.
 
 ## 9.1.0 → 9.2.0
 

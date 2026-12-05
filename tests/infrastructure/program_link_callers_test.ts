@@ -3,7 +3,8 @@ import { join } from "@std/path";
 import { DenoSubprocessRunner } from "../../src/infrastructure/deno_subprocess.ts";
 import { GitRefused, untrustedGitEnv } from "../../src/infrastructure/untrusted_git.ts";
 import { withLayout } from "./program_link_fixture.ts";
-import { POSIX } from "./sandbox_runner_fixture.ts";
+
+const POSIX = Deno.build.os !== "windows";
 
 /**
  * Every program the binary starts by name is looked up one way (`programOnPath`): one reached

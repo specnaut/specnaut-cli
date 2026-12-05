@@ -8,22 +8,6 @@ import type { VerifyScriptsIntent } from "./verify_scripts_parser.ts";
  * Its own module so the parser holds the reading of argv and nothing else (plan A17).
  */
 
-/**
- * `specnaut sandbox`: `probe` reports which backend would run a branch's gates; `exec` runs
- * `command` on the export of `sha` in it, the `toolchain` folders read-only and on its PATH.
- */
-export type SandboxIntent =
-  | { kind: "sandbox"; sub: "probe" }
-  | {
-    kind: "sandbox";
-    sub: "exec";
-    sha: string;
-    toolchain: string[];
-    command: string[];
-    /** `--log`: the new file the run's output goes to, capped and control-stripped; else ours. */
-    log: string | null;
-  };
-
 export type Intent =
   | { kind: "version" }
   | { kind: "help" }
@@ -157,7 +141,6 @@ export type Intent =
     apiUrl: string | null;
   }
   | ScanIntent
-  | SandboxIntent
   | VerifyScriptsIntent
   | RecordApprovalsIntent
   /** `specnaut record-checkout`: a `SessionStart` hook records the checkout (record_checkout_handler.ts). */

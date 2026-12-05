@@ -6,8 +6,8 @@ import { git, run } from "./git_sandbox.ts";
  * The folders the PATH check's table runs in (resolve_verifier_test.ts): a repository whose folders
  * hold a marker for every command the spellings run, `specnaut` stubs outside and beside it,
  * links across its edge both ways, a submodule holding a clone, a linked work tree outside it,
- * `.git` folders git would not open inside it and outside any repository, a folder holding only the
- * real tools, and a held lock's copy.
+ * `.git` folders git would not open inside it and outside any repository, and a folder holding only
+ * the real tools.
  */
 
 /** Every name a script of the table runs, planted where a PATH entry it must not trust points. */
@@ -53,7 +53,7 @@ async function markers(tmp: string, dir: string) {
   for (const name of EXTERNALS) await script(dir, name, `echo ${name} >>'${join(tmp, "fired")}'`);
 }
 
-/** A repository with markers inside, stubs outside and beside it, the tools, and a lock's copy. */
+/** A repository with markers inside, stubs outside and beside it, and the tools. */
 async function layout(tmp: string): Promise<Layout> {
   const repo = join(tmp, "repo");
   await Deno.mkdir(repo);
@@ -69,7 +69,7 @@ async function layout(tmp: string): Promise<Layout> {
     tools: await toolsIn(tmp, ["git", "readlink", "cat", "env", "rm", "dirname", "bash"]),
     outside: await stub({ tmp }, join(tmp, "outside", "real")),
     sibling: await stub({ tmp }, join(tmp, "repo-x", "bin")),
-    state: await lockCopy(tmp),
+    state: await stateFolder(tmp),
     lone: await stub({ tmp }, join(tmp, "lone", "bin")),
     caseBlind: await Deno.stat(join(tmp, "REPO", "bin")).then(() => true, ifMissing(false)),
   };
@@ -110,11 +110,10 @@ async function trees(tmp: string, repo: string) {
   return { submodule, worktree, clone, aboveClone: await stub({ tmp }, join(submodule, "bin")) };
 }
 
-/** A per-user state folder holding the copy of session s-1's review lock: the lock is held. */
-async function lockCopy(tmp: string): Promise<string> {
+/** An empty per-user state folder, the hooks' `XDG_STATE_HOME`. */
+async function stateFolder(tmp: string): Promise<string> {
   const state = join(tmp, "state");
-  await Deno.mkdir(join(state, "specnaut", "review-lock"), { recursive: true });
-  await Deno.writeTextFile(join(state, "specnaut", "review-lock", "s-1.json"), "{}\n");
+  await Deno.mkdir(state);
   return state;
 }
 
