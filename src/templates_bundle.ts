@@ -147,8 +147,12 @@ checked. Then continue into step 2 in the same turn.
 Pick a short name (2–4 words, \`add-user-auth\`), then:
 
 \`\`\`bash
-.specnaut/scripts/bash/create-new-feature.sh --json --short-name "<short-name>" [--issue <N>] "<description>"
+.specnaut/scripts/bash/create-new-feature.sh --json --short-name "<short-name>" [--issue <N> [--epic <E>]] "<description>"
 \`\`\`
+
+\`<E>\` is the epic the item belongs to — the backend's **parent** command (\`backlog.md\`) — or \`<N>\`
+itself when its **open children** command prints a number; neither: no \`--epic\`. A command that
+fails: say so, and pass none.
 
 Read \`BRANCH_NAME\`, \`SPEC_FILE\` and the feature directory from the JSON. A non-zero exit is a stop:
 never retried with \`--allow-existing-branch\`, never answered by switching branches by hand. **Before
@@ -161,8 +165,9 @@ feature-path script reads it first, and \`merge\` reads \`linked_issue\` to clos
 .specnaut/scripts/bash/setup-plan.sh --json
 \`\`\`
 
-With \`--issue <N>\` the script moves the card to \`In progress\` itself; do not move it again. One
-feature per invocation.
+With \`--issue <N>\`, move the card to \`In progress\` next — the backend's **move** of \`<E>\` when
+given, else of \`<N>\`; a child's own card moves when the loop reaches it. A failed move is reported;
+it never stops the plan. One feature per invocation.
 <!-- END: spec-backend=local -->
 <!-- BEGIN: spec-backend=cloud -->
 This project stores specifications on SpecNaut Cloud. Do **NOT** create a git branch, and do
@@ -403,7 +408,8 @@ materialised \`1-plan.md\` stops. Then the branch, from
   commit it alone — anything already
   staged (\`git diff --cached --quiet\` fails) is a stop:
   \`git add .specnaut/feature.json && git commit --allow-empty -m "plan(<task>): link the branch to
-  its task"\`. \`wip-audit.sh\` and \`resume.md\` § 3 check 8 read the branch by it.
+  its task"\`. \`wip-audit.sh\` and \`resume.md\` § 3 check 8 read the branch by it. Then move
+  \`<task>\`'s card to \`In progress\` (the backend's **move**, \`backlog.md\`); a failed move is reported.
 
 <!-- END: spec-backend=cloud -->
 Run \`.specnaut/scripts/bash/check-prerequisites.sh --json\` for the feature directory, and read its
@@ -19763,6 +19769,7 @@ SHORT_NAME=""
 BRANCH_NUMBER=""
 USE_TIMESTAMP=false
 LINKED_ISSUE=""
+EPIC_ISSUE=""
 ARGS=()
 # Digits whose value, leading zeros aside, is at most a signed 64-bit
 # integer's maximum (cli#764). Past it bash arithmetic wraps
@@ -19824,11 +19831,24 @@ while [ \$i -le \$# ]; do
                 echo "Error: --issue must be a positive integer up to 9223372036854775807 (got '\$next_arg')" >&2
                 exit 1
             fi
-            # Its value, never its text: 042 is no JSON number, and move.sh takes 42.
+            # Its value, never its text: 042 is no JSON number.
             LINKED_ISSUE=\$((10#\$next_arg))
             ;;
+        --epic)
+            i=\$((i + 1))
+            next_arg="\${!i}"
+            if [ \$i -gt \$# ] || [[ "\$next_arg" == --* ]]; then
+                echo 'Error: --epic requires a value' >&2
+                exit 1
+            fi
+            if ! _fits_long "\$next_arg" || [ "\$next_arg" -lt 1 ]; then
+                echo "Error: --epic must be a positive integer up to 9223372036854775807 (got '\$next_arg')" >&2
+                exit 1
+            fi
+            EPIC_ISSUE=\$((10#\$next_arg))
+            ;;
         --help|-h)
-            echo "Usage: \$0 [--json] [--dry-run] [--branch-only] [--allow-existing-branch] [--short-name <name>] [--number N] [--timestamp] [--issue <id>] <feature_description>"
+            echo "Usage: \$0 [--json] [--dry-run] [--branch-only] [--allow-existing-branch] [--short-name <name>] [--number N] [--timestamp] [--issue <id>] [--epic <id>] <feature_description>"
             echo ""
             echo "Options:"
             echo "  --json              Output in JSON format"
@@ -19843,6 +19863,8 @@ while [ \$i -le \$# ]; do
             echo "  --issue <id>        Link this feature to a backlog issue (id is a positive integer);"
             echo "                      surfaces in JSON output and is persisted to .specnaut/feature.json"
             echo "                      so /task merge can close the loop on the project board."
+            echo "  --epic <id>         The epic the issue belongs to, or the issue itself when it is an epic"
+            echo "                      with open children: the branch is the epic's, reused when it exists."
             echo "  --help, -h          Show this help message"
             echo ""
             echo "Examples:"
@@ -19901,79 +19923,13 @@ else
     BRANCH_SUFFIX=\$(generate_branch_name "\$FEATURE_DESCRIPTION")
 fi
 
-# --- Epic detection: one branch per epic, never one per child -------------
-# An epic with N children used to cost N branches and N merge decisions for
-# one unit of work. The board already models the relationship natively; the
-# scripts did not know an issue could have a parent.
-#
-# Detection is automatic and there is no new flag (D1): the item's own link
-# says which path this is. The branch name is unchanged (D2) and derived from
-# the EPIC, so it does not depend on which child was worked first.
-#
-# Like the card move below, this never fails the run and reports EVERY
-# outcome. Delegation follows the same pattern too — an installed script under
-# .specnaut/scripts/backlog/, so this file stays backend-agnostic and contains
-# no gh/glab/API call of its own.
-EPIC_ISSUE=""
+# --- One branch per epic, never one per child ------------------------------
+# The caller says which epic an issue belongs to (\`--epic\`), from the board's
+# own parent link: \`/task plan\` reads it with the backlog's commands. This
+# file stays backend-agnostic and makes no tracker call.
 EPIC_BRANCH=""
-if [ -n "\$LINKED_ISSUE" ]; then
-    _parent_sh="\$REPO_ROOT/.specnaut/scripts/backlog/parent-of.sh"
-    _cascade_sh="\$REPO_ROOT/.specnaut/scripts/backlog/cascade-check.sh"
-
-    # #563 shipped both enumerators for every backend, so there is no longer a
-    # backend that cannot answer. The branch that distinguished "this backend
-    # ships no enumerator" from "no script installed" is GONE rather than left
-    # standing unreachable — an unreachable branch is a second shape of the
-    # same rule, and the next reader has to work out which one is live.
-    if [ ! -x "\$_parent_sh" ] || [ ! -x "\$_cascade_sh" ]; then
-        echo "# no backlog parent-of.sh / cascade-check.sh installed — epic detection did NOT run; treating issue \$LINKED_ISSUE as standalone" >&2
-    else
-        _p_rc=0
-        _p_out=\$(bash "\$_parent_sh" "\$LINKED_ISSUE" 2>/dev/null) || _p_rc=\$?
-        # A parent is an issue number, 007 read as 7, or no answer: a tracker's text is never relayed (cli#752).
-        if [[ "\$_p_out" =~ ^0*([1-9][0-9]*)\$ ]]; then _p_out="\${BASH_REMATCH[1]}"
-        elif [ "\$_p_rc" = 0 ]; then _p_rc="0, not an issue number"; fi
-        case "\$_p_rc" in
-            0)
-                EPIC_ISSUE="\$_p_out"
-                echo "# issue \$LINKED_ISSUE is a child of epic #\$EPIC_ISSUE — the branch belongs to the epic" >&2
-                ;;
-            10)
-                _c_rc=0
-                bash "\$_cascade_sh" "\$LINKED_ISSUE" >/dev/null 2>&1 || _c_rc=\$?
-                # Only exit 11 says "epic with open children", and only exit 0
-                # says "no open children". Everything else is the gate REFUSING
-                # to answer — since #583 that includes exit 3, "I could not read
-                # the children", which a token, a scope or a rate limit
-                # produces. Testing \`-eq 11\` alone folded a refusal into the
-                # else branch and printed "no parent and no open children", a
-                # claim this run has no evidence for; the branch is then created
-                # standalone when the issue may well be an epic.
-                #
-                # The outcome is unchanged from before — a refusal used to exit
-                # 0 and land in the same else — but it is now DISTINGUISHABLE,
-                # and a caller that can tell and does not is the defect the rest
-                # of this release removes, one call away.
-                case "\$_c_rc" in
-                    11)
-                        EPIC_ISSUE="\$LINKED_ISSUE"
-                        echo "# issue \$LINKED_ISSUE is an epic with open children — one branch for the whole epic" >&2
-                        ;;
-                    0)
-                        echo "# issue \$LINKED_ISSUE has no parent and no open children — standalone, unchanged" >&2
-                        ;;
-                    *)
-                        echo "# cascade-check could not answer for issue \$LINKED_ISSUE (exit \$_c_rc)" >&2
-                        echo "# epic detection did NOT run — treating it as standalone, which may be wrong if it is an epic" >&2
-                        ;;
-                esac
-                ;;
-            *)
-                echo "# could not resolve the parent of issue \$LINKED_ISSUE (exit \$_p_rc)" >&2
-                echo "# treating it as standalone — the branch is created either way" >&2
-                ;;
-        esac
-    fi
+if [ -n "\$EPIC_ISSUE" ]; then
+    echo "# issue \${LINKED_ISSUE:-?} belongs to epic #\$EPIC_ISSUE — the branch belongs to the epic" >&2
 fi
 
 # When this invocation belongs to an epic, reuse the epic's existing branch
@@ -20120,43 +20076,6 @@ if [ "\$DRY_RUN" != true ]; then
 
     # Inform the user how to persist the feature variable in their own shell
     printf '# To persist: export SPECIFY_FEATURE=%q\\n' "\$BRANCH_NAME" >&2
-fi
-
-# --- Move the linked item into In progress -------------------------------
-# The workflow used to contain exactly ONE board write — \`move.sh <id> Done\`,
-# at merge — so a card could sit in the intake column through an entire
-# implementation while the board said nobody was working on anything.
-#
-# This lives in the script rather than in the phase prose because prose asks
-# to be remembered. Creating the branch and moving the card are one command,
-# so one cannot happen without the other.
-#
-# It never fails the run: by this point the branch exists and the spec
-# directory is written, and exiting non-zero would describe a feature that
-# was not created. Every outcome is reported, including "nothing was moved" —
-# silence is what let the drift go unnoticed.
-if [ "\$DRY_RUN" != true ]; then
-    if [ -z "\$LINKED_ISSUE" ]; then
-        echo "# no --issue given, so no backlog item was moved" >&2
-    else
-        # On an epic, the card that moves is the EPIC's (D15). A child's card
-        # moves when the loop reaches it, which is not this script's job — and
-        # moving it here would put every child In progress at branch creation,
-        # which is exactly the lie the card columns exist to avoid.
-        _move_target="\${EPIC_ISSUE:-\$LINKED_ISSUE}"
-        _move_sh="\$REPO_ROOT/.specnaut/scripts/backlog/move.sh"
-        if [ ! -x "\$_move_sh" ]; then
-            echo "# no backlog move.sh installed — issue \$_move_target NOT moved; move it by hand" >&2
-        elif bash "\$_move_sh" "\$_move_target" "In progress" >/dev/null 2>&1; then
-            echo "# issue \$_move_target moved to In progress" >&2
-            if [ -n "\$EPIC_ISSUE" ] && [ "\$EPIC_ISSUE" != "\$LINKED_ISSUE" ]; then
-                echo "# child issue \$LINKED_ISSUE was NOT moved — its card moves when the loop reaches it" >&2
-            fi
-        else
-            echo "# could not move issue \$_move_target to In progress (exit \$?)" >&2
-            echo "# the branch was created; the board was NOT updated" >&2
-        fi
-    fi
 fi
 
 # Compute the LINKED_ISSUE JSON value: integer when set, JSON null otherwise.

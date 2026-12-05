@@ -33,7 +33,8 @@ materialised `1-plan.md` stops. Then the branch, from
   commit it alone — anything already
   staged (`git diff --cached --quiet` fails) is a stop:
   `git add .specnaut/feature.json && git commit --allow-empty -m "plan(<task>): link the branch to
-  its task"`. `wip-audit.sh` and `resume.md` § 3 check 8 read the branch by it.
+  its task"`. `wip-audit.sh` and `resume.md` § 3 check 8 read the branch by it. Then move
+  `<task>`'s card to `In progress` (the backend's **move**, `backlog.md`); a failed move is reported.
 
 <!-- END: spec-backend=cloud -->
 Run `.specnaut/scripts/bash/check-prerequisites.sh --json` for the feature directory, and read its

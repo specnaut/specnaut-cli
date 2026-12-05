@@ -6,7 +6,7 @@
 // Each row runs for real in a repository, so a refusal is shown by the branch
 // and the spec directory that were not created, not by an exit code alone.
 
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import { copy } from "@std/fs";
 import { join } from "@std/path";
 import { git } from "./git_sandbox.ts";
@@ -77,8 +77,6 @@ for (const { flag, value, branch, linked } of ROWS) {
         if (linked) {
           // The text, not JSON.parse: a 19-digit value does not survive a double.
           assertEquals(r.stdout.match(/"LINKED_ISSUE":\s*([^,}\s]+)/)?.[1], linked, why);
-          // What parent-of.sh and move.sh are handed, which jq's JSON does not show.
-          assertStringIncludes(r.stderr, `treating issue ${linked} as standalone`);
         }
       }
     }));

@@ -35,8 +35,12 @@ checked. Then continue into step 2 in the same turn.
 Pick a short name (2–4 words, `add-user-auth`), then:
 
 ```bash
-.specnaut/scripts/bash/create-new-feature.sh --json --short-name "<short-name>" [--issue <N>] "<description>"
+.specnaut/scripts/bash/create-new-feature.sh --json --short-name "<short-name>" [--issue <N> [--epic <E>]] "<description>"
 ```
+
+`<E>` is the epic the item belongs to — the backend's **parent** command (`backlog.md`) — or `<N>`
+itself when its **open children** command prints a number; neither: no `--epic`. A command that
+fails: say so, and pass none.
 
 Read `BRANCH_NAME`, `SPEC_FILE` and the feature directory from the JSON. A non-zero exit is a stop:
 never retried with `--allow-existing-branch`, never answered by switching branches by hand. **Before
@@ -49,8 +53,9 @@ feature-path script reads it first, and `merge` reads `linked_issue` to close th
 .specnaut/scripts/bash/setup-plan.sh --json
 ```
 
-With `--issue <N>` the script moves the card to `In progress` itself; do not move it again. One
-feature per invocation.
+With `--issue <N>`, move the card to `In progress` next — the backend's **move** of `<E>` when
+given, else of `<N>`; a child's own card moves when the loop reaches it. A failed move is reported;
+it never stops the plan. One feature per invocation.
 <!-- END: spec-backend=local -->
 <!-- BEGIN: spec-backend=cloud -->
 This project stores specifications on SpecNaut Cloud. Do **NOT** create a git branch, and do

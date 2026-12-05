@@ -72,7 +72,7 @@ async function installedWithEpicBranch(parent: string): Promise<string> {
   return project;
 }
 
-Deno.test("installed create-new-feature --issue <child> finds the epic's branch through the installed helper", async () => {
+Deno.test("installed create-new-feature --epic <n> finds the epic's branch through the installed helper", async () => {
   const parent = await Deno.makeTempDir({ prefix: "specnaut-epic-installed-" });
   try {
     const project = await installedWithEpicBranch(parent);
@@ -81,6 +81,8 @@ Deno.test("installed create-new-feature --issue <child> finds the epic's branch 
       "--json",
       "--issue",
       "42",
+      "--epic",
+      `${EPIC}`,
       "a child",
     ], project);
     assertEquals(r.code, 0, r.out);

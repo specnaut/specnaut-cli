@@ -20,7 +20,15 @@ export type Runner = {
 };
 export const RUNNERS: Runner[] = [{
   name: "bash",
-  argv: ["bash", join(CORE, "bash", "create-new-feature.sh"), "--json", "--issue", `${CHILD}`],
+  argv: [
+    "bash",
+    join(CORE, "bash", "create-new-feature.sh"),
+    "--json",
+    "--issue",
+    `${CHILD}`,
+    "--epic",
+    `${EPIC}`,
+  ],
   dryRun: "--dry-run",
   json: "--json",
 }];
