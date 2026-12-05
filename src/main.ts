@@ -1,7 +1,6 @@
-import { red, yellow } from "@std/fmt/colors";
+import { red } from "@std/fmt/colors";
 import { HELP, renderVersionLine } from "./cli/help.ts";
 import { parseArgs } from "./cli/parser.ts";
-import { isLegacyInvocation, LEGACY_INVOCATION_WARNING } from "./domain/deprecation.ts";
 import { RemovedHarnessError, removedHarnessInitNotice } from "./domain/installed_lock.ts";
 import { VERSION } from "./domain/version.ts";
 import { TEMPLATES_VERSION } from "./templates_bundle.ts";
@@ -82,9 +81,5 @@ async function dispatch(argv: string[]): Promise<number> {
 
 if (import.meta.main) {
   installUncaughtSinks();
-  // Deprecated-alias notice: warn (don't block) when invoked as `specflow`.
-  if (isLegacyInvocation(Deno.execPath())) {
-    console.error(yellow(LEGACY_INVOCATION_WARNING));
-  }
   Deno.exit(await run(Deno.args));
 }

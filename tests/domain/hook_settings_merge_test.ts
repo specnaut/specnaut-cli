@@ -7,8 +7,7 @@ import { mergeClaudeSettings } from "../../src/domain/claude_settings_merge.ts";
 /**
  * Which hook entries in a user's settings are Specnaut's (plan § 5): an entry
  * whose command is EXACTLY one Specnaut registers — the Claude shape, the Codex
- * shape (any pinned hash), or one of the two scripts Specnaut retired from
- * `.claude/hooks/`. The bundled entry for that file replaces it in place, so a
+ * shape (any pinned hash), or a hook Specnaut retired from `.claude/hooks/`. The bundled entry for that file replaces it in place, so a
  * hook that moves — or whose pinned command changes — is rewritten rather than
  * appended beside a stale copy that points nowhere. A command that merely
  * MENTIONS a Specnaut script is the user's: replacing it would delete their
@@ -48,9 +47,6 @@ Deno.test("specnautHookFile: each exact shape Specnaut registers, or a retired o
       [codex("guard-release", "ab"), "guard-release"],
       [codex("log-subagent", "0", "start", 0), "log-subagent"],
       [codex("my_new-guard", "f", ""), "my_new-guard"],
-      [".claude/hooks/protect-generated.sh", "protect-generated"],
-      [".claude/hooks/log-subagent.sh start", "log-subagent"],
-      [".claude/hooks/log-subagent.sh stop", "log-subagent"],
     ]
   ) assertEquals(specnautHookFile(command), script, command);
 });
@@ -81,6 +77,8 @@ Deno.test("specnautHookFile: the user's own scripts, and Specnaut scripts that d
     const command of [
       ".claude/hooks/check-backlog-prereqs.sh",
       ".claude/hooks/my-protect.sh",
+      // 7.1's spelling, before the scripts moved to `.specnaut/hooks/`: no 9.x project has it.
+      ".claude/hooks/protect-generated.sh",
       "/usr/local/bin/lint.sh",
       "acme.specnaut/hooks/guard-merge.sh",
       ".specnaut/hooks/guard-merge.shell",
@@ -144,18 +142,6 @@ Deno.test("hook splice: Specnaut's entry is replaced in place, the user's neighb
   ]);
 });
 
-Deno.test("hook splice: a retired .claude/hooks path is rewritten to its new home, not duplicated", () => {
-  const user = settings({
-    PreToolUse: [{ matcher: "Edit|Write", hooks: [hook(".claude/hooks/protect-generated.sh")] }],
-    SubagentStart: [{ hooks: [hook(".claude/hooks/log-subagent.sh start")] }],
-    SubagentStop: [{ hooks: [hook(".claude/hooks/log-subagent.sh stop")] }],
-  });
-  const { content } = mergeClaudeSettings(user, BUNDLED, DEST);
-  assertEquals(commands(content, "PreToolUse"), [NEW_PROTECT]);
-  assertEquals(commands(content, "SubagentStart"), [claude("log-subagent", "start")]);
-  assertEquals(commands(content, "SubagentStop"), [claude("log-subagent", "stop")]);
-});
-
 Deno.test("hook splice: every other entry is untouched — other matchers, other scripts, other fields", () => {
   const userGroups: Record<string, Group[]> = {
     PreToolUse: [
@@ -176,7 +162,7 @@ Deno.test("hook splice: every other entry is untouched — other matchers, other
 Deno.test("hook splice: duplicates of one Specnaut script collapse to the bundled entry", () => {
   const user = settings({
     PreToolUse: [
-      { matcher: "Edit", hooks: [hook(".claude/hooks/protect-generated.sh")] },
+      { matcher: "Edit", hooks: [hook(claude("protect-generated"))] },
       {
         matcher: "Edit|Write",
         hooks: [

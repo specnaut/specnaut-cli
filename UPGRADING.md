@@ -61,8 +61,11 @@ refused before anything is written: install specnaut 9.x, run `specnaut upgrade`
 with 10.0.0. The migrations for older layouts are gone with it: the move of
 `.specnaut/memory/constitution.md` to `docs/constitution.md` and the settings it carried, the
 `.specflow/` folder rename, the moves of phases and addenda from `/specnaut` to `/task`, the warning
-about a `/specnaut` router customised before that move, and the notice about addenda naming the
-agents 7.3 retired.
+about a `/specnaut` router customised before that move, the notice about addenda naming the agents
+7.3 retired, and the rewrite of the two hooks 7.1 registered under `.claude/hooks/`.
+
+The binary no longer warns when it runs under its old name, `specflow`: install it as `specnaut`
+(`specnaut self-update` or the installer does).
 
 ## 9.1.0 → 9.2.0
 

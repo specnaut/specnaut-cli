@@ -105,11 +105,8 @@ const ARGS = "(?: [a-z]+)?";
 /**
  * Every shape a Specnaut hook command has, each capturing the script's basename:
  * the Claude registration (`templates/harness-specific/claude/settings.json`) launched and as it
- * was before, the Codex one (`codexHookCommand`), the retired `.claude/hooks/` ones launched and
- * as they were before, and the two scripts 7.1 registered under
- * `.claude/hooks/` before they moved — named, not globbed, because that folder
- * also holds the user's own scripts and `check-backlog-prereqs.sh`, which did
- * not move.
+ * was before, the Codex one (`codexHookCommand`), and the retired `.claude/hooks/` ones launched
+ * and as they were before.
  */
 export const SPECNAUT_HOOK_SHAPES: readonly RegExp[] = [
   new RegExp(`^${LAUNCH}${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
@@ -117,5 +114,4 @@ export const SPECNAUT_HOOK_SHAPES: readonly RegExp[] = [
   codexPattern(WALK),
   new RegExp(`^${LAUNCH}${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
   new RegExp(`^bash ${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
-  /^\.claude\/hooks\/(protect-generated|log-subagent)\.sh(?: (?:start|stop))?$/,
 ];
