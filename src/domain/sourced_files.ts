@@ -13,8 +13,7 @@ import { isPowerShell, shellOf } from "./shell_launch.ts";
  * names for a shell to read at its start (`BASH_ENV`, `ENV`), or the folders it reads its start-up
  * files from (`ZDOTDIR`, `HOME`, `XDG_CONFIG_HOME`), set on a command or in a config's environment,
  * or bound otherwise than by an assignment (`read HOME`, `export ZDOTDIR`, `declare -n r=ENV`).
- * So are the folders `cd` searches (`CDPATH`) and those a loader or a program finds code in by a
- * name the text does not hold (`LOADER_NAMES`).
+ * So are the folders `cd` searches (`CDPATH`) and the names code is found by (`LOADER_NAMES`).
  *
  * Each makes the reading not whole, but for a POSIX file of the repository named as a constant path
  * from the project (`./env.sh`, `tools/env.sh`), never a PowerShell or batch one: its bytes are
@@ -35,13 +34,14 @@ export type Carried = { unread: boolean; readonly files: string[] };
 export const START_NAMES: readonly string[] =
   "BASH_ENV ENV ZDOTDIR HOME XDG_CONFIG_HOME CDPATH cdpath".split(" ");
 /**
- * The folders a loader, git or zsh finds code in by a name the text does not hold: a library, a
- * `git-<sub>` program, a function zsh loads on its first call. A closed set, unlike the module
- * paths of interpreters, which the docs state as a limit.
+ * What a loader, git, bash or zsh finds code by that the text does not hold: the folders of a
+ * library, a `git-<sub>` program, a zsh function or module, a bash builtin; and the program zsh
+ * runs for a command of redirects alone (`NULLCMD`, `READNULLCMD`). A closed set, unlike the
+ * module paths of interpreters, which the docs state as a limit.
  */
 export const LOADER_NAMES: readonly string[] = `LD_LIBRARY_PATH LD_AUDIT DYLD_LIBRARY_PATH
   DYLD_FALLBACK_LIBRARY_PATH DYLD_FRAMEWORK_PATH DYLD_FALLBACK_FRAMEWORK_PATH GIT_EXEC_PATH FPATH
-  fpath`.split(/\s+/);
+  fpath BASH_LOADABLES_PATH module_path MODULE_PATH NULLCMD READNULLCMD`.split(/\s+/);
 const NAMES_SOURCE = [...START_NAMES, ...LOADER_NAMES].join("|");
 /** One of them in any letter case, as Windows reads a name. */
 const START_UP = new RegExp(`^(?:${NAMES_SOURCE})$`, "i");

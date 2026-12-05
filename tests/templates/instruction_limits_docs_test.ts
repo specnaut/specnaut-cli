@@ -150,6 +150,8 @@ const CARRIED_PHRASES = [
   "a `.bat` or `.cmd` run or `call`ed, `BASH_ENV` or `ENV`)",
   "or `ZDOTDIR`, `HOME` or `XDG_CONFIG_HOME` set",
   "`CDPATH` (zsh's `cdpath`) or a folder a loader, git or zsh finds code",
+  "`FPATH`, bash's `BASH_LOADABLES_PATH`, zsh's `module_path` or `MODULE_PATH`)",
+  "or the program zsh runs for a command of redirects alone (`NULLCMD`, `READNULLCMD`)",
   "set, appended to or bound without an assignment (`read HOME`",
   "a repository file named by a constant path from the project",
   "that is not a PowerShell or batch file, which is never read whole",
