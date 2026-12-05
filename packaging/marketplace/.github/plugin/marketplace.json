@@ -18,7 +18,7 @@
         "source": "github",
         "repo": "specnaut/specnaut-cli",
         "path": "plugin",
-        "ref": "v9.5.1"
+        "ref": "v10.0.0"
       }
     }
   ]

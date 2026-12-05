@@ -3,7 +3,7 @@ import type { CoreBundle } from "./domain/core_bundle.ts";
 import type { TemplateFile } from "./domain/template.ts";
 import type { ReleaseHistory } from "./domain/release_notes.ts";
 
-export const TEMPLATES_VERSION = "9.5.1";
+export const TEMPLATES_VERSION = "10.0.0";
 
 export const CORE_BUNDLE: CoreBundle = [
   {
@@ -23938,7 +23938,7 @@ prompts cost more tokens and drift out of relevance.
     "specnaut-marketplace": {
       "source": {
         "source": "url",
-        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v9.5.1/packaging/marketplace/.claude-plugin/marketplace.json"
+        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v10.0.0/packaging/marketplace/.claude-plugin/marketplace.json"
       }
     }
   },
@@ -26745,6 +26745,31 @@ read for the program they start, and a form the check cannot pin down is asked a
 time, and on Windows it is started by name only when it is a native executable.
 
 **The installer moves the binary only onto a free name or a regular file**, never through a link.
+`,
+  },
+  {
+    version: "10.0.0",
+    content:
+      `**Specnaut 10 is the Markdown, and less around it.** It keeps what your harness reads — the
+constitution, the skills, the agents and the phase documents — with \`init\`, \`upgrade\`, \`scan\`,
+\`self-update\`, the Cloud client and all four backlog backends. The enforcement machinery around them
+is gone: strong harnesses ship their own sandboxes, permission prompts and review flows. Run
+\`specnaut upgrade\` once; \`UPGRADING.md\` says what it removes and what replaces it.
+
+**Removed:** \`specnaut gate\`, \`specnaut review\`, \`specnaut sandbox\`, \`specnaut verify-scripts\`,
+\`record-approvals\` and \`record-checkout\`; the PowerShell copies of the bundled scripts; the gate
+runner scripts. The review phase runs your \`gates.yml\` commands itself, and the merge shows any
+changed agent instruction file and asks once.
+
+**\`/ship\` is \`/release\`**, because Claude Code's built-in \`/ship\` shadows it. \`upgrade\` moves the
+skill and any addendum, your edits included.
+
+**The backlog runs from \`backlog.md\`**: each of GitHub, GitLab, local Markdown and Specnaut Cloud is
+driven by the exact \`gh\`, \`glab\` or \`request.sh\` commands it names, and five small scripts remain
+where prose cannot be exact (the secret scan, item reads, GitHub status options, the Cloud request).
+
+**Upgrades start from 9.x.** A project an older release wrote is refused before anything is written:
+upgrade it with 9.x first.
 `,
   },
 ];
