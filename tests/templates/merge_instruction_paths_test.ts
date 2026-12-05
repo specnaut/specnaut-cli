@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { HARNESSES } from "../../src/cli/harnesses.ts";
 import { flat, phase } from "./task_docs.ts";
+import { IDENTITY, run } from "./child_fixture.ts";
 
 /**
  * cli#839 — merge.md step 0 shows the user every change to what agents and the harness read,
@@ -53,4 +54,60 @@ Deno.test("merge step 0: the diff shown runs no external diff and no textconv, a
   assert(STEP0.includes('--name-only "$base"...HEAD'), "the list call");
   assert(STEP0.includes("in `auto` and in `manual`"), "both modes");
   assert(STEP0.includes("a no stops on the branch, nothing landed"), "a no stops");
+});
+
+/** Step 0's `bash` block, verbatim: the commands an agent runs. */
+function step0Script(): string {
+  const m = /0\. \*\*Show what changes[\s\S]*?```bash\n([\s\S]*?)```/.exec(phase("merge").content);
+  assert(m, "merge.md step 0 lost its bash block");
+  return m[1].replaceAll("<base>", "main");
+}
+
+/** The paths step 0's own commands list when a branch adds `files` over an empty base. */
+async function listed(files: string[]): Promise<string[]> {
+  const dir = await Deno.makeTempDir({ prefix: "merge-step0-" });
+  try {
+    const g = (...args: string[]) => run("git", args, dir, IDENTITY);
+    await g("init", "-q", "-b", "main");
+    await Deno.writeTextFile(`${dir}/README.md`, "base\n");
+    await g("add", "README.md");
+    await g("commit", "-qm", "base");
+    await g("update-ref", "refs/remotes/origin/main", "HEAD");
+    await g("checkout", "-qb", "feature");
+    for (const f of files) {
+      await Deno.mkdir(`${dir}/${f.slice(0, f.lastIndexOf("/") + 1) || "."}`, { recursive: true });
+      await Deno.writeTextFile(`${dir}/${f}`, "x\n");
+    }
+    await g("add", "-A");
+    await g("commit", "-qm", "work");
+    const r = await run("bash", ["-c", step0Script()], dir, IDENTITY);
+    assertEquals(r.code, 0, r.stderr);
+    return r.stdout.split("\n").filter(Boolean).sort();
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+}
+
+Deno.test("merge step 0: the files every /task branch commits are not instructions — it does not ask for them", async () => {
+  assertEquals(
+    await listed([
+      ".specnaut/feature.json",
+      ".specnaut/specs/001-demo/plan.md",
+      ".specnaut/backlog.md",
+      ".specnaut/backlog/001-demo.md",
+      "src/app.ts",
+    ]),
+    [],
+  );
+});
+
+Deno.test("merge step 0: what the next session runs under .specnaut/ is still shown", async () => {
+  const judged = [
+    ".specnaut/addenda/task/plan.md",
+    ".specnaut/gates.yml",
+    ".specnaut/memory/size-limits.md",
+    ".specnaut/scripts/bash/land-feature.sh",
+    ".specnaut/workflow.yml",
+  ];
+  assertEquals(await listed([...judged, ".specnaut/specs/001-demo/plan.md"]), judged);
 });

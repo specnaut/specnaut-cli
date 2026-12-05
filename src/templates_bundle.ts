@@ -1229,13 +1229,18 @@ under \`--no-close\`, once more after the push: there the item must read \`"deli
 0. **Show what changes the agents' instructions — before any script under \`.specnaut/scripts/\`
    runs**, on the local path and on \`--pr\` alike, in \`auto\` and in \`manual\`. A skill, an agent, a
    hook, a bundled script or a harness setting the branch changed is what the next session runs:
-   the user sees it before it lands. The list of paths is this one, and no other:
+   the user sees it before it lands. The list of paths is this one, and no other. Under
+   \`.specnaut/\` it leaves out only what every \`/task\` branch commits as its record — the feature
+   file, the spec folders and the local backlog — so an unattended merge stays unattended; the
+   settings, scripts, memory and addenda are still shown:
 
    \`\`\`bash
    base=\$(git merge-base HEAD "refs/remotes/origin/<base>")
    paths=(':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' .claude/ .codex/ .agents/ .cursor/
      .cursorrules .opencode/ .github/copilot-instructions.md .github/instructions/ .mcp.json
-     .specnaut/ docs/constitution.md .lfsconfig .gitattributes)
+     .specnaut/ ':(exclude).specnaut/feature.json' ':(exclude).specnaut/specs/'
+     ':(exclude).specnaut/backlog.md' ':(exclude).specnaut/backlog/'
+     docs/constitution.md .lfsconfig .gitattributes)
    git -c core.hooksPath=/dev/null diff --name-only "\$base"...HEAD -- "\${paths[@]}"
    \`\`\`
 
