@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { fromFileUrl } from "@std/path";
-import { type Backend, type Project, project, TRACKER_TEXT } from "./backlog_tracker_fixture.ts";
+import { type Backend, project, TRACKER_TEXT } from "./backlog_tracker_fixture.ts";
+import { DOC, documented, fill, flat, ok, scanned, section } from "./backlog_doc.ts";
 
 /**
  * cli#846 — each backend adds, moves and closes an item with the commands the
@@ -10,53 +10,6 @@ import { type Backend, type Project, project, TRACKER_TEXT } from "./backlog_tra
  * first found, word for word, in `backlog.md`: the doc is what is tested, and
  * an edit there that drifts from a working command reddens this file.
  */
-
-const DOC = await Deno.readTextFile(
-  fromFileUrl(new URL("../../templates/core/skills/task/backlog.md", import.meta.url)),
-);
-
-/** The doc's text as a table cell or a wrapped line reads: `\|` is `|`, any run of blanks one space. */
-const flat = (t: string) => t.replaceAll("\\|", "|").replace(/\s+/g, " ");
-
-/** The backend's section of the doc, markers included. */
-function section(backend: Backend): string {
-  const begin = `<!-- BEGIN: backend=${backend} -->`;
-  const start = DOC.indexOf(begin);
-  assert(start >= 0, `backlog.md has no ${backend} section`);
-  return DOC.slice(start, DOC.indexOf(`<!-- END: backend=${backend} -->`, start));
-}
-
-/** The command as the doc writes it, after a check that the backend's section does. */
-function documented(backend: Backend, command: string): string {
-  assertStringIncludes(
-    flat(section(backend)),
-    flat(command),
-    `backlog.md (${backend}) no longer names it`,
-  );
-  return command;
-}
-
-/** The doc's placeholders, filled in for the fixture's project. */
-function fill(command: string, values: Record<string, string>): string {
-  let out = command;
-  for (const [k, v] of Object.entries(values)) out = out.replaceAll(k, v);
-  return out;
-}
-
-async function scanned(p: Project, d: string, files: Record<string, string>): Promise<void> {
-  await Deno.mkdir(`${p.dir}/${d}`, { recursive: true });
-  for (const [name, text] of Object.entries(files)) {
-    await p.write(`${d}/${name}`, text);
-    const scan = await p.run("secret-scan.sh", [`${d}/${name}`]);
-    assertEquals(scan.code, 0, `${name}: ${scan.stderr}`);
-  }
-}
-
-async function ok(p: Project, command: string) {
-  const r = await p.sh(command);
-  assertEquals(r.code, 0, `${command}\n${r.stdout}${r.stderr}`);
-  return r;
-}
 
 const TITLE = "Add the export button\n";
 const BODY = "## Why\n\nUsers export by hand.\n";
