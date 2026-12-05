@@ -160,7 +160,7 @@ Deno.test("init --backlog cloud renders the cloud skill + writes config stub (no
     // Cloud reaches the API through request.sh alone, which takes a fresh token from
     // `specnaut cloud token` (credentials live in the keychain, not the yml).
     assertEquals(await exists(join(parent, "demo/.specnaut/scripts/backlog/add.sh")), false);
-    assertStringIncludes(skill, "$R POST /tasks");
+    assertStringIncludes(skill, "bash .specnaut/scripts/backlog/request.sh POST /tasks");
     const request = await Deno.readTextFile(
       join(parent, "demo/.specnaut/scripts/backlog/request.sh"),
     );
