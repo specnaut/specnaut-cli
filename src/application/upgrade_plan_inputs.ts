@@ -1,21 +1,18 @@
-import type { FsReader, FsWriter } from "./ports.ts";
+import type { FsReader } from "./ports.ts";
 import type { Bundle } from "../domain/template.ts";
 import type { InstalledLock } from "../domain/installed_lock.ts";
 import { sha256Hex } from "../domain/sha256.ts";
 import { extractBlock, mergeRefusal } from "../domain/merge_block.ts";
 import { type ContextLinkSurvey, surveyContextLinks } from "./upgrade_context_links.ts";
-import { executeConstitutionMove } from "./upgrade_constitution_move.ts";
-import { constitutionAfterRun, constitutionNotices } from "./upgrade_constitution_notices.ts";
+import { constitutionNotices } from "./upgrade_constitution_notices.ts";
 import { retiredConfigNotices } from "./upgrade_retired_notices.ts";
-import { carryLegacySettings } from "./upgrade_legacy_settings.ts";
 import { CONSTITUTION_PATH } from "../domain/constitution_paths.ts";
+import { ReadFault } from "./read_fault.ts";
 import { type SupersededEdits, supersededVerbEdits } from "./superseded_verb_rows.ts";
 
-/** The ports the inputs are read through, and whether this run may write (the move). */
+/** The port the inputs are read through: gathering them writes nothing. */
 export type PlanInputsIo = {
   readonly reader: FsReader;
-  readonly writer: FsWriter;
-  readonly dryRun: boolean;
 };
 
 /**
@@ -28,7 +25,7 @@ export type PlanInputsIo = {
 export type PlanInputs = {
   /** The planned bundle, minus every refused dest. A copy: the caller's is untouched. */
   readonly bundle: Bundle;
-  /** Every merge or context link this run declined, and the constitution move. */
+  /** Every merge or context link this run declined, and what is said about the constitution. */
   readonly refusals: string[];
   /** The routers whose only edit is a verb row this bundle ships, and the notes (never refusals) on each. */
   readonly superseded: SupersededEdits;
@@ -49,12 +46,8 @@ export type PlanInputs = {
  * lock-tracked — an entry for a file we deliberately did not write would
  * report as drift on every later run.
  *
- * The legacy constitution moves first (spec 038, FR-007): both its addresses
- * leave the bundle and the lock whatever the verdict, so the default never
- * overwrites the moved file and a refused one is never an orphan to delete.
- * A size table or target-surface declaration it still carries is copied to
- * its config (FR-010) before the notices read that config; what the
- * constitution lacks, or how far over its ceiling it is, is said beside it.
+ * What the constitution lacks, or how far over its ceiling it is, is said
+ * beside the refusals (spec 038); upgrade never edits it.
  */
 export async function gatherPlanInputs(
   io: PlanInputsIo,
@@ -63,7 +56,7 @@ export async function gatherPlanInputs(
   lock: InstalledLock,
   isDeclaredPreserved: (dest: string) => boolean,
 ): Promise<PlanInputs> {
-  const held = await constitutionStep(io, projectDir, planned, lock);
+  const held = await projectNotices(io.reader, projectDir, planned);
   const refused = await refuseUnsafe(
     io.reader,
     projectDir,
@@ -89,8 +82,8 @@ type Refused = {
 };
 
 /**
- * Every refusal source, folded in order: the dests the constitution move holds
- * back, the merges whose host file cannot take the block (`mergeRefusal`), then
+ * Every refusal source, folded in order: what the project's notices hold back,
+ * the merges whose host file cannot take the block (`mergeRefusal`), then
  * the context links whose target links back to them (`surveyContextLinks`).
  * Links are surveyed over the bundle the merges left, as they always were.
  */
@@ -99,7 +92,7 @@ async function refuseUnsafe(
   projectDir: string,
   planned: Bundle,
   lock: InstalledLock,
-  held: { readonly notes: ReadonlyArray<string>; readonly exclude: ReadonlyArray<string> },
+  held: Held,
   isDeclaredPreserved: (dest: string) => boolean,
 ): Promise<Refused> {
   const refusals: string[] = [...held.notes];
@@ -129,25 +122,31 @@ async function refuseUnsafe(
   return { bundle: remaining(), lockForPlan, refusedDests, refusals, links };
 }
 
+/** What is said about files the project owns, and the dests held back from plan and lock. */
+type Held = { readonly notes: ReadonlyArray<string>; readonly exclude: ReadonlyArray<string> };
+
 /**
- * The constitution's steps, in the order the doc above gives (spec 038): the
- * move, the settings it carried, the notices that read them, and the retired
- * configs. Its notes, and the dests the move holds back from plan and lock.
+ * The constitution, then the retired configs. A constitution that cannot be
+ * read is said and held back from the plan and the lock — never an abort, and
+ * never judged or shadowed by the default.
  */
-async function constitutionStep(
-  io: PlanInputsIo,
+async function projectNotices(
+  reader: FsReader,
   projectDir: string,
   planned: Bundle,
-  lock: InstalledLock,
-): Promise<{ notes: string[]; exclude: readonly string[] }> {
-  const { reader } = io;
-  const move = await executeConstitutionMove({ ...io, projectDir });
-  const after = await constitutionAfterRun(reader, projectDir, move.verdict);
-  const carried = await carryLegacySettings({ ...io, projectDir }, after);
+): Promise<Held> {
+  const retired = await retiredConfigNotices(reader, projectDir);
+  try {
+    await reader.readEntry(projectDir, CONSTITUTION_PATH);
+  } catch (err) {
+    if (!(err instanceof ReadFault)) throw err;
+    const note = `${CONSTITUTION_PATH} cannot be read (${err.message}), so this upgrade leaves ` +
+      `it alone — make it readable and run again`;
+    return { notes: [note, ...retired], exclude: [CONSTITUTION_PATH] };
+  }
   const shipped = planned[CONSTITUTION_PATH]?.content;
-  const notices = await constitutionNotices(reader, projectDir, shipped, move.verdict);
-  const retired = await retiredConfigNotices(reader, projectDir, new Set(lock.entries.keys()));
-  return { notes: [...move.notes, ...carried, ...notices, ...retired], exclude: move.exclude };
+  const notices = await constitutionNotices(reader, projectDir, shipped);
+  return { notes: [...notices, ...retired], exclude: [] };
 }
 
 /** The sha of every bundle or lock dest present on disk, never read through a link. */

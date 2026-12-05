@@ -11,9 +11,6 @@
 /** The team's own document: bootstrapped once, never rewritten by Specnaut. */
 export const CONSTITUTION_PATH = "docs/constitution.md";
 
-/** Where releases before spec 038 wrote it, inside the framework's tree. Migrated, never read. */
-export const LEGACY_CONSTITUTION_PATH = ".specnaut/memory/constitution.md";
-
 /** The size thresholds a project sets; with none, the defaults in `size-limits.md` apply. */
 export const SIZE_LIMITS_CONFIG_PATH = ".specnaut/size-limits.yml";
 

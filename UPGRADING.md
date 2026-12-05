@@ -56,6 +56,14 @@ it. Its phases keep their names, so `/ship tag` is `/release tag` and `/ship rel
 `.specnaut/addenda/ship/` to `.specnaut/addenda/release/`; a customised copy moves too and is named
 in the report. Update any instruction of your own that tells someone to run `/ship`.
 
+`specnaut upgrade` now upgrades from 9.0.0 or later only. A project an older release wrote is
+refused before anything is written: install specnaut 9.x, run `specnaut upgrade`, then upgrade again
+with 10.0.0. The migrations for older layouts are gone with it: the move of
+`.specnaut/memory/constitution.md` to `docs/constitution.md` and the settings it carried, the
+`.specflow/` folder rename, the moves of phases and addenda from `/specnaut` to `/task`, the warning
+about a `/specnaut` router customised before that move, and the notice about addenda naming the
+agents 7.3 retired.
+
 ## 9.1.0 → 9.2.0
 
 Run `specnaut upgrade`. The default size limits become file 200 / 500 lines, function 20 / 50 and
@@ -182,81 +190,6 @@ After a `cd`, the hold reads the target project's mode as well as yours, and kee
 separate `tasks` step to run. An addendum you wrote for `tasks` is carried to `implement` by
 `upgrade`.
 
-## 7.1.x → 7.2.0
-
-Run `specnaut upgrade`. On Codex, you then trust the hooks once. On Claude Code you have nothing to
-do by hand.
-
-### Rules that must hold are now hooks
-
-Specnaut used to state these rules as instructions. They are now hooks that run before the tool
-call, on Claude Code and on Codex:
-
-- **`merge: manual` really stops.** Under `merge: manual` in `.specnaut/workflow.yml`, a merge into
-  or a push of the base branch needs your go-ahead. Claude Code shows its own permission prompt.
-  Codex refuses the command until your own message in that turn says to merge (`merge`,
-  `/task merge`, `$specnaut-task merge`). A bare "yes" is not enough.
-- **A Specnaut agent runs on the model its definition declares.** A dispatch that overrides the
-  model, or on Codex the reasoning effort, is refused. Your own agents are not affected.
-- **`.specnaut/installed.lock` cannot be hand-edited.** The edit is refused rather than warned
-  about. Edits to `.specnaut/workflow.yml`, to `.specnaut/hooks/` and to the files that register the
-  hooks ask first.
-- **On Codex, publishing a release needs your go-ahead in the same turn** (`release it`,
-  `$specnaut-ship release`).
-
-The hook scripts moved from `.claude/hooks/` to `.specnaut/hooks/`, so both harnesses use one copy.
-`upgrade` removes the old copies and rewrites their entries in `.claude/settings.json` in place.
-Your own hooks there are left as they are. If you had edited one of the old copies, `upgrade` keeps
-it and warns, but nothing runs it any more: carry your change over to `.specnaut/hooks/`, then
-delete the old file (or run `upgrade --force`, which backs it up first).
-
-### `/board` and the pipeline are now `/task`
-
-The skills are regrouped by what you are doing:
-
-| Before                                                                    | Now                                                                            |
-| :------------------------------------------------------------------------ | :----------------------------------------------------------------------------- |
-| `/board …`                                                                | `/task …` (`/board update` is `/task edit`; `/task close <id>` closes an item) |
-| `/specnaut plan`, `tasks`, `implement`, `review`, `merge`, `constitution` | `/task plan`, …                                                                |
-| `/code-audit`                                                             | `/task audit`                                                                  |
-| `/sec-audit`, `/arch-audit`, `/perf-audit`, `/a11y-audit`, `/dep-audit`   | `/task audit --security`, `--archi`, `--perf`, `--a11y`, `--deps`              |
-| `/specnaut`                                                               | the framework only: `/specnaut doc`, `/specnaut list`, `/specnaut upgrade`     |
-
-On harnesses that prefix their skills, `specnaut-board` is now `specnaut-task`. `/specnaut plan` and
-the other moved verbs print the new address and stop; there are no aliases.
-
-`upgrade` does the move:
-
-- **Phase documents you edited travel with you.** An edited `plan.md`, `groom.md`, … is carried to
-  its new address under `task/` and stays in the `customized` bucket.
-- **Addenda move too.** `.specnaut/addenda/specnaut/plan.md` becomes
-  `.specnaut/addenda/task/plan.md`, for every moved verb — and an addendum still left at
-  `specnaut/tag-version.md` or `release-version.md` moves to `ship/tag.md` / `ship/release.md`. If a
-  file already exists at the new address, nothing moves and `upgrade` (and `check --project`) warn.
-  A symbolic link is never followed: it stays where it is, with a warning.
-- **Retired skills you edited are kept** (`board/SKILL.md`, `code-audit`, the `*-audit` skills) with
-  a warning until `upgrade --force`, which backs them up first. Nothing reads them any more: carry a
-  rule you need into an addendum under `.specnaut/addenda/task/`.
-- **An edited `specnaut/SKILL.md`** is kept as it is, but it no longer routes the pipeline;
-  `check --project` names it until you take the new one.
-- The audit scope script moved from `.specnaut/scripts/code-audit/` to `.specnaut/scripts/audit/`.
-
-**Update the Claude Code plugin with the binary.** An older `specnaut-plugin` still serves
-`/specnaut plan`, which reads the old addenda folder.
-
-Saved prompts, your own skills and your `AGENTS.md` prose that name `/board`, `/specnaut plan` or an
-`*-audit` skill are yours to update.
-
-### Codex: trust the hooks once
-
-Codex runs a project's hooks only after you trust them. Open Codex in the project, run `/hooks`, and
-trust Specnaut's hooks. Until you do, none of the rules above holds on Codex. `init` and `upgrade`
-print this whenever a hook changed. Every release that changes a hook asks again, because each
-registration carries the hash of `.specnaut/hooks/SHA256SUMS`.
-
-If you edit a file in `.specnaut/hooks/`, Codex refuses to run any Specnaut hook until the folder
-matches `SHA256SUMS` again. `specnaut upgrade --force` restores the shipped files.
-
 ## 7.0.x → 7.1.0
 
 Run `specnaut upgrade`. You act by hand only if you edited `.claude/CLAUDE.md`.
@@ -346,6 +279,7 @@ need it.
 
 ## Older releases
 
+- [7.1.x → 7.2.0](docs/upgrading/7.1-to-7.2.md)
 - [5.2.x → 5.3.0](docs/upgrading/5.2-to-5.3.md)
 - [5.0.x → 5.1.0](docs/upgrading/5.0-to-5.1.md)
 - [4.6.x → 5.0.0](docs/upgrading/4.6-to-5.0.md)

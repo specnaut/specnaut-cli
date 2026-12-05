@@ -1,12 +1,11 @@
 import { join } from "@std/path";
 import { parse as parseYaml } from "@std/yaml";
 import type { PluginDetector, ProjectInspector } from "../application/ports.ts";
-import { checkAddenda, checkStaleRouter } from "./fs_phase_routing_checks.ts";
+import { checkAddenda } from "./fs_phase_routing_checks.ts";
 import { checkConstitution } from "./fs_constitution_check.ts";
 import type { CheckOutcome } from "../domain/check_result.ts";
 import {
   type BacklogBackend,
-  type InstalledLock,
   type KnownHarness,
   parseLock,
   RemovedHarnessError,
@@ -81,15 +80,7 @@ export class FsProjectInspector implements ProjectInspector {
    * always injects an `FsPluginDetector` in production; tests opt in
    * by constructing the inspector with one.
    */
-  constructor(
-    private readonly pluginDetector: PluginDetector | null = null,
-    /**
-     * Where the lock's harness installs the router the phases left (spec 037),
-     * resolved by the harness itself. Absent → that check is skipped, as the
-     * plugin-gap one is without a detector.
-     */
-    private readonly routerDest: ((lock: InstalledLock) => string | null) | null = null,
-  ) {}
+  constructor(private readonly pluginDetector: PluginDetector | null = null) {}
 
   async inspect(projectDir: string, templatesVersion: string): Promise<CheckOutcome[]> {
     const outcomes: CheckOutcome[] = [];
@@ -102,9 +93,6 @@ export class FsProjectInspector implements ProjectInspector {
     outcomes.push(...await this.checkClaudeConfig(projectDir));
     outcomes.push(...await this.checkPluginGap(projectDir));
     outcomes.push(...await checkAddenda(projectDir));
-    if (this.routerDest !== null) {
-      outcomes.push(...await checkStaleRouter(projectDir, this.routerDest));
-    }
 
     return outcomes;
   }

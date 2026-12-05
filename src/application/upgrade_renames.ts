@@ -3,13 +3,7 @@ import type { BundleOptions } from "./bundle_options.ts";
 import type { Bundle } from "../domain/template.ts";
 import type { CoreBundle, CoreEntry } from "../domain/core_bundle.ts";
 import type { InstalledLock } from "../domain/installed_lock.ts";
-import {
-  entryRenames,
-  PHASES_LEFT_ROUTER,
-  predatesPhaseMove,
-  routerEndpointEntry,
-  staleRouterAdvice,
-} from "../domain/skill_doc_renames.ts";
+import { entryRenames } from "../domain/skill_doc_renames.ts";
 import { judgeExactMove } from "../domain/exact_move.ts";
 import { carryAddenda } from "./upgrade_addenda_moves.ts";
 import { exactMoveRefusal, moveExact } from "./upgrade_exact_move.ts";
@@ -71,11 +65,8 @@ type ApplicableRename = {
 
 /**
  * Everything an upgrade carries across an address change, in order: the
- * renamed documents, then the addenda of the phases that moved, then a word
- * about a customised router that still routes to the old addresses.
- *
- * One call so `upgrade_project.ts` wires all three with the line it already
- * spent on the first (plan 037 § 10).
+ * renamed documents, then the addenda of the phases that moved. One call, so
+ * `upgrade_project.ts` wires both with one line (plan 037 § 10).
  */
 export async function carryRenames(
   io: Omit<RenameContext, "notes">,
@@ -86,7 +77,6 @@ export async function carryRenames(
   const ctx: RenameContext = { ...io, notes: [] };
   const carried = await carryRenamedDocs(ctx, bundle, lock, diskShas);
   await carryAddenda(ctx);
-  noteStaleRouter(ctx, lock, carried.diskShas);
   return { ...carried, notes: ctx.notes };
 }
 
@@ -219,30 +209,6 @@ async function moveRenamedBytes(
     }
   }
   return landed;
-}
-
-/**
- * Where this harness installs the router the phases left — `specnaut/SKILL.md`
- * on Claude. Shared with `check --project`, so both judge the same file.
- */
-export function phaseRouterDest(harness: Harness, bundleOpts: BundleOptions): string | null {
-  return destResolver(harness, bundleOpts)(routerEndpointEntry(PHASES_LEFT_ROUTER.owner));
-}
-
-/**
- * Names a customised router that predates the phase move: kept like every
- * customisation, it still routes to addresses that are gone (plan 037 § 10).
- */
-function noteStaleRouter(
-  ctx: RenameContext,
-  lock: InstalledLock,
-  diskShas: ReadonlyMap<string, string>,
-): void {
-  const dest = phaseRouterDest(ctx.harness, ctx.bundleOpts);
-  const entry = dest === null ? undefined : lock.entries.get(dest);
-  if (dest === null || entry === undefined || !diskShas.has(dest)) return;
-  if (diskShas.get(dest) === entry.sha256 || !predatesPhaseMove(entry.templatesVersion)) return;
-  ctx.notes.push(`${dest} ${staleRouterAdvice(dest)}`);
 }
 
 const why = (err: unknown) => err instanceof Error ? err.message : String(err);

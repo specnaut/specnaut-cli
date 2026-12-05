@@ -21,7 +21,6 @@ import { JsonMergeParseError } from "../../domain/json_merge.ts";
 import { DenoFsWriter } from "../../infrastructure/deno_fs_writer.ts";
 import { DenoGit } from "../../infrastructure/deno_git.ts";
 import { FsLockStore } from "../../infrastructure/fs_lock_store.ts";
-import { migrateLegacyConfigDir } from "../../infrastructure/fs_legacy_migrator.ts";
 import { DenoFsReader } from "../../infrastructure/fs_reader.ts";
 import { FsParentWorkspaceReader } from "../../infrastructure/fs_parent_workspace_reader.ts";
 import { FsPreserveStore } from "../../infrastructure/fs_preserve_store.ts";
@@ -134,30 +133,6 @@ export async function runInit(intent: InitIntent): Promise<number> {
   } else {
     console.error(red("error: `specnaut init` requires a project name or --here"));
     return 2;
-  }
-
-  // Rebrand migration: an existing project on the legacy `.specflow/` layout is
-  // moved to `.specnaut/` before any conflict check or write.
-  const migration = await migrateLegacyConfigDir(targetDir);
-  if (migration.kind === "symlinked") {
-    console.error(
-      red(
-        `error: ${migration.path} is a symlink — refusing to continue.\n` +
-          `  Specnaut writes its whole config tree under .specnaut/, and a link there ` +
-          `sends every one of those writes, and a recursive delete, outside this project.\n` +
-          `  Replace the link with a real directory, or run Specnaut where the directory is.`,
-      ),
-    );
-    return 2;
-  }
-  if (migration.kind === "conflict") {
-    console.error(
-      red("error: both .specflow/ (legacy) and .specnaut/ exist — remove one before continuing"),
-    );
-    return 2;
-  }
-  if (migration.kind === "migrated") {
-    console.log(dim("↳ migrated .specflow/ → .specnaut/ (legacy config dir)"));
   }
 
   const aiKey = await resolveHarnessKey(intent.ai);

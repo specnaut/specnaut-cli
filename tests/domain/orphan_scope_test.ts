@@ -14,7 +14,7 @@ Deno.test("orphanScope: the shared roots and the declared roots are in scope, no
   for (const root of SHARED_ROOTS) assertEquals(orphanScope(`${root}x.md`, ROOTS), "in-scope");
   assertEquals(orphanScope(".claude/skills/old/SKILL.md", ROOTS), "in-scope");
   // Files directly in `.specnaut/` are Specnaut's own; what a release retires there must go.
-  assertEquals(orphanScope(".specnaut/harness-tools.md", ROOTS), "in-scope");
+  assertEquals(orphanScope(".specnaut/gates.yml", ROOTS), "in-scope");
   // The project's own content under `.specnaut/` and beside the harness folders.
   for (
     const dest of [

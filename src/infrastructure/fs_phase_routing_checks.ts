@@ -8,17 +8,12 @@ import {
 } from "../domain/addendum_audit.ts";
 import { PathRefusal } from "../application/path_refusal.ts";
 import type { CheckOutcome } from "../domain/check_result.ts";
-import { type InstalledLock, parseLock } from "../domain/installed_lock.ts";
-import { sha256Hex } from "../domain/sha256.ts";
 import { listProjectFiles } from "./fs_reader.ts";
-import { predatesPhaseMove, staleRouterAdvice } from "../domain/skill_doc_renames.ts";
 
 /**
- * `check --project` rows for a phase customisation no router reads any more:
- * an addendum at an address no router reads (#622), and a customised router
- * that still routes to the phases' old addresses (spec 037). Both are a
- * guardrail silently off, so both are `warn` — the project works, the rule
- * written into it does not.
+ * `check --project` rows for an addendum no router reads any more (#622): a
+ * guardrail silently off, so a `warn` — the project works, the rule written
+ * into it does not.
  *
  * Out of `fs_project_inspector.ts`, which had passed its size ceiling.
  */
@@ -98,51 +93,4 @@ export async function checkAddenda(projectDir: string): Promise<CheckOutcome[]> 
       status: "warn" as const,
       message: describeAddendumFinding(f),
     }));
-}
-
-/**
- * Names the router the phases left (`specnaut/SKILL.md` on Claude) when the
- * project customised it before the move: `upgrade` keeps it like any
- * customisation, and it keeps routing to `phases/plan.md` and the rest, which
- * are gone. Said on every check, not just the upgrade that kept it, until its
- * baseline is re-taken (`reconcile`, `--force`) at or after the move.
- *
- * Silent without a lock: nothing is tracked to compare with. A lock that will
- * not parse is the harness check's to report, once, rather than every check's.
- */
-export async function checkStaleRouter(
-  projectDir: string,
-  routerDest: (lock: InstalledLock) => string | null,
-): Promise<CheckOutcome[]> {
-  const lock = await readLock(projectDir);
-  const dest = lock === null ? null : routerDest(lock);
-  const entry = dest === null ? undefined : lock?.entries.get(dest);
-  if (dest === null || entry === undefined || !predatesPhaseMove(entry.templatesVersion)) {
-    return [];
-  }
-  const content = await readOrNull(join(projectDir, dest));
-  if (content === null || await sha256Hex(content) === entry.sha256) return [];
-  return [{ name: dest, status: "warn", message: staleRouterAdvice(dest) }];
-}
-
-async function readLock(projectDir: string): Promise<InstalledLock | null> {
-  const raw = await readOrNull(join(projectDir, ".specnaut/installed.lock"));
-  if (raw === null) return null;
-  try {
-    return parseLock(raw);
-  } catch (err) {
-    // Reported by this same run's harness row (`lockFailure`), once; a second
-    // row here would say it twice. Anything that is not an Error is not a parse.
-    if (!(err instanceof Error)) throw err;
-    return null;
-  }
-}
-
-async function readOrNull(path: string): Promise<string | null> {
-  try {
-    return await Deno.readTextFile(path);
-  } catch (err) {
-    if (err instanceof Deno.errors.NotFound) return null;
-    throw err;
-  }
 }

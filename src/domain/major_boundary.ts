@@ -31,3 +31,24 @@ export function crossesMajorBoundary(from: string, to: string): boolean {
 export const MIGRATION_GUIDE_PATH = "UPGRADING.md";
 export const MIGRATION_GUIDE_URL =
   "https://github.com/specnaut/specnaut-cli/blob/main/UPGRADING.md";
+
+/**
+ * The oldest major `upgrade` migrates from: the previous one (cli#845). Each
+ * release used to carry every migration since the first, so the upgrade engine
+ * grew with every layout it had ever left behind. A project older than this
+ * runs the previous major's `upgrade` first, which knows its layout.
+ */
+export const OLDEST_SUPPORTED_MAJOR = 9;
+
+/**
+ * Why `upgrade` refuses a project whose lock records `templatesVersion`, or
+ * `null` when it may upgrade it. A version that cannot be read is refused:
+ * migrating a layout of unknown age is how files go missing with nothing said.
+ */
+export function unsupportedUpgradeFrom(templatesVersion: string): string | null {
+  const major = majorOf(templatesVersion);
+  if (major !== null && major >= OLDEST_SUPPORTED_MAJOR) return null;
+  return `this project's Specnaut files are from templates ${templatesVersion}, and this release ` +
+    `upgrades from ${OLDEST_SUPPORTED_MAJOR}.0.0 or later — install specnaut ` +
+    `${OLDEST_SUPPORTED_MAJOR}.x, run \`specnaut upgrade\`, then run it again with this release`;
+}

@@ -1,10 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { join } from "@std/path";
-import {
-  CONSTITUTION_PATH,
-  LEGACY_CONSTITUTION_PATH,
-  SIZE_LIMITS_CONFIG_PATH,
-} from "../../src/domain/constitution_paths.ts";
+import { CONSTITUTION_PATH, SIZE_LIMITS_CONFIG_PATH } from "../../src/domain/constitution_paths.ts";
 import { checkConstitution } from "../../src/infrastructure/fs_constitution_check.ts";
 
 /** The `check --project` constitution row (spec 038): read at docs/constitution.md, held to its ceiling. */
@@ -22,8 +18,8 @@ async function withFiles(files: Record<string, string>, fn: (dir: string) => Pro
   }
 }
 
-Deno.test("reads docs/constitution.md, never the legacy path", async () => {
-  await withFiles({ [LEGACY_CONSTITUTION_PATH]: "- rule\n" }, async (dir) => {
+Deno.test("reads docs/constitution.md, never the address releases before 7.3 used", async () => {
+  await withFiles({ [".specnaut/memory/constitution.md"]: "- rule\n" }, async (dir) => {
     assertEquals(await checkConstitution(dir), {
       name: "constitution",
       status: "fail",

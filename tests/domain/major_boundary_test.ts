@@ -1,5 +1,9 @@
 import { assertEquals } from "@std/assert";
-import { crossesMajorBoundary } from "../../src/domain/major_boundary.ts";
+import {
+  crossesMajorBoundary,
+  OLDEST_SUPPORTED_MAJOR,
+  unsupportedUpgradeFrom,
+} from "../../src/domain/major_boundary.ts";
 
 /**
  * #481 — the pointer to `UPGRADING.md` must fire on a breaking upgrade and
@@ -31,4 +35,25 @@ Deno.test("an unparseable version is silence, not a guess", () => {
   assertEquals(crossesMajorBoundary("", "2.0.0"), false);
   assertEquals(crossesMajorBoundary("1.0.0", "not-a-version"), false);
   assertEquals(crossesMajorBoundary("main", "2.0.0"), false);
+});
+
+Deno.test("upgrade accepts a project written by the previous major or later (cli#845)", () => {
+  assertEquals(OLDEST_SUPPORTED_MAJOR, 9);
+  for (const v of ["9.0.0", "9.5.1", "v9.2.0", "10.0.0", "10.0.0-rc.1"]) {
+    assertEquals(unsupportedUpgradeFrom(v), null, v);
+  }
+});
+
+Deno.test("upgrade refuses an older project, naming the release to upgrade with first", () => {
+  for (const v of ["8.0.1", "7.3.0", "0.0.1"]) {
+    const refusal = unsupportedUpgradeFrom(v);
+    assertEquals(typeof refusal, "string", v);
+    assertEquals(refusal!.includes(`templates ${v}`), true, refusal!);
+    assertEquals(refusal!.includes("install specnaut 9.x, run `specnaut upgrade`"), true, refusal!);
+  }
+});
+
+Deno.test("a version upgrade cannot read is refused, never guessed supported", () => {
+  // Migrating a layout of unknown age is how a project loses files with nothing said.
+  assertEquals(typeof unsupportedUpgradeFrom("not-a-version"), "string");
 });

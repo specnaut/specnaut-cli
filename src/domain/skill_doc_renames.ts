@@ -1,5 +1,4 @@
 import type { CoreBundle, CoreCategory, CoreEntry } from "./core_bundle.ts";
-import { SemVer } from "./release.ts";
 
 /**
  * The two sub-document categories a rename can move. Both ends of a row are the
@@ -28,23 +27,6 @@ export interface SkillDocRename {
   readonly kind?: SkillDocKind;
 }
 
-const TO_TASK = "one unit of work moved from /specnaut to /task";
-
-/** A phase or contract doc that moved from `/specnaut` to `/task` unchanged in name. */
-function phaseMove(doc: string): SkillDocRename {
-  return { from: { owner: "specnaut", doc }, to: { owner: "task", doc }, reason: TO_TASK };
-}
-
-/** A backlog doc that moved from beside `/board`'s router to beside `/task`'s. */
-function backlogDocMove(doc: string): SkillDocRename {
-  return {
-    from: { owner: "board", doc },
-    to: { owner: "task", doc },
-    reason: "the backlog moved from /board to /task",
-    kind: "backlog-doc",
-  };
-}
-
 /**
  * **Why this exists at all.**
  *
@@ -63,32 +45,8 @@ function backlogDocMove(doc: string): SkillDocRename {
  * where the upgrade summary names them like any other divergence.
  */
 export const SKILL_DOC_RENAMES: ReadonlyArray<SkillDocRename> = [
-  {
-    from: { owner: "specnaut", doc: "tag-version.md" },
-    to: { owner: "release", doc: "tag.md" },
-    reason: "release concerns moved from /specnaut to /release",
-  },
-  {
-    from: { owner: "specnaut", doc: "release-version.md" },
-    to: { owner: "release", doc: "release.md" },
-    reason: "release concerns moved from /specnaut to /release",
-  },
-  ...[
-    // `plan-audits.md` and `tasks.md` moved here too, then retired (spec 041): their vanilla
-    // copies prune as orphans, and a `tasks` addendum is carried by `PHASE_FOLDS`.
-    "plan.md",
-    "implement.md",
-    "epic-commits.md",
-    "epic-fixups.md",
-    "epic-loop.md",
-    "review.md",
-    "merge.md",
-    "merge-squash.md",
-    "merge-close.md",
-    "auto-chain.md",
-    "constitution.md",
-  ].map(phaseMove),
-  ...["groom.md", "groom-report.md", "spec-autogen.md"].map(backlogDocMove),
+  // Empty since cli#845: every move it held predates 9.0.0, which `upgrade`
+  // no longer migrates from. The next document that changes address is a row.
 ];
 
 /** A whole skill that changed name: its router and every document it owns move together. */
@@ -149,41 +107,6 @@ export function skillRenameMoves(core: CoreBundle): EntryRename[] {
 }
 
 /**
- * The router whose phase table pointed at the docs moved to `/task`, and the
- * templates release that moved them (spec 037).
- *
- * A customised copy of that router is kept by `upgrade` like any other
- * customisation — and it still routes `plan` to a `phases/plan.md` that is no
- * longer beside it. Nothing fails: the agent improvises, and a guardrail
- * written into the router stops applying. So it is named, by `upgrade` and
- * durably by `check --project`, until its baseline is re-taken at or after the
- * move (`reconcile`, or `--force`).
- */
-export const PHASES_LEFT_ROUTER = { owner: "specnaut", movedIn: "7.2.0" } as const;
-
-/**
- * What to say about such a router, after its path — one text for `upgrade` and
- * `check --project`, so the two never give different advice.
- */
-export function staleRouterAdvice(dest: string): string {
-  return `is customised from before the phases moved to /task ` +
-    `(templates ${PHASES_LEFT_ROUTER.movedIn}), so it still routes them to addresses that are ` +
-    `gone — re-apply your edit to the new router (\`specnaut diff ${dest}\`), then ` +
-    `\`specnaut reconcile ${dest} --accept-upstream\``;
-}
-
-/**
- * Whether a router file recorded at `baselineVersion` predates the move. A
- * version this binary cannot read counts as predating it: the cost of a wrong
- * `true` is one warning, of a wrong `false` an inert guardrail nobody hears of.
- */
-export function predatesPhaseMove(baselineVersion: string): boolean {
-  const baseline = SemVer.tryParse(baselineVersion);
-  if (baseline === null) return true;
-  return baseline.compare(SemVer.parse(PHASES_LEFT_ROUTER.movedIn)) < 0;
-}
-
-/**
  * A synthetic bundle entry standing for one end of a rename, so a harness can
  * be asked where it *would* have put it. The content is irrelevant — only the
  * destination is read — but it must be a well-formed entry or `mapBundle`
@@ -195,9 +118,4 @@ export function renameEndpointEntry(
   category: CoreCategory = "phase",
 ): CoreEntry {
   return { category, name: owner, suffix, content: "", executable: false };
-}
-
-/** The same stand-in for a skill's router itself, e.g. `specnaut/SKILL.md`. */
-export function routerEndpointEntry(owner: string): CoreEntry {
-  return renameEndpointEntry(owner, null, "skill");
 }

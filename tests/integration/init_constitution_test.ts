@@ -2,10 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import { exists } from "@std/fs/exists";
 import { join } from "@std/path";
 import { runSpecnaut } from "../helpers/run_specnaut.ts";
-import {
-  CONSTITUTION_PATH,
-  LEGACY_CONSTITUTION_PATH,
-} from "../../src/domain/constitution_paths.ts";
+import { CONSTITUTION_PATH } from "../../src/domain/constitution_paths.ts";
 
 /**
  * `init` bootstraps the team's constitution once, at `docs/constitution.md`,
@@ -22,7 +19,7 @@ async function withTempDir(fn: (dir: string) => Promise<void>) {
 }
 
 for (const ai of ["claude", "codex"]) {
-  Deno.test(`init (${ai}) writes docs/constitution.md and no legacy file`, async () => {
+  Deno.test(`init (${ai}) writes docs/constitution.md`, async () => {
     await withTempDir(async (dir) => {
       const { code, stderr } = await runSpecnaut(
         ["init", "--here", "--no-git", "--ai", ai, "--backlog", "local"],
@@ -31,7 +28,6 @@ for (const ai of ["claude", "codex"]) {
       assertEquals(code, 0, stderr);
       const text = await Deno.readTextFile(join(dir, CONSTITUTION_PATH));
       assert(/^Check:/m.test(text), "the bootstrap carries its checks");
-      assertEquals(await exists(join(dir, LEGACY_CONSTITUTION_PATH)), false);
     });
   });
 

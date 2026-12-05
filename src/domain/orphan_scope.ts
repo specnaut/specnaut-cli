@@ -50,7 +50,6 @@ export const SPECNAUT_FILES: ReadonlyArray<string> = [
   ".specnaut/backlog.md",
   ".specnaut/gates.yml",
   ".specnaut/workflow.yml",
-  ".specnaut/harness-tools.md", // retired in 7.0.0
 ];
 
 /** Characters a filesystem may ignore in a name — HFS+ drops these. */

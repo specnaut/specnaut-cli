@@ -170,8 +170,8 @@ export class InitProjectUseCase {
     }
 
     // What is written: preserved and refused dests held back (`init_bundle_filter.ts`).
-    const { bundleToWrite, preserved, refusals, excluded } = await filterInitBundle(
-      { reader: this.deps.reader, writer, dryRun: input.dryRun },
+    const { bundleToWrite, preserved, refusals } = await filterInitBundle(
+      { reader: this.deps.reader },
       input.targetDir,
       bundle,
       input.preservedPaths ?? new Set<string>(),
@@ -209,7 +209,7 @@ export class InitProjectUseCase {
     const skippedSet = new Set(report.skippedSkipIfExists);
     const lockEntries = new Map<string, LockEntry>();
     for (const [dest, file] of Object.entries(bundle)) {
-      if (skippedSet.has(dest) || excluded.has(dest)) continue;
+      if (skippedSet.has(dest)) continue;
       // JSON-merged files (#139) live in user-owned space: the user's copy may
       // diverge from our snapshot in any way (theme, permissions, env, …). We
       // never overwrite them, so they stay out of the lock, like skipIfExists.

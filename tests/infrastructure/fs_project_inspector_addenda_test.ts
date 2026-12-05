@@ -64,14 +64,11 @@ Deno.test("check --project warns about a mistyped phase addendum and names the p
   assertStringIncludes(o.message, ".specnaut/addenda/task/plan.md");
 });
 
-Deno.test("check --project points a renamed phase's addendum at the new address, across skills", async () => {
-  const outcomes = await inspectWithAddenda(["specnaut/tag-version.md"]);
-  const o = outcomeFor(outcomes, "specnaut/tag-version.md");
+Deno.test("check --project points an addendum under a renamed skill at the new address", async () => {
+  const outcomes = await inspectWithAddenda(["ship/tag.md"]);
+  const o = outcomeFor(outcomes, "ship/tag.md");
   assertEquals(o.status, "warn");
-  assertStringIncludes(o.message, ".specnaut/addenda/release/tag.md");
-  // Spec 037: a phase that moved to /task is pointed there.
-  const plan = outcomeFor(await inspectWithAddenda(["specnaut/plan.md"]), "specnaut/plan.md");
-  assertStringIncludes(plan.message, "move it to .specnaut/addenda/task/plan.md");
+  assertStringIncludes(o.message, "move it to .specnaut/addenda/release/tag.md");
 });
 
 Deno.test("check --project says a contract doc takes no addendum and points at its parent phase", async () => {

@@ -12,7 +12,6 @@ import { locate, resolveProjectRoot } from "../../src/infrastructure/fs_containm
 import { DenoFsReader } from "../../src/infrastructure/fs_reader.ts";
 import { WINDOWS } from "../helpers/link_text.ts";
 import { RUNS_AS_ROOT } from "../helpers/posix_modes.ts";
-import { fakeWriter } from "../application/upgrade_fakes.ts";
 
 /**
  * cli#719: a link out of the project whose landing this process may not enter
@@ -87,7 +86,7 @@ const bundle: Bundle = {
 
 const filtered = (proj: string) =>
   filterInitBundle(
-    { reader: new DenoFsReader(), writer: fakeWriter(), dryRun: false },
+    { reader: new DenoFsReader() },
     proj,
     bundle,
     new Set(),

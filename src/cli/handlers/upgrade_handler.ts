@@ -8,10 +8,6 @@ import { DenoFsReader } from "../../infrastructure/fs_reader.ts";
 import { DenoFsWriter } from "../../infrastructure/deno_fs_writer.ts";
 import { FsLockStore } from "../../infrastructure/fs_lock_store.ts";
 import { FsStagingStore } from "../../infrastructure/fs_staging_store.ts";
-import {
-  inspectLegacyConfigDir,
-  migrateLegacyConfigDir,
-} from "../../infrastructure/fs_legacy_migrator.ts";
 import { FsPluginDetector } from "../../infrastructure/fs_plugin_detector.ts";
 import { FsParentWorkspaceReader } from "../../infrastructure/fs_parent_workspace_reader.ts";
 import { resolveUpgradePreserves } from "./upgrade_preserve.ts";
@@ -24,6 +20,7 @@ import { type BacklogBackend, RemovedHarnessError } from "../../domain/installed
 import { switchBacklogBackend } from "./upgrade_backlog_switch.ts";
 import { printReleaseNotes } from "./upgrade_notes.ts";
 import { errorText } from "../../domain/terminal_text.ts";
+import { unsupportedUpgradeFrom } from "../../domain/major_boundary.ts";
 
 export type UpgradeIntent = {
   kind: "upgrade";
@@ -42,53 +39,13 @@ export type UpgradeIntent = {
 export async function runUpgrade(intent: UpgradeIntent): Promise<number> {
   const projectDir = resolve(Deno.cwd());
 
-  // Rebrand migration: move a legacy `.specflow/` tree to `.specnaut/` before
-  // the lock is read, so existing projects upgrade transparently.
-  //
-  // This is a real `rename()`, so it is gated on `--dry-run` — it used to run
-  // eleven lines above the first dry-run guard, which meant a preview silently
-  // moved the managed tree and then reported "no files written". A dry-run on a
-  // legacy project now refuses rather than migrating: previewing the plan means
-  // reading the lock, and the lock is only addressable at the current path.
-  if (intent.dryRun) {
-    const state = await inspectLegacyConfigDir(projectDir);
-    if (state === "both") {
-      console.error(
-        red("error: both .specflow/ (legacy) and .specnaut/ exist — remove one before continuing"),
-      );
-      return 2;
-    }
-    if (state === "legacy-only") {
-      console.error(red("error: this project still uses the legacy .specflow/ directory."));
-      console.error(
-        "  --dry-run will not move it, and the plan cannot be computed until it moves.",
-      );
-      console.error("  Run `specnaut upgrade` (without --dry-run) to migrate and upgrade in one");
-      console.error("  step, or move it yourself first:  mv .specflow .specnaut");
-      return 2;
-    }
-  } else {
-    const migration = await migrateLegacyConfigDir(projectDir);
-    if (migration.kind === "symlinked") {
-      console.error(
-        red(
-          `error: ${migration.path} is a symlink — refusing to continue.\n` +
-            `  Specnaut writes its whole config tree under .specnaut/, and a link there ` +
-            `sends every one of those writes, and a recursive delete, outside this project.\n` +
-            `  Replace the link with a real directory, or run Specnaut where the directory is.`,
-        ),
-      );
-      return 2;
-    }
-    if (migration.kind === "conflict") {
-      console.error(
-        red("error: both .specflow/ (legacy) and .specnaut/ exist — remove one before continuing"),
-      );
-      return 2;
-    }
-    if (migration.kind === "migrated") {
-      console.log(dim("↳ migrated .specflow/ → .specnaut/ (legacy config dir)"));
-    }
+  // Refused before anything is written, the backlog switch included: a layout
+  // older than the previous major is the previous major's `upgrade` to migrate.
+  const lockForDetection = await new FsLockStore().read(projectDir);
+  const tooOld = lockForDetection && unsupportedUpgradeFrom(lockForDetection.templatesVersion);
+  if (tooOld) {
+    console.error(red(`error: ${tooOld}`));
+    return 2;
   }
 
   if (!intent.dryRun) {
@@ -126,7 +83,6 @@ export async function runUpgrade(intent: UpgradeIntent): Promise<number> {
   // suppression is deterministic — and the use case persists it into the
   // rewritten lock (009-parent-managed-init / FR-007).
   let parentManagedOverride: boolean | undefined;
-  const lockForDetection = await new FsLockStore().read(projectDir);
   const harness = lockForDetection ? findHarness(lockForDetection.harness) : null;
   if (lockForDetection !== null && lockForDetection.parentManaged === undefined) {
     const parentReader = new FsParentWorkspaceReader();

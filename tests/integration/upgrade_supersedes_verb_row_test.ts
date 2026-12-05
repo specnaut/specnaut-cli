@@ -1,7 +1,19 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
 import { parseLock, serializeLock } from "../../src/domain/installed_lock.ts";
-import { runSpecnaut, sha256, withTempDir } from "./task_reorg_fixture.ts";
+import { runSpecnaut as run } from "../helpers/run_specnaut.ts";
+import { sha256Hex as sha256 } from "../../src/domain/sha256.ts";
+
+const runSpecnaut = (args: string[], cwd: string) => run(args, { cwd });
+
+async function withTempDir(fn: (dir: string) => Promise<void>): Promise<void> {
+  const dir = await Deno.makeTempDir({ prefix: "specnaut-verb-row-" });
+  try {
+    await fn(dir);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+}
 
 /**
  * cli#803 through the real entry point: a project whose `/task` router was

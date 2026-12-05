@@ -1,12 +1,12 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   ADDENDUM_SKILLS,
+  addendumRenames,
   auditAddendum,
   CONTRACT_DOCS,
   READING_SKILLS,
   ROUTABLE_PHASES,
 } from "../../src/domain/addendum_audit.ts";
-import { SKILL_DOC_RENAMES } from "../../src/domain/skill_doc_renames.ts";
 import { docOf, router, verbTable } from "./verb_table.ts";
 
 /**
@@ -154,19 +154,20 @@ Deno.test("an addendum left at a renamed address is pointed somewhere the router
   // A suggestion that is itself invalid would send the user from one unread
   // path to another. Asked through `auditAddendum` — what `check --project`
   // actually runs — rather than by re-deriving its rule from the rename table:
-  // a backlog doc leaving `/board` reaches the suggestion through a different
-  // branch (unknown skill) than a phase leaving `/specnaut` does.
-  assert(SKILL_DOC_RENAMES.length > 0, "the rename table is empty");
-  for (const r of SKILL_DOC_RENAMES) {
-    const finding = auditAddendum(`${r.from.owner}/${r.from.doc}`);
-    assert(finding !== null, `${r.from.owner}/${r.from.doc} was accepted as a live address`);
+  // a fold and a renamed skill reach the suggestion through different branches.
+  const moves = addendumRenames();
+  assert(moves.length > 0, "no addendum is ever moved");
+  for (const r of moves) {
+    const from = `${r.from.skill}/${r.from.phase}.md`;
+    const finding = auditAddendum(from);
+    assert(finding !== null, `${from} was accepted as a live address`);
     const s = finding.suggestion;
     // No suggestion is an honest answer — the finding still says the file is
     // not read. A wrong one is the defect.
     if (s === null) continue;
     assert(
       (ROUTABLE_PHASES[s.skill as keyof typeof ROUTABLE_PHASES] ?? []).includes(s.phase),
-      `${r.from.owner}/${r.from.doc} is pointed at ${s.skill}/${s.phase}, which no router reads`,
+      `${from} is pointed at ${s.skill}/${s.phase}, which no router reads`,
     );
   }
 });

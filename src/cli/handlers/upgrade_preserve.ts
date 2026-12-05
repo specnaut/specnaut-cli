@@ -7,7 +7,6 @@ import { orphanScope } from "../../domain/orphan_scope.ts";
 import { CORE_BUNDLE } from "../../templates_bundle.ts";
 import type { InstalledLock } from "../../domain/installed_lock.ts";
 import type { Harness } from "../../application/ports.ts";
-import { CONSTITUTION_PATH, LEGACY_CONSTITUTION_PATH } from "../../domain/constitution_paths.ts";
 import { terminalText } from "../../domain/terminal_text.ts";
 
 /**
@@ -38,17 +37,8 @@ export async function resolveUpgradePreserves(
   const store = new FsPreserveStore();
   await warnUnusableManifest(store, projectDir);
   const resolved = resolvePreserveDeclarations(await store.read(projectDir), managed);
-  // The old constitution moves whatever preserve.yml says (spec 038): every
-  // reader moved with it, so a preserved copy would be one nothing reads.
-  const legacy = (p: string) => p === LEGACY_CONSTITUTION_PATH;
-  if ([...resolved.known, ...resolved.unknown].some(legacy)) {
-    console.error(yellow(
-      `warn: ${LEGACY_CONSTITUTION_PATH} — declared preserved, but upgrade moves it to ` +
-        `${CONSTITUTION_PATH}, which it never rewrites; remove the line from .specnaut/preserve.yml`,
-    ));
-  }
-  const known = resolved.known.filter((p) => !legacy(p));
-  for (const path of resolved.unknown.filter((p) => !legacy(p))) {
+  const known = resolved.known;
+  for (const path of resolved.unknown) {
     console.error(
       yellow(`warn: ${terminalText(path)} — declared preserved but not a managed file (ignored)`),
     );

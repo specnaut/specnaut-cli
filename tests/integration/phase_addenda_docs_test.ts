@@ -61,6 +61,7 @@ Deno.test("every concrete addendum path shown anywhere names a routable phase", 
     "README.md",
     "UPGRADING.md",
     "docs/upgrading/4.0-to-4.5.md",
+    "docs/upgrading/7.1-to-7.2.md",
     "templates/core/root/AGENTS.md",
     "templates/core/skills/specnaut/SKILL.md",
     "templates/core/skills/task/SKILL.md",
@@ -84,9 +85,9 @@ Deno.test("every concrete addendum path shown anywhere names a routable phase", 
       const to = finding.suggestion;
       const announcesMove = rel === "UPGRADING.md" && finding.problem.kind === "renamed" &&
         to !== null && content.includes(`.specnaut/addenda/${to.skill}/${to.phase}.md`);
-      // An archived guide records the addresses of its own release; one renamed since is
-      // history, and `check --project` names the new address to a project still using it.
-      const archived = rel.startsWith("docs/upgrading/") && finding.problem.kind === "renamed";
+      // An archived guide records the addresses of its own release, for a project `upgrade` no
+      // longer migrates (cli#845): what moved since is history there, not an instruction.
+      const archived = rel.startsWith("docs/upgrading/");
       if (!announcesMove && !archived) bad.push(`${rel}: ${m[0]} — ${finding.problem.kind}`);
     }
   }

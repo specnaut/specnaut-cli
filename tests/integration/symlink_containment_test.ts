@@ -38,17 +38,16 @@ async function box(): Promise<{ root: string; proj: string; outside: string }> {
  */
 
 Deno.test({
-  name: "a repository that ships a symlinked .specflow cannot redirect init",
+  name: "a repository that ships a .specnaut link out of the project cannot redirect init",
   ignore: Deno.build.os === "windows",
   fn: async () => {
-    // The foothold. `.specnaut/` would have become a symlink pointing outside
-    // the project, and the lock, the marker, the preserve list and the spec
-    // cache's recursive delete would all have written through it for the rest
-    // of the run.
+    // The lock, the marker, the preserve list and the spec cache's recursive
+    // delete all write under `.specnaut/`: a link there sends every one of them
+    // outside the project, so the writer's containment refuses the run.
     const { root, proj, outside } = await box();
     try {
       await Deno.writeTextFile(join(outside, "precious.md"), "PRECIOUS");
-      await Deno.symlink(outside, join(proj, ".specflow"));
+      await Deno.symlink(outside, join(proj, ".specnaut"));
 
       const r = await runSpecnaut(
         ["init", "--here", "--no-git", "--ai", "claude", "--backlog", "local"],
@@ -56,23 +55,14 @@ Deno.test({
       );
 
       assert(r.code !== 0, `init must refuse, got exit 0:\n${r.stdout}`);
-      // The MIGRATOR's wording, not merely the word "symlink". With the
-      // migrator's `lstat` reverted this test still passed, because a later
-      // guard caught the escape and its message also contains "symlink" — so
-      // the assertion was green for the wrong reason. Defence in depth is why
-      // nothing leaked; it is not why this assertion should pass.
-      assert(
-        (r.stdout + r.stderr).includes(".specflow is a symlink"),
-        `the refusal must come from the migrator, before anything runs:\n${r.stdout}${r.stderr}`,
-      );
       assertEquals(
         await Deno.readTextFile(join(outside, "precious.md")),
         "PRECIOUS",
         "nothing outside the project may be touched",
       );
       assertEquals(
-        await Deno.stat(join(outside, "scripts")).then(() => true).catch(() => false),
-        false,
+        [...Deno.readDirSync(outside)].map((e) => e.name),
+        ["precious.md"],
         "and nothing may be scaffolded there",
       );
     } finally {

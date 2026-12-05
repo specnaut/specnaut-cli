@@ -6,8 +6,8 @@ const MAIN = fromFileUrl(new URL("../../src/main.ts", import.meta.url));
 
 /**
  * Spec 034 retired a second, derived workflow: seven standalone skills, the
- * `.specnaut/harness-tools.md` mapping they fed, and the five
- * `/specnaut audit <axis>` phase documents.
+ * mapping they fed, and the five `/specnaut audit <axis>` phase documents. The
+ * mapping, directly in `.specnaut/`, left `SPECNAUT_FILES` with cli#845.
  *
  * There is deliberately no retirement mechanism. A lock entry the new bundle
  * no longer carries is an orphan, and upgrade's orphan path removes it. These
@@ -49,7 +49,6 @@ function retiredPaths(h: Harness): string[] {
   return [
     ...SKILLS.map(l.skill),
     ...AXES.map((a) => `${l.phases}/audit-${a}.md`),
-    ".specnaut/harness-tools.md",
   ];
 }
 

@@ -4,9 +4,9 @@ import { carryAddenda } from "../../src/application/upgrade_addenda_moves.ts";
 import { addendumPath, addendumRenames } from "../../src/domain/addendum_audit.ts";
 
 /**
- * cli#709 — three moves end at `task/implement` (the original `implement`
- * move and the two `tasks` folds). A real upgrade carries the first and refuses
- * the rest; the dry run must say exactly that, not "would move" three times.
+ * cli#709 — two moves end at `task/implement` (the two `tasks` folds). A real
+ * upgrade carries the first and refuses the other; the dry run must say
+ * exactly that, not "would move" twice.
  *
  * The check is differential: the same tree is run for real and as a dry run,
  * and the dry run's notes must be the real run's with "moved" read as "would
@@ -48,28 +48,26 @@ async function run(initial: Record<string, string>, dryRun: boolean) {
 const at = (skill: "specnaut" | "task", phase: string) => addendumPath({ skill, phase });
 const IMPLEMENT = at("task", "implement");
 
-Deno.test("the fixture's three sources all end at task/implement", () => {
-  // Non-vacuity: if the table stops routing these three here, the collision
+Deno.test("the fixture's two sources both end at task/implement", () => {
+  // Non-vacuity: if the table stops routing these two here, the collision
   // below is no longer the one the upgrade can meet.
   const into = addendumRenames().filter((m) => addendumPath(m.to) === IMPLEMENT)
     .map((m) => addendumPath(m.from)).sort();
-  assertEquals(into, [at("specnaut", "implement"), at("specnaut", "tasks"), at("task", "tasks")]);
+  assertEquals(into, [at("specnaut", "tasks"), at("task", "tasks")]);
 });
 
-Deno.test("dry run reports what the real run does when three addenda collide on implement", async () => {
+Deno.test("dry run reports what the real run does when two addenda collide on implement", async () => {
   const tree = {
-    [at("specnaut", "implement")]: "old implement step\n",
     [at("task", "tasks")]: "tasks step\n",
     [at("specnaut", "tasks")]: "older tasks step\n",
   };
   const real = await run(tree, false);
   const dry = await run(tree, true);
 
-  // The real run carries the first and keeps the other two where they are.
-  assertEquals(real.files.get(IMPLEMENT), "old implement step\n");
-  assertEquals(real.files.get(at("task", "tasks")), "tasks step\n");
+  // The real run carries the first and keeps the other where it is.
+  assertEquals(real.files.get(IMPLEMENT), "tasks step\n");
   assertEquals(real.files.get(at("specnaut", "tasks")), "older tasks step\n");
-  assertEquals(real.notes.filter((n) => n.includes("already there")).length, 2);
+  assertEquals(real.notes.filter((n) => n.includes("already there")).length, 1);
 
   assertEquals(
     dry.notes,

@@ -73,15 +73,6 @@ Deno.test("no suggestion when neither prefix nor two edits reaches a phase", () 
   assertEquals(auditAddendum("release/plan.md")?.suggestion, null);
 });
 
-Deno.test("a renamed phase suggests its new address, which may be under the other skill", () => {
-  assertEquals(auditAddendum("specnaut/tag-version.md"), {
-    path: "specnaut/tag-version.md",
-    problem: { kind: "renamed", reason: "release concerns moved from /specnaut to /release" },
-    suggestion: release("tag"),
-  });
-  assertEquals(auditAddendum("specnaut/release-version.md")?.suggestion, release("release"));
-});
-
 Deno.test("an addendum under a renamed skill's old name is named, with the new address (cli#847)", () => {
   assertEquals(auditAddendum("ship/tag.md"), {
     path: "ship/tag.md",

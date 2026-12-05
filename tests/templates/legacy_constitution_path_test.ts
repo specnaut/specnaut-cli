@@ -21,18 +21,17 @@ const ROOT = fromFileUrl(new URL("../../", import.meta.url));
 const LEGACY = [".specnaut", "memory", "constitution.md"].join("/").slice(".specnaut/".length);
 const SIZE_HEADING = "## Size" + " limits";
 
-/** The migration modules: they name the old path because they move it. */
-const MIGRATION = new Set([
-  "src/domain/constitution_paths.ts",
-  "src/domain/constitution_move.ts",
-  "src/application/upgrade_constitution_move.ts",
-]);
+/**
+ * Modules allowed to name the old path. None since cli#845: the move from it
+ * belongs to releases before 9.0.0, and `upgrade` refuses those projects.
+ */
+const MIGRATION = new Set<string>([]);
 
 /** The one file allowed to define the size rule and its heading. */
 const SIZE_HOME = "templates/core/specnaut/memory/size-limits.md";
 
-/** The migration module that reads an old constitution's table to carry it into the config. */
-const HEADING_MIGRATION = new Set(["src/domain/constitution_legacy_settings.ts"]);
+/** Modules allowed to parse an old constitution's size table. None since cli#845. */
+const HEADING_MIGRATION = new Set<string>([]);
 
 /**
  * Files another phase of this spec rewrites, on a branch not yet merged here.
@@ -95,21 +94,13 @@ Deno.test("every pending entry still offends — remove it once its rewrite land
   assertEquals(stale, []);
 });
 
-Deno.test("the matcher catches both shapes, and the migration allowlist only excuses the old path", () => {
+Deno.test("the matcher catches both shapes", () => {
   const legacy = `read \`.specnaut/${LEGACY}\` first`;
   assertEquals(findings([{ path: "templates/core/agents/x.md", text: legacy }]), [
     { path: "templates/core/agents/x.md", kind: "legacy" },
   ]);
-  assertEquals(findings([{ path: "src/domain/constitution_move.ts", text: legacy }]), []);
-  assertEquals(
-    findings([{ path: "src/domain/constitution_move.ts", text: `${SIZE_HEADING}\n` }]),
-    [{ path: "src/domain/constitution_move.ts", kind: "heading" }],
-  );
+  assertEquals(findings([{ path: "src/domain/x.ts", text: `${SIZE_HEADING}\n` }]), [
+    { path: "src/domain/x.ts", kind: "heading" },
+  ]);
   assertEquals(findings([{ path: SIZE_HOME, text: `${SIZE_HEADING}\n` }]), []);
-  const extractor = [...HEADING_MIGRATION][0];
-  assertEquals(findings([{ path: extractor, text: `${SIZE_HEADING}\n` }]), []);
-  assertEquals(findings([{ path: extractor, text: legacy }]), [{
-    path: extractor,
-    kind: "legacy",
-  }]);
 });

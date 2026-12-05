@@ -2,7 +2,6 @@ import { assert, assertEquals } from "@std/assert";
 import { walk } from "@std/fs";
 import { fromFileUrl } from "@std/path";
 import { DEFAULT_MAX_CONCURRENT } from "../../src/domain/codex_config.ts";
-import { RETIRED_AGENTS } from "../../src/application/upgrade_retired_notices.ts";
 
 /**
  * specnaut-cli#678 — `/task review` fans its seats out from the main session.
@@ -130,13 +129,20 @@ Deno.test("review.md's final report wraps the seats' roll-up and aggregated bloc
 
 /**
  * Every retired agent and skill, swept over what ships: `templates/` and the
- * plugin mirror. The agent names come from the notice table itself, so a name
- * retired there is swept here without a second list; the source tree and the
+ * plugin mirror. The agents are those spec 043 retired; the source tree and the
  * smoke scripts that check absence are not shipped and are not swept.
  */
+const RETIRED_AGENTS = [
+  "review-coordinator",
+  "test-reviewer",
+  "ui-ux-designer",
+  "workflow-manager",
+  "qa-tester",
+  "devops-sre",
+];
 const RETIRED_SKILLS = ["handoff-protocol", "qa-report-contract", "alert-triage-contract"];
 const RETIRED_NAME = new RegExp(
-  `(?<![\\w-])(${[...Object.keys(RETIRED_AGENTS), ...RETIRED_SKILLS].join("|")})(?![\\w-])`,
+  `(?<![\\w-])(${[...RETIRED_AGENTS, ...RETIRED_SKILLS].join("|")})(?![\\w-])`,
 );
 
 Deno.test("no shipped surface names a retired agent or skill", async () => {

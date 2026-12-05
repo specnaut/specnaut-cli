@@ -250,24 +250,6 @@ Deno.test("codex-hooks: splices hooks into the user's file and carries none of t
   assertEquals(mergeCodexHooks(content, CODEX_BUNDLED, CODEX_DEST).changed, false);
 });
 
-/**
- * The command 7.3 registered, its root walk keyed on `-d` (cli#700 changed it
- * to `-e || -L`), verbatim from that release's `.codex/hooks.json`. Not
- * recognised, it would be the user's: kept beside the new one, its pinned hash
- * stale, it would refuse every Bash call after the upgrade.
- */
-const CODEX_7_3 =
-  `r=$PWD; while [ -n "$r" ] && [ ! -d "$r/.specnaut/hooks" ]; do r=\${r%/*}; done; [ "$( (sha256sum 2>/dev/null || shasum -a 256) < "$r/.specnaut/hooks/SHA256SUMS" 2>/dev/null | cut -c1-64)" = "5f1a2aabce6f1fab434be1e3233815e5065e45b0363395ad6371fea0b3adad18" ] && (cd "$r/.specnaut/hooks" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) && exec bash "$r/.specnaut/hooks/guard-merge.sh" codex; echo "specnaut: .specnaut/hooks changed since it was trusted — run specnaut upgrade, then /hooks" >&2; exit 2`;
-
-Deno.test("codex-hooks: the command 7.3 registered is Specnaut's, and the upgrade replaces it", () => {
-  assertEquals(specnautHookFile(CODEX_7_3), "guard-merge");
-  const user = JSON.stringify({
-    hooks: { PreToolUse: [{ matcher: "Bash", hooks: [hook(CODEX_7_3)] }] },
-  });
-  const { content } = mergeCodexHooks(user, CODEX_BUNDLED, CODEX_DEST);
-  assertEquals(commands(content, "PreToolUse"), [CODEX_NEW]);
-});
-
 Deno.test("codex-hooks: malformed user JSON names the file", () => {
   assertThrows(
     () => mergeCodexHooks("{ nope", CODEX_BUNDLED, CODEX_DEST),

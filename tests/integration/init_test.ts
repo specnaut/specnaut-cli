@@ -4,7 +4,6 @@ import { stripAnsiCode } from "@std/fmt/colors";
 import { join } from "@std/path";
 import { readLinkText } from "../helpers/link_text.ts";
 import { runSpecnaut } from "../helpers/run_specnaut.ts";
-import { LEGACY_CONSTITUTION_PATH } from "../../src/domain/constitution_paths.ts";
 
 async function withTempDir(fn: (dir: string) => Promise<void>) {
   const dir = await Deno.makeTempDir({ prefix: "specnaut-integ-" });
@@ -342,27 +341,6 @@ Deno.test("specnaut init on a fresh project writes AGENTS.md normally and tracks
   });
 });
 
-Deno.test("specnaut init --here moves an existing legacy constitution.md, unlocked and unforced", async () => {
-  await withTempDir(async (dir) => {
-    const target = join(dir, "demo");
-    await Deno.mkdir(join(target, ".specnaut/memory"), { recursive: true });
-    const userConstitution = "# My Project Constitution\n\nMy own principles.\n";
-    await Deno.writeTextFile(
-      join(target, LEGACY_CONSTITUTION_PATH),
-      userConstitution,
-    );
-
-    const { code } = await runSpecnaut(
-      ["init", "--here", "--no-git", "--ai", "claude", "--backlog", "local"],
-      { cwd: target },
-    );
-    assertEquals(code, 0);
-
-    // Spec 038, A-H2: the move runs whenever the old address holds a file.
-    assertEquals(await Deno.readTextFile(join(target, "docs/constitution.md")), userConstitution);
-    assertEquals(await exists(join(target, LEGACY_CONSTITUTION_PATH)), false);
-  });
-});
 // `.claude/CLAUDE.md` is a link to the root AGENTS.md (cli#680), so what it says is what Claude Code
 // loads. Since cli#679 it carries one pointer line; the reference sits beside specnaut-facts.
 Deno.test("scaffolded .claude/CLAUDE.md points at the integrations reference, which is written", async () => {
@@ -390,39 +368,4 @@ Deno.test("scaffolded .claude/CLAUDE.md points at the integrations reference, wh
       ]
     ) assertStringIncludes(doc, text);
   });
-});
-
-Deno.test("specnaut init --here migrates a legacy .specflow/ tree to .specnaut/", async () => {
-  const dir = await Deno.makeTempDir({ prefix: "specnaut-migrate-integ-" });
-  try {
-    // Pre-rebrand project: a user-authored spec lives under the legacy dir.
-    await Deno.mkdir(join(dir, ".specflow/specs/001-foo"), { recursive: true });
-    await Deno.writeTextFile(join(dir, ".specflow/specs/001-foo/spec.md"), "user spec");
-
-    const { code } = await runSpecnaut(["init", "--here", "--no-git", "--force"], { cwd: dir });
-    assertEquals(code, 0);
-    // Migration ran: legacy dir gone, user content preserved under the new dir.
-    assertEquals(await exists(join(dir, ".specflow")), false);
-    assertEquals(
-      await Deno.readTextFile(join(dir, ".specnaut/specs/001-foo/spec.md")),
-      "user spec",
-    );
-  } finally {
-    await Deno.remove(dir, { recursive: true });
-  }
-});
-
-Deno.test("specnaut init aborts when BOTH .specflow/ and .specnaut/ exist (migration conflict)", async () => {
-  const dir = await Deno.makeTempDir({ prefix: "specnaut-migrate-conflict-" });
-  try {
-    await Deno.mkdir(join(dir, ".specflow"), { recursive: true });
-    await Deno.mkdir(join(dir, ".specnaut"), { recursive: true });
-    const { code, stderr } = await runSpecnaut(["init", "--here", "--no-git", "--force"], {
-      cwd: dir,
-    });
-    assertEquals(code, 2);
-    assertStringIncludes(stderr, "both .specflow/ (legacy) and .specnaut/ exist");
-  } finally {
-    await Deno.remove(dir, { recursive: true });
-  }
 });

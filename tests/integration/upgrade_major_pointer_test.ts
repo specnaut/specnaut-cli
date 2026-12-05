@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { fromFileUrl, join } from "@std/path";
 import { VERSION } from "../../src/domain/version.ts";
-import { crossesMajorBoundary } from "../../src/domain/major_boundary.ts";
+import { crossesMajorBoundary, OLDEST_SUPPORTED_MAJOR } from "../../src/domain/major_boundary.ts";
 
 const MAIN = fromFileUrl(new URL("../../src/main.ts", import.meta.url));
 
@@ -82,10 +82,18 @@ async function upgradeFrom(version: string) {
   }
 }
 
-Deno.test("a major-crossing upgrade names the migration guide", async () => {
-  const out = await upgradeFrom(PREVIOUS_MAJOR);
-  assert(out.includes("UPGRADING.md"), "the guide's path must appear in the output");
-  assert(out.includes("major version"), "and the reason it is being shown");
+/**
+ * Only a previous major `upgrade` still accepts can cross into this one (cli#845): on the
+ * binary that introduces the floor, before its version is bumped, there is none.
+ */
+Deno.test({
+  name: "a major-crossing upgrade names the migration guide",
+  ignore: CURRENT_MAJOR - 1 < OLDEST_SUPPORTED_MAJOR,
+  fn: async () => {
+    const out = await upgradeFrom(PREVIOUS_MAJOR);
+    assert(out.includes("UPGRADING.md"), "the guide's path must appear in the output");
+    assert(out.includes("major version"), "and the reason it is being shown");
+  },
 });
 
 Deno.test("a same-major upgrade says nothing about it", async () => {

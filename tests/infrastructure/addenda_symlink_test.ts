@@ -1,7 +1,6 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
 import { ADDENDA_ROOT } from "../../src/domain/addendum_audit.ts";
-import { retiredConfigNotices } from "../../src/application/upgrade_retired_notices.ts";
 import { DenoFsReader } from "../../src/infrastructure/fs_reader.ts";
 import { checkAddenda } from "../../src/infrastructure/fs_phase_routing_checks.ts";
 import { WINDOWS } from "../helpers/link_text.ts";
@@ -50,18 +49,6 @@ Deno.test("listFiles and the doctor walk the same addenda when some are links", 
   await withLinkedAddenda(async (dir) => {
     assertEquals(await new DenoFsReader().listFiles(dir, ADDENDA_ROOT), IN_PROJECT);
     assertEquals((await checkAddenda(dir)).map((o) => o.name), IN_PROJECT);
-  });
-});
-
-Deno.test("an addendum linked inside the project that names a retired agent is named by upgrade", {
-  ignore: WINDOWS,
-}, async () => {
-  await withLinkedAddenda(async (dir) => {
-    const out = await retiredConfigNotices(new DenoFsReader(), dir, new Set());
-    assertEquals(out.slice(0, -1), [
-      `${ADDENDA_ROOT}/task/reveiw.md names a retired agent — review-coordinator → ` +
-      "the main session runs phases/review.md",
-    ]);
   });
 });
 

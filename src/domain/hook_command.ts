@@ -26,11 +26,6 @@ export type CodexHookCall = {
 const SHA = `(sha256sum 2>/dev/null || shasum -a 256)`;
 /** The root walk's test: climb while nothing is at `.specnaut/hooks`. */
 const WALK = `[ ! -e "$r/.specnaut/hooks" ] && [ ! -L "$r/.specnaut/hooks" ]`;
-/**
- * The walk up to 7.3, `-d`. Still recognised, so the merge replaces a 7.3
- * registration: left as the user's, its stale hash would refuse every call.
- */
-const WALK_7_3 = `[ ! -d "$r/.specnaut/hooks" ]`;
 const CHECK =
   `(sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)`;
 
@@ -110,8 +105,8 @@ const ARGS = "(?: [a-z]+)?";
 /**
  * Every shape a Specnaut hook command has, each capturing the script's basename:
  * the Claude registration (`templates/harness-specific/claude/settings.json`) launched and as it
- * was before, the Codex one (`codexHookCommand`) and its 7.3 walk, the retired `.claude/hooks/` ones
- * launched and as they were before, and the two scripts 7.1 registered under
+ * was before, the Codex one (`codexHookCommand`), the retired `.claude/hooks/` ones launched and
+ * as they were before, and the two scripts 7.1 registered under
  * `.claude/hooks/` before they moved — named, not globbed, because that folder
  * also holds the user's own scripts and `check-backlog-prereqs.sh`, which did
  * not move.
@@ -120,7 +115,6 @@ export const SPECNAUT_HOOK_SHAPES: readonly RegExp[] = [
   new RegExp(`^${LAUNCH}${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
   new RegExp(`^bash ${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
   codexPattern(WALK),
-  codexPattern(WALK_7_3),
   new RegExp(`^${LAUNCH}${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
   new RegExp(`^bash ${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
   /^\.claude\/hooks\/(protect-generated|log-subagent)\.sh(?: (?:start|stop))?$/,
