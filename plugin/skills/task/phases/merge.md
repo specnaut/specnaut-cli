@@ -81,8 +81,9 @@ under `--no-close`, once more after the push: there the item must read `"deliver
      load `phases/epic-fixups.md` and fold. Do not merge past a failed fold.
 
    **The full tier** — exits 0 and 14 only, before the landing. Run the full gate tier once:
-   the `full_gate` commands, per `phases/review.md` § Run the gates. First, if `git diff --quiet
-   "$(git merge-base HEAD <base>)" HEAD -- .specnaut/gates.yml .specnaut/size-limits.yml
+   the `full_gate` commands, per `phases/review.md` § Run the gates. First, if `base=$(git
+   merge-base HEAD refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet
+   --no-ext-diff --no-textconv "$base" HEAD -- .specnaut/gates.yml .specnaut/size-limits.yml
    .specnaut/boundaries.yml` exits non-zero, the branch edited what judges it: this run's merge
    mode is `manual`; show that diff (the same call without `--quiet`) and ask once: *"This branch
    changes the gates. Yes runs the branch's copy."* A no stops on the branch, nothing landed. A

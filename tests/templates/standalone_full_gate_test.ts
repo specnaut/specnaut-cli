@@ -65,7 +65,7 @@ Deno.test("the full tier is spelled once, in one paragraph after the list", () =
 Deno.test("a branch that edits what judges it asks once, before the tier runs", () => {
   const f = flat(paragraph());
   const check = f.indexOf(
-    'git diff --quiet "$(git merge-base HEAD <base>)" HEAD -- .specnaut/gates.yml',
+    'base=$(git merge-base HEAD refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff --no-textconv "$base" HEAD -- .specnaut/gates.yml',
   );
   assert(check >= 0, "the gates.yml check is gone");
   const ask = f.indexOf("show that diff");

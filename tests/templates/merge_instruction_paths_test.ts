@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { HARNESSES } from "../../src/cli/harnesses.ts";
 import { flat, phase } from "./task_docs.ts";
 import { IDENTITY, run } from "./child_fixture.ts";
@@ -110,4 +110,11 @@ Deno.test("merge step 0: what the next session runs under .specnaut/ is still sh
     ".specnaut/workflow.yml",
   ];
   assertEquals(await listed([...judged, ".specnaut/specs/001-demo/plan.md"]), judged);
+});
+
+Deno.test("auto-chain reads a workflow.yml change against origin's base, with no external diff", () => {
+  assertStringIncludes(
+    flat(phase("auto-chain").content),
+    'base=$(git merge-base HEAD refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff --no-textconv "$base" HEAD -- .specnaut/workflow.yml',
+  );
 });

@@ -1277,8 +1277,9 @@ under \`--no-close\`, once more after the push: there the item must read \`"deli
      load \`phases/epic-fixups.md\` and fold. Do not merge past a failed fold.
 
    **The full tier** — exits 0 and 14 only, before the landing. Run the full gate tier once:
-   the \`full_gate\` commands, per \`phases/review.md\` § Run the gates. First, if \`git diff --quiet
-   "\$(git merge-base HEAD <base>)" HEAD -- .specnaut/gates.yml .specnaut/size-limits.yml
+   the \`full_gate\` commands, per \`phases/review.md\` § Run the gates. First, if \`base=\$(git
+   merge-base HEAD refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet
+   --no-ext-diff --no-textconv "\$base" HEAD -- .specnaut/gates.yml .specnaut/size-limits.yml
    .specnaut/boundaries.yml\` exits non-zero, the branch edited what judges it: this run's merge
    mode is \`manual\`; show that diff (the same call without \`--quiet\`) and ask once: *"This branch
    changes the gates. Yes runs the branch's copy."* A no stops on the branch, nothing landed. A
@@ -3149,8 +3150,9 @@ plan → implement → review → merge → push
    the per-run instruction first: \`--manual-merge\`, or "stop before merging" / "do not push", means
    \`manual\`; "merge it" means \`auto\`. Then run \`phases/merge.md\` step 0: when it asks its one
    question, that question is asked instead of "Ready to merge?", so nothing is asked twice. A
-   branch that changes \`.specnaut/workflow.yml\` (\`git diff --quiet "\$(git merge-base HEAD
-   <base>)" HEAD -- .specnaut/workflow.yml\` exits non-zero) is \`manual\`, and the script below does
+   branch that changes \`.specnaut/workflow.yml\` (\`base=\$(git merge-base HEAD
+   refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff
+   --no-textconv "\$base" HEAD -- .specnaut/workflow.yml\` exits non-zero) is \`manual\`, and the script below does
    not run: the branch does not choose its own mode. A dirty tree (\`git -c core.fsmonitor=false -c core.hooksPath=/dev/null status
    --porcelain\` prints a line) is never \`auto\`: say so. Otherwise:
 

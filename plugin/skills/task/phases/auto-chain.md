@@ -19,8 +19,9 @@ plan → implement → review → merge → push
    the per-run instruction first: `--manual-merge`, or "stop before merging" / "do not push", means
    `manual`; "merge it" means `auto`. Then run `phases/merge.md` step 0: when it asks its one
    question, that question is asked instead of "Ready to merge?", so nothing is asked twice. A
-   branch that changes `.specnaut/workflow.yml` (`git diff --quiet "$(git merge-base HEAD
-   <base>)" HEAD -- .specnaut/workflow.yml` exits non-zero) is `manual`, and the script below does
+   branch that changes `.specnaut/workflow.yml` (`base=$(git merge-base HEAD
+   refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff
+   --no-textconv "$base" HEAD -- .specnaut/workflow.yml` exits non-zero) is `manual`, and the script below does
    not run: the branch does not choose its own mode. A dirty tree (`git -c core.fsmonitor=false -c core.hooksPath=/dev/null status
    --porcelain` prints a line) is never `auto`: say so. Otherwise:
 
