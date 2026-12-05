@@ -89,27 +89,30 @@ done`;
 
 const FAKES: Record<string, string> = {
   // An answer carries every field, asked for or not: what the session sees is
-  // what the command's own --jq keeps, applied here as gh applies it.
+  // what the command's own --jq keeps, applied here as gh applies it. gh's --jq
+  // is built in and ends a line with LF, where a Windows jq.exe writes CRLF; and
+  // the old body is handed to that native jq as itself, never as a path MSYS
+  // rewrites (`/close` would reach it as `C:/Program Files/Git/close`).
   gh: `${LOG}
 ans=""
 case "$1 \${2:-}" in
   "issue create") ans="https://github.com/acme/my-app/issues/5" ;;
   "issue list") ans='${JSON.stringify(GH_ISSUES)}' ;;
-  "issue view") ans=$(jq -n --arg b "\${FAKE_OLD_BODY-}" '{body: $b}') ;;
+  "issue view") ans=$(MSYS2_ARG_CONV_EXCL='*' jq -n --arg b "\${FAKE_OLD_BODY-}" '{body: $b}') ;;
   "project view") ans='{"id":"PVT_1","url":"https://github.com/orgs/acme/projects/7"}' ;;
   "project field-list") ans='{"fields":[{"id":"F_STATUS","name":"Status","options":[{"id":"O_BACKLOG","name":"Backlog"},{"id":"O_READY","name":"Ready"},{"id":"O_DONE","name":"Done"}]},{"id":"F_PRIO","name":"Priority","options":[{"id":"O_P1","name":"P1"}]},{"id":"F_TITLE","name":"Title"}]}' ;;
   "project item-add") ans='{"id":"PVTI_5"}'; [ -z "\${FAKE_NO_CARD-}" ] || ans='{}' ;;
 esac
 jqp=""; prev=""
 for a in "$@"; do [ "$prev" != --jq ] || jqp=$a; prev=$a; done
-[ -z "$ans" ] || if [ -n "$jqp" ]; then printf '%s' "$ans" | jq -r "$jqp"; else echo "$ans"; fi
+[ -z "$ans" ] || if [ -n "$jqp" ]; then printf '%s' "$ans" | jq -r "$jqp" | tr -d '\\r'; else echo "$ans"; fi
 exit 0`,
   glab: `${LOG}
 case "$1 \${2:-}" in
   "issue create") echo "https://gitlab.example.com/acme/my-app/-/issues/5" ;;
   "issue list") echo '${JSON.stringify(GL_ISSUES)}' ;;
   "api projects/"*"/issues?"*) echo '${JSON.stringify(GL_ISSUES)}' ;;
-  "api projects/"*) jq -n --arg b "\${FAKE_OLD_BODY-}" '{iid: 5, description: (if $b == "" then null else $b end)}' ;;
+  "api projects/"*) MSYS2_ARG_CONV_EXCL='*' jq -n --arg b "\${FAKE_OLD_BODY-}" '{iid: 5, description: (if $b == "" then null else $b end)}' ;;
   "api -X") echo '{"iid":5,"web_url":"https://gitlab.example.com/acme/my-app/-/issues/5"}' ;;
   *) echo '{}' ;;
 esac
@@ -129,6 +132,12 @@ esac
 printf '%s\\n200' "$ans"`,
   specnaut: "echo tok-fixture",
 };
+
+/**
+ * On Windows the MSYS runtime expands a glob or a brace in the arguments a native process hands
+ * bash (`{project}` arrives as `project`); `noglob` passes them through as an agent's shell would.
+ */
+export const NOGLOB: Record<string, string> = Deno.build.os === "windows" ? { MSYS: "noglob" } : {};
 
 export interface Result {
   code: number;
@@ -205,7 +214,7 @@ export async function project(backend: Backend): Promise<Project> {
     const out = await new Deno.Command("bash", {
       args,
       cwd: dir,
-      env,
+      env: { ...NOGLOB, ...env },
       stdout: "piped",
       stderr: "piped",
     }).output();

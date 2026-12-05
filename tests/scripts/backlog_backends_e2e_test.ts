@@ -285,7 +285,9 @@ async function reads(backend: Backend, v: Record<string, string>, cases: [string
     for (const [command, expected] of cases) {
       const r = await ok(p, "set -o pipefail; " + fill(documented(backend, command), v));
       assert(!r.stdout.includes(TRACKER_TEXT), `${command} printed tracker text:\n${r.stdout}`);
-      assertEquals(r.stdout, expected, command);
+      // A read's last jq prints to the session, which reads it: a native Windows jq.exe ends
+      // each line with CRLF there, and no command consumes that output.
+      assertEquals(r.stdout.replaceAll("\r\n", "\n"), expected, command);
     }
   } finally {
     await p.cleanup();

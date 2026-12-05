@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { fromFileUrl, join } from "@std/path";
+import { NOGLOB } from "./backlog_tracker_fixture.ts";
 
 const SERVER = fromFileUrl(new URL("./cloud_stub_server.ts", import.meta.url));
 export const CLOUD = fromFileUrl(
@@ -116,7 +117,7 @@ export async function run(
         ...args,
       ],
       cwd: dir,
-      env: opts.env,
+      env: { ...NOGLOB, ...opts.env },
       stdout: "piped",
       stderr: "piped",
     }).output();

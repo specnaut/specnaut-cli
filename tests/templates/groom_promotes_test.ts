@@ -31,7 +31,9 @@ for (const h of HARNESSES) {
 }
 
 Deno.test("groom.md resolves the columns, asks once, and promotes to the resolved column", async () => {
-  const groom = await Deno.readTextFile(`${ROOT}templates/core/skills/task/groom.md`);
+  // A Windows checkout (core.autocrlf) ends each line with CRLF, and a phrase below spans two.
+  const groom = (await Deno.readTextFile(`${ROOT}templates/core/skills/task/groom.md`))
+    .replaceAll("\r\n", "\n");
   assertStringIncludes(groom, "`intake_column` and `ready_column`");
   assertStringIncludes(groom, "ask the user **once**");
   assertStringIncludes(groom, "write the answer to that key as one\ndouble-quoted value");
