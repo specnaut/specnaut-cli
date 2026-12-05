@@ -31,7 +31,8 @@ check "phase doc issue.md scaffolded, and routed by the /specnaut router (cli#72
 check "plan-reentry.md scaffolded, and plan.md loads it before step 2 (cli#774)" \
   '[ -f .claude/skills/task/phases/plan-reentry.md ] && grep -qF "phases/plan-reentry.md" .claude/skills/task/phases/plan.md'
 check "merge step 0 shows the changed instruction files and asks once (cli#839)" \
-  'f=.claude/skills/task/phases/merge.md; grep -qF "diff --no-ext-diff --no-textconv" $f &&
+  'f=.claude/skills/task/phases/merge.md; grep -qF -e "--no-ext-diff --no-textconv \"\$base\"...HEAD" $f &&
+   grep -qF "which agents and the harness read. Land it?" $f && grep -qF "and ask once" $f &&
    [ ! -e .claude/skills/task/phases/script-gate.md ] && [ ! -e .claude/skills/task/phases/skill-approvals.md ]'
 
 echo

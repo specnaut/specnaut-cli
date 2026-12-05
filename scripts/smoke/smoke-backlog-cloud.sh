@@ -28,7 +28,7 @@ check "the read and the scan this backend runs ship beside its scripts" \
 echo
 echo "═══ cli#846  cloud: request.sh is the one door, and it guards the token ═══"
 check "backlog.md sends every call through request.sh" \
-  'grep -qF "\$R POST /tasks < <d>/req.json" .claude/skills/task/backlog.md &&
+  'grep -qF "bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json" .claude/skills/task/backlog.md &&
    grep -qF "**No token is stored here.**" .claude/skills/task/backlog.md'
 check "request.sh hands the token to curl on stdin, never as an argument" \
   'grep -qF "printf '"'"'Authorization: Bearer %s\\n'"'"' \"\$API_TOKEN\" |" .specnaut/scripts/backlog/request.sh &&

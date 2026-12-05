@@ -215,9 +215,10 @@ check "merge.md says an epic branch is NOT squashed (#557)" \
 check "one merge decision for the whole epic, not one per child (#557)" \
   'grep -qF "one commit per child, one merge" .claude/skills/task/phases/epic-loop.md &&
    grep -qF "The last child'"'"'s review is the one checkpoint" .claude/skills/task/phases/epic-loop.md'
-# Instruction only: what the agent does with a red tier.
+# Instruction only: what the agent does with a red tier. The sentence wraps
+# before "re-run", so the assertion holds the half that carries the rule.
 check "merge.md says a failing full tier is repaired, not escalated (#557)" \
-  'grep -qF "then the tier re-run — never escalated" .claude/skills/task/phases/merge.md'
+  'grep -qF "re-run — never escalated, and nothing lands past a failure" .claude/skills/task/phases/merge.md'
 # Instruction only: a sentence's scope, read by the agent and by nothing else.
 check "merge-squash.md no longer reads as an absolute over both paths (#557)" \
   'grep -qF "not \"either kind of branch\"" .claude/skills/task/phases/merge-squash.md'
