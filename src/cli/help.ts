@@ -73,7 +73,7 @@ ${bold("Flags (for upgrade):")}
 
 ${bold("Flags (for diff):")}
   <path>              Optional project-relative path of ONE managed file (e.g.
-                      .specnaut/scripts/backlog/_config.sh). Scopes the view to it, which is what a
+                      .specnaut/scripts/backlog/secret-scan.sh). Scopes the view to it, which is what a
                       preserve.yml maintenance walk needs. A path the lock does not track is an
                       error, not a silent fall-back to the whole-project view.
   --only-customised   Restrict the output to files whose on-disk content diverges from the recorded

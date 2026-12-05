@@ -90,7 +90,7 @@ Deno.test("merge step 5 settles the card in one table, and the other exits point
   assertStringIncludes(step5, "| pushed under `--no-close` | leave it in `In progress`");
   assertStringIncludes(
     step5,
-    'refused by a rule) | `bash .specnaut/scripts/backlog/move.sh "<linked_issue>" "<review column>"`',
+    "refused by a rule) | the backend's **move** (`backlog.md`) of `<linked_issue>` to `In review`",
   );
   const rows = step5.split("\n").filter((l) =>
     l.trimStart().startsWith("| ") && !l.includes(":---")
@@ -103,7 +103,7 @@ Deno.test("merge step 5 settles the card in one table, and the other exits point
   assertStringIncludes(MERGE, "run step 5 and step 6, and **stop**");
   assertStringIncludes(MERGE, "A rule refused it (protected base, hook): run step 5, then stop");
   assertEquals(
-    MERGE.split('move.sh "<linked_issue>" "<review column>"').length,
+    MERGE.split("**move** (`backlog.md`) of `<linked_issue>`").length,
     2,
     "the move is spelled once",
   );

@@ -133,7 +133,7 @@ under `--no-close`, once more after the push: there the item must read `"deliver
 
    | How the phase ends | The card |
    | :--- | :--- |
-   | `--pr`, whatever `--no-close` says, or not pushed (step 4 exit 7, refused by a rule) | `bash .specnaut/scripts/backlog/move.sh "<linked_issue>" "<review column>"`, the backend's own name for it from its `move.sh` usage. A failed move is reported; it never fails the merge |
+   | `--pr`, whatever `--no-close` says, or not pushed (step 4 exit 7, refused by a rule) | the backend's **move** (`backlog.md`) of `<linked_issue>` to `In review`. A failed move is reported; it never fails the merge |
    | pushed under `--no-close` | leave it in `In progress`: the delivery continues on another branch. The field must be in what landed (the gate's run after the push, above) |
    | pushed, not under `--no-close` | load `phases/merge-close.md`: it closes what shipped and reconciles |
 6. **Close what this run spawned** — on every exit from this phase, a stop in step 1, 2 or 4
@@ -153,8 +153,8 @@ name.
 ## Output
 
 Files and commits merged (from `LANDED`), whether the push ran or the remote's message, the branch
-`HEAD` is on, and — when the close ran — each item closed, each card moved and why any was not,
-`close-shipped.sh`'s summary line verbatim, and the spec removal or its reason — then step 6's lines, when it
-ran. Every backlog item is named
+`HEAD` is on, and — when the close ran — one line per item closed and per card moved, why any was
+not, and the spec removal or its reason (`phases/merge-close.md` § The report names every item) —
+then step 6's lines, when it ran. Every backlog item is named
 per the `backlog-reference-contract` skill. On `--pr` the report is shorter and says plainly: the
 branch pushed, the PR URL, step 5's move, and **nothing has merged and the item is still open**.

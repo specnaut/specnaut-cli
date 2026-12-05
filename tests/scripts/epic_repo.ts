@@ -1,9 +1,9 @@
 import { fromFileUrl, join } from "@std/path";
 
 /**
- * The real-git fixture both epic branch lookup test files share (cli#731,
- * cli#733): the two twins as runners, an isolated repo whose backlog stub makes
- * 42 a child of epic 7, and the branch-shaping helpers.
+ * The real-git fixture the epic branch lookup test files share (cli#731,
+ * cli#733): the script as its runner, handed child 42 of epic 7, an isolated repo, and the
+ * branch-shaping helpers.
  */
 
 const CORE = fromFileUrl(new URL("../../templates/core/specnaut/scripts/", import.meta.url));
@@ -72,20 +72,14 @@ function makeGit(dir: string) {
   };
 }
 
-/** `main` (pinned by `init.defaultBranch`, no origin), and a backlog stub: issue 42 is a child of epic 7. */
+/** `main`, pinned by `init.defaultBranch`, with no origin. */
 async function seedRepo(dir: string, git: Repo["git"]) {
   await git("init", "-q", "-b", "main");
   await git("config", "init.defaultBranch", "main");
   await git("config", "user.email", "t@example.invalid");
   await git("config", "user.name", "t");
   await git("config", "commit.gpgsign", "false");
-  const backlog = join(dir, ".specnaut", "scripts", "backlog");
-  await Deno.mkdir(backlog, { recursive: true });
   await Deno.mkdir(join(dir, ".specnaut", "templates"), { recursive: true });
-  await Deno.writeTextFile(join(backlog, "parent-of.sh"), `#!/usr/bin/env bash\necho ${EPIC}\n`);
-  await Deno.writeTextFile(join(backlog, "cascade-check.sh"), "#!/usr/bin/env bash\nexit 0\n");
-  await Deno.chmod(join(backlog, "parent-of.sh"), 0o755);
-  await Deno.chmod(join(backlog, "cascade-check.sh"), 0o755);
   await Deno.writeTextFile(join(dir, "README.md"), "x\n");
   await git("add", "-A");
   await git("commit", "-qm", "init");

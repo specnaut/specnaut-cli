@@ -36,7 +36,7 @@ async function git(cwd: string, ...args: string[]) {
   return r.out.trim();
 }
 
-/** An installed project on `main`, its backlog stubbed (42 is a child of 7), and the epic's branch. */
+/** An installed project on `main`, and the branch of epic 7. */
 async function installedWithEpicBranch(parent: string): Promise<string> {
   const init = await exec("deno", [
     "run",
@@ -51,9 +51,6 @@ async function installedWithEpicBranch(parent: string): Promise<string> {
   ], parent);
   assertEquals(init.code, 0, init.out);
   const project = join(parent, "demo");
-  const backlog = join(project, ".specnaut/scripts/backlog");
-  await Deno.writeTextFile(join(backlog, "parent-of.sh"), `#!/usr/bin/env bash\necho ${EPIC}\n`);
-  await Deno.writeTextFile(join(backlog, "cascade-check.sh"), "#!/usr/bin/env bash\nexit 0\n");
   await git(project, "init", "-q", "-b", "main");
   await git(project, "config", "init.defaultBranch", "main");
   await git(project, "config", "user.email", "t@example.invalid");
