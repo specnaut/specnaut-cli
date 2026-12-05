@@ -79,6 +79,8 @@ const DOCUMENTS_ALL_BACKENDS: Record<string, string> = {
   "backlog-doc/task/backlog.md":
     "the backlog verbs' document, rendered per backend at install time " +
     "rather than gated in the manifest; its parent-link table documents all three backends",
+  "phase/task/merge.md":
+    "step 0 leaves out the record every backend's branch commits, the local backlog among them",
 };
 
 Deno.test("no ungated entry describes a single backend's storage layout", () => {
