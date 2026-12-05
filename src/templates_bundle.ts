@@ -3,7 +3,7 @@ import type { CoreBundle } from "./domain/core_bundle.ts";
 import type { TemplateFile } from "./domain/template.ts";
 import type { ReleaseHistory } from "./domain/release_notes.ts";
 
-export const TEMPLATES_VERSION = "9.5.0";
+export const TEMPLATES_VERSION = "9.5.1";
 
 export const CORE_BUNDLE: CoreBundle = [
   {
@@ -39546,7 +39546,7 @@ prompts cost more tokens and drift out of relevance.
     "specnaut-marketplace": {
       "source": {
         "source": "url",
-        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v9.5.0/packaging/marketplace/.claude-plugin/marketplace.json"
+        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v9.5.1/packaging/marketplace/.claude-plugin/marketplace.json"
       }
     }
   },
@@ -42677,6 +42677,19 @@ repository. When that leaves nothing, the error names the entry that was left ou
 
 **\`/task merge\` pushes Git LFS objects** when it pushes with hooks off, with trace variables cleared
 and signed URLs cut to their host.
+`,
+  },
+  {
+    version: "9.5.1",
+    content:
+      `**The merge's instruction check reads a branch's commands the way a shell does.** Redirects, arrays
+that span lines, \`case\` branches, wrappers in any spelling, \`path\` arrays and PowerShell paths are
+read for the program they start, and a form the check cannot pin down is asked about.
+
+**A program Specnaut starts runs outside the project tree.** Its links are followed one folder at a
+time, and on Windows it is started by name only when it is a native executable.
+
+**The installer moves the binary only onto a free name or a regular file**, never through a link.
 `,
   },
 ];
