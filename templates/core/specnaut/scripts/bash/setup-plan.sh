@@ -24,7 +24,7 @@ for arg in "$@"; do
 done
 
 # A status line: stdout in text mode; stderr in JSON mode, where stdout is the
-# JSON object alone (cli#749). The PowerShell twin prints the same lines.
+# JSON object alone (cli#749).
 say() { if $JSON_MODE; then echo "$1" >&2; else echo "$1"; fi; }
 
 # Get script directory and load common functions

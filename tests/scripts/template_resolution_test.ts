@@ -1,46 +1,45 @@
-// cli#757 — `resolve_template` and `Resolve-Template` read a `.registry` in one
-// of three states, the same in both twins. Parsed: exactly its enabled presets
-// are searched, possibly none. Absent or blank: directory order. Malformed —
-// JSON that is not a registry included — directory order too. A registry that
-// parses and enables nothing used to read, in PowerShell, as one that is absent,
-// so a disabled preset supplied the template.
+// cli#757 — `resolve_template` reads a `.registry` in one of three states.
+// Parsed: exactly its enabled presets are searched, possibly none. Absent or
+// blank: directory order. Malformed — JSON that is not a registry included —
+// directory order too. A registry that parses and enables nothing must not read
+// as one that is absent, or a disabled preset supplies the template.
 //
-// A malformed registry says so (cli#754): one fixed-text line on stderr, the
-// same from both twins, once per run; every other state is quiet.
-//
-// One scenario list over both twins, so an expected value cannot differ per twin.
+// A malformed registry says so (cli#754): one fixed-text line on stderr, once
+// per run; every other state is quiet.
 
 import { assert, assertEquals } from "@std/assert";
 import { copy } from "@std/fs";
 import { join } from "@std/path";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
 import { git, type Run, run } from "./git_sandbox.ts";
-import { slashes } from "./twin_paths.ts";
-import { guardPowerShellArm } from "./pwsh_arm.ts";
-import { BASH, results, SCRIPTS, twins, UNREADABLE_OK, warnings } from "./twin_runner.ts";
-
-guardPowerShellArm();
+import {
+  BASH,
+  entry,
+  functions,
+  results,
+  SCRIPTS,
+  slashes,
+  UNREADABLE_OK,
+  warnings,
+} from "./script_runner.ts";
 
 /**
- * The bash twin reads `.registry` with python3 and, without it, takes directory
+ * The script reads `.registry` with python3 and, without it, takes directory
  * order whatever the file says: its rows would prove nothing there. CI has it.
  */
 const PYTHON3 = (await run(BASH, ["-c", "python3 -c 'import json'"], ".")).code === 0;
 
-Deno.test("the bash arm's python3 is present where it must be", () => {
+Deno.test("python3 is present where it must be", () => {
   if (Deno.env.get("CI") === "true") assert(PYTHON3, "python3 is absent on CI");
-  if (!PYTHON3) console.warn("  note: python3 is absent — the bash arm did not run");
+  if (!PYTHON3) console.warn("  note: python3 is absent — the template rows did not run");
 });
 
-/** The template `x` as each twin resolves it for `project`, or `none`. */
-const resolve = (project: string) => ({
-  bash: `p=$(resolve_template x '${bashPath(project)}') || p=none
-printf 'RESULT found=%s\\n' "$p"`,
-  pwsh: `$p = Resolve-Template -TemplateName x -RepoRoot '${project}'
-"RESULT found=$(if ($p) { $p } else { 'none' })"`,
-});
+/** The template `x` as the script resolves it for `project`, or `none`. */
+const resolve = (project: string) =>
+  `p=$(resolve_template x '${bashPath(project)}') || p=none
+printf 'RESULT found=%s\\n' "$p"`;
 
-/** What the twins return: a preset's template, by the preset's id, or none. */
+/** What it returns: a preset's template, by the preset's id, or none. */
 type Found = "a" | "zeta" | "none";
 
 const SCENARIOS: Array<
@@ -96,7 +95,7 @@ const SCENARIOS: Array<
 
 /** Presets `a` and `zeta` each holding `templates/x.md`; `a` comes first in directory order. */
 async function withPresets(s: (typeof SCENARIOS)[number], fn: (p: string) => Promise<void>) {
-  const project = await Deno.realPath(await Deno.makeTempDir({ prefix: "template-twins-" }));
+  const project = await Deno.realPath(await Deno.makeTempDir({ prefix: "template-" }));
   try {
     for (const id of ["a", "zeta"]) {
       const templates = join(project, ".specnaut/presets", id, "templates");
@@ -114,14 +113,14 @@ async function withPresets(s: (typeof SCENARIOS)[number], fn: (p: string) => Pro
 
 const found = (r: Run) => results(r).filter((l) => l.startsWith("found=")).map((l) => l.slice(6));
 
-for (const twin of twins(PYTHON3)) {
+if (PYTHON3) {
   for (const s of SCENARIOS) {
     Deno.test({
-      name: `template resolution [${twin.name}]: ${s.label}`,
+      name: `template resolution: ${s.label}`,
       ignore: s.unreadable && !UNREADABLE_OK,
       fn: () =>
         withPresets(s, async (project) => {
-          const r = await twin.functions(SCRIPTS, resolve(project), project);
+          const r = await functions(SCRIPTS, resolve(project), project);
           const want = s.found === "none"
             ? "none"
             : slashes(join(project, ".specnaut/presets", s.found, "templates/x.md"));
@@ -143,10 +142,10 @@ const MALFORMED =
 /**
  * The whole run (A5): `setup-plan` on a feature branch with no plan yet, so
  * it resolves the plan template through the registry. The installed scripts
- * are both twins'; the preset `a` holds the plan template.
+ * are the bundled ones; the preset `a` holds the plan template.
  */
 async function withFeature(registry: string, fn: (dir: string) => Promise<void>) {
-  const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "template-twins-run-" }));
+  const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "template-run-" }));
   try {
     await copy(SCRIPTS, join(dir, ".specnaut/scripts"));
     const templates = join(dir, ".specnaut/presets/a/templates");
@@ -161,11 +160,11 @@ async function withFeature(registry: string, fn: (dir: string) => Promise<void>)
   }
 }
 
-for (const twin of twins(PYTHON3)) {
-  Deno.test(`template resolution [${twin.name}]: setup-plan warns once of a malformed registry, in fixed text`, () =>
+if (PYTHON3) {
+  Deno.test(`template resolution: setup-plan warns once of a malformed registry, in fixed text`, () =>
     // A raw ESC and a marker in a key: what a parser's message would quote.
     withFeature(`{"presets": {"MARKER-\u001b[31m": {`, async (dir) => {
-      const r = await twin.entry(join(dir, ".specnaut/scripts"), "setup-plan", ["--json"], dir);
+      const r = await entry(join(dir, ".specnaut/scripts"), "setup-plan", ["--json"], dir);
       assertEquals(r.code, 0, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
       assertEquals(warnings(r), [MALFORMED], r.stderr);
       assert(!r.stderr.includes("MARKER"), `the key reached stderr: ${r.stderr}`);
@@ -175,9 +174,9 @@ for (const twin of twins(PYTHON3)) {
       assertEquals(plan, "# Preset plan\n");
     }));
 
-  Deno.test(`template resolution [${twin.name}]: setup-plan is quiet on a blank registry`, () =>
+  Deno.test(`template resolution: setup-plan is quiet on a blank registry`, () =>
     withFeature("  \n", async (dir) => {
-      const r = await twin.entry(join(dir, ".specnaut/scripts"), "setup-plan", ["--json"], dir);
+      const r = await entry(join(dir, ".specnaut/scripts"), "setup-plan", ["--json"], dir);
       assertEquals(r.code, 0, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
       assertEquals(warnings(r), [], r.stderr);
       const plan = await Deno.readTextFile(join(dir, ".specnaut/specs/001-demo/plan.md"));

@@ -12,15 +12,11 @@
 // The number survives in exactly one place both runners can read on any clone:
 // the commit that added the directory. These tests put it only there.
 
-import { assert, assertEquals } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import { fromFileUrl, join } from "@std/path";
 
 const BASH = fromFileUrl(
   new URL("../../templates/core/specnaut/scripts/bash/", import.meta.url),
-);
-
-const PWSH = fromFileUrl(
-  new URL("../../templates/core/specnaut/scripts/powershell/", import.meta.url),
 );
 
 type Result = { code: number; stdout: string; stderr: string };
@@ -43,16 +39,6 @@ async function exec(bin: string, argv: string[], cwd: string): Promise<Result> {
     stderr: new TextDecoder().decode(stderr),
   };
 }
-
-async function hasPwsh(): Promise<boolean> {
-  try {
-    return (await exec("pwsh", ["-NoProfile", "-Command", "exit 0"], ".")).code === 0;
-  } catch {
-    return false;
-  }
-}
-
-const PWSH_AVAILABLE = await hasPwsh();
 
 const SHORT_NAME = "rate-limit-headers";
 const DESCRIPTION = "Rate limit headers";
@@ -78,34 +64,6 @@ const RUNNERS: Runner[] = [
       ], cwd),
   },
 ];
-if (PWSH_AVAILABLE) {
-  RUNNERS.push({
-    name: "pwsh",
-    run: (o, cwd) =>
-      exec("pwsh", [
-        "-NoProfile",
-        "-File",
-        join(PWSH, "create-new-feature.ps1"),
-        "-Json",
-        ...(o.dryRun ? ["-DryRun"] : []),
-        ...(o.number !== undefined ? ["-Number", String(o.number)] : []),
-        "-ShortName",
-        SHORT_NAME,
-        DESCRIPTION,
-      ], cwd),
-  });
-}
-
-Deno.test("the PowerShell arm actually runs where it must", () => {
-  // A missing interpreter must not quietly halve what this file covers.
-  // GitHub-hosted runners ship pwsh on all three OSes, so on CI its absence is
-  // a broken environment, not a local convenience.
-  if (Deno.env.get("CI") === "true") {
-    assert(PWSH_AVAILABLE, "pwsh is absent on CI — the PowerShell scenarios did not run");
-  } else if (!PWSH_AVAILABLE) {
-    console.log("  note: pwsh not installed — PowerShell scenarios skipped locally");
-  }
-});
 
 async function git(cwd: string, ...args: string[]): Promise<void> {
   const { code, stderr } = await new Deno.Command("git", {
@@ -179,7 +137,7 @@ async function ship041(dir: string): Promise<void> {
 
 function featureNum(r: Result): string {
   assertEquals(r.code, 0, `exit ${r.code}\nstdout: ${r.stdout}\nstderr: ${r.stderr}`);
-  // The JSON object is the last stdout line; pwsh may print host noise first.
+  // The JSON object is the last stdout line.
   const line = r.stdout.trim().split("\n").at(-1) ?? "";
   return JSON.parse(line).FEATURE_NUM;
 }

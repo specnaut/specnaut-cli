@@ -2613,96 +2613,6 @@
     {
       "category": "spec-root",
       "name": "specify",
-      "suffix": "scripts/powershell/check-prerequisites.ps1",
-      "source": "core/specnaut/scripts/powershell/check-prerequisites.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/common.ps1",
-      "source": "core/specnaut/scripts/powershell/common.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/template-resolution.ps1",
-      "source": "core/specnaut/scripts/powershell/template-resolution.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/_git_probe.ps1",
-      "source": "core/specnaut/scripts/powershell/_git_probe.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/create-new-feature.ps1",
-      "source": "core/specnaut/scripts/powershell/create-new-feature.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/branch-naming.ps1",
-      "source": "core/specnaut/scripts/powershell/branch-naming.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/run-gate.ps1",
-      "source": "core/specnaut/scripts/powershell/run-gate.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/gate-impact.ps1",
-      "source": "core/specnaut/scripts/powershell/gate-impact.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/base-branch.ps1",
-      "source": "core/specnaut/scripts/powershell/base-branch.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/_gate_candidate.ps1",
-      "source": "core/specnaut/scripts/powershell/_gate_candidate.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/_gate_impact_read.ps1",
-      "source": "core/specnaut/scripts/powershell/_gate_impact_read.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/_gate_impact_adapter.ps1",
-      "source": "core/specnaut/scripts/powershell/_gate_impact_adapter.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/_gate_impact_graph.ps1",
-      "source": "core/specnaut/scripts/powershell/_gate_impact_graph.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/_gate_evidence.ps1",
-      "source": "core/specnaut/scripts/powershell/_gate_evidence.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/_gate_selected.ps1",
-      "source": "core/specnaut/scripts/powershell/_gate_selected.ps1"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
       "suffix": "gates.yml",
       "source": "core/specnaut/gates.yml"
     },
@@ -2711,12 +2621,6 @@
       "name": "specify",
       "suffix": "workflow.yml",
       "source": "core/specnaut/workflow.yml"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/powershell/setup-plan.ps1",
-      "source": "core/specnaut/scripts/powershell/setup-plan.ps1"
     },
     {
       "category": "project-root",

@@ -135,7 +135,7 @@ function messageCommands(line: string): string[][] {
 Deno.test("every git write a shipped script's message names runs no hook", async () => {
   const root = new URL("../../templates/", import.meta.url);
   const found: string[] = [];
-  for await (const e of walk(root, { exts: [".sh", ".ps1"], includeDirs: false })) {
+  for await (const e of walk(root, { exts: [".sh"], includeDirs: false })) {
     const lines = (await Deno.readTextFile(e.path)).split("\n");
     lines.forEach((line, i) => {
       if (line.trim().startsWith("#")) return;

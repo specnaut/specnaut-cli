@@ -14,29 +14,12 @@ import { fromFileUrl, join } from "@std/path";
  * is the defect the rest of this release removes — one call away from where it
  * was fixed.
  *
- * The three states are asserted against a stubbed `cascade-check.sh`, and both
- * implementations run the same scenarios: the PowerShell twin carried the same
- * `-eq 11` test, and a fix verified on one and reasoned about on the other is
- * a mistake this repository has already paid for once.
+ * The three states are asserted against a stubbed `cascade-check.sh`.
  */
 
 const CORE = fromFileUrl(new URL("../../templates/core/specnaut/scripts/", import.meta.url));
 
 type Runner = { name: string; script: string; run: (dir: string) => Promise<string> };
-
-async function hasPwsh(): Promise<boolean> {
-  try {
-    const { code } = await new Deno.Command("pwsh", {
-      args: ["-NoProfile", "-Command", "exit 0"],
-      stdout: "null",
-      stderr: "null",
-    }).output();
-    return code === 0;
-  } catch {
-    return false;
-  }
-}
-const PWSH_AVAILABLE = await hasPwsh();
 
 const RUNNERS: Runner[] = [{
   name: "bash",
@@ -51,35 +34,6 @@ const RUNNERS: Runner[] = [{
     return new TextDecoder().decode(stdout) + new TextDecoder().decode(stderr);
   },
 }];
-if (PWSH_AVAILABLE) {
-  RUNNERS.push({
-    name: "pwsh",
-    script: join(CORE, "powershell", "create-new-feature.ps1"),
-    run: async (dir) => {
-      const { stdout, stderr } = await new Deno.Command("pwsh", {
-        args: [
-          "-NoProfile",
-          "-File",
-          join(CORE, "powershell", "create-new-feature.ps1"),
-          "-Json",
-          "-Issue",
-          "42",
-          "a feature",
-        ],
-        cwd: dir,
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
-      return new TextDecoder().decode(stdout) + new TextDecoder().decode(stderr);
-    },
-  });
-}
-
-Deno.test("the PowerShell arm actually runs where it must", () => {
-  if (Deno.env.get("CI") === "true") {
-    assert(PWSH_AVAILABLE, "pwsh is absent on CI — the PowerShell scenarios did not run");
-  }
-});
 
 /**
  * A project whose backlog helpers are stubs: `parent-of.sh` answers 10 ("no

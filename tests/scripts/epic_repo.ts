@@ -1,4 +1,3 @@
-import { assert } from "@std/assert";
 import { fromFileUrl, join } from "@std/path";
 
 /**
@@ -11,22 +10,7 @@ const CORE = fromFileUrl(new URL("../../templates/core/specnaut/scripts/", impor
 export const EPIC = 7;
 export const CHILD = 42;
 
-async function hasPwsh(): Promise<boolean> {
-  try {
-    const { code } = await new Deno.Command("pwsh", {
-      args: ["-NoProfile", "-Command", "exit 0"],
-      stdout: "null",
-      stderr: "null",
-    }).output();
-    return code === 0;
-  } catch (e) {
-    if (e instanceof Deno.errors.NotFound) return false;
-    throw e;
-  }
-}
-export const PWSH_AVAILABLE = await hasPwsh();
-
-/** A twin to run; `env` is laid over the isolated environment, `text` drops its JSON flag. */
+/** The script to run; `env` is laid over the isolated environment, `text` drops its JSON flag. */
 export type Runner = {
   name: string;
   argv: string[];
@@ -40,40 +24,14 @@ export const RUNNERS: Runner[] = [{
   dryRun: "--dry-run",
   json: "--json",
 }];
-if (PWSH_AVAILABLE) {
-  RUNNERS.push({
-    name: "pwsh",
-    argv: [
-      "pwsh",
-      "-NoProfile",
-      "-File",
-      join(CORE, "powershell", "create-new-feature.ps1"),
-      "-Json",
-      "-Issue",
-      `${CHILD}`,
-    ],
-    dryRun: "-DryRun",
-    json: "-Json",
-  });
-}
-
-/** The CI guard each file carries: off CI there is nothing to assert. */
-export function pwshRunsOnCi(file: string) {
-  Deno.test({
-    name: `${file}: the PowerShell arm actually runs on CI`,
-    ignore: Deno.env.get("CI") !== "true",
-    fn: () => assert(PWSH_AVAILABLE, "pwsh is absent on CI — the PowerShell scenarios did not run"),
-  });
-}
-
-/** The same twin, printing text rather than JSON. */
+/** The same script, printing text rather than JSON. */
 export const text = (r: Runner): Runner => ({ ...r, argv: r.argv.filter((a) => a !== r.json) });
 
 export type Repo = {
   dir: string;
   git: (...args: string[]) => Promise<string>;
   run: (runner: Runner, ...extra: string[]) => Promise<{ code: number; out: string }>;
-  /** Any command in the repo, isolated like the twins; `env` laid over it. */
+  /** Any command in the repo, isolated like the script; `env` laid over it. */
   exec: (argv: string[], env?: Record<string, string>) => Promise<{ code: number; out: string }>;
   head: () => Promise<string>;
 };

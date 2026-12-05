@@ -12,15 +12,12 @@ import { copy } from "@std/fs";
 import { fromFileUrl, join } from "@std/path";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
 import { git, type Run, run } from "./git_sandbox.ts";
-import { guardPowerShellArm, PWSH_AVAILABLE } from "./pwsh_arm.ts";
 
 const SCRIPTS = fromFileUrl(new URL("../../templates/core/specnaut/scripts/", import.meta.url));
 const BASH = Deno.build.os === "darwin" ? "/bin/bash" : "bash";
 const MARKER = "MARKERQV7";
 
-guardPowerShellArm();
-
-const TWINS = [
+const RUNNERS = [
   {
     name: "bash",
     create: (dir: string, number: string, issue: boolean) =>
@@ -35,33 +32,15 @@ const TWINS = [
         "Demo",
       ], dir),
   },
-  ...(PWSH_AVAILABLE
-    ? [{
-      name: "pwsh",
-      create: (dir: string, number: string, issue: boolean) =>
-        run("pwsh", [
-          "-NoProfile",
-          "-File",
-          join(dir, ".specnaut/scripts/powershell/create-new-feature.ps1"),
-          "-Json",
-          "-Number",
-          number,
-          "-ShortName",
-          "demo",
-          ...(issue ? ["-Issue", "42"] : []),
-          "Demo",
-        ], dir),
-    }]
-    : []),
 ];
 
 /** Each stub prints the marker on stdout and on stderr, then exits 0. */
 const stub = (stdout: string) =>
   `#!/usr/bin/env bash\necho ${JSON.stringify(stdout)}\necho "${MARKER}-err" >&2\nexit 0\n`;
 
-/** A repository with one commit on `main`, both twins installed, and stub backlog helpers. */
+/** A repository with one commit on `main`, the scripts installed, and stub backlog helpers. */
 async function withRepo(parent: string, fn: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "helper-text-twins-" }));
+  const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "helper-text-" }));
   try {
     await git(dir, "init", "-q", "-b", "main");
     await git(dir, "config", "commit.gpgsign", "false");
@@ -92,11 +71,11 @@ function assertNoMarker(r: Run): void {
   assert(!r.stderr.includes(MARKER), `a helper's text reached stderr: ${r.stderr}`);
 }
 
-for (const twin of TWINS) {
-  Deno.test(`helper text [${twin.name}]: a parent that is not a number is no parent, and a move is fixed text`, () =>
+for (const runner of RUNNERS) {
+  Deno.test(`helper text [${runner.name}]: a parent that is not a number is no parent, and a move is fixed text`, () =>
     // A parent that is not a number: an answer this run cannot use.
     withRepo(`${MARKER}-epic`, async (dir) => {
-      const r = await twin.create(dir, "1", true);
+      const r = await runner.create(dir, "1", true);
       assertEquals(r.code, 0, r.stderr);
       assertNoMarker(r);
       assertStringIncludes(r.stderr, "could not resolve the parent of issue 42");
@@ -104,22 +83,22 @@ for (const twin of TWINS) {
       assertEquals(await git(dir, "rev-parse", "--abbrev-ref", "HEAD"), "001-demo");
     }));
 
-  Deno.test(`helper text [${twin.name}]: a parent is read from stdout alone, as a plain number`, () =>
+  Deno.test(`helper text [${runner.name}]: a parent is read from stdout alone, as a plain number`, () =>
     // Read with its stderr, the number was `<noise>\n007` and named no parent.
     // The local backend pads it (`parent: "#007"`); the feature.json an epic
     // branch carries links 7, so 007 is passed on as 7.
     withRepo("007", async (dir) => {
-      const r = await twin.create(dir, "1", true);
+      const r = await runner.create(dir, "1", true);
       assertEquals(r.code, 0, r.stderr);
       assertNoMarker(r);
       assertStringIncludes(r.stderr, "# issue 42 is a child of epic #7 ");
       assertStringIncludes(r.stderr, "# issue 7 moved to In progress");
     }));
 
-  Deno.test(`helper text [${twin.name}]: a --number that is not a whole number is refused`, () =>
+  Deno.test(`helper text [${runner.name}]: a --number that is not a whole number is refused`, () =>
     withRepo("7", async (dir) => {
       // Bash evaluated it as arithmetic: `1+1` made branch 002.
-      const r = await twin.create(dir, "1+1", false);
+      const r = await runner.create(dir, "1+1", false);
       assertNotEquals(r.code, 0, r.stdout);
       assertEquals(await git(dir, "branch", "--list", "002-*"), "");
       assertEquals(await git(dir, "rev-parse", "--abbrev-ref", "HEAD"), "main");

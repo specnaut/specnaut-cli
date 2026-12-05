@@ -10,7 +10,7 @@ import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { dirname, fromFileUrl, join } from "@std/path";
 import { BOUNDARIES_CONFIG_PATH } from "../../src/domain/constitution_paths.ts";
 import { quoted, run } from "./size_ratchet_fixture.ts";
-import { UNREADABLE_OK } from "./twin_runner.ts";
+import { UNREADABLE_OK } from "./script_runner.ts";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
 
 const SCRIPT = bashPath(fromFileUrl(

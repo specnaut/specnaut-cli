@@ -15,10 +15,9 @@ _FEATURE_JSON_UNPARSEABLE=65
 # A feature.json that exists is a pointer `plan` wrote, so one that cannot be
 # read or parsed is refused (cli#778), status 1, never swapped for a guess from
 # the branch: the act `_feature_json_contradicts_branch` refuses. The line is
-# Get-FeatureJsonDirectory's, with the .NET type its reader throws for the same
-# failure, so both twins print one text; a reader's own message is discarded,
-# so no path reaches stderr. One that is not a regular file is refused before
-# any reader runs (cli#780), with the type Get-Content throws on a directory.
+# fixed text naming the failure's kind; a reader's own message is discarded, so
+# no path reaches stderr. One that is not a regular file is refused before any
+# reader runs (cli#780).
 _feature_json_dir() {
     local _fj_type=ArgumentException
     if [ ! -f "$1" ]; then

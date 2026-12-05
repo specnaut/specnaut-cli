@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The epic's live branch (cli#731) — the one home of the lookup both
-# create-new-feature twins run for an epic and its children.
+# The epic's live branch (cli#731) — the one home of the lookup
+# create-new-feature runs for an epic and its children.
 #
 # Prints the local branch whose committed `.specnaut/feature.json` links
 # <epic>, or nothing when none does. The link lives at a fixed path and is
@@ -17,8 +17,7 @@
 # working tree's feature.json links the epic: any other branch cut there, or
 # HEAD planning another item, may be another item's.
 #
-# What it prints is ASCII: a Windows console may not be UTF-8, and the PowerShell
-# twin relays it.
+# What it prints is ASCII: a Windows console may not be UTF-8.
 #
 # Exit: 0 found or none · 1 usage, or jq missing (no feature.json could be
 # read, and "none" would mint the epic a second branch) · 4 several branches

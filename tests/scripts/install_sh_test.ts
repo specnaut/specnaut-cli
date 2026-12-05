@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
-import { UNREADABLE_OK } from "./twin_runner.ts";
+import { UNREADABLE_OK } from "./script_runner.ts";
 import { ignore, inSandbox, install, stubLog } from "./install_sh_sandbox.ts";
 
 /**

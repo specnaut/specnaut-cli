@@ -23,9 +23,6 @@ GATE=.specnaut/scripts/bash/run-gate.sh
 for script in gate-impact.sh _gate_candidate.sh _gate_impact_read.sh _gate_impact_adapter.sh _gate_impact_graph.sh _gate_evidence.sh _gate_selected.sh _gate_sandbox.sh _gate_list.sh; do
   check "$script scaffolded + executable" "[ -x .specnaut/scripts/bash/$script ]"
 done
-for script in gate-impact.ps1 base-branch.ps1 _gate_candidate.ps1 _gate_impact_read.ps1 _gate_impact_adapter.ps1 _gate_impact_graph.ps1 _gate_evidence.ps1 _gate_selected.ps1; do
-  check "$script twin scaffolded" "[ -f .specnaut/scripts/powershell/$script ]"
-done
 check "the declaration is the project's: init writes no .specnaut/impact.json" '[ ! -e .specnaut/impact.json ]'
 # Instruction only: an untrusted review runs the gate as review-untrusted.md writes it.
 check "review-untrusted.md runs the gate in a sandbox, review-gates.md says so" \

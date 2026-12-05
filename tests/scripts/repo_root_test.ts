@@ -1,5 +1,5 @@
-// cli#750 — the bash and PowerShell twins resolve the same project root from the
-// same place, and that root is the directory holding `.specnaut`.
+// cli#750 — the scripts resolve the project root as the directory holding
+// `.specnaut`.
 //
 // Installed, a script's root is the project it is installed in, wherever it is
 // run from: a `.specnaut` planted above the working directory cannot claim it.
@@ -7,42 +7,32 @@
 // `.specnaut` above the working directory wins, then git's top level. Whether
 // the root has git is asked of git at that root: a project nested in a parent
 // repository keeps the parent's branches.
-//
-// One scenario list over both twins, so an expected value cannot differ per twin.
 
 import { assert, assertEquals } from "@std/assert";
 import { copy } from "@std/fs";
 import { join } from "@std/path";
 import { git, type Run } from "./git_sandbox.ts";
-import { slashes } from "./twin_paths.ts";
-import { guardPowerShellArm } from "./pwsh_arm.ts";
-import { results, ROOT_USER, SCRIPTS, twins } from "./twin_runner.ts";
+import { entry, functions, results, ROOT_USER, SCRIPTS, slashes } from "./script_runner.ts";
 
 const WINDOWS = Deno.build.os === "windows";
 
-guardPowerShellArm();
-
-/** A scripts tree holding `bash/` and `powershell/`: the bundled one run in place, or an install. */
+/** A scripts tree holding `bash/`: the bundled one run in place, or an install. */
 const IN_PLACE = SCRIPTS;
 
-/** Both twins installed where `specnaut init` puts them. */
+/** The scripts installed where `specnaut init` puts them. */
 async function install(project: string): Promise<string> {
   const dest = join(project, ".specnaut/scripts");
   await copy(SCRIPTS, dest);
   return dest;
 }
 
-/** The project root and whether it has git, as each twin answers them. */
-const PROBE = {
-  bash: `printf 'RESULT root=%s\\n' "$(get_repo_root)"
-if has_git; then echo RESULT hasgit=true; else echo RESULT hasgit=false; fi`,
-  pwsh: `"RESULT root=$(Get-RepoRoot)"
-"RESULT hasgit=$("$(Test-HasGit)".ToLower())"`,
-};
+/** The project root and whether it has git, as the scripts answer them. */
+const PROBE = `printf 'RESULT root=%s\\n' "$(get_repo_root)"
+if has_git; then echo RESULT hasgit=true; else echo RESULT hasgit=false; fi`;
 
 const FEATURE = ["--json", "--dry-run", "--short-name", "demo", "Demo"];
 
-/** What a scenario sets up under a fresh directory, and the answer both twins owe. */
+/** What a scenario sets up under a fresh directory, and the answer it owes. */
 type Fixture = { cwd: string; scripts: string; root: string; hasGit: boolean };
 
 async function mkdir(base: string, ...parts: string[]): Promise<string> {
@@ -137,7 +127,7 @@ const SCENARIOS: Array<{
 ];
 
 async function withTmp(fn: (tmp: string) => Promise<void>): Promise<void> {
-  const tmp = await Deno.realPath(await Deno.makeTempDir({ prefix: "repo-root-twins-" }));
+  const tmp = await Deno.realPath(await Deno.makeTempDir({ prefix: "repo-root-" }));
   try {
     await fn(tmp);
   } finally {
@@ -145,34 +135,32 @@ async function withTmp(fn: (tmp: string) => Promise<void>): Promise<void> {
   }
 }
 
-for (const twin of twins()) {
-  for (const { label, ignore, setup } of SCENARIOS) {
-    Deno.test({
-      name: `repo root [${twin.name}]: ${label}`,
-      ignore,
-      fn: () =>
-        withTmp(async (tmp) => {
-          const f = await setup(tmp);
-          const r: Run = await twin.functions(f.scripts, PROBE, f.cwd);
-          assertEquals(
-            results(r).map((l) => l.startsWith("root=") ? `root=${slashes(l.slice(5))}` : l),
-            [`root=${slashes(f.root)}`, `hasgit=${f.hasGit}`],
-            `stdout: ${r.stdout}\nstderr: ${r.stderr}`,
-          );
-        }),
-    });
-  }
-
-  Deno.test(`repo root [${twin.name}]: a nested project's spec is written under it, on its branch`, () =>
-    withTmp(async (tmp) => {
-      const { project, scripts } = await nested(tmp);
-      const r = await twin.entry(scripts, "create-new-feature", FEATURE, project);
-      assertEquals(r.code, 0, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
-      const out = JSON.parse(r.stdout.trim().split("\n").at(-1) ?? "");
-      assertEquals(out.BRANCH_NAME, "001-demo");
-      assert(
-        slashes(out.SPEC_FILE).startsWith(`${slashes(project)}/.specnaut/specs/001-demo/`),
-        `the spec is not under the project: ${out.SPEC_FILE}`,
-      );
-    }));
+for (const { label, ignore, setup } of SCENARIOS) {
+  Deno.test({
+    name: `repo root: ${label}`,
+    ignore,
+    fn: () =>
+      withTmp(async (tmp) => {
+        const f = await setup(tmp);
+        const r: Run = await functions(f.scripts, PROBE, f.cwd);
+        assertEquals(
+          results(r).map((l) => l.startsWith("root=") ? `root=${slashes(l.slice(5))}` : l),
+          [`root=${slashes(f.root)}`, `hasgit=${f.hasGit}`],
+          `stdout: ${r.stdout}\nstderr: ${r.stderr}`,
+        );
+      }),
+  });
 }
+
+Deno.test(`repo root: a nested project's spec is written under it, on its branch`, () =>
+  withTmp(async (tmp) => {
+    const { project, scripts } = await nested(tmp);
+    const r = await entry(scripts, "create-new-feature", FEATURE, project);
+    assertEquals(r.code, 0, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
+    const out = JSON.parse(r.stdout.trim().split("\n").at(-1) ?? "");
+    assertEquals(out.BRANCH_NAME, "001-demo");
+    assert(
+      slashes(out.SPEC_FILE).startsWith(`${slashes(project)}/.specnaut/specs/001-demo/`),
+      `the spec is not under the project: ${out.SPEC_FILE}`,
+    );
+  }));

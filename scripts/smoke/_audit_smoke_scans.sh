@@ -66,7 +66,7 @@ resolves() {
       [ -e "$SRC_ROOT/templates/core/skills/task/scripts/${rt#.specnaut/scripts/audit/}" ] ||
         manifest_source_exists "${rt#.specnaut/}"
       ;;
-    .specnaut/scripts/bash/*|.specnaut/scripts/powershell/*)
+    .specnaut/scripts/bash/*)
       local n="${rt#.specnaut/scripts/}"
       [ -e "$SRC_ROOT/templates/core/specnaut/scripts/$n" ]
       ;;

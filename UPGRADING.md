@@ -4,6 +4,15 @@ After it runs, `specnaut upgrade` shows the highlights of every release it cross
 each with a link to its full notes. They come from the binary itself and need no network.
 `/specnaut upgrade` quotes them in its report. The sections below say what you must do by hand.
 
+## 9.x → 10.0.0
+
+### Lane B
+
+Run `specnaut upgrade`. The PowerShell copies of the bundled scripts under
+`.specnaut/scripts/powershell/` are gone: run the bash scripts under `.specnaut/scripts/bash/`, from
+Git Bash or WSL on Windows. `upgrade` deletes the copies you never edited and lists the ones you
+did, so you can delete them yourself.
+
 ## 9.1.0 → 9.2.0
 
 Run `specnaut upgrade`. The default size limits become file 200 / 500 lines, function 20 / 50 and

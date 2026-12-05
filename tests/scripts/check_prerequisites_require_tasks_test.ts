@@ -1,7 +1,6 @@
 // cli#709 — spec 041 folded `tasks` into `implement`, so `tasks.md` is never
 // produced and `check-prerequisites` stopped requiring it. A project's
-// customised `implement` doc may still pass `--require-tasks` (`-RequireTasks`
-// in the PowerShell twin): the flag must be accepted, said on stderr — stdout
+// customised `implement` doc may still pass `--require-tasks`: the flag must be accepted, said on stderr — stdout
 // carries the JSON the phase parses — and must not fail the run.
 //
 // Nothing ran either script before this file, so the flag's arm was guarded
@@ -25,18 +24,7 @@ async function exec(bin: string, argv: string[], cwd: string): Promise<Result> {
   return { code, stdout: text(stdout), stderr: text(stderr) };
 }
 
-async function hasPwsh(): Promise<boolean> {
-  try {
-    return (await exec("pwsh", ["-NoProfile", "-Command", "exit 0"], ".")).code === 0;
-  } catch (err) {
-    console.warn(`  note: pwsh could not start (${err}) — PowerShell arm skipped`);
-    return false;
-  }
-}
-
-const PWSH_AVAILABLE = await hasPwsh();
-
-/** One runner per twin; each carries its own spelling of the two flags. */
+/** The script and its spelling of the two flags. */
 const RUNNERS = [
   {
     name: "bash",
@@ -44,25 +32,7 @@ const RUNNERS = [
     run: (args: string[], cwd: string) =>
       exec("bash", [join(SCRIPTS, "bash", "check-prerequisites.sh"), ...args], cwd),
   },
-  ...(PWSH_AVAILABLE
-    ? [{
-      name: "pwsh",
-      flags: { json: "-Json", requireTasks: "-RequireTasks" },
-      run: (args: string[], cwd: string) =>
-        exec(
-          "pwsh",
-          ["-NoProfile", "-File", join(SCRIPTS, "powershell", "check-prerequisites.ps1"), ...args],
-          cwd,
-        ),
-    }]
-    : []),
 ];
-
-Deno.test("the PowerShell arm runs where it must", () => {
-  // GitHub-hosted runners ship pwsh on every OS: its absence on CI is a broken
-  // environment, not a reason to halve what this file covers.
-  if (Deno.env.get("CI") === "true") assert(PWSH_AVAILABLE, "pwsh is absent on CI");
-});
 
 /** A feature on its own branch with a plan and, deliberately, no `tasks.md`. */
 async function withFeature(fn: (dir: string) => Promise<void>): Promise<void> {

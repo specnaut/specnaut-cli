@@ -8,14 +8,14 @@
 // both blobs can print. A pass, or a `0 → 0`, fails the case.
 //
 // cli#812: every case runs under the bash PATH finds and under macOS's stock
-// /bin/bash 3.2, pinned as twin_runner.ts pins it. On a Mac PATH usually finds
+// /bin/bash 3.2, pinned as script_runner.ts pins it. On a Mac PATH usually finds
 // a newer bash, and `c_quoted`'s byte ranges are read by both.
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
 import { BASH, FILE, lines, quoted, repo, run, SCRIPT, stage } from "./size_ratchet_fixture.ts";
 import { run as child } from "../templates/child_fixture.ts";
-import { BASH as STOCK_BASH } from "./twin_runner.ts";
+import { BASH as STOCK_BASH } from "./script_runner.ts";
 
 const SHELLS = [...new Set([BASH, STOCK_BASH])];
 

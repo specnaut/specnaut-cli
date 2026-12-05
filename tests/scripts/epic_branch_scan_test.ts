@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
-import { EPIC, link, pwshRunsOnCi, type Repo, RUNNERS, text, withRepo } from "./epic_repo.ts";
+import { EPIC, link, type Repo, RUNNERS, text, withRepo } from "./epic_repo.ts";
 
 /**
  * `create-new-feature.sh --issue <child>` scans every local branch for a
@@ -13,12 +13,7 @@ import { EPIC, link, pwshRunsOnCi, type Repo, RUNNERS, text, withRepo } from "./
  * - reusing the branch still ran `git checkout -b`, which fails on an existing
  *   branch unless `--allow-existing-branch` is passed — so the reuse path
  *   never succeeded as written.
- *
- * Both implementations run the same real-git scenarios: the PowerShell twin
- * carried the same scan.
  */
-
-pwshRunsOnCi("epic branch scan");
 
 for (const runner of RUNNERS) {
   Deno.test(`epic branch scan [${runner.name}]: neither the base carrying the epic's feature.json nor a branch merged into it is the epic's branch`, async () => {
@@ -101,7 +96,7 @@ async function epicBranchWithOrigin(r: Repo) {
   await r.git("push", "-q", "origin", "main");
 }
 
-// cli#734 — what reuse does not do, on both twins.
+// cli#734 — what reuse does not do.
 for (const runner of RUNNERS) {
   Deno.test(`epic branch scan [${runner.name}]: reusing the epic's branch prints no FEATURE_NUM line as text`, async () => {
     await withRepo(epicBranchWithOrigin, async (r) => {

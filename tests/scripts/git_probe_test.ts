@@ -1,10 +1,8 @@
-// cli#754 — a git probe that failed says so the same way in both twins: once per
-// run, on stderr, in fixed text, and a normal "no" says nothing. The rule is
-// `Invoke-GitProbe`'s (cli#719); `_git_probe` is its bash twin.
+// cli#754 — a git probe that failed says so once per run, on stderr, in fixed
+// text, and a normal "no" says nothing (`_git_probe`, cli#719).
 //
 // The function rows call the git-backed functions in one shell, so "once" is
-// observable; they are the warning rule's rows for PowerShell too. The entry
-// rows run the scripts, where the bash functions are called inside `$( … )`:
+// observable. The entry rows run the scripts, where the bash functions are called inside `$( … )`:
 // only there is a flag set in a subshell lost, and only there does "once per
 // run" have to survive it.
 //
@@ -15,17 +13,21 @@ import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { copy } from "@std/fs";
 import { join } from "@std/path";
 import { git, type Run, run } from "./git_sandbox.ts";
-import { slashes } from "./twin_paths.ts";
-import { guardPowerShellArm } from "./pwsh_arm.ts";
-import { BASH, results as resultLines, SCRIPTS, twins, warnings } from "./twin_runner.ts";
+import {
+  BASH,
+  entry,
+  functions,
+  results as resultLines,
+  SCRIPTS,
+  slashes,
+  warnings,
+} from "./script_runner.ts";
 
 const WINDOWS = Deno.build.os === "windows";
 
-guardPowerShellArm();
-
-/** A project with both twins installed, so the installed root is the project. */
+/** A project with the scripts installed, so the installed root is the project. */
 async function withProject(fn: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "git-probe-twins-" }));
+  const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "git-probe-" }));
   try {
     await copy(SCRIPTS, installed(dir));
     await fn(dir);
@@ -39,7 +41,7 @@ const installed = (dir: string) => join(dir, ".specnaut/scripts");
 /**
  * A directory standing in for PATH with no git on it. Bash still needs the
  * tools `common.sh` calls, so each is a wrapper over the real one by its
- * absolute path; PowerShell needs none.
+ * absolute path.
  */
 async function pathWithout(dir: string, gitStub?: string): Promise<string> {
   const bin = join(dir, "no-git-bin");
@@ -57,16 +59,10 @@ async function pathWithout(dir: string, gitStub?: string): Promise<string> {
 }
 
 /** The three git-backed functions in one shell, each answering on a `RESULT` line. */
-const GIT_FUNCTIONS = {
-  bash: `printf 'RESULT root=%s\\n' "$(get_repo_root)"
+const GIT_FUNCTIONS = `printf 'RESULT root=%s\\n' "$(get_repo_root)"
 printf 'RESULT branch='; get_current_branch
 if has_git; then echo RESULT hasgit=true; else echo RESULT hasgit=false; fi
-if command -v git >/dev/null; then echo RESULT gitfound=true; else echo RESULT gitfound=false; fi`,
-  pwsh: `"RESULT root=$(Get-RepoRoot)"
-"RESULT branch=$(Get-CurrentBranch)"
-"RESULT hasgit=$("$(Test-HasGit)".ToLower())"
-"RESULT gitfound=$("$([bool](Get-Command git -ErrorAction SilentlyContinue))".ToLower())"`,
-};
+if command -v git >/dev/null; then echo RESULT gitfound=true; else echo RESULT gitfound=false; fi`;
 
 const results = (r: Run) =>
   resultLines(r).map((l) => l.startsWith("root=") ? `root=${slashes(l.slice(5))}` : l);
@@ -75,7 +71,7 @@ const BROKEN = "WARNING: git exited 128 reading this repository; continuing with
 const NO_GIT = "WARNING: .git is present but git is not on PATH; continuing without git";
 
 /**
- * One row of the warning rule: the fixture, the values both twins return, and
+ * One row of the warning rule: the fixture, the values the functions return, and
  * the one warning they print, if any. `posixBash` rows replace PATH, which Git
  * Bash on Windows cannot have without git: its tools load DLLs from beside the
  * git it ships with, and the row has no portable fixture there.
@@ -85,7 +81,7 @@ const ROWS: Array<{
   setup: (dir: string) => Promise<string | undefined>;
   values: { branch: string; hasgit: boolean; gitfound: boolean };
   warning?: string;
-  /** A substring for a warning whose tail differs by twin (an error type, an exit code). */
+  /** A substring for a warning whose tail varies (an error type, an exit code). */
   warningIncludes?: string;
   posixBash?: boolean;
   posixOnly?: boolean;
@@ -149,47 +145,45 @@ const ROWS: Array<{
   },
 ];
 
-for (const twin of twins()) {
-  for (const row of ROWS) {
-    Deno.test({
-      name: `git probe [${twin.name}]: ${row.label}`,
-      ignore: WINDOWS && (row.posixOnly || (row.posixBash && twin.name === "bash")),
-      fn: () =>
-        withProject(async (dir) => {
-          const path = await row.setup(dir);
-          const r = await twin.functions(installed(dir), GIT_FUNCTIONS, dir, { path });
-          const { branch, hasgit, gitfound } = row.values;
-          assertEquals(results(r), [
-            `root=${slashes(dir)}`,
-            `branch=${branch}`,
-            `hasgit=${hasgit}`,
-            `gitfound=${gitfound}`,
-          ], `stderr: ${r.stderr}`);
-          if (row.warning) {
-            assertEquals(warnings(r), [row.warning], r.stderr);
-          } else if (row.warningIncludes) {
-            assertEquals(warnings(r).length, 1, r.stderr);
-            assertStringIncludes(warnings(r)[0], row.warningIncludes);
-            assert(!r.stderr.includes(path ?? "\0"), `a path reached the warning: ${r.stderr}`);
-          } else {
-            assertEquals(r.stderr, "");
-          }
-          assert(!r.stderr.includes("nowhere"), `git's text reached stderr: ${r.stderr}`);
-        }),
-    });
-  }
-
-  // Once per RUN: the entry scripts, in a project whose .git git cannot read.
-  const feature = ["create-new-feature", "--dry-run", "demo"];
-  for (const [script, ...args] of [["setup-plan"], ["check-prerequisites"], feature]) {
-    Deno.test(`git probe [${twin.name}]: ${script} warns once per run`, () =>
+for (const row of ROWS) {
+  Deno.test({
+    name: `git probe: ${row.label}`,
+    ignore: WINDOWS && (row.posixOnly || row.posixBash),
+    fn: () =>
       withProject(async (dir) => {
-        await Deno.writeTextFile(join(dir, ".git"), "gitdir: /nowhere\n");
-        await Deno.mkdir(join(dir, ".specnaut/specs/001-demo"), { recursive: true });
-        await Deno.writeTextFile(join(dir, ".specnaut/specs/001-demo/plan.md"), "# Plan\n");
-        const r = await twin.entry(installed(dir), script, ["--json", ...args], dir);
-        assertEquals(warnings(r), [BROKEN], `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
+        const path = await row.setup(dir);
+        const r = await functions(installed(dir), GIT_FUNCTIONS, dir, { path });
+        const { branch, hasgit, gitfound } = row.values;
+        assertEquals(results(r), [
+          `root=${slashes(dir)}`,
+          `branch=${branch}`,
+          `hasgit=${hasgit}`,
+          `gitfound=${gitfound}`,
+        ], `stderr: ${r.stderr}`);
+        if (row.warning) {
+          assertEquals(warnings(r), [row.warning], r.stderr);
+        } else if (row.warningIncludes) {
+          assertEquals(warnings(r).length, 1, r.stderr);
+          assertStringIncludes(warnings(r)[0], row.warningIncludes);
+          assert(!r.stderr.includes(path ?? "\0"), `a path reached the warning: ${r.stderr}`);
+        } else {
+          assertEquals(r.stderr, "");
+        }
         assert(!r.stderr.includes("nowhere"), `git's text reached stderr: ${r.stderr}`);
-      }));
-  }
+      }),
+  });
+}
+
+// Once per RUN: the entry scripts, in a project whose .git git cannot read.
+const feature = ["create-new-feature", "--dry-run", "demo"];
+for (const [script, ...args] of [["setup-plan"], ["check-prerequisites"], feature]) {
+  Deno.test(`git probe: ${script} warns once per run`, () =>
+    withProject(async (dir) => {
+      await Deno.writeTextFile(join(dir, ".git"), "gitdir: /nowhere\n");
+      await Deno.mkdir(join(dir, ".specnaut/specs/001-demo"), { recursive: true });
+      await Deno.writeTextFile(join(dir, ".specnaut/specs/001-demo/plan.md"), "# Plan\n");
+      const r = await entry(installed(dir), script, ["--json", ...args], dir);
+      assertEquals(warnings(r), [BROKEN], `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
+      assert(!r.stderr.includes("nowhere"), `git's text reached stderr: ${r.stderr}`);
+    }));
 }

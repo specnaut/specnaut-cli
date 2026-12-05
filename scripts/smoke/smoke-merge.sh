@@ -249,8 +249,6 @@ check "run-gate.sh scaffolded + executable (#555)" \
 check "merge-mode.sh, base-branch.sh, groom-rules.sh scaffolded; merge-mode reads the default as auto (spec 036)" \
   '[ -x .specnaut/scripts/bash/base-branch.sh ] && [ -x .specnaut/scripts/bash/groom-rules.sh ] &&
    [ "$(bash .specnaut/scripts/bash/merge-mode.sh 2>/dev/null)" = auto ]'
-check "run-gate.ps1 twin scaffolded (#555)" \
-  '[ -f .specnaut/scripts/powershell/run-gate.ps1 ]'
 # Instruction only: which doc the agent reads next; no script chains them.
 check "an epic reaches the fast tier: implement -> epic-loop -> run-gate (#555)" \
   'P=.claude/skills/task/phases;
@@ -280,12 +278,10 @@ check "an undeclared tier degrades rather than failing: exit 0, and it says noth
 # without anyone remembering to list it here. Build tools count as much as test tools.
 check "no surface of the gate mechanism names a test or build tool (#555 AC2, #725)" \
   '[ -f .specnaut/scripts/bash/run-gate.sh ] && [ -f .specnaut/scripts/bash/gate-impact.sh ] &&
-   [ -f .specnaut/scripts/powershell/run-gate.ps1 ] && [ -f .specnaut/scripts/powershell/gate-impact.ps1 ] &&
    [ -f .claude/skills/task/phases/quality-gates.md ] &&
    ! grep -qiE "jest|vitest|playwright|cypress|pytest|rspec|junit|mocha|karma|nightwatch|testcafe|phpunit|xunit|nunit|\b(nx|turbo|turborepo|bazel|buck2?|pantsbuild|gradle|maven|lerna|moonrepo|pnpm|yarn|npm|cargo)\b" \
        .specnaut/gates.yml \
        .specnaut/scripts/bash/*gate* \
-       .specnaut/scripts/powershell/*gate* \
        .claude/skills/task/phases/quality-gates.md'
 
 finish "MERGE"

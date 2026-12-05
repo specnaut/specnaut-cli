@@ -18,7 +18,7 @@ find_specnaut_root() {
 
 # A directory this user owns. Git Bash has no POSIX owner to compare (an
 # elevated account's files belong to the Administrators group), so there the
-# directory alone counts; the PowerShell twin reads the ACL.
+# directory alone counts.
 _owned_dir() {
     [ -d "$1" ] || return 1
     case "$OSTYPE" in msys* | cygwin*) return 0 ;; esac
@@ -202,16 +202,13 @@ find_feature_dir_by_prefix() {
 # it names a drive: `C:\Users\...` or `C:/Users/...`.
 #
 # `.specnaut/feature.json` is written by the `plan` phase, and on Windows the
-# path it carries uses the platform's own separator — the PowerShell twin
-# resolves it that way, and so does anything calling the platform's path API.
+# path it carries may use the platform's own separator, as anything calling
+# the platform's path API writes it.
 # Read back here, a drive-letter path does not start with `/`, so the
 # "normalize relative paths" rule below used to prepend the repo root and
 # produce `/repo/C:\Users\...` — a location that exists nowhere, and whose
 # `basename` is the whole mangled string rather than the feature's directory
 # name. Both the contradiction guard and the template copy read it.
-#
-# The PowerShell twin never had this: it asks `[System.IO.Path]::IsPathRooted`
-# rather than testing for a leading slash by hand.
 is_absolute_path() {
     [[ "$1" == /* ]] && return 0
     [[ "$1" =~ ^[A-Za-z]:[\\/] ]]

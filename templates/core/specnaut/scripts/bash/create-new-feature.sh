@@ -11,8 +11,8 @@ BRANCH_NUMBER=""
 USE_TIMESTAMP=false
 LINKED_ISSUE=""
 ARGS=()
-# Digits whose value, leading zeros aside, is at most [long]'s maximum, the
-# PowerShell twin's upper bound (cli#764). Past it bash arithmetic wraps
+# Digits whose value, leading zeros aside, is at most a signed 64-bit
+# integer's maximum (cli#764). Past it bash arithmetic wraps
 # silently and `[ -lt ]` fails open, so the bound is checked on the digits.
 _fits_long() {
     local n="${1#"${1%%[!0]*}"}"

@@ -1,5 +1,5 @@
-// cli#703 split `create-new-feature.{sh,ps1}` and `common.ps1` by extraction:
-// each now sources a helper beside it. A project scaffolded before the split
+// cli#703 split `create-new-feature.sh` and `common.sh` by extraction: each
+// now sources a helper beside it. A project scaffolded before the split
 // has the entry scripts but not the helpers, and the upgraded entry script
 // sources a file that is not there — so `upgrade` must install the helpers as
 // new files, and the scaffolded layout must actually resolve them.
@@ -16,11 +16,8 @@ const MAIN = fromFileUrl(new URL("../../src/main.ts", import.meta.url));
 
 const HELPERS = [
   ".specnaut/scripts/bash/branch-naming.sh",
-  ".specnaut/scripts/powershell/branch-naming.ps1",
-  ".specnaut/scripts/powershell/template-resolution.ps1",
   ".specnaut/scripts/bash/_git_probe.sh",
   ".specnaut/scripts/bash/_feature_json.sh",
-  ".specnaut/scripts/powershell/_git_probe.ps1",
 ];
 
 async function exec(cmd: string, args: string[], cwd: string) {
@@ -48,16 +45,6 @@ function specnaut(args: string[], cwd: string) {
     ...args,
   ], cwd);
 }
-
-async function hasPwsh(): Promise<boolean> {
-  try {
-    return (await exec("pwsh", ["-NoProfile", "-Command", "exit 0"], ".")).code === 0;
-  } catch {
-    return false;
-  }
-}
-
-const PWSH_AVAILABLE = await hasPwsh();
 
 /** Drop one path's entry (its key line and the indented lines under it) from the lock. */
 function dropLockEntry(lock: string, rel: string): string {
@@ -106,34 +93,6 @@ Deno.test("upgrade installs the helpers the split scripts source, and the instal
     ], project);
     assertEquals(sh.code, 0, sh.stderr);
     assertStringIncludes(sh.stdout, '"BRANCH_NAME":"001-user-authentication-system"');
-
-    if (PWSH_AVAILABLE) {
-      const ps = await exec("pwsh", [
-        "-NoProfile",
-        "-File",
-        ".specnaut/scripts/powershell/create-new-feature.ps1",
-        "-Json",
-        "-DryRun",
-        "Add user authentication system",
-      ], project);
-      assertEquals(ps.code, 0, ps.stderr);
-      assertStringIncludes(ps.stdout, '"BRANCH_NAME":"001-user-authentication-system"');
-
-      // common.ps1 is dot-sourced by every PowerShell entry script; its
-      // template functions now come from the helper beside it.
-      const common = await exec("pwsh", [
-        "-NoProfile",
-        "-Command",
-        ". ./.specnaut/scripts/powershell/common.ps1; " +
-        "Resolve-Template -TemplateName 'plan-template' -RepoRoot (Get-Location).Path",
-      ], project);
-      assertEquals(common.code, 0, common.stderr);
-      assertStringIncludes(common.stdout, "plan-template.md");
-    } else if (Deno.env.get("CI") === "true") {
-      throw new Error("pwsh is absent on CI — the PowerShell arm did not run");
-    } else {
-      console.log("  note: pwsh not installed — PowerShell arm skipped locally");
-    }
   } finally {
     await Deno.remove(parent, { recursive: true });
   }

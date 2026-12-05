@@ -7,8 +7,7 @@
 //
 // Two consumers read exactly that: the contradiction guard compares the
 // basename against the branch, and `setup-plan.sh` copies the plan template to
-// `$FEATURE_DIR/plan.md`. The PowerShell twin never had the defect — it asks
-// `[System.IO.Path]::IsPathRooted` instead of spelling the rule by hand.
+// `$FEATURE_DIR/plan.md`.
 //
 // These assertions are on the RESOLUTION, not on filesystem effects, so they
 // run identically on every platform: a Windows-shaped path is a string this

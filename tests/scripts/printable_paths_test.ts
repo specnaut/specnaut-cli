@@ -1,8 +1,8 @@
 // cli#752 — a folder name is text a committer chose, and `setup-plan` printed it
 // whole: the paths it resolves from `.specnaut/specs/<folder>` and the branch it
 // falls back to when git names none. An ESC in that name reached the terminal
-// and an agent's context. Both twins print it with every control character as
-// `?`; the -Json object still carries the real path, escaped by the encoder.
+// and an agent's context. The script prints it with every control character
+// as `?`; the --json object still carries the real path, escaped by the encoder.
 //
 // Not on Windows: NTFS refuses a control character in a file name.
 
@@ -11,16 +11,13 @@ import { copy } from "@std/fs";
 import { fromFileUrl, join } from "@std/path";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
 import { git, type Run, run } from "./git_sandbox.ts";
-import { guardPowerShellArm, PWSH_AVAILABLE } from "./pwsh_arm.ts";
 
 const SCRIPTS = fromFileUrl(new URL("../../templates/core/specnaut/scripts/", import.meta.url));
 const BASH = Deno.build.os === "darwin" ? "/bin/bash" : "bash";
 const FOLDER = "001-a\x1bb";
 const SHOWN = "001-a?b";
 
-guardPowerShellArm();
-
-const TWINS = [
+const RUNNERS = [
   {
     name: "bash",
     setupPlan: (dir: string, json: boolean) =>
@@ -29,21 +26,9 @@ const TWINS = [
         ...(json ? ["--json"] : []),
       ], dir),
   },
-  ...(PWSH_AVAILABLE
-    ? [{
-      name: "pwsh",
-      setupPlan: (dir: string, json: boolean) =>
-        run("pwsh", [
-          "-NoProfile",
-          "-File",
-          join(dir, ".specnaut/scripts/powershell/setup-plan.ps1"),
-          ...(json ? ["-Json"] : []),
-        ], dir),
-    }]
-    : []),
 ];
 
-/** A project with both twins installed, a plan template, and the ESC-named spec folder. */
+/** A project with the scripts installed, a plan template, and the ESC-named spec folder. */
 async function withProject(fn: (dir: string) => Promise<void>): Promise<void> {
   const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "printable-paths-" }));
   try {
@@ -62,14 +47,14 @@ function assertNoEsc(r: Run): void {
   assert(!r.stderr.includes("\x1b"), `an ESC reached stderr: ${JSON.stringify(r.stderr)}`);
 }
 
-for (const twin of TWINS) {
+for (const runner of RUNNERS) {
   Deno.test({
-    name: `printable paths [${twin.name}]: setup-plan prints an ESC-named spec folder as ?`,
+    name: `printable paths [${runner.name}]: setup-plan prints an ESC-named spec folder as ?`,
     ignore: Deno.build.os === "windows",
     fn: () =>
       withProject(async (dir) => {
         // No git: the branch is the latest spec folder, and so is the plan's home.
-        const text = await twin.setupPlan(dir, false);
+        const text = await runner.setupPlan(dir, false);
         assertEquals(text.code, 0, text.stderr);
         assertNoEsc(text);
         assertStringIncludes(text.stdout, `Copied plan template to `);
@@ -77,7 +62,7 @@ for (const twin of TWINS) {
         assertStringIncludes(text.stdout, `${SHOWN}/plan.md\n`);
         assertStringIncludes(text.stdout, `BRANCH: ${SHOWN}`);
 
-        const json = await twin.setupPlan(dir, true);
+        const json = await runner.setupPlan(dir, true);
         assertEquals(json.code, 0, json.stderr);
         assertNoEsc(json);
         assertStringIncludes(json.stderr, `${SHOWN}/plan.md - left untouched`);
@@ -88,7 +73,7 @@ for (const twin of TWINS) {
   });
 
   Deno.test({
-    name: `printable paths [${twin.name}]: the contradiction refusal prints the branch as ?`,
+    name: `printable paths [${runner.name}]: the contradiction refusal prints the branch as ?`,
     ignore: Deno.build.os === "windows",
     fn: () =>
       withProject(async (dir) => {
@@ -98,7 +83,7 @@ for (const twin of TWINS) {
           join(dir, ".specnaut/feature.json"),
           JSON.stringify({ feature_directory: ".specnaut/specs/002-other" }),
         );
-        const r = await twin.setupPlan(dir, false);
+        const r = await runner.setupPlan(dir, false);
         assertNotEquals(r.code, 0, r.stdout);
         assertNoEsc(r);
         assertStringIncludes(r.stderr, `current branch:  ${SHOWN}`);

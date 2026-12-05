@@ -1,10 +1,8 @@
 // cli#749 — in JSON mode an entry script's stdout is the JSON object and nothing
-// else, in both twins, so a caller can parse it whole. Under `pwsh -File`,
-// `Write-Warning` lands on stdout with ANSI codes: a project with no git put
-// "WARNING: [specify] Warning: Git repository not detected" ahead of the
-// object. `setup-plan` printed its status line there too, in both twins.
+// else, so a caller can parse it whole. `setup-plan` printed its status line
+// there once.
 //
-// The notices still reach the user, on stderr, as the same line from each twin.
+// The notices still reach the user, on stderr.
 // Each row parses the WHOLE stdout, never its last line.
 
 import { assertEquals } from "@std/assert";
@@ -12,22 +10,11 @@ import { copy } from "@std/fs";
 import { fromFileUrl, join } from "@std/path";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
 import { git, type Run, run } from "./git_sandbox.ts";
-import { guardPowerShellArm, PWSH_AVAILABLE } from "./pwsh_arm.ts";
 
 const SCRIPTS = fromFileUrl(new URL("../../templates/core/specnaut/scripts/", import.meta.url));
 const BASH = Deno.build.os === "darwin" ? "/bin/bash" : "bash";
 
-guardPowerShellArm();
-
-/** Flags as the scenarios spell them, mapped to each twin's own. */
-type Flag = "--timestamp" | "--number" | "--short-name";
-const PWSH_FLAG: Record<Flag, string> = {
-  "--timestamp": "-Timestamp",
-  "--number": "-Number",
-  "--short-name": "-ShortName",
-};
-
-const TWINS = [
+const RUNNERS = [
   {
     name: "bash",
     run: (dir: string, script: string, args: string[]) =>
@@ -37,19 +24,6 @@ const TWINS = [
         dir,
       ),
   },
-  ...(PWSH_AVAILABLE
-    ? [{
-      name: "pwsh",
-      run: (dir: string, script: string, args: string[]) =>
-        run("pwsh", [
-          "-NoProfile",
-          "-File",
-          join(dir, ".specnaut/scripts/powershell", `${script}.ps1`),
-          "-Json",
-          ...args.map((a) => PWSH_FLAG[a as Flag] ?? a),
-        ], dir),
-    }]
-    : []),
 ];
 
 const VALIDATION_SKIPPED =
@@ -115,9 +89,9 @@ const ROWS: Array<
   },
 ];
 
-/** A project with both twins installed, a plan template, and the fixture's git and plan. */
+/** A project with the scripts installed, a plan template, and the fixture's git and plan. */
 async function withProject(fixture: Fixture, fn: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "json-stdout-twins-" }));
+  const dir = await Deno.realPath(await Deno.makeTempDir({ prefix: "json-stdout-" }));
   try {
     await copy(SCRIPTS, join(dir, ".specnaut/scripts"));
     await Deno.mkdir(join(dir, ".specnaut/templates"), { recursive: true });
@@ -135,11 +109,11 @@ async function withProject(fixture: Fixture, fn: (dir: string) => Promise<void>)
   }
 }
 
-for (const twin of TWINS) {
+for (const runner of RUNNERS) {
   for (const row of ROWS) {
-    Deno.test(`json stdout [${twin.name}]: ${row.label}, stdout parses whole`, () =>
+    Deno.test(`json stdout [${runner.name}]: ${row.label}, stdout parses whole`, () =>
       withProject(row.fixture, async (dir) => {
-        const r: Run = await twin.run(dir, row.script, row.args);
+        const r: Run = await runner.run(dir, row.script, row.args);
         assertEquals(r.code, 0, `stdout: ${r.stdout}\nstderr: ${r.stderr}`);
         let parsed: unknown;
         try {

@@ -7,7 +7,7 @@ import { assert, assertEquals } from "@std/assert";
 import { copy } from "@std/fs";
 import { join } from "@std/path";
 import { git, type Run, run } from "./git_sandbox.ts";
-import { BASH, SCRIPTS } from "./twin_runner.ts";
+import { BASH, SCRIPTS } from "./script_runner.ts";
 
 export const WINDOWS = Deno.build.os === "windows";
 export const REFUSAL = (type: string) => `ERROR: Failed to parse .specnaut/feature.json (${type})`;
@@ -44,7 +44,7 @@ export const NO_KEY: Case = {
   expect: BRANCH,
 };
 
-/** What each twin, and each bash reader, owes a feature.json. */
+/** What each bash reader owes a feature.json. */
 export const CASES: Case[] = [
   {
     label: "an unparseable feature.json",

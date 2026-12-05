@@ -21,10 +21,6 @@ const BASH = fromFileUrl(
   new URL("../../templates/core/specnaut/scripts/bash/", import.meta.url),
 );
 
-const PWSH = fromFileUrl(
-  new URL("../../templates/core/specnaut/scripts/powershell/", import.meta.url),
-);
-
 type Result = { code: number; stdout: string; stderr: string };
 type Runner = { name: string; run: (args: string[], cwd: string) => Promise<Result> };
 
@@ -42,49 +38,9 @@ async function exec(bin: string, argv: string[], cwd: string): Promise<Result> {
   };
 }
 
-async function hasPwsh(): Promise<boolean> {
-  try {
-    return (await exec("pwsh", ["-NoProfile", "-Command", "exit 0"], ".")).code === 0;
-  } catch {
-    return false;
-  }
-}
-
-const PWSH_AVAILABLE = await hasPwsh();
-
-/**
- * The same scenarios run against BOTH implementations.
- *
- * The defect existed in both, and the guard was carried across to neither.
- * Two hand-written copies of these tests would have to be kept in agreement by
- * somebody remembering to; running one set over both runners makes the parity
- * a property of the file instead.
- *
- * The PowerShell twin was in fact the worse of the two — its copy passed an
- * explicit `-Force` — and it was the half nothing in this repository executed:
- * no test touched a `.ps1`, and no workflow ran one.
- */
 const RUNNERS: Runner[] = [
   { name: "bash", run: (args, cwd) => exec("bash", [join(BASH, "setup-plan.sh"), ...args], cwd) },
 ];
-if (PWSH_AVAILABLE) {
-  RUNNERS.push({
-    name: "pwsh",
-    run: (args, cwd) =>
-      exec("pwsh", ["-NoProfile", "-File", join(PWSH, "setup-plan.ps1"), ...args], cwd),
-  });
-}
-
-Deno.test("the PowerShell arm actually runs where it must", () => {
-  // A missing interpreter must not quietly halve what this file covers.
-  // GitHub-hosted runners ship pwsh on all three OSes, so on CI its absence is
-  // a broken environment, not a local convenience.
-  if (Deno.env.get("CI") === "true") {
-    assert(PWSH_AVAILABLE, "pwsh is absent on CI — the PowerShell scenarios did not run");
-  } else if (!PWSH_AVAILABLE) {
-    console.log("  note: pwsh not installed — PowerShell scenarios skipped locally");
-  }
-});
 
 /**
  * A project with one finished feature, its `feature.json` still naming it, and

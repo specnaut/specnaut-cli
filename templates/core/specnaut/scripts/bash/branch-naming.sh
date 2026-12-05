@@ -1,14 +1,13 @@
 # shellcheck shell=bash
 #
 # Sourced by create-new-feature.sh, beside it: how a feature branch is named —
-# the next free number and the slug after it. Its PowerShell twin is
-# branch-naming.ps1, and the two are held to the same scenarios by
+# the next free number and the slug after it, held to their scenarios by
 # tests/scripts/create_new_feature_number_reuse_test.ts and, for the slug,
-# tests/scripts/branch_slug_twins_test.ts.
+# tests/scripts/branch_slug_test.ts.
 #
 # Kept out of create-new-feature.sh so the script reads as the run it performs
 # (parse, name, detect the epic, create, move the card, report), and so a
-# change to numbering is made in one short file and its twin, not in the middle
+# change to numbering is made in one short file, not in the middle
 # of a long one. Defines functions only: sourcing it runs nothing.
 
 # Function to get highest number from specs directory

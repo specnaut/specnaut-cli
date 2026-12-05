@@ -6,7 +6,6 @@ import {
   EPIC_BRANCH_SH,
   LINK,
   link,
-  pwshRunsOnCi,
   type Repo,
   RUNNERS,
   withRepo,
@@ -14,11 +13,10 @@ import {
 
 /**
  * The epic branch lookup's second round of edges (cli#734): epic-branch.sh
- * called directly — its own exit codes and warnings — and, on both twins, the
- * stale local base, the fresh branch planning another item, an over-long name.
+ * called directly — its own exit codes and warnings — and, through
+ * create-new-feature, the stale local base, the fresh branch planning another
+ * item, an over-long name.
  */
-
-pwshRunsOnCi("epic branch helper");
 
 const lookup = (r: Repo, env?: Record<string, string>) =>
   r.exec(["bash", EPIC_BRANCH_SH, `${EPIC}`], env);

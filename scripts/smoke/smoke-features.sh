@@ -23,20 +23,14 @@ check "common.sh resolves FEATURE_SPEC to plan.md (#457)" \
   'grep -q "plan.md" .specnaut/scripts/bash/common.sh'
 check "common.sh no longer exports the deleted artefact paths (#457)" \
   '! grep -qE "RESEARCH=|DATA_MODEL=|QUICKSTART=|CONTRACTS_DIR=" .specnaut/scripts/bash/common.sh'
-check "common.sh sources template-resolution.sh and its feature.json reader, and both twins their git probe, scaffolded beside them (#701, #754, #778)" \
-  '[ -f .specnaut/scripts/bash/template-resolution.sh ] && grep -q "template-resolution.sh" .specnaut/scripts/bash/common.sh && [ -f .specnaut/scripts/bash/_feature_json.sh ] && grep -q "_feature_json.sh" .specnaut/scripts/bash/common.sh && [ -f .specnaut/scripts/bash/_git_probe.sh ] && grep -q "_git_probe.sh" .specnaut/scripts/bash/common.sh && [ -f .specnaut/scripts/powershell/_git_probe.ps1 ] && grep -q "_git_probe.ps1" .specnaut/scripts/powershell/common.ps1'
+check "common.sh sources template-resolution.sh its feature.json reader and its git probe, scaffolded beside them (#701, #754, #778)" \
+  '[ -f .specnaut/scripts/bash/template-resolution.sh ] && grep -q "template-resolution.sh" .specnaut/scripts/bash/common.sh && [ -f .specnaut/scripts/bash/_feature_json.sh ] && grep -q "_feature_json.sh" .specnaut/scripts/bash/common.sh && [ -f .specnaut/scripts/bash/_git_probe.sh ] && grep -q "_git_probe.sh" .specnaut/scripts/bash/common.sh'
 check ".specnaut/.gitattributes keeps Specnaut's tree LF on every platform (#701)" \
   'grep -qx "\* text=auto eol=lf" .specnaut/.gitattributes'
 check "check-prerequisites.sh no longer lists deleted artefacts (#457)" \
   '! grep -qE "research\.md|data-model\.md|quickstart\.md" .specnaut/scripts/bash/check-prerequisites.sh'
-check "common.ps1 resolves FEATURE_SPEC to plan.md (#457)" \
-  'grep -q "plan.md" .specnaut/scripts/powershell/common.ps1'
-check "check-prerequisites.ps1 no longer lists deleted artefacts (#457)" \
-  '! grep -qE "research\.md|data-model\.md|quickstart\.md" .specnaut/scripts/powershell/check-prerequisites.ps1'
-check "create-new-feature.ps1 scaffolds from plan-template (#457)" \
-  'grep -q "plan-template" .specnaut/scripts/powershell/create-new-feature.ps1'
 check "create-new-feature's extracted helpers are scaffolded and sourced (#703)" \
-  'test -f .specnaut/scripts/bash/branch-naming.sh && grep -q "branch-naming.sh" .specnaut/scripts/bash/create-new-feature.sh && test -f .specnaut/scripts/powershell/branch-naming.ps1 && grep -q "branch-naming.ps1" .specnaut/scripts/powershell/create-new-feature.ps1 && test -f .specnaut/scripts/powershell/template-resolution.ps1 && grep -q "template-resolution.ps1" .specnaut/scripts/powershell/common.ps1'
+  'test -f .specnaut/scripts/bash/branch-naming.sh && grep -q "branch-naming.sh" .specnaut/scripts/bash/create-new-feature.sh'
 
 echo
 echo "═══ #69 + #93  backlog backends + strategy refactor ═══"
@@ -133,29 +127,25 @@ check "a child's card goes In progress then In review, never Done here (#554 AC1
 check "the loop never returns to the user between children (#554 AC3)" \
   'grep -qF "does not return to the user between children" .claude/skills/task/phases/epic-loop.md'
 
-# #553 — one branch per epic. Both twins, and the two degradation outcomes
+# #553 — one branch per epic, and the two degradation outcomes
 # that AC 14 requires to be distinguishable: a missing install is fixable
 # here, a backend with no enumerator is a capability gap with a ticket.
 check "create-new-feature.sh detects an epic from the board link (#553)" \
   'grep -qF "parent-of.sh" .specnaut/scripts/bash/create-new-feature.sh'
-check "the PowerShell twin does too (#553 AC5)" \
-  'grep -qF "parent-of.sh" .specnaut/scripts/powershell/create-new-feature.ps1'
 # #563 AC 4 retired this. #553 needed a branch telling "this backend ships no
 # enumerator" from "no script installed", because two backends could not
 # answer. All four can now, so the branch is REMOVED rather than left standing
 # unreachable — an unreachable branch is a second shape of the same rule. The
-# assertion is inverted to hold that: it must be gone from both twins.
+# assertion is inverted to hold that: it must be gone.
 check "the cannot-enumerate branch is gone, not unreachable (#563 AC4)" \
-  '! grep -qF "ships no sub-issue enumerator" .specnaut/scripts/bash/create-new-feature.sh &&
-   ! grep -qF "ships no sub-issue enumerator" .specnaut/scripts/powershell/create-new-feature.ps1'
+  '! grep -qF "ships no sub-issue enumerator" .specnaut/scripts/bash/create-new-feature.sh'
 check "a missing install is reported separately (#553 AC12)" \
   'grep -qF "epic detection did NOT run" .specnaut/scripts/bash/create-new-feature.sh'
-# The lookup lives in epic-branch.sh (cli#731), which both twins call.
+# The lookup lives in epic-branch.sh (cli#731).
 check "the epic branch is found via feature.json, not by parsing a name (#553 AC6/D2)" \
   'grep -qF "feature.json" .specnaut/scripts/bash/epic-branch.sh &&
    ! grep -qE "EPIC_PREFIX|refname.*epic" .specnaut/scripts/bash/epic-branch.sh &&
-   grep -qF "epic-branch.sh" .specnaut/scripts/bash/create-new-feature.sh &&
-   grep -qF "epic-branch.sh" .specnaut/scripts/powershell/create-new-feature.ps1'
+   grep -qF "epic-branch.sh" .specnaut/scripts/bash/create-new-feature.sh'
 check "the epic branch lookup skips the base and its merged branches (cli#731)" \
   'grep -qF "merge-base --is-ancestor" .specnaut/scripts/bash/epic-branch.sh &&
    [ -x .specnaut/scripts/bash/epic-branch.sh ]'
@@ -327,10 +317,6 @@ check "setup-plan.sh resolves the template by name, not a hardcoded path" \
   'grep -qE "resolve_template .plan-template." .specnaut/scripts/bash/setup-plan.sh'
 check "setup-plan.sh parses --json as an argument, not only in its help text" \
   'grep -qE "^[[:space:]]*--json\)" .specnaut/scripts/bash/setup-plan.sh'
-check "setup-plan.ps1 copies the template too (twins stay in step)" \
-  'grep -qE "Copy-Item .+template .+IMPL_PLAN" .specnaut/scripts/powershell/setup-plan.ps1'
-check "setup-plan.ps1 resolves the same template by name" \
-  'grep -qF "Resolve-Template -TemplateName" .specnaut/scripts/powershell/setup-plan.ps1'
 
 check "create-new-feature.sh moves the linked item to In progress" \
   'grep -q "In progress" .specnaut/scripts/bash/create-new-feature.sh'
@@ -338,10 +324,6 @@ check "create-new-feature.sh reports when nothing was moved" \
   'grep -q "no backlog item was moved" .specnaut/scripts/bash/create-new-feature.sh'
 check "create-new-feature.sh never fails the run over a board write" \
   'grep -q "the board was NOT updated" .specnaut/scripts/bash/create-new-feature.sh'
-check "create-new-feature.ps1 moves the linked item too (twins stay in step)" \
-  'grep -q "In progress" .specnaut/scripts/powershell/create-new-feature.ps1'
-check "create-new-feature.ps1 says so when no bash is available to run the helper" \
-  'grep -q "bash-only and no bash was found" .specnaut/scripts/powershell/create-new-feature.ps1'
 check "create-new-feature.sh exposes --issue flag" \
   'grep -q -- "--issue" .specnaut/scripts/bash/create-new-feature.sh'
 # The phase that cuts the branch persists the link: plan on the local spec

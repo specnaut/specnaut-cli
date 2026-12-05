@@ -1,4 +1,4 @@
-// cli#780, cli#782 — the bash twin reads `.specnaut/feature.json` with jq, else
+// cli#780, cli#782 — the scripts read `.specnaut/feature.json` with jq, else
 // python3, else a single-line grep, by what PATH holds, and each reader owes
 // feature_json_read_test.ts's table. The grep reader cannot tell an
 // unparseable file from one without the key, so it falls back to the branch on
@@ -23,7 +23,7 @@ import {
   withProject,
 } from "./feature_json_fixture.ts";
 import { run } from "./git_sandbox.ts";
-import { BASH, results, type Shell, twins, UNREADABLE_OK } from "./twin_runner.ts";
+import { BASH, functions, results, type Shell, UNREADABLE_OK } from "./script_runner.ts";
 
 /** Each bash reader, chosen by what PATH holds (`toolBin`). */
 const READERS = [
@@ -38,7 +38,6 @@ Deno.test("the bash readers' jq and python3 are present where they must be", asy
   }
 });
 
-const [bash] = twins();
 const RESOLVE =
   `out=$(get_feature_paths) || exit $?\neval "$out"\nprintf 'RESULT %s\\n' "$FEATURE_DIR"`;
 
@@ -47,7 +46,7 @@ function resolveIn(c: Case, shell: (dir: string) => Promise<Shell>, read = (s?: 
   return () =>
     withProject(c, async (dir) => {
       const scripts = join(dir, ".specnaut/scripts");
-      const r = await bash.functions(scripts, { bash: RESOLVE, pwsh: "" }, dir, await shell(dir));
+      const r = await functions(scripts, RESOLVE, dir, await shell(dir));
       assertOutcome(c, r, dir, () => read(results(r)[0]));
     });
 }
@@ -155,7 +154,7 @@ Deno.test({
   ignore: !WINDOWS || STORE?.skip !== undefined,
   fn: STORE?.fail
     ? () => Promise.reject(new Error(STORE.fail))
-    : resolveIn(ONE_LINE, () => Promise.resolve({ before: { bash: WINDOWS_PATH } }), driveForm),
+    : resolveIn(ONE_LINE, () => Promise.resolve({ before: WINDOWS_PATH }), driveForm),
 });
 
 // The grep reader's "no key" is grep matching nothing: under pipefail its status
@@ -166,14 +165,11 @@ Deno.test({
   ignore: WINDOWS,
   fn: () =>
     withProject(NO_KEY, async (dir) => {
-      const r = await bash.functions(
+      const r = await functions(
         join(dir, ".specnaut/scripts"),
-        {
-          bash: `_feature_json_dir .specnaut/feature.json\nprintf 'RESULT carried on\\n'`,
-          pwsh: "",
-        },
+        `_feature_json_dir .specnaut/feature.json\nprintf 'RESULT carried on\\n'`,
         dir,
-        { path: await toolBin(dir, []), before: { bash: "set -euo pipefail\n" } },
+        { path: await toolBin(dir, []), before: "set -euo pipefail\n" },
       );
       assertEquals([r.code, r.stderr, results(r)], [0, "", ["carried on"]]);
     }),

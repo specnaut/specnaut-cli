@@ -1,8 +1,7 @@
 # shellcheck shell=bash
 #
-# Sourced by common.sh, beside it: the bash twin's one git probe (cli#754). Its
-# rule is Invoke-GitProbe's, in _git_probe.ps1, and the two are held to the same
-# scenarios by tests/scripts/git_probe_twins_test.ts. Defines a function, and
+# Sourced by common.sh, beside it: the scripts' one git probe (cli#754), held to
+# its scenarios by tests/scripts/git_probe_test.ts. Defines a function, and
 # clears one run's state: what prime_repo_state (common.sh) and the probe set
 # is never inherited from the environment.
 unset _SPECNAUT_ROOT _SPECNAUT_HAS_GIT _SPECNAUT_GIT_WARNED

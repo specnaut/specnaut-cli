@@ -1,23 +1,12 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
-import {
-  branchWith,
-  EPIC,
-  LINK,
-  link,
-  pwshRunsOnCi,
-  type Repo,
-  RUNNERS,
-  withRepo,
-} from "./epic_repo.ts";
+import { branchWith, EPIC, LINK, link, type Repo, RUNNERS, withRepo } from "./epic_repo.ts";
 
 /**
- * The epic branch lookup's edges (cli#733), on both twins: several claimants,
+ * The epic branch lookup's edges (cli#733): several claimants,
  * an unreadable feature.json, a name git would read as an option, a branch at
  * the base's tip, a base only on origin, a failed switch, a dry run.
  */
-
-pwshRunsOnCi("epic branch edges");
 
 /** The landed base links the epic, and `005-epic` sits at its tip — checked out or not. */
 function withTip(onIt: boolean, fn: (r: Repo) => Promise<void>) {
@@ -29,7 +18,7 @@ function withTip(onIt: boolean, fn: (r: Repo) => Promise<void>) {
   }, fn);
 }
 
-// cli#733 — the lookup's edges, on both twins.
+// cli#733 — the lookup's edges.
 for (const runner of RUNNERS) {
   Deno.test(`epic branch scan [${runner.name}]: several branches claiming the epic stop the run, listed`, async () => {
     await withRepo(async (r) => {
@@ -40,7 +29,7 @@ for (const runner of RUNNERS) {
       assertEquals(code, 1, out);
       assertStringIncludes(out, `several branches link epic #${EPIC}`);
       assertStringIncludes(out, "005-epic 006-epic-again");
-      // cli#734: each twin says the lookup failed, in its own words.
+      // cli#734: the script says the lookup failed.
       assertStringIncludes(out, "the epic branch lookup failed (exit 4)");
       assertEquals(await r.head(), "main", "no branch was picked, none created");
     });
