@@ -11,9 +11,8 @@ import {
 
 /**
  * git with hardened defaults, for reading a repository whose configuration nobody vetted: the one
- * home, in TypeScript, of how the binary runs git against such a repository. The shell scripts'
- * home is `templates/core/specnaut/scripts/bash/_git_untrusted.sh`; its flag list is copied into
- * `untrusted_git_flags.ts`, and `tests/infrastructure/untrusted_git_test.ts` holds the two equal.
+ * home of how the binary runs git against such a repository; its flags and environment are in
+ * `untrusted_git_flags.ts`.
  *
  * "Read-only" git still runs programs a repository names: a plain `git ls-files` spawns whatever
  * `core.fsmonitor` says. So every call turns off each program or redirection the repository's own

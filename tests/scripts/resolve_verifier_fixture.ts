@@ -32,9 +32,7 @@ export type Answer =
 
 /** The refusal a run printed, its PATH entry named apart, with the run's exit `code`. */
 function refusal(text: string, code: number): Answer | undefined {
-  const m = /(?:VERIFIER|PATH) REFUSED: (?:(?:PATH )?entry '(.*)'|\S+) (.+?)(?: - .*)?$/m.exec(
-    text,
-  );
+  const m = /PATH REFUSED: (?:entry '(.*)'|\S+) (.+?)(?: - .*)?$/m.exec(text);
   if (!m) return undefined;
   return m[1] === undefined
     ? { refused: m[2], exit: code }
@@ -90,11 +88,6 @@ async function landScript(r: Run): Promise<Answer> {
   return refusal(out.stderr, out.code) ?? { exit: out.code };
 }
 
-/** A hook run by bash itself, `input` on stdin: what the stub saw, a refusal, or the exit. */
-export function hook(l: Layout, r: Run, name: string, input: string): Promise<Answer> {
-  return fire(l, r, [r.bash, join(HOOKS, name)], input);
-}
-
 /**
  * A hook as settings.json registers it: `sh` (`/bin/sh` unless given) runs the launcher, which
  * finds bash on the PATH the rule keeps and starts the hook at `file`. `env` adds to the run's
@@ -140,14 +133,6 @@ const hookEnv = (l: Layout, r: Run) => ({
   CLAUDE_PROJECT_DIR: r.project ?? l.repo,
   XDG_STATE_HOME: l.state,
 });
-
-/**
- * The hook script at `file`, run by bash as `hook` runs one, `more` added to its variables: its exit
- * and its stderr, as written. `input` may be bytes no string encodes.
- */
-export function hookAt(l: Layout, r: Run, file: string, input: Input, more = {}) {
-  return spawnWith([r.bash, file], r.cwd, { ...hookEnv(l, r), ...more }, input);
-}
 
 /** What a run is fed on stdin: text, written as UTF-8, or bytes as they are. */
 type Input = string | Uint8Array;

@@ -4,7 +4,7 @@
 # Registered as `bash "<script>"`, bash itself would be looked up on the session's PATH as given,
 # where an entry inside the repository could supply it before any line of the script ran. /bin/sh
 # is the shell the harness runs every hook line with, so naming it adds no path a system may lack;
-# bash is found on the PATH the hooks' rule keeps (_clean-path.sh), and resolved as `specnaut` is:
+# bash is found on the PATH the hooks' rule keeps (_clean-path.sh), each link on the way followed:
 # a link into the tree is refused. /bin/bash would not do: some systems keep bash elsewhere.
 #
 # This stage runs in /bin/sh, which is not privileged: a bash run as /bin/sh imports exported
@@ -34,9 +34,9 @@ top=${top:-$dir}
 given=${PATH-} had=${PATH+yes}
 clean_path
 if ! resolve_cmd bash; then
-  [ -z "$why" ] || refuse "VERIFIER REFUSED: $why"
+  [ -z "$why" ] || refuse "PATH REFUSED: $why"
   [ -z "$dropped" ] ||
-    refuse "VERIFIER REFUSED: $dropped - start the session from a shell without that entry"
+    refuse "PATH REFUSED: $dropped - start the session from a shell without that entry"
   refuse "no bash on the PATH"
 fi
 if [ "$had" = yes ]; then PATH=$given; else unset PATH; fi

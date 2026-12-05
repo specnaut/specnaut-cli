@@ -47,7 +47,7 @@ Deno.test({
       assertEquals(none, { code: 2, stderr: "run-hook: no bash on the PATH\n" });
       const dropped = await call(l, argv, [l.bin, few]);
       assertEquals(dropped.code, 2);
-      assertStringIncludes(dropped.stderr, `VERIFIER REFUSED: PATH entry '${l.bin}' is inside`);
+      assertStringIncludes(dropped.stderr, `PATH REFUSED: entry '${l.bin}' is inside`);
       assertEquals(await fired(l), "", "a command the PATH entry supplied ran");
     }),
 });

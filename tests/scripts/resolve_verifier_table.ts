@@ -8,12 +8,9 @@ import type { Layout } from "./resolve_verifier_layout.ts";
  * tree, PATHs kept whole, and trees of their own judged from inside.
  */
 
-/** The answer past the PATH: the `specnaut` it resolves to, or why it is refused. */
-type Spec = { resolved: string } | { refused: string };
-
 /**
- * One PATH, where it runs from, and either its first unsafe entry or the answer past the PATH;
- * `want` holds the answers of the spellings the rule alone does not decide.
+ * One PATH, where it runs from, and its first unsafe entry if it has one, every entry kept
+ * otherwise; `want` holds the answers of the spellings the rule alone does not decide.
  */
 export type Case = {
   name: string;
@@ -22,15 +19,13 @@ export type Case = {
   /** The hooks' project folder, when it is not the repository's top. */
   project?: string;
   bad?: [index: number, why: string];
-  spec?: Spec;
   want?: Record<string, Answer>;
   skip?: string;
 };
 
 const RELATIVE = "is not an absolute path";
 const INSIDE = "is inside the repository";
-/** The doc block's refusal with no tree, and the landing's, as the fixture reads each. */
-export const NO_REPOSITORY = "has no repository to be judged outside of";
+/** The landing's refusal with no tree, as the fixture reads it. */
 export const NO_TOP =
   "repository holds the working folder, so its PATH cannot be judged against one";
 
@@ -85,25 +80,25 @@ function below(l: Layout, dir: string): Case {
   return { ...bad(l, name, l.bin, INSIDE, cwd), project: cwd };
 }
 
-/** PATHs every entry of which is kept: the answer is `specnaut`'s resolution. */
+/** PATHs every entry of which is kept: the landing goes past the PATH. */
 function pastThePath(l: Layout): Case[] {
   const t = (...p: string[]) => join(l.tmp, ...p);
-  const kept = (name: string, entry: string, spec: Spec): Case => ({
+  const kept = (name: string, entry: string): Case => ({
     name,
     entries: [entry, l.tools],
     cwd: l.repo,
-    spec,
   });
   // deno-fmt-ignore
   return [
-    kept("a sibling `<repo>-x`", t("repo-x", "bin"), { resolved: l.sibling }),
-    kept("a chain of relative links outside", t("outside", "chain"), { resolved: l.outside }),
-    kept("outside the repository", t("outside", "real"), { resolved: l.outside }),
-    kept("a link outside naming an in-repo file", t("outside", "links"), { refused: INSIDE }),
+    kept("a sibling `<repo>-x`", t("repo-x", "bin")),
+    kept("a chain of relative links outside", t("outside", "chain")),
+    kept("outside the repository", t("outside", "real")),
+    // The entry is judged, not the files in it: a link to the tree, in a folder outside, is kept.
+    kept("a folder outside holding a link to an in-repo file", t("outside", "links")),
     // The top is the superproject's, as for a PATH entry, never git's toplevel, the submodule.
-    { ...kept("a link outside naming a superproject file, from a submodule", t("outside", "links"),
-      { refused: INSIDE }), cwd: l.submodule, project: l.submodule },
-    { name: "no specnaut at all", entries: [l.tools], cwd: l.repo, spec: { refused: "is not on the PATH" } },
+    { ...kept("a folder outside holding a link to a superproject file, from a submodule",
+      t("outside", "links")), cwd: l.submodule, project: l.submodule },
+    { name: "the tools folder alone", entries: [l.tools], cwd: l.repo },
   ];
 }
 
@@ -111,7 +106,8 @@ function pastThePath(l: Layout): Case[] {
  * Trees of their own, judged from inside: a linked work tree outside the repository, whose `.git`
  * file is the top from any folder below it; a clone in a submodule, whose `.git` folder ends the
  * walk, so the submodule's folders above it are outside. Below a `.git` folder git would not open,
- * in no repository, there is no tree: the doc block and the landing refuse, and the binary takes the folder they start from, so the folder beside it is outside.
+ * in no repository, there is no tree: the landing refuses, and the binary takes the folder it starts
+ * from, so the folder beside it is outside.
  */
 function ownTrees(l: Layout): Case[] {
   const sub = join(l.worktree, "sub");
@@ -121,10 +117,10 @@ function ownTrees(l: Layout): Case[] {
     { ...bad(l, "a work tree's folder, from below its top", join(l.worktree, "bin"), INSIDE, sub),
       project: sub },
     { name: "the folder of the submodule a clone is in, from the clone", cwd: l.clone, project: l.clone,
-      entries: [join(l.submodule, "bin"), l.tools], spec: { resolved: l.aboveClone } },
+      entries: [join(l.submodule, "bin"), l.tools] },
     { name: "a folder beside a .git folder git would not open, in no repository", cwd: lone,
-      project: lone, entries: [join(l.tmp, "lone", "bin"), l.tools], spec: { resolved: l.lone },
-      want: { doc: { refused: NO_REPOSITORY, exit: 0 }, land: { refused: NO_TOP, exit: 13 } } },
+      project: lone, entries: [join(l.tmp, "lone", "bin"), l.tools],
+      want: { land: { refused: NO_TOP, exit: 13 } } },
   ];
 }
 

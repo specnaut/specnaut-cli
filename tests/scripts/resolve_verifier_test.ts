@@ -25,23 +25,21 @@ const REFUSES_WITH: Record<string, number> = {
   landScript: 13,
 };
 
-/** What `spelling` must answer: a bad entry refused by name, else the answer past the PATH. */
+/**
+ * What `spelling` must answer: a bad entry refused by name; else the snippet goes past the PATH,
+ * and the script goes on into work the table does not set up, so its answer is not held.
+ */
 function expected(c: Case, spelling: string): Answer | undefined {
   if (c.want?.[spelling]) return c.want[spelling];
   if (c.bad) {
     const [i, why] = c.bad;
     return { refused: why, entry: c.entries[i], exit: REFUSES_WITH[spelling] };
   }
-  if (spelling === "landScript") return undefined;
-  // The landing judges the PATH and resolves no command past it.
-  if (spelling === "land") return { resolved: "passed" };
-  const spec = c.spec!;
-  if ("resolved" in spec) return spec;
-  return { ...spec, exit: REFUSES_WITH[spelling] };
+  return spelling === "land" ? { resolved: "passed" } : undefined;
 }
 
 Deno.test({
-  name: "every spelling of the PATH check and the verifier's resolution answers every case alike",
+  name: "every spelling of the landing's PATH check answers every case alike",
   // Symlinks need a privilege Windows runners lack, and the stub needs POSIX exec bits.
   ignore: Deno.build.os === "windows",
   fn: () =>

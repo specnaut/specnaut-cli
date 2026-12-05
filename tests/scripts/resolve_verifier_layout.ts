@@ -25,14 +25,10 @@ export type Layout = {
   worktree: string;
   /** A repository inside the submodule: its `.git` is a folder. */
   clone: string;
-  /** A `specnaut` stub in the submodule, above the clone. */
-  aboveClone: string;
   tools: string;
+  /** The `specnaut` stub outside the repository, the one the launcher's probe hook runs. */
   outside: string;
-  sibling: string;
   state: string;
-  /** A `specnaut` stub beside `lone/.git`, a `.git` folder git would not open, in no repository. */
-  lone: string;
   caseBlind: boolean;
 };
 
@@ -61,6 +57,10 @@ async function layout(tmp: string): Promise<Layout> {
   const bin = join(repo, "bin");
   await markers(tmp, bin);
   await markers(tmp, join(repo, "~", "bin"));
+  // Stubs beside the repository (`<repo>-x`) and beside `lone/.git`, in no repository: real folders
+  // holding a command, for the cases that keep them.
+  await stub({ tmp }, join(tmp, "repo-x", "bin"));
+  await stub({ tmp }, join(tmp, "lone", "bin"));
   const l: Layout = {
     tmp,
     repo,
@@ -68,9 +68,7 @@ async function layout(tmp: string): Promise<Layout> {
     ...await trees(tmp, repo),
     tools: await toolsIn(tmp, ["git", "readlink", "cat", "env", "rm", "dirname", "bash"]),
     outside: await stub({ tmp }, join(tmp, "outside", "real")),
-    sibling: await stub({ tmp }, join(tmp, "repo-x", "bin")),
     state: await stateFolder(tmp),
-    lone: await stub({ tmp }, join(tmp, "lone", "bin")),
     caseBlind: await Deno.stat(join(tmp, "REPO", "bin")).then(() => true, ifMissing(false)),
   };
   await links(l);
@@ -107,7 +105,8 @@ async function trees(tmp: string, repo: string) {
   await Deno.mkdir(join(worktree, "sub"));
   const clone = join(submodule, "clone");
   await git(submodule, "init", "--quiet", clone);
-  return { submodule, worktree, clone, aboveClone: await stub({ tmp }, join(submodule, "bin")) };
+  await stub({ tmp }, join(submodule, "bin"));
+  return { submodule, worktree, clone };
 }
 
 /** An empty per-user state folder, the hooks' `XDG_STATE_HOME`. */
@@ -117,16 +116,15 @@ async function stateFolder(tmp: string): Promise<string> {
   return state;
 }
 
-/** The shells the spellings run in: bash, and zsh where it is installed. */
-export type Shells = { bash: string; zsh?: string };
+/** The shell the spellings run in. */
+export type Shells = { bash: string };
 
-/** `fn` given a fresh layout under a physical temp folder, and the shells; then it is removed. */
+/** `fn` given a fresh layout under a physical temp folder, and the shell; then it is removed. */
 export async function inLayout(fn: (l: Layout, shells: Shells) => Promise<void>) {
   const tmp = await Deno.realPath(await Deno.makeTempDir({ prefix: "resolve-verifier-" }));
   try {
-    const which = async (s: string) => (await run("bash", ["-c", `command -v ${s}`], tmp)).stdout;
-    const zsh = (await which("zsh")).trim() || undefined;
-    await fn(await layout(tmp), { bash: (await which("bash")).trim(), zsh });
+    const bash = (await run("bash", ["-c", "command -v bash"], tmp)).stdout.trim();
+    await fn(await layout(tmp), { bash });
   } finally {
     await Deno.remove(tmp, { recursive: true });
   }

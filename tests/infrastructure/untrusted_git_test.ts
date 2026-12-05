@@ -8,7 +8,6 @@ import {
 } from "../../src/infrastructure/untrusted_git.ts";
 import {
   LAZY_FETCH_FLAG,
-  PLAIN_DIFF_FLAGS,
   UNTRUSTED_GIT_ENV,
   UNTRUSTED_GIT_FLAGS,
 } from "../../src/infrastructure/untrusted_git_flags.ts";
@@ -32,8 +31,6 @@ Deno.test("the hardened git turns off every program a repository's configuration
     ]
   ) assertEquals(flags.includes(off), true, off);
   assertEquals(LAZY_FETCH_FLAG, "--no-lazy-fetch");
-  assertEquals(PLAIN_DIFF_FLAGS.includes("--no-textconv"), true);
-  assertEquals(PLAIN_DIFF_FLAGS.includes("--no-ext-diff"), true);
   assertEquals(UNTRUSTED_GIT_ENV.GIT_CONFIG_NOSYSTEM, "1");
 });
 

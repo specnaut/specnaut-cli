@@ -5,9 +5,9 @@
 # The launcher drops such entries rather than refuse: it runs before every call of every session,
 # and removal gives the same guarantee. The rule of refuse_unsafe_path in _hooks_off.sh; one test
 # holds both to the same functions.
-# Builtins only until PATH is exported: git is one of the commands it judges. POSIX sh and `local`,
-# so the /bin/sh that runs the launcher reads it as bash does; an assignment is quoted, as a shell
-# that splits the arguments of `local` and `export` reads it the same.
+# Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
+# POSIX sh and `local`, so the /bin/sh that runs the launcher reads it as bash does; an assignment
+# is quoted, as a shell that splits the arguments of `local` and `export` reads it the same.
 
 # The top of the tree $1 is in, into `top`: the nearest folder at or above it holding a `.git`
 # folder laid out as git's own (`HEAD` a file, `objects/` and `refs/` folders), found without git;
@@ -64,8 +64,8 @@ entry_in_tree() {
   return 1
 }
 
-# PATH rebuilt from the entries the rule keeps, in order, and exported, so every command of this
-# hook and the binary it starts resolve on it; the first entry dropped, and why, into `dropped`.
+# PATH rebuilt from the entries the rule keeps, in order, and exported, so the launcher finds bash
+# on it; the first entry dropped, and why, into `dropped`.
 # With none kept, `/dev/null`: an empty PATH is searched from the working folder.
 clean_path() {
   local rest="${PATH-}:" e kept=""
@@ -76,14 +76,14 @@ clean_path() {
     if ! entry_unsafe "$e"; then
       kept=${kept:+$kept:}$e
     elif [ -z "$dropped" ]; then
-      dropped="PATH entry '$e' $why"
+      dropped="entry '$e' $why"
     fi
   done
   export PATH="${kept:-/dev/null}"
 }
 
-# The command $1 (`specnaut`, `bash`), into `cmd`: the physical file, each link followed one hop at a time, neither its folder nor a link
-# on the way in the tree. A refusal leaves `why` naming the path and the reason; no such command on
+# The command $1 (`bash`), into `cmd`: the physical file, each link followed one hop at a time,
+# neither its folder nor a link on the way in the tree. A refusal leaves `why` naming the path and the reason; no such command on
 # the PATH leaves it empty.
 resolve_cmd() {
   local p d t n=0
@@ -94,7 +94,7 @@ resolve_cmd() {
     if ! d=$(cd -P "${p%/*}/" && pwd); then why="names a folder that cannot be entered"; break; fi
     p="$d/${p##*/}"
     if under_top "$d"; then why="is inside the repository"; break; fi
-    # shellcheck disable=SC2034 # cmd: read by the hook that sources this file
+    # shellcheck disable=SC2034 # cmd: read by run-hook.sh, which sources this file
     if ! [ -L "$p" ]; then cmd=$p; return 0; fi
     n=$((n + 1)); if [ "$n" -gt 40 ]; then why="links more than 40 times"; break; fi
     if ! t=$(readlink "$p"); then why="is a link that cannot be read"; break; fi

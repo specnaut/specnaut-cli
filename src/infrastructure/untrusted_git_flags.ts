@@ -1,10 +1,9 @@
 /**
- * The hardened git's flags and environment, copied from where the shell scripts keep them,
- * `templates/core/specnaut/scripts/bash/_git_untrusted.sh`; `untrusted_git_test.ts` holds the two
- * equal. `untrusted_git.ts` runs git with them, `git_branch_fetch.ts` fetches with them. Pure data.
+ * The hardened git's flags and environment, the only list of them: `untrusted_git.ts` runs git
+ * with them, and `untrusted_git_test.ts` pins their load-bearing entries. Pure data.
  */
 
-/** The defaults `_gu_git` in `_git_untrusted.sh` passes before every subcommand, in its order. */
+/** The defaults passed before every subcommand, in their order. */
 // deno-fmt-ignore
 export const UNTRUSTED_GIT_FLAGS: readonly string[] = [
   "--no-pager", "--no-optional-locks", "--literal-pathspecs",
@@ -19,20 +18,9 @@ export const UNTRUSTED_GIT_FLAGS: readonly string[] = [
 export const LAZY_FETCH_FLAG = "--no-lazy-fetch";
 
 /**
- * `_GU_PLAIN`: the flags every form that diffs carries. Every changed path is counted: a rename as
- * its delete and its add, and a gitlink change whatever the submodule's `ignore` setting says;
- * every changed line is shown as text, whatever makes git call its file binary.
+ * The variables git runs with: no optional lock, prompt, lazy fetch, replace ref or grafts file,
+ * and no system configuration (a file the repository cannot see).
  */
-export const PLAIN_DIFF_FLAGS: readonly string[] = [
-  "--no-textconv",
-  "--no-ext-diff",
-  "--no-color",
-  "--no-renames",
-  "--ignore-submodules=none",
-  "--text",
-];
-
-/** What `_gu_env_run` exports, plus no system configuration (a file the repository cannot see). */
 export const UNTRUSTED_GIT_ENV: Readonly<Record<string, string>> = {
   GIT_OPTIONAL_LOCKS: "0",
   GIT_TERMINAL_PROMPT: "0",

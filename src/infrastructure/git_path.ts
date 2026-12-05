@@ -7,8 +7,8 @@ import { UNREACHABLE } from "./fs_containment.ts";
  * is started by its bare name, so it is looked up on that PATH; an empty or a relative entry is
  * searched from the working folder, and an entry in the tree finds what a branch put there, so
  * either one could supply the `git` that reads an unvetted repository. The rule is the scripts'
- * (`entry_unsafe` in `_verifier.sh`); where the landing refuses such a PATH, the binary drops the
- * entries, as the hooks do, and git is looked up on what is left. One table holds the two equal:
+ * (`entry_unsafe` in `_hooks_off.sh`); where the landing refuses such a PATH, the binary drops the
+ * entries, as the hooks' launcher does, and git is looked up on what is left. One table holds the two equal:
  * `tests/scripts/resolve_verifier_test.ts`.
  */
 

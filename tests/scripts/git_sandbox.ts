@@ -1,6 +1,5 @@
 import { DELIMITER, fromFileUrl, join } from "@std/path";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
-import { LOCK } from "../integration/verify_scripts_fixture.ts";
 import { git, type Run, run } from "./git_hermetic.ts";
 import { withSpecnaut } from "./specnaut_shim.ts";
 
@@ -8,9 +7,13 @@ export { git, hermetic, type Run, run } from "./git_hermetic.ts";
 
 /**
  * A throwaway clone with a bare `origin` whose HEAD is `main`, the merge scripts and the lock
- * installed under `.specnaut/` — the layout `base-branch.sh`, the scripts and the verifier resolve
- * against (spec 042). Every command runs through argv, never a shell string.
+ * installed under `.specnaut/` — the layout `base-branch.sh` and the scripts resolve against
+ * (spec 042). Every command runs through argv, never a shell string.
  */
+
+/** The smallest lock the scripts read: the local backend, the claude harness, no entries. */
+const LOCK = "version: 2\nharness: claude\nbacklog_backend: local\nversion_scheme: semver\n" +
+  "spec_backend: local\ntemplates_version: 0.0.1\nentries: {}\n";
 
 const BASH_DIR = fromFileUrl(
   new URL("../../templates/core/specnaut/scripts/bash/", import.meta.url),
