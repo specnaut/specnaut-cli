@@ -17,13 +17,13 @@ export const PLAIN_URL = /^https?:\/\/[A-Za-z0-9._~:\[\]\/?#=&%+,-]+$/;
  * custom scheme is not ours to open. A URL that does not open is still printed for
  * the user to copy. Only the normalized form is handed on. On Windows it goes to
  * the URL handler directly. The system's own launcher is named by its absolute
- * path (`systemRoot` is Windows' `SystemRoot`); `xdg-open`, which has no fixed
+ * path (`systemRoot` is Windows' `SystemRoot`, none when not given); `xdg-open`, which has no fixed
  * place, is found as every program started by name is (`DenoSubprocessRunner`).
  */
 export function browserCommand(
   os: string,
   url: string,
-  systemRoot = Deno.env.get("SystemRoot"),
+  systemRoot?: string,
 ): [string, string[]] | null {
   let href: string;
   try {
@@ -42,7 +42,7 @@ export function browserCommand(
 /** Opens a URL with `runner`, on `os`; a launcher that is not there leaves the URL printed. */
 export function browserOpener(runner: SubprocessRunner, os: string = Deno.build.os): BrowserOpener {
   return async (url: string) => {
-    const launcher = browserCommand(os, url);
+    const launcher = browserCommand(os, url, Deno.env.get("SystemRoot"));
     if (!launcher) return;
     try {
       await runner.run(...launcher);
