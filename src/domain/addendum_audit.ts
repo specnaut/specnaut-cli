@@ -1,4 +1,5 @@
 import { SKILL_DOC_RENAMES, SKILL_RENAMES } from "./skill_doc_renames.ts";
+import { nearestPhase } from "./nearest_phase.ts";
 
 /**
  * Where a project's phase addenda live (#611). Under `.specnaut/`, the one root
@@ -264,49 +265,13 @@ function renameOf(
 }
 
 /**
- * The nearest routable phase to `stem`: one of the same skill when the file
- * sits under a known skill — the skill it was renamed to, for a renamed one —
- * else one of any skill.
- *
- * **Why prefix-or-two-edits and not a bare distance threshold** (settled on
- * #622): `planning` → `plan` is four edits, and any threshold wide enough to
- * admit it would propose unrelated short phases for every short typo. A prefix
- * either way catches the too-long and too-short names; two edits catch
- * transpositions and slips (`reveiw` → `review`). Ties go to the earliest row
- * of the router's phase table.
+ * The nearest routable phase to `stem`: of the file's skill (or the skill it was renamed to)
+ * when known, else of any skill. Ties go to the earliest row of the router's phase table.
  */
 function suggestFor(skill: string | null, stem: string): PhaseAddress | null {
   const skills = isAddendumSkill(skill) ? [currentSkill(skill)] : ADDENDUM_SKILLS;
-  const candidates = skills.flatMap((s) =>
-    ROUTABLE_PHASES[s].map((phase) => ({ skill: s, phase }))
+  return nearestPhase(
+    skills.flatMap((s) => ROUTABLE_PHASES[s].map((phase) => ({ skill: s, phase }))),
+    stem,
   );
-  const name = stem.toLowerCase();
-  if (name === "") return null;
-
-  const prefix = candidates.find((c) => name.startsWith(c.phase) || c.phase.startsWith(name));
-  if (prefix) return prefix;
-
-  let best: PhaseAddress | null = null;
-  let bestDistance = 3;
-  for (const c of candidates) {
-    const d = levenshtein(name, c.phase);
-    if (d < bestDistance) {
-      best = c;
-      bestDistance = d;
-    }
-  }
-  return best;
-}
-
-function levenshtein(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= b.length; j++) {
-      const substitution = previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1);
-      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, substitution);
-    }
-    previous = current;
-  }
-  return previous[b.length];
 }
