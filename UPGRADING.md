@@ -6,7 +6,12 @@ each with a link to its full notes. They come from the binary itself and need no
 
 ## 9.x → 10.0.0
 
-### Lane B
+10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,
+`self-update`, the Cloud client and the four backlog backends, and removes the enforcement machinery
+around them. Run `specnaut upgrade` once; the sections below say what it removes and what replaces
+it.
+
+### Gates, PowerShell scripts and the merge's instruction check
 
 Run `specnaut upgrade`. The PowerShell copies of the bundled scripts under
 `.specnaut/scripts/powershell/` are gone: run the bash scripts under `.specnaut/scripts/bash/`, from
@@ -30,7 +35,7 @@ files the branch changed (skills, agents, hooks, harness settings, `.specnaut/`,
 longer take `--head` or `--objects`, and `collect-audit-scope.sh` no longer takes `--base`, `--head`
 or `--objects`. Review a contributor's branch with your forge and your harness.
 
-### Lane A
+### Removed commands
 
 - `specnaut gate` is gone and answers as an unknown command. Specnaut Cloud's remote-control gates
   went with it: the `remote:` block of a Cloud `backlog-config.yml` and `SPECNAUT_REMOTE` are no
@@ -48,7 +53,7 @@ or `--objects`. Review a contributor's branch with your forge and your harness.
   `specnaut upgrade` removes `.claude/hooks/record-checkout.sh` and its `SessionStart` entry and
   reports `.specnaut/approved-skills.txt` as no longer read; delete that file yourself.
 
-### Lane D
+### `/ship` is `/release`, and upgrades start from 9.x
 
 Run `specnaut upgrade`. The `/ship` skill is `/release` now: Claude Code's built-in `/ship` shadows
 it. Its phases keep their names, so `/ship tag` is `/release tag` and `/ship release` is
@@ -67,7 +72,7 @@ about a `/specnaut` router customised before that move, the notice about addenda
 The binary no longer warns when it runs under its old name, `specflow`: install it as `specnaut`
 (`specnaut self-update` or the installer does).
 
-### Lane C
+### The backlog runs from `backlog.md`
 
 Run `specnaut upgrade`. The backlog's per-operation scripts are gone from
 `.specnaut/scripts/backlog/` — `add.sh`, `edit.sh`, `move.sh`, `close.sh`, `list.sh`, `view.sh`,
