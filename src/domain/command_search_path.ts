@@ -2,6 +2,8 @@ import { climb } from "./project_path.ts";
 import { fold, linkOnTheWay, type PathIndex, submoduleOnTheWay } from "./path_index.ts";
 import { PS_PATH_WORD, psPathAsShell } from "./powershell_path.ts";
 import type { EnvSemantics } from "./env_surfaces.ts";
+import { pathArrays } from "./path_array.ts";
+import { arrayName } from "./shell_words.ts";
 
 /**
  * Which program a bare command name runs is decided by the folders on PATH, so a folder a judged
@@ -39,11 +41,12 @@ export type PathValue = {
 
 /**
  * What a word sets PATH to, when it sets it: `PATH=./bin:$PATH` sets it to `./bin:$PATH`. A value
- * appended (`PATH+=:bin`) follows the PATH in effect: its first separator joins the two.
+ * appended (`PATH+=:bin`) follows the PATH in effect: its first separator joins the two. A word
+ * opening an array (`path=(`) sets no value of its own: its items do (`path_array.ts`).
  */
 function pathWordValue(word: string): PathValue | undefined {
   const set = PATH_WORD.exec(word);
-  if (!set) return undefined;
+  if (!set || arrayName(word) !== undefined) return undefined;
   const value = set[2] === "+=" ? set[3].replace(/^[:;]/, "") : set[3];
   return { value, sure: isSurelyPath(set[1]), semantics: "shell" };
 }
@@ -82,10 +85,14 @@ function joinersOff(parts: readonly string[], appended: boolean): string[] {
  * string; no item before the line's end (`$env:Path =⏎…`); parts joined other than at a `;`
  * (`'./to' + 'ols'`, `$env:Path + 'tools'`, `-join ''`) or by another operator (`-replace`, `-f`).
  * An assignment spelled across quotes a shell joins (`'$env:Path'' = …'`) is read from its words,
- * its value held to the same rules (`joinedPathUnread`).
+ * its value held to the same rules (`joinedPathUnread`). And each folder an array assigned to
+ * `path` holds (`pathArrays`), which leaves `read` not whole where it cannot be known.
  */
-export function pathAssignments(words: readonly string[]): PathValue[] {
-  const values = words.flatMap((word) => pathWordValue(word) ?? []);
+export function pathAssignments(words: readonly string[], read: { whole: boolean }): PathValue[] {
+  const values = [
+    ...words.flatMap((w) => pathWordValue(w) ?? []),
+    ...pathArrays(words, isPathKey, read),
+  ];
   const at = words.findIndex((word) => PS_PATH_WORD.test(word));
   if (at < 0) return values;
   const parts = [PS_PATH_WORD.exec(words[at])![1] ?? "", ...words.slice(at + 1)];

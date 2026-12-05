@@ -1,3 +1,5 @@
+import { assignmentOf } from "./command_program.ts";
+
 /**
  * A command string split into words the way a shell would before it runs it, as far as a path is
  * concerned: quotes removed and the parts of one word joined (`"$DIR"/x.sh` is one word), a
@@ -17,14 +19,18 @@ export function shellWords(text: string): string[] {
 
 /** What starts another command: `;`, `&`, `|`, a line's end. */
 const NEXT_COMMAND = /[;&|\n\r]/;
+const LINE_END = /[\n\r]/;
 
 /**
  * The words of each command `text` holds, one list per command: a new one after `;`, `&`, `|`, a
  * line's end, and at a `(` that opens a word (a subshell). A `(` inside a word, as in a permission
- * rule `Bash(npm test:*)`, only ends the word: what follows is not a command's first word.
+ * rule `Bash(npm test:*)`, only ends the word: what follows is not a command's first word. A `(`
+ * after an assignment's `=` opens an array (`path=(tools $path)`): the `(` stays on its word
+ * (`path=(`), each item is a word, a line's end inside it is a blank, and the `)` closing it is a
+ * word of its own, which an array that never closes lacks (`arrayName`).
  */
 export function shellSegments(text: string): string[][] {
-  const split: Split = { segments: [[]], word: null };
+  const split: Split = { segments: [[]], word: null, opened: [], arrays: 0 };
   let i = 0;
   while (i < text.length) {
     if (SEPARATOR.test(text[i])) {
@@ -40,20 +46,62 @@ export function shellSegments(text: string): string[][] {
   return split.segments.filter((s) => s.length > 0);
 }
 
-/** A split under way: the commands so far, the last one being read, and the word being read. */
-type Split = { readonly segments: string[][]; word: string | null };
+/** What a `(` opened: an array's items, a part of a word, or a group of commands. */
+type Opened = "array" | "word" | "group";
+
+/**
+ * A split under way: the commands so far, the last one being read, the word being read, what each
+ * `(` not yet closed opened, and how many of them are arrays.
+ */
+type Split = {
+  readonly segments: string[][];
+  word: string | null;
+  readonly opened: Opened[];
+  arrays: number;
+};
 
 /** Ends the word at the separator `c`, and starts another command where `c` does. */
 function separate(split: Split, c: string): void {
-  const opens = NEXT_COMMAND.test(c) || (c === "(" && split.word === null);
+  if (c === "(") return open(split);
+  if (c === ")") return close(split);
   endWord(split);
-  if (opens && split.segments.at(-1)!.length > 0) split.segments.push([]);
+  if (NEXT_COMMAND.test(c) && !(split.arrays > 0 && LINE_END.test(c))) startCommand(split);
+}
+
+/** A `(`: an array after an assignment's `=`, kept on its word; a group where no word is read. */
+function open(split: Split): void {
+  const array = split.word !== null && assignmentOf(split.word)?.value === "";
+  if (array) split.word += "(";
+  const kind = array ? "array" : split.word === null ? "group" : "word";
+  endWord(split);
+  split.opened.push(kind);
+  if (kind === "array") split.arrays++;
+  if (kind === "group") startCommand(split);
+}
+
+/** A `)`: one closing an array is a word of its own. */
+function close(split: Split): void {
+  endWord(split);
+  if (split.opened.pop() !== "array") return;
+  split.arrays--;
+  split.segments.at(-1)!.push(")");
 }
 
 /** Adds the word being read, if any, to the command being read. */
 function endWord(split: Split): void {
   if (split.word !== null) split.segments.at(-1)!.push(split.word);
   split.word = null;
+}
+
+/** Starts another command, unless the one being read holds no word yet. */
+function startCommand(split: Split): void {
+  if (split.segments.at(-1)!.length > 0) split.segments.push([]);
+}
+
+/** The name a word opening an array assigns (`path=(` assigns `path`), or `undefined`. */
+export function arrayName(word: string): string | undefined {
+  const set = assignmentOf(word);
+  return set?.value === "(" ? set.name : undefined;
 }
 
 /** The part of a word that starts at `i`, unquoted, and where the next part starts. */

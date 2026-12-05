@@ -89,7 +89,7 @@ export function commandWords(strings: readonly string[], read: Reading, run?: Ru
   const commands = nestedSegments(strings, read);
   ranCode(run ?? { code: strings, argv: [] }, run === undefined ? commands : null, read);
   for (const words of commands) {
-    read.pathValues.push(...pathAssignments(words), ...wrapperPath(words));
+    read.pathValues.push(...pathAssignments(words, read), ...wrapperPath(words));
   }
   for (const word of commands.flat()) {
     if (isProgram(word)) read.programs.add(word);
