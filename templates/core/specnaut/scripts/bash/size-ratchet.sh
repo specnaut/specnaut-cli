@@ -3,9 +3,6 @@
 #
 #   size-ratchet.sh [--report]                  staged changes (pre-commit)
 #   size-ratchet.sh --since <ref> [--report]    committed changes, <ref> → HEAD
-#   size-ratchet.sh --since <ref> --head <sha> [--objects <dir>] [--report]
-#                                               <ref> → <sha>, read from objects
-#                                               only (_explicit_head.sh)
 #
 # Reads the `file` and `constitution` units and the `exempt:` globs of
 # `.specnaut/size-limits.yml` through `_config.sh` beside it, and leaves out
@@ -19,8 +16,7 @@
 #   - staged:  the merge base of HEAD with the default branch (HEAD itself on
 #              the default branch), compared with the index — what the commit
 #              will contain, not the working tree;
-#   - --since: <ref>, compared with HEAD or the head; with --objects, <ref> is
-#              resolved in this repository's own objects, never in that folder.
+#   - --since: <ref>, compared with HEAD.
 #
 # That is what lets rule 3 work commit by commit: an extraction commit shrinks
 # a file, and the next commit may add back up to the size the file had when the
@@ -59,12 +55,11 @@ set -uo pipefail
 # Sourced before the `cd` below: the script's own directory may be relative.
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
-{ . "$here/_config.sh" && . "$here/_c_quoted.sh" && . "$here/_explicit_head.sh" &&
-  . "$here/_size_ratchet_args.sh" && . "$here/_size_exempt.sh"; } || {
-  printf '%s\n' "size-ratchet: _config.sh, _c_quoted.sh, _explicit_head.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
+{ . "$here/_config.sh" && . "$here/_c_quoted.sh" && . "$here/_size_ratchet_args.sh" &&
+  . "$here/_size_exempt.sh"; } || {
+  printf '%s\n' "size-ratchet: _config.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
   exit 3
 }
-git() { explicit_head_git "$@"; } # every git call below: an --objects folder, read safely
 size_ratchet_options "$@"
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
@@ -72,9 +67,7 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   exit 3
 }
 cd -- "$REPO_ROOT" || exit 3
-explicit_head_from_options git || { printf '%s\n' "size-ratchet: --head: $EXPLICIT_REFUSAL" >&2; exit 3; }
-size_ratchet_since_id # before explicit_head_env: from this repository's own objects
-explicit_head_env
+size_ratchet_since_id
 CONSTITUTION="$CONFIG_CONSTITUTION"
 LOCK=".specnaut/installed.lock"
 
@@ -110,9 +103,8 @@ default_branch_base() {
 # --- walk the changed files ---------------------------------------------------
 # `:0:` is the index entry; a bare `:` would read a name like `1:x` as stage 1.
 if [ -n "$SINCE" ]; then
-  tip="${EXPLICIT_HEAD:-HEAD}"
-  base="$SINCE_ID" head_prefix="$tip:" diff_args=("$SINCE_ID" "$tip")
-  scope="changed since $SINCE${EXPLICIT_HEAD:+ up to $EXPLICIT_HEAD}"
+  base="$SINCE_ID" head_prefix="HEAD:" diff_args=("$SINCE_ID" HEAD)
+  scope="changed since $SINCE"
 elif git rev-parse --verify -q HEAD >/dev/null; then
   base="$(default_branch_base || git rev-parse HEAD)"
   head_prefix=":0:" diff_args=(--cached "$base") scope="staged"

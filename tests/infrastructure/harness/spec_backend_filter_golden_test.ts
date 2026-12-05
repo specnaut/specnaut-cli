@@ -38,6 +38,7 @@ import { skillDocName } from "../../../src/domain/core_bundle.ts";
 // PR review short of the fix loop and the merge.
 // Re-captured when step 1 began resolving the verifier first and calling it as "$sn".
 // cli#844 re-captured plan's and review's: the gate docs folded into review's Phase 2.
+// cli#839 and cli#841 re-captured review's: step 1 fixes the range with no verifier, no PR mode.
 
 function abs(rel: string): string {
   return fromFileUrl(new URL(`../../${rel}`, import.meta.url));

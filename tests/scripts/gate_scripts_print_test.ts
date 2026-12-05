@@ -33,7 +33,7 @@ function fault(line: string): string | undefined {
 
 Deno.test("the gates and every file they source print with printf and a literal format", () => {
   const files = swept();
-  for (const name of ["_config.sh", "_c_quoted.sh", "_explicit_head.sh", "_size_exempt.sh"]) {
+  for (const name of ["_config.sh", "_c_quoted.sh", "_size_exempt.sh"]) {
     assert(files.includes(name), `the sweep no longer reads ${name}`);
   }
   const faults: string[] = [];

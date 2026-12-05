@@ -39,23 +39,39 @@ const ALLOWED: Record<string, { reason: string; section?: string }> = {
     reason: "the Claude Code section of the two-harness integrations reference",
     section: "Claude Code",
   },
-  "script-gate .claude/": {
-    reason: "the instruction files the merge judges include Claude Code's `.claude/CLAUDE.md`, " +
-      "whichever harness runs the merge: a branch can change what Claude Code loads",
-    section: "The config verdicts",
+  // cli#839: merge step 0 lists every harness's instruction folder, whichever harness runs the
+  // merge: a branch can change what any of them loads.
+  "merge .claude/": {
+    reason: "merge step 0 lists every harness's instruction folder",
+    section: "Steps",
   },
-  "task-script-gate .claude/": {
-    reason: "the same gate doc, under Copilot's flattened instruction name",
-    section: "The config verdicts",
+  "merge .codex/": {
+    reason: "merge step 0 lists every harness's instruction folder",
+    section: "Steps",
   },
-  "script-gate .codex/": {
-    reason: "the files the merge judges include Codex's `.codex/`, whichever harness runs the " +
-      "merge: a branch can change what Codex loads",
-    section: "The config verdicts",
+  "merge .cursor/": {
+    reason: "merge step 0 lists every harness's instruction folder",
+    section: "Steps",
   },
-  "task-script-gate .codex/": {
-    reason: "the same gate doc, under Copilot's flattened instruction name",
-    section: "The config verdicts",
+  "merge .opencode/": {
+    reason: "merge step 0 lists every harness's instruction folder",
+    section: "Steps",
+  },
+  "task-merge .claude/": {
+    reason: "the same list, under Copilot's flattened instruction name",
+    section: "Steps",
+  },
+  "task-merge .codex/": {
+    reason: "the same list, under Copilot's flattened instruction name",
+    section: "Steps",
+  },
+  "task-merge .cursor/": {
+    reason: "the same list, under Copilot's flattened instruction name",
+    section: "Steps",
+  },
+  "task-merge .opencode/": {
+    reason: "the same list, under Copilot's flattened instruction name",
+    section: "Steps",
   },
   "facts-integrations .claude/": {
     reason: "the same reference, under Copilot's flattened instruction name",

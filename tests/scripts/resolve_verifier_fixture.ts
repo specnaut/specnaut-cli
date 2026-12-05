@@ -3,9 +3,8 @@ import { hermetic, run } from "./git_sandbox.ts";
 import { ifMissing, type Layout, type Shells } from "./resolve_verifier_layout.ts";
 
 /**
- * The three spellings of the rule that judges the PATH and resolves `specnaut` before anything
- * runs: the resolve block of `phases/script-gate.md` (run by bash, and by zsh where it is
- * installed), `_verifier.sh` as `land-feature.sh` sources it, and `_clean-path.sh`, which the three
+ * The spellings of the rule that judges the PATH before anything runs: `refuse_unsafe_path` of
+ * `_hooks_off.sh`, as `land-feature.sh` and `lfs-push.sh` source it, and `_clean-path.sh`, which the
  * Claude Code hooks and their launcher source. They cannot share code, so one table of PATHs runs
  * every one of them, in the layout of resolve_verifier_layout.ts.
  */
@@ -15,21 +14,11 @@ const at = (path: string) => fromFileUrl(new URL(path, TEMPLATES));
 export const BASH_DIR = at("core/specnaut/scripts/bash/");
 export const HOOKS = at("harness-specific/claude/hooks/");
 
-/** The bash block after the resolve anchor in the gate doc, as written. */
-export function docBlock(): string {
-  const doc = Deno.readTextFileSync(at("core/skills/task/phases/script-gate.md"));
-  const after = doc.split("<!-- script-gate: resolve-verifier -->")[1];
-  const m = /^\s*```bash\n([\s\S]*?)\n```/.exec(after ?? "");
-  if (!m) throw new Error("script-gate.md lost its resolve block");
-  return m[1];
-}
-
-/** `_verifier.sh` as land-feature.sh runs it: its shell options and `_hooks_off.sh` first. */
+/** The PATH rule as land-feature.sh runs it: its shell options and `_hooks_off.sh` first. */
 const LAND = `set -Eeuo pipefail
 . '${join(BASH_DIR, "_hooks_off.sh")}' land-feature
-. '${join(BASH_DIR, "_verifier.sh")}'
 refuse_unsafe_path landed
-resolve_specnaut`;
+sn=passed`;
 
 /**
  * A stub's answer: the file that ran and the PATH it was given; or a refusal and the exit it came
@@ -42,7 +31,9 @@ export type Answer =
 
 /** The refusal a run printed, its PATH entry named apart, with the run's exit `code`. */
 function refusal(text: string, code: number): Answer | undefined {
-  const m = /VERIFIER REFUSED: (?:PATH entry '(.*)'|\S+) (.+?)(?: - .*)?$/m.exec(text);
+  const m = /(?:VERIFIER|PATH) REFUSED: (?:(?:PATH )?entry '(.*)'|\S+) (.+?)(?: - .*)?$/m.exec(
+    text,
+  );
   if (!m) return undefined;
   return m[1] === undefined
     ? { refused: m[2], exit: code }
@@ -65,7 +56,7 @@ async function seen(l: Layout): Promise<Answer | undefined> {
  */
 export type Run = { entries: string[]; cwd: string; project?: string } & Shells;
 
-/** A doc block or `_verifier.sh` run: what `sn` was set to, else the refusal it printed. */
+/** A snippet run: what `sn` was set to, else the refusal it printed. */
 export async function resolver(
   shell: string,
   flags: string[],
@@ -90,9 +81,7 @@ const MENTION = '{"tool_input":{"command":"specnaut review status"}}';
 
 /** The answer of each spelling, in one shell's run each; `zsh` only where it is installed. */
 export async function answers(l: Layout, r: Run): Promise<Record<string, Answer>> {
-  const block = docBlock();
   const all: Record<string, Answer> = {
-    doc: await resolver(r.bash, ["-c"], block, r),
     land: await resolver(r.bash, ["-c"], LAND, r),
     landScript: await landScript(r),
     lock: await hook(l, r, "review-lock.sh", CALL),
@@ -101,7 +90,6 @@ export async function answers(l: Layout, r: Run): Promise<Record<string, Answer>
     mention: await hook(l, r, "review-gate.sh", MENTION),
     record: await hook(l, r, "record-checkout.sh", ""),
   };
-  if (r.zsh) all.zsh = await resolver(r.zsh, ["-f", "-c"], block, r);
   return all;
 }
 

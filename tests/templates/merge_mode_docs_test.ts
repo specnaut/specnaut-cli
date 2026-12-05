@@ -15,12 +15,12 @@ Deno.test("review, merge and merge-close follow the merge mode instead of always
   assertStringIncludes(review, "follow `phases/auto-chain.md`\nfrom there");
   assert(!review.includes('invoke it on "yes"'), "review.md restates the merge mode");
   const merge = phase("merge").content;
-  // The base branch comes from the verifier, which runs before any script of the tree; never main.
-  assertStringIncludes(merge, "the `BASE_BRANCH` that the verifier prints at step 0");
+  // The base branch comes from base-branch.sh; never main.
+  assertStringIncludes(merge, "the one `bash .specnaut/scripts/bash/base-branch.sh` prints");
   assertStringIncludes(merge, "never assume `main`");
   // D6: merge never asks about the push (run by land-feature.sh); D4: it does not read the mode.
   assertStringIncludes(merge, "pushes without asking, in either merge mode");
-  // It reacts to a branch that changes workflow.yml (a NAMES_FILE fence), never reads the mode.
+  // It reacts to a branch that changes workflow.yml, never reads the mode.
   assert(!merge.includes("merge-mode.sh"), "merge.md must not read the merge mode (one reader)");
   // D7: a rejected push is never forced; nothing closes until a landing pushes (cli#711).
   assertStringIncludes(merge, "quote the remote's message — never `--force`");

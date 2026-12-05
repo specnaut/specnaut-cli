@@ -13,18 +13,11 @@ export const SCOPE_SOURCE = fromFileUrl(
   new URL("../../templates/core/skills/task/scripts/collect-audit-scope.sh", import.meta.url),
 );
 const SCRIPTS_BASH = "../../templates/core/specnaut/scripts/bash/";
-const LIBRARY = [
-  "_git_untrusted.sh",
-  "_git_manifests.sh",
-  "_scope_globs.sh",
-  "_explicit_head.sh",
-  "_audit_scopes.sh",
-];
+const LIBRARY = ["_audit_scopes.sh"];
 
 /**
- * The script runs from a folder laid out as `init` installs it: the git library
- * and the globs it sources beside it, as the manifest puts them all under
- * `.specnaut/scripts/audit/`.
+ * The script runs from a folder laid out as `init` installs it: the scopes it
+ * sources beside it, as the manifest puts both under `.specnaut/scripts/audit/`.
  */
 const INSTALLED = await Deno.makeTempDir({ prefix: "code-audit-scripts-" });
 await Deno.copyFile(SCOPE_SOURCE, join(INSTALLED, "collect-audit-scope.sh"));

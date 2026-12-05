@@ -20,6 +20,16 @@ lists and runs each command itself (`phases/review.md` § Run the gates). `.spec
 no longer read, and the `toolchain:` key of `gates.yml` means nothing: delete both. The size ratchet
 and the boundary check stay.
 
+The helper-script check and the untrusted-branch review are gone from the bundled phases:
+`phases/script-gate.md`, `skill-approvals.md` and `review-untrusted.md`, and the scripts
+`git-read.sh`, `_git_untrusted.sh`, `_verifier.sh`, `_approvals.sh`, `_explicit_head.sh`,
+`_git_manifests.sh` and `_scope_globs.sh`. Instead, the merge phase lists the agent instruction
+files the branch changed (skills, agents, hooks, harness settings, `.specnaut/`, `AGENTS.md`,
+`CLAUDE.md`), shows their diff and asks once before it lands, in either merge mode.
+`land-feature.sh` takes no digest flags any more. `size-ratchet.sh` and `boundary-check.sh` no
+longer take `--head` or `--objects`, and `collect-audit-scope.sh` no longer takes `--base`, `--head`
+or `--objects`. Review a contributor's branch with your forge and your harness.
+
 ## 9.1.0 → 9.2.0
 
 Run `specnaut upgrade`. The default size limits become file 200 / 500 lines, function 20 / 50 and

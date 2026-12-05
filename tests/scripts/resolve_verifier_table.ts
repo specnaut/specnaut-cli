@@ -31,7 +31,8 @@ const RELATIVE = "is not an absolute path";
 const INSIDE = "is inside the repository";
 /** The doc block's refusal with no tree, and the landing's, as the fixture reads each. */
 export const NO_REPOSITORY = "has no repository to be judged outside of";
-const NO_TOP = "repository holds the working folder, so its PATH cannot be judged against one";
+export const NO_TOP =
+  "repository holds the working folder, so its PATH cannot be judged against one";
 
 /** A case whose first entry is bad, followed by a stub outside and the tools folder. */
 function bad(l: Layout, name: string, entry: string, why: string, cwd = l.repo): Case {

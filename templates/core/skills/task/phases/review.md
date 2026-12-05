@@ -16,41 +16,23 @@ from there as files. A non-zero exit stops with its message — exit 6 too, Clou
 and an older cache reused: do not review against an empty or stale spec.
 
 <!-- END: spec-backend=cloud -->
-0. **Untrusted or trusted — decided here, nowhere else.** A `<remote>/<branch>` makes the review
-   untrusted. A PR number `<n>` is trusted only when, `<sha>` being the commit id `git ls-remote
-   origin "refs/pull/<n>/head"` printed, written out, `specnaut review trust "<n>" "<sha>"` prints
-   the one line `trusted`, exit 0. Then `git fetch origin "refs/pull/<n>/head"`, `git switch
-   --detach "<sha>"`, and step 1 reviews that commit. Any other line or exit makes the review
-   untrusted: follow `phases/review-untrusted.md`. **A PR review, trusted included, runs no fix
-   loop (Phase 3) and does not chain to merge:** its findings are the report.
-1. **Check the helper scripts, then fix the range.** Run `phases/script-gate.md` § Resolving the
-   verifier's block, then this one, as written and in that same shell, from the project's root,
-   before any script under `.specnaut/scripts/` runs — again after each fix cycle (Phase 3):
+1. **Fix the range.** The review reviews the working branch, from the project's root:
 
-   <!-- review-gate: verify-scripts -->
    ```bash
-   out=$("$sn" verify-scripts); rc=$?; printf '%s\n' "$out"
-   base=$(printf '%s\n' "$out" | sed -n 's/^BASE \([0-9a-f]\{40,64\}\)$/\1/p')
-   last=$(printf '%s\n' "$out" | tail -n 1)
-   if [ "$rc" -eq 0 ] && [ -n "$base" ] && [ "$last" = "VERDICT scripts trusted" ]; then
-     bash .specnaut/scripts/audit/collect-audit-scope.sh --range "$base..HEAD"
-   else
-     echo "SCRIPTS NOT RUN: verify-scripts exit $rc"
-   fi
+   base=$(git merge-base HEAD "$(bash .specnaut/scripts/bash/base-branch.sh)")
+   bash .specnaut/scripts/audit/collect-audit-scope.sh --range "$base..HEAD"
    ```
 
-   The files under review are the lines of the file `NAMES_FILE` names. **No `BASE` line** — exit
-   2 or 3, a `VERIFIER REFUSED` line, or no `specnaut` on the PATH — **stops the review**: say the base or the verifier is
-   missing; never fall back to a script of the tree. Any outcome but the trusted one runs no script
-   of the tree in this review: `phases/review-seats.md` § Review — Phase 0 says how each step is
-   briefed. Phase 0 and Seat selection read the CATEGORY SIGNALS the scope script printed.
+   No base (`base-branch.sh` exits non-zero) **stops the review**: say the base is unknown. The
+   files under review are the scope block's `FILES`.
+   Phase 0 and Seat selection read the CATEGORY SIGNALS the scope script printed.
 2. Measure (Phase 0), then fan the review seats out from this session (Phase 1) and aggregate
    their reports per `phases/review-seats.md`.
 3. Run the gates (§ Run the gates).
 4. If CRITICAL or HIGH findings exist, route fixes to the implementer and re-run. A HIGH size
    finding (`.specnaut/memory/size-limits.md`) is routed the same way — no special case, and
    its severity is fixed there, not re-judged.
-5. Produce a final pass/fail report, then `rm -f` each `NAMES_FILE` step 1 printed.
+5. Produce a final pass/fail report.
 
 ## Phase 0 — Measure
 
@@ -138,8 +120,7 @@ static checks: Specnaut installs no git hook.
 For each finding the routing rule below says to fix — which is most of them, not only the CRITICAL
 and HIGH ones — spawn the `developer` agent with the finding and the target file:line. After the
 developer reports the fix, re-run the specific check that failed (or the full quality gate if the
-fix is broad), after re-running the step 1 block: a fix may have touched `.specnaut/scripts/`, and
-the last verdict no longer holds.
+fix is broad).
 
 Batch the cheap ones into a single dispatch. Ten one-line fixes are one commit and one round trip,
 not ten.

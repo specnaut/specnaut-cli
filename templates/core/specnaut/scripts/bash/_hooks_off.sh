@@ -1,9 +1,8 @@
 # shellcheck shell=bash
 # _hooks_off.sh <name> - the prologue land-feature.sh and lfs-push.sh share (cli#806). Sourced,
 # never run, under the caller's `set -Eeuo pipefail`, and before the rest of the caller: an alias
-# applies only to lines bash parses after it is defined, and land-feature.sh, lfs-push.sh and the
-# _approvals.sh land-feature.sh sources call git. <name> is the caller's, into `me`: what it, the
-# ERR trap and _verifier.sh print starts with it.
+# applies only to lines bash parses after it is defined, and both callers call git. <name> is the
+# caller's, into `me`: what it, the ERR trap and refuse_unsafe_path print starts with it.
 
 # Every git call of the caller runs no hook: the branch being landed could commit hooks and a
 # repository-relative core.hooksPath naming them, and the caller fetches, checks out, merges and
@@ -44,3 +43,80 @@ unexpected() {
   exit 12
 }
 trap 'unexpected $? "$BASH_COMMAND"' ERR
+
+# The PATH, judged before the first command it names runs - `bash`, `git` and `specnaut` are all
+# looked up on it. An empty or a relative entry is searched from the working folder, and an entry
+# in the tree finds what the branch put there, so either can supply any command: the first one is
+# refused by name. Builtins only, git included: it is one of those commands. The Claude Code
+# hooks hold the PATH to the same rule.
+# $1 is what the caller did not do when it refuses: `landed`, `pushed`.
+refuse_unsafe_path() {
+  local rest=${PATH-}: e top why
+  tree_top "$(pwd -P)"
+  if [ -z "$top" ]; then
+    echo "$me: PATH REFUSED: no repository holds the working folder, so its PATH cannot be judged against one - nothing was $1" >&2
+    exit 13
+  fi
+  while [ -n "$rest" ]; do
+    e=${rest%%:*}
+    rest=${rest#*:}
+    entry_unsafe "$e" || continue
+    echo "$me: PATH REFUSED: entry '$e' $why - start the session from a shell without that entry. Nothing was $1" >&2
+    exit 13
+  done
+}
+
+# The top of the tree $1 is in, into `top`: the nearest folder at or above it holding a `.git`
+# folder laid out as git's own (`HEAD` a file, `objects/` and `refs/` folders), found without git;
+# any other `.git` folder is walked past. A `.git` file (a submodule's, a linked work tree's) is
+# walked through, as the superproject's folders are the same checkout's; with no folder above one,
+# the outermost holding a file. Empty with neither.
+tree_top() {
+  local d=$1
+  top=""
+  while :; do
+    if [ -f "$d/.git/HEAD" ] && [ -d "$d/.git/objects" ] && [ -d "$d/.git/refs" ]; then
+      top=${d:-/}
+      return 0
+    fi
+    [ ! -f "$d/.git" ] || top=${d:-/}
+    [ -n "$d" ] || return 0
+    d=${d%/*}
+  done
+}
+
+# Whether PATH entry $1 can supply a command from the tree, its reason into `why`: empty, not
+# absolute, a `.` or `..` component, or in the tree under `top`.
+entry_unsafe() {
+  why=""
+  case $1 in "") why="is empty" ;; /*) ;; *) why="is not an absolute path" ;; esac
+  case /$1/ in */./* | */../*) [ -n "$why" ] || why="has a . or .. component" ;; esac
+  [ -n "$why" ] || entry_in_tree "$1"
+}
+
+# Whether $1, or a folder above it as it is spelled, is the top: `-ef` compares device and inode,
+# so neither case nor a spelling hides it.
+under_top() {
+  local a=$1
+  while [ "$a" != / ] && ! [ "$a" -ef "$top" ]; do a=${a%/*}; a=${a:-/}; done
+  [ "$a" -ef "$top" ]
+}
+
+# Whether the absolute entry $1 is in the tree, `why` naming how. Spelled in the tree, it is in it:
+# a link there points where the branch says. Else its longest part that is there is entered with
+# `cd -P`, every link on it followed - a link to a folder of the tree is in the tree - and walked
+# up the same way. A part that is there and cannot be entered (a file, a dangling link) could be
+# made one: it counts in.
+entry_in_tree() {
+  local a=$1
+  why="is inside the repository"
+  under_top "$a" && return 0
+  while ! [ -e "$a" ] && ! [ -L "$a" ]; do a=${a%/*}; a=${a:-/}; done
+  if ! a=$(cd -P "$a" 2>/dev/null && pwd); then
+    why="names a folder that cannot be entered"
+    return 0
+  fi
+  under_top "$a" && return 0
+  why=""
+  return 1
+}

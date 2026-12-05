@@ -5,8 +5,20 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { dirname, fromFileUrl, join } from "@std/path";
 import { BOUNDARIES_CONFIG_PATH } from "../../src/domain/constitution_paths.ts";
-import { IDENTITY, run } from "../templates/child_fixture.ts";
-import { bashScript } from "./explicit_head_fixture.ts";
+import { IDENTITY, type Result, run } from "../templates/child_fixture.ts";
+import { bashPath } from "../templates/hooks/hook_sandbox.ts";
+
+/** A bash script run from `cwd`, arguments whole on Windows too. */
+function bashScript(
+  script: string,
+  args: string[],
+  cwd: string,
+  extra: Record<string, string> = {},
+): Promise<Result> {
+  const env: Record<string, string> = { ...IDENTITY, ...extra };
+  if (Deno.build.os === "windows") env.MSYS = "noglob";
+  return run("bash", [bashPath(script), ...args], cwd, env);
+}
 
 const SCRIPT = fromFileUrl(
   new URL("../../templates/core/specnaut/scripts/bash/boundary-check.sh", import.meta.url),

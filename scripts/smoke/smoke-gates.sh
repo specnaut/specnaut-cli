@@ -80,14 +80,9 @@ out=$(bash "$BOUNDARY" 2>&1; echo "ec=$?")
   || fail "boundary-check.sh refused a clean domain" "$out"
 
 echo
-echo "═══ the git library the phases read the seats' data through ═══"
-check "git-read.sh installs beside its library, _git_manifests.sh, _scope_globs.sh and _explicit_head.sh; the scope script has copies, and _audit_scopes.sh" \
-  '[ -x .specnaut/scripts/bash/git-read.sh ] && [ -f .specnaut/scripts/bash/_git_untrusted.sh ] &&
-   [ -f .specnaut/scripts/audit/_audit_scopes.sh ] &&
-   for f in _git_untrusted.sh _git_manifests.sh _scope_globs.sh _explicit_head.sh; do
-     cmp -s ".specnaut/scripts/bash/$f" ".specnaut/scripts/audit/$f" || ! break; done'
-check "the installed git-read refuses an option where a revision belongs, before git runs" \
-  'r=0; bash .specnaut/scripts/bash/git-read.sh names --output=smoke-out HEAD 2>/dev/null || r=$?;
-   [ "$r" = 2 ] && [ ! -e smoke-out ]'
+echo "═══ the audit scope script and its scopes, installed side by side ═══"
+check "collect-audit-scope.sh installs beside _audit_scopes.sh; the hardened git library is gone (cli#841)" \
+  '[ -x .specnaut/scripts/audit/collect-audit-scope.sh ] && [ -f .specnaut/scripts/audit/_audit_scopes.sh ] &&
+   [ ! -e .specnaut/scripts/bash/git-read.sh ] && [ ! -e .specnaut/scripts/audit/_git_untrusted.sh ]'
 
 finish "GATES"

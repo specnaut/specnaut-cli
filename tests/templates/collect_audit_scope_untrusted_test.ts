@@ -14,10 +14,9 @@ import {
  * Three settings are covered here: a `core.fsmonitor` program, which git runs on
  * an index read; a `gpg.program`, run to verify a signed commit when
  * `log.showSignature` is on; and pathspec magic, which would read `--path` as a
- * pattern. The script reads through the git library installed beside it
- * (`_git_untrusted.sh`), which turns all three off; each case sets one, shows
- * plain git running it (the control), and finds it unrun through the script. The
- * library's own cases are in `git_read_test.ts`.
+ * pattern. The script reads through `scope_git` (`_audit_scopes.sh`, installed
+ * beside it), which turns all three off; each case sets one, shows plain git
+ * running it (the control), and finds it unrun through the script.
  */
 
 /** A program that leaves `<dir>/ran` behind when run, and the marker's path. */
@@ -96,7 +95,7 @@ Deno.test("collect-audit-scope reads --path literally, never as a pathspec patte
   }
 });
 
-Deno.test("collect-audit-scope reads nothing when the git library beside it is missing", async () => {
+Deno.test("collect-audit-scope reads nothing when the scopes beside it are missing", async () => {
   const dir = await fixtureRepo();
   const alone = await Deno.makeTempDir({ prefix: "scope-alone-" });
   try {
@@ -111,7 +110,7 @@ Deno.test("collect-audit-scope reads nothing when the git library beside it is m
     assertStrictEquals(
       new TextDecoder().decode(r.stdout),
       "",
-      "no scope block without the library",
+      "no scope block without the scopes",
     );
   } finally {
     await Deno.remove(dir, { recursive: true });
@@ -136,7 +135,7 @@ Deno.test("collect-audit-scope scopes since a tag whose name carries build metad
   }
 });
 
-Deno.test("collect-audit-scope stops on a tag git accepts and the library refuses", async () => {
+Deno.test("collect-audit-scope stops on a tag git accepts and the script refuses", async () => {
   const dir = await fixtureRepo();
   try {
     await git(["tag", "v1,2"], dir);
@@ -145,7 +144,7 @@ Deno.test("collect-audit-scope stops on a tag git accepts and the library refuse
     await git(["commit", "-m", "feat: after the tag"], dir);
     const r = await scope(dir, []);
     assertEquals(r.code, 2, `a refused tag must stop the audit:\n${r.stdout}`);
-    assertStringIncludes(r.stderr, "git-read: refused: not a revision: v1,2");
+    assertStringIncludes(r.stderr, "audit-scope: refused: not a revision: v1,2");
     assertStrictEquals(r.stdout, "", "no scope block, rather than an empty one");
   } finally {
     await Deno.remove(dir, { recursive: true });

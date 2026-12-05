@@ -67,12 +67,7 @@ export const CONTRACT_DOCS: ReadonlyArray<ContractDoc> = [
   { skill: "task", doc: "orphan-specs", parents: [tk("groom")] }, // groom's orphan-spec step
   // The review aggregation, loaded by review before its first seat brief (#678).
   { skill: "task", doc: "review-seats", parents: [tk("review")] },
-  // The mode review follows for a PR or a remote branch.
-  { skill: "task", doc: "review-untrusted", parents: [tk("review")] },
   { skill: "task", doc: "plan-reentry", parents: [tk("plan")] },
-  // The helper-script gate: of the verbs that load it, groom and audit read an addendum.
-  { skill: "task", doc: "script-gate", parents: [tk("groom"), tk("audit")] },
-  { skill: "task", doc: "skill-approvals", parents: [tk("merge")] }, // merge step 0's skill lines
 ];
 
 /**

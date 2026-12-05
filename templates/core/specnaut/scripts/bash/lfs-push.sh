@@ -21,8 +21,8 @@
 #   2  usage, or <commit> is not HEAD on a clean tree
 #   3  the base is unknown
 #   12 an unexpected git failure, named on stderr
-#   13 the PATH holds an entry _verifier.sh refuses, or no repository holds the working folder
-#      (VERIFIER REFUSED)
+#   13 the PATH holds an entry _hooks_off.sh refuses, or no repository holds the working folder
+#      (PATH REFUSED)
 #   17 the objects could not be pushed, so the commits must not be: LFS UNAVAILABLE, LFS TOO OLD,
 #      LFS CONFIG CHANGED or LFS PUSH FAILED, named on stderr
 #
@@ -37,8 +37,6 @@ here=$(CDPATH="" cd "${here:-/}" && pwd)
 # them. An unexpected failure is exit 12.
 # shellcheck source=./_hooks_off.sh
 . "$here/_hooks_off.sh" lfs-push
-# shellcheck source=./_verifier.sh
-. "$here/_verifier.sh"
 # git-lfs and git are looked up on it.
 refuse_unsafe_path pushed
 

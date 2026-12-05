@@ -5,12 +5,9 @@
 #
 # In order: HEAD is a branch other than the base, and the tree is clean;
 # `origin/<base>` is fetched, origin confirms <base> is its default branch,
-# and the branch contains it and holds at least one commit origin lacks; HEAD
-# is judged; after a yes that held, the approvals of the customised shipped
-# skills it covered are committed on top of HEAD (record_approvals in
-# _approvals.sh: `APPROVALS NOT RECORDED` when the binary cannot); HEAD's
+# and the branch contains it and holds at least one commit origin lacks; HEAD's
 # git-lfs objects are pushed (lfs-push.sh); the base is checked out and
-# fast-forwarded to the branch, or to that commit; the base is pushed with an
+# fast-forwarded to HEAD's commit; the base is pushed with an
 # explicit refspec and never its tags; the merged branch is deleted with `-d`;
 # HEAD is verified to be the base. No git hook runs at any step. The base is
 # base-branch.sh's — local-only, so origin is asked here, on the path that
@@ -34,30 +31,16 @@
 #   9  HEAD is not the base afterwards
 #   10 nothing to land: the branch has no commit origin/<base> lacks
 #   11 landed and pushed, but the branch would not delete with -d (it stays)
-#   12 an unexpected git failure before the push, or approvals the binary
-#      could not record (it refused the call, or failed), named on stderr
-#   13 HEAD's instructions or helper scripts are neither trusted nor the
-#      digest passed, as the verifier judges them (without --scripts-digest
-#      only a local base ahead of origin passes, to exit 6); or it could not
-#      judge HEAD, or `specnaut` resolved to a path it refuses, or the PATH
-#      holds an empty, relative or in-repository entry (VERIFIER REFUSED,
-#      naming it), or the yes no longer held when its approvals were
-#      recorded; its VERDICT instructions, UNTRUSTED and APPROVAL lines are
-#      printed. Nothing moved
+#   12 an unexpected git failure before the push, named on stderr
+#   13 the PATH holds an empty, relative or in-repository entry, or no
+#      repository holds the working folder (PATH REFUSED, naming it). Nothing
+#      moved
 #   17 HEAD's git-lfs objects could not be pushed first (lfs-push.sh: its LFS
 #      line names why). Nothing moved; the git push never ran
 # (8 is retired: a branch that will not delete after the push is 11, never
 # read as a failed landing.)
 #
-# HEAD is judged here, not taken from the phase: a stop the phase skipped is
-# still a stop. `--scripts-digest` and `--instructions-digest` are the
-# SCRIPTS_DIGEST and INSTRUCTIONS_DIGEST the user said yes to
-# (phases/script-gate.md); each is passed on to the verifier as
-# --approved-scripts / --approved-instructions, which compares it. Its limit:
-# when the scripts are the branch's, this script is too, judged by its own
-# approved bytes; the merge phase's own step-0 call is the binding.
-#
-# Usage: land-feature.sh [--scripts-digest <sha256>] [--instructions-digest <sha256>]
+# Usage: land-feature.sh
 # -E: the ERR trap _hooks_off.sh sets reaches functions and command substitutions too, so a failure
 # there is exit 12, never the raw code of the command that failed.
 set -Eeuo pipefail
@@ -70,33 +53,13 @@ here=$(CDPATH="" cd "${here:-/}" && pwd)
 # Every git call runs no hook, and an unexpected failure is exit 12: _hooks_off.sh says why.
 # shellcheck source=./_hooks_off.sh
 . "$here/_hooks_off.sh" land-feature
-# shellcheck source=./_verifier.sh
-. "$here/_verifier.sh"
-# shellcheck source=./_approvals.sh
-. "$here/_approvals.sh"
-# The approvals' temp file and index folder go on every exit, the ERR trap's 12 included.
-trap approvals_cleanup EXIT
 # Before the first command looked up on the PATH: `bash` below is one.
 refuse_unsafe_path landed
 
-usage="usage: land-feature.sh [--scripts-digest <sha256>] [--instructions-digest <sha256>]"
-scripts_digest=""
-instructions_digest=""
-while [ $# -gt 0 ]; do
-  if [ $# -lt 2 ] || ! [[ $2 =~ ^[0-9a-f]{64}$ ]]; then
-    echo "$usage" >&2
-    exit 2
-  fi
-  case $1 in
-    --scripts-digest) [ -z "$scripts_digest" ] && scripts_digest=$2 ;;
-    --instructions-digest) [ -z "$instructions_digest" ] && instructions_digest=$2 ;;
-    *) false ;;
-  esac || {
-    echo "$usage" >&2
-    exit 2
-  }
-  shift 2
-done
+if [ $# -gt 0 ]; then
+  echo "usage: land-feature.sh" >&2
+  exit 2
+fi
 base=$(bash "$here/base-branch.sh") || exit 3
 branch=$(git symbolic-ref --quiet --short HEAD) || {
   echo "land-feature: HEAD is detached — check out the feature branch" >&2
@@ -141,10 +104,8 @@ fi
 # sed, not head: head closing the pipe early would fail rev-list under pipefail.
 first=$(git rev-list --reverse "refs/remotes/origin/$base..HEAD" | sed -n 1p)
 last=$(git rev-parse HEAD)
-resolve_specnaut
-judge_head
-record_approvals
-# The judged commit's git-lfs objects first, while nothing has moved: the push below runs no hook,
+land=$last
+# The commit's git-lfs objects first, while nothing has moved: the push below runs no hook,
 # so git-lfs's pre-push upload never does. Its 17 is its own refusal; anything else is 12.
 rc=0
 bash "$here/lfs-push.sh" "$last" >&2 || rc=$?
@@ -158,8 +119,7 @@ case $rc in
 esac
 
 git checkout --quiet "$base"
-# The commit judged above, or the approvals commit on it, never the branch's name: a ref that moved
-# since would land unjudged. A base that already contained it and more stays where it is: it holds
+# The commit read above, never the branch's name: a ref that moved since would land unchecked. A base that already contained it and more stays where it is: it holds
 # commits origin lacks.
 if ! git merge --quiet --ff-only "$land" || [ "$(git rev-parse HEAD)" != "$land" ]; then
   git checkout --quiet "$branch"
@@ -182,7 +142,6 @@ if [ "$now" != "$base" ]; then
   echo "land-feature: HEAD is on '$now', not $base" >&2
   exit 9
 fi
-[ "$land" = "$last" ] || count=$((count + 1))
 printf 'LANDED %s %s..%s %s commit(s)\n' "$base" "${first:0:12}" "${land:0:12}" "$count"
 if [ "$deleted" = 0 ]; then
   echo "land-feature: landed and pushed, but $branch would not delete with -d — the landing stands; the branch stays" >&2

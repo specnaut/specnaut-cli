@@ -17,15 +17,11 @@ plan → implement → review → merge → push
    rest is `phases/plan.md` step 6. Nothing open → a report, then `implement`.
 2. **The review verdict — only under `manual`.** The merge mode is read here and nowhere else,
    the per-run instruction first: `--manual-merge`, or "stop before merging" / "do not push", means
-   `manual`; "merge it" means `auto`. Then run `phases/merge.md` step 0, which alone decides an
-   untrusted verdict: behind the base only, it rebases and the mode is read below; any other
-   untrusted reason is step 0's one question, asked instead of "Ready to merge?", so nothing is
-   asked twice; anything else stops. A `NAMES_FILE` listing `.specnaut/workflow.yml` means `manual`
-   and the script below does not run; so it is, and the script does not run, unless the gate
-   printed both `VERDICT workflow trusted` and `VERDICT backlog-config trusted`
-   (`phases/script-gate.md`): a missing line is an untrusted one. So it is, too, unless it
-   printed `VERDICT instructions trusted`, or only `instructions` lines reading `behind base:
-   rebase`: a missing `instructions` line is an untrusted one, and step 0 asks its one question. A dirty tree (`git -c core.fsmonitor=false -c core.hooksPath=/dev/null status
+   `manual`; "merge it" means `auto`. Then run `phases/merge.md` step 0: when it asks its one
+   question, that question is asked instead of "Ready to merge?", so nothing is asked twice. A
+   branch that changes `.specnaut/workflow.yml` (`git diff --quiet "$(git merge-base HEAD
+   <base>)" HEAD -- .specnaut/workflow.yml` exits non-zero) is `manual`, and the script below does
+   not run: the branch does not choose its own mode. A dirty tree (`git -c core.fsmonitor=false -c core.hooksPath=/dev/null status
    --porcelain` prints a line) is never `auto`: say so. Otherwise:
 
    ```

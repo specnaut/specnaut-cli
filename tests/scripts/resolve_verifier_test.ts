@@ -1,28 +1,20 @@
 import { assertEquals } from "@std/assert";
 import { DELIMITER, join } from "@std/path";
 import { entryUnsafe, filterGitPath, treeTop } from "../../src/infrastructure/git_path.ts";
-import {
-  type Answer,
-  answers,
-  BASH_DIR,
-  docBlock,
-  HOOKS,
-  resolver,
-} from "./resolve_verifier_fixture.ts";
+import { type Answer, answers, BASH_DIR, HOOKS } from "./resolve_verifier_fixture.ts";
 import { fired, inLayout, type Layout } from "./resolve_verifier_layout.ts";
-import { type Case, NO_REPOSITORY, table } from "./resolve_verifier_table.ts";
+import { type Case, NO_TOP, table } from "./resolve_verifier_table.ts";
 
 /**
- * The rule that judges the PATH and resolves `specnaut` before anything runs has three spellings
- * that cannot share code: `phases/script-gate.md` § Resolving the verifier, which runs before any
- * script of the tree is trusted; `_verifier.sh`, which `land-feature.sh` sources; and
- * `_clean-path.sh`, which the three Claude Code hooks, run before any of them, and their launcher
+ * The rule that judges the PATH before anything runs has spellings that cannot share code:
+ * `refuse_unsafe_path` of `_hooks_off.sh`, which `land-feature.sh` and `lfs-push.sh` source, and
+ * `_clean-path.sh`, which the Claude Code hooks, run before any of them, and their launcher
  * source. One table of PATHs runs every script that holds one, and each case must get the same
  * answer from each.
  *
  * A PATH entry that is empty, relative, holds a `.` or `..`, or sits in the tree can supply any
  * command the scripts look up, and the branch under review or being landed can put one there.
- * The doc block and the landing refuse such a PATH, naming its first entry. The hooks run before
+ * The landing refuses such a PATH, naming its first entry. The hooks run before
  * every tool call of every session, so a refusal would stop work that has nothing to do with a
  * review: they drop the entries instead, and the binary they start is given what is left. The hook
  * that judges a held lock refuses, as the landing does, before handing anything over; so does the
@@ -32,12 +24,11 @@ import { type Case, NO_REPOSITORY, table } from "./resolve_verifier_table.ts";
  * holds its predicate to the same table.
  */
 
-/** The spellings whose answer is another's: zsh runs the doc block, the launcher the lock hook. */
-const SAME_AS: Record<string, string> = { zsh: "doc", launch: "lock" };
+/** The spellings whose answer is another's: the launcher the lock hook. */
+const SAME_AS: Record<string, string> = { launch: "lock" };
 
-/** The exit a spelling refuses with; the doc block runs in the session's shell and never exits. */
+/** The exit a spelling refuses with. */
 const REFUSES_WITH: Record<string, number> = {
-  doc: 0,
   land: 13,
   landScript: 13,
   lock: 2,
@@ -64,6 +55,8 @@ function expected(c: Case, spelling: string, l: Layout): Answer | undefined {
     return { resolved: l.outside, path: joined(c.entries.filter((_, j) => j !== i)) };
   }
   if (spelling === "landScript") return undefined;
+  // The landing judges the PATH and resolves no command past it.
+  if (spelling === "land") return { resolved: "passed" };
   const spec = c.spec!;
   const hook = cleans || spelling === "lock" || spelling === "gate";
   if ("resolved" in spec) return hook ? { ...spec, path: joined(c.entries) } : spec;
@@ -112,17 +105,14 @@ Deno.test({
 });
 
 Deno.test({
-  name: "the doc block refuses a working folder no repository holds, and sets no verifier",
+  name: "the landing refuses a working folder no repository holds",
   ignore: Deno.build.os === "windows",
   fn: () =>
     inLayout(async (l, shells) => {
       const outside = join(l.tmp, "outside", "real");
       const run = { entries: [outside, l.tools], cwd: outside, ...shells };
-      for (const shell of [shells.bash, shells.zsh].filter((s) => s !== undefined)) {
-        const flags = shell === shells.zsh ? ["-f", "-c"] : ["-c"];
-        const got = await resolver(shell, flags, docBlock(), run);
-        assertEquals(got, { refused: NO_REPOSITORY, exit: 0 }, shell);
-      }
+      const got = await answers(l, run);
+      assertEquals(got.land, { refused: NO_TOP, exit: 13 });
     }),
 });
 
@@ -138,7 +128,7 @@ function body(text: string, name: string): string {
 // The landing's copy and the hooks' cannot share a file yet: one is a core template, the other a
 // Claude Code one. Until they do, every function of the rule both hold is the same text in each.
 Deno.test("the landing's and the hooks' copies of the PATH rule hold the same functions", () => {
-  const land = Deno.readTextFileSync(join(BASH_DIR, "_verifier.sh"));
+  const land = Deno.readTextFileSync(join(BASH_DIR, "_hooks_off.sh"));
   const hooks = Deno.readTextFileSync(join(HOOKS, "_clean-path.sh"));
   for (const name of ["tree_top", "entry_unsafe", "under_top", "entry_in_tree"]) {
     assertEquals(body(hooks, name), body(land, name), name);

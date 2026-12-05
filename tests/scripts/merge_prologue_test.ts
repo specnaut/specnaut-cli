@@ -5,7 +5,7 @@ import { calls, lfsBranch } from "./lfs_push_fixture.ts";
 
 /**
  * cli#806 — `land-feature.sh` and `lfs-push.sh` share one prologue, `_hooks_off.sh`: every git call
- * of either runs with hooks off, and a PATH `_verifier.sh` refuses is named by the script that
+ * of either runs with hooks off, and a PATH `_hooks_off.sh` refuses is named by the script that
  * sourced it, with that script's own outcome. (Their exit 12, named, is observed in
  * land_feature_commit_test.ts and lfs_push_failures_test.ts.)
  */
@@ -54,7 +54,7 @@ function runWith(script: string, cwd: string, first: string) {
   return run("bash", [script], cwd, { [key]: `${first}${DELIMITER}${env[key]}` });
 }
 
-Deno.test("a PATH _verifier.sh refuses is named by the script that ran, with its own outcome", async () => {
+Deno.test("a PATH _hooks_off.sh refuses is named by the script that ran, with its own outcome", async () => {
   const sb = await sandbox();
   try {
     await git(sb.work, "switch", "--quiet", "-c", "feature");
@@ -66,7 +66,7 @@ Deno.test("a PATH _verifier.sh refuses is named by the script that ran, with its
       assertEquals(relative.code, 13, relative.stderr);
       assertStringIncludes(
         relative.stderr,
-        `${name}: VERIFIER REFUSED: PATH entry 'bin' is not an absolute path - start the session` +
+        `${name}: PATH REFUSED: entry 'bin' is not an absolute path - start the session` +
           ` from a shell without that entry. Nothing was ${outcome}\n`,
       );
       // Outside every repository: the other refusal, naming what it refused, not HEAD (cli#809).
@@ -74,7 +74,7 @@ Deno.test("a PATH _verifier.sh refuses is named by the script that ran, with its
       assertEquals(outside.code, 13, outside.stderr);
       assertStringIncludes(
         outside.stderr,
-        `${name}: VERIFIER REFUSED: no repository holds the working folder, so its PATH cannot` +
+        `${name}: PATH REFUSED: no repository holds the working folder, so its PATH cannot` +
           ` be judged against one - nothing was ${outcome}\n`,
       );
     }

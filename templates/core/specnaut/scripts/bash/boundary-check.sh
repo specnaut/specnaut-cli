@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Hold the project's domain paths free of the imports it forbids.
 #
-#   boundary-check.sh                                  the index and the work tree
-#   boundary-check.sh --head <sha> [--objects <dir>]   that commit, from git's
-#                                                      objects only (_explicit_head.sh)
+#   boundary-check.sh      the index and the work tree
 #
 # Reads three flat lists from `.specnaut/boundaries.yml`, through `_config.sh`
 # beside it (the grammar is stated there):
@@ -23,15 +21,13 @@
 # The tracked files are listed by git, never by a glob or a walk, so an
 # untracked or ignored file is never read. Only regular files (modes 100644 and
 # 100755) are, and never through a link: a symlink, committed or swapped in by
-# the work tree, could point anywhere on the disk. Without a head, the work tree's
-# copy is the one read, so in a commit hook this checks the work tree, not the
-# staged content; for a commit's own content, give --head. A path the index lists
-# but the work tree does not hold at all (removed after it was staged, outside a
-# sparse checkout) is read as the blob the index records: no file passes unread.
-# Grep reads every file as bytes (LC_ALL=C, -a): no locale's decoding and no NUL
-# makes it skip a line. A conflicted path is read
-# when any of its stages is a regular file. Given a head, its tree is listed and each
-# blob read by id: no work tree file is. No GIT_* variable the script inherits is
+# the work tree, could point anywhere on the disk. The work tree's copy is the one
+# read, so in a commit hook this checks the work tree, not the staged content. A
+# path the index lists but the work tree does not hold at all (removed after it was
+# staged, outside a sparse checkout) is read as the blob the index records: no
+# file passes unread. Grep reads every file as bytes (LC_ALL=C, -a): no locale's
+# decoding and no NUL makes it skip a line. A conflicted path is read when any of
+# its stages is a regular file. No GIT_* variable the script inherits is
 # kept: a hook's GIT_DIR or index names another view of the repository.
 #
 # Every configured value and every path is printed through `c_quoted` (_c_quoted.sh), as the
@@ -43,7 +39,7 @@
 #   2   the check could not run: the config is unreadable or holds a pattern
 #       that does not compile, a `domain:` path git cannot list (outside the
 #       repo), a file grep cannot read, not a git work tree, `_config.sh`
-#       missing, an unknown argument, or a --head git cannot read as a commit
+#       missing, or an argument
 #   4   skipped, with the reason on stdout: no config, no `forbid:` patterns,
 #       no `domain:` paths, or no file left to check under them
 set -uo pipefail
@@ -52,28 +48,27 @@ NAME=boundary-check
 fail() { printf '%s\n' "$NAME: $*" >&2; exit 2; }
 skip() { printf '%s\n' "$NAME: skipped — $*"; exit 4; }
 
-usage() { fail "usage: boundary-check.sh [--head <sha> [--objects <dir>]]"; }
+usage() { fail "usage: boundary-check.sh"; }
 
 # Sourced before the `cd` below: the script's own directory may be relative.
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
-{ . "$here/_config.sh" && . "$here/_c_quoted.sh" && . "$here/_explicit_head.sh"; } ||
-  fail "_config.sh, _c_quoted.sh or _explicit_head.sh is missing beside the script"
-# Every git call below, given an objects folder, reads it under explicit_head_git's settings.
-git() { explicit_head_git "$@"; }
-explicit_head_clear_env || fail "an inherited GIT_* variable cannot be dropped"
+{ . "$here/_config.sh" && . "$here/_c_quoted.sh"; } ||
+  fail "_config.sh or _c_quoted.sh is missing beside the script"
+# Every GIT_* variable a hook or a caller exported names another view of the repository
+# (GIT_DIR, GIT_INDEX_FILE, alternates): each is dropped, and one that cannot be is a refusal.
+names="$(compgen -e)" || fail "the environment cannot be listed"
+while IFS= read -r name; do
+  case "$name" in GIT_*) unset "$name" || fail "an inherited GIT_* variable cannot be dropped" ;; esac
+done <<<"$names"
 # Bytes, not characters: under a locale that cannot decode a byte, no `.` of a pattern
 # matches it, and an import spelled around it goes unreported.
 export LC_ALL=C
 
-rc=0 && explicit_head_options "$@" || rc=$?
-[ "$rc" -ne 2 ] || fail "$EXPLICIT_REFUSAL"
-[ "$rc" -eq 0 ] || usage
+[ "$#" -eq 0 ] || usage
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || fail "not inside a git work tree"
 cd -- "$REPO_ROOT" || fail "cannot enter $(c_quoted "$REPO_ROOT")"
-explicit_head_from_options git || fail "--head: $EXPLICIT_REFUSAL"
-explicit_head_env
 
 config_present "$CONFIG_BOUNDARIES" || skip "no $CONFIG_BOUNDARIES"
 # Captured before it is split, so its exit 2 is seen.
@@ -109,12 +104,7 @@ listing="$work/listing" blob="$work/blob"
 trap 'rm -rf -- "$work"' EXIT
 
 list_domain() {
-  if [ -n "$EXPLICIT_HEAD" ]; then
-    # No `--`: after --end-of-options, ls-tree takes it for one more path.
-    git -c core.quotePath=false ls-tree -r -z --end-of-options "$EXPLICIT_HEAD" "$1"
-  else
-    git -c core.quotePath=false --literal-pathspecs ls-files -z -s -- "$1"
-  fi
+  git -c core.quotePath=false --literal-pathspecs ls-files -z -s -- "$1"
 }
 
 files=() objects=() tracked=0
@@ -123,19 +113,16 @@ for i in "${!domains[@]}"; do
   err="$(list_domain "$domain" 2>&1 >"$listing")" ||
     fail "$CONFIG_BOUNDARIES: line ${domain_lines[$i]}: domain: '$(c_quoted "$domain")' cannot be listed — $(c_quoted "${err%%$'\n'*}")"
   found=0 prev=""
-  # Each record: `<mode> <object> <stage>\t<path>` from the index, or `<mode> blob
-  # <object>\t<path>` from a head's tree. A conflicted path comes once per stage,
-  # adjacent, and all its stages are one work tree file: it is checked once, at its first
-  # stage that is a regular file. A head's tree has no stages, so a name it holds twice
-  # is two blobs: there, an entry is skipped only when its blob repeats too.
+  # Each record: `<mode> <object> <stage>\t<path>` from the index. A conflicted path comes
+  # once per stage, adjacent, and all its stages are one work tree file: it is checked
+  # once, at its first stage that is a regular file.
   while IFS= read -r -d '' rec; do
     path="${rec#*$'\t'}"
     case "${rec%% *}" in 100644 | 100755) ;; *) continue ;; esac
     meta="${rec%%$'\t'*}" && meta="${meta#* }"
-    case "$meta" in blob\ *) object="${meta#blob }" ;; *) object="${meta%% *}" ;; esac
-    if [ -n "$EXPLICIT_HEAD" ]; then key="$object $path"; else key="$path"; fi
-    [ "$key" != "$prev" ] || continue
-    prev="$key"
+    object="${meta%% *}"
+    [ "$path" != "$prev" ] || continue
+    prev="$path"
     found=1 tracked=$((tracked + 1))
     is_exempt "$path" || { files+=("$path") && objects+=("$object"); }
   done <"$listing"
@@ -157,13 +144,13 @@ linked_on_the_way() {
 grep_args=()
 for pat in "${patterns[@]}"; do grep_args+=(-e "$pat"); done
 
-# A head's file is its blob, written out by id, and so is an index entry the work tree lacks or
-# reaches through a link: no file passes unread, and none is read where a link points. The work
-# tree's own copy is read in place.
+# An index entry the work tree lacks or reaches through a link is read as its blob, written out
+# by id: no file passes unread, and none is read where a link points. The work tree's own copy
+# is read in place.
 violations=()
 for i in "${!files[@]}"; do
   file="${files[$i]}" src="${files[$i]}"
-  if [ -n "$EXPLICIT_HEAD" ] || [ ! -e "$file" ] || linked_on_the_way "$file"; then
+  if [ ! -e "$file" ] || linked_on_the_way "$file"; then
     git cat-file blob "${objects[$i]}" >"$blob" || fail "$(c_quoted "$file"): git could not read its blob"
     src="$blob"
   fi

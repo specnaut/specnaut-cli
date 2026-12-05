@@ -71,8 +71,8 @@ Deno.test("review-seats.md keeps untrusted diff content out of the merging sessi
     "last block",
   );
   assert(
-    s.includes("check it against the file `NAMES_FILE` names (`review.md` step 1)"),
-    "EVIDENCE checked against the diff the verifier listed",
+    s.includes("check it against the scope's `FILES` (`review.md` step 1)"),
+    "EVIDENCE checked against the files under review",
   );
 });
 

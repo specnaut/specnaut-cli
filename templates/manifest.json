@@ -63,12 +63,6 @@
     {
       "category": "phase",
       "name": "task",
-      "suffix": "review-untrusted.md",
-      "source": "core/skills/task/phases/review-untrusted.md"
-    },
-    {
-      "category": "phase",
-      "name": "task",
       "suffix": "merge.md",
       "source": "core/skills/task/phases/merge.md"
     },
@@ -166,18 +160,6 @@
       "name": "task",
       "suffix": "auto-chain.md",
       "source": "core/skills/task/phases/auto-chain.md"
-    },
-    {
-      "category": "phase",
-      "name": "task",
-      "suffix": "script-gate.md",
-      "source": "core/skills/task/phases/script-gate.md"
-    },
-    {
-      "category": "phase",
-      "name": "task",
-      "suffix": "skill-approvals.md",
-      "source": "core/skills/task/phases/skill-approvals.md"
     },
     {
       "category": "phase",
@@ -1297,34 +1279,6 @@
     {
       "category": "spec-root",
       "name": "specify",
-      "suffix": "scripts/audit/_git_untrusted.sh",
-      "source": "core/specnaut/scripts/bash/_git_untrusted.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/audit/_explicit_head.sh",
-      "source": "core/specnaut/scripts/bash/_explicit_head.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/audit/_git_manifests.sh",
-      "source": "core/specnaut/scripts/bash/_git_manifests.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/audit/_scope_globs.sh",
-      "source": "core/specnaut/scripts/bash/_scope_globs.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
       "suffix": "scripts/audit/_audit_scopes.sh",
       "source": "core/specnaut/scripts/bash/_audit_scopes.sh",
       "executable": true
@@ -2381,18 +2335,6 @@
     {
       "category": "spec-root",
       "name": "specify",
-      "suffix": "scripts/bash/_verifier.sh",
-      "source": "core/specnaut/scripts/bash/_verifier.sh"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_approvals.sh",
-      "source": "core/specnaut/scripts/bash/_approvals.sh"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
       "suffix": "scripts/bash/_hooks_off.sh",
       "source": "core/specnaut/scripts/bash/_hooks_off.sh"
     },
@@ -2465,41 +2407,6 @@
       "name": "specify",
       "suffix": "scripts/bash/boundary-check.sh",
       "source": "core/specnaut/scripts/bash/boundary-check.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_git_untrusted.sh",
-      "source": "core/specnaut/scripts/bash/_git_untrusted.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_explicit_head.sh",
-      "source": "core/specnaut/scripts/bash/_explicit_head.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_git_manifests.sh",
-      "source": "core/specnaut/scripts/bash/_git_manifests.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_scope_globs.sh",
-      "source": "core/specnaut/scripts/bash/_scope_globs.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/git-read.sh",
-      "source": "core/specnaut/scripts/bash/git-read.sh",
       "executable": true
     },
     {

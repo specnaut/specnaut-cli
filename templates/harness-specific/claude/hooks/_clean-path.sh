@@ -4,7 +4,7 @@
 # and an entry in the tree finds what a branch put there, so either could supply `git`, `cat`,
 # `bash` or `specnaut` itself. The hooks drop such entries rather than refuse: they run before
 # every call of every session, review or not, and removal gives the same guarantee. The rule of
-# phases/script-gate.md § Resolving the verifier and of _verifier.sh; one test runs all of them.
+# refuse_unsafe_path in _hooks_off.sh; one test runs both.
 # Builtins only until PATH is exported: git is one of the commands it judges. POSIX sh and `local`,
 # so the /bin/sh that runs the launcher reads it as bash does; an assignment is quoted, as a shell
 # that splits the arguments of `local` and `export` reads it the same.
@@ -82,8 +82,7 @@ clean_path() {
   export PATH="${kept:-/dev/null}"
 }
 
-# The command $1 (`specnaut`, `bash`), into `cmd`, as _verifier.sh's resolve_specnaut resolves
-# `specnaut`: the physical file, each link followed one hop at a time, neither its folder nor a link
+# The command $1 (`specnaut`, `bash`), into `cmd`: the physical file, each link followed one hop at a time, neither its folder nor a link
 # on the way in the tree. A refusal leaves `why` naming the path and the reason; no such command on
 # the PATH leaves it empty.
 resolve_cmd() {

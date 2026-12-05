@@ -113,7 +113,9 @@ Deno.test("cli#723: merge sweeps after step 5 whatever it did, and on --pr, in n
     assert(merge.includes("on every exit from this phase"), `${harness}: a stop skips step 6`);
     assert(merge.includes("(step 4 exit 0, 9 or 11"), `${harness}: "landed" is not pinned`);
     assert(merge.includes("Quote its lines verbatim"), `${harness}: step 6 lines not quoted`);
-    assert(!/codex/i.test(merge), `${harness}: merge.md names Codex`);
+    // Step 0's instruction paths name every harness's folder, Codex's among them; nothing else may.
+    const prose = merge.replace(/paths=\([^\n]*\n[^\n]*\n[^\n]*\)/, "");
+    assert(!/codex/i.test(prose), `${harness}: merge.md names Codex`);
   }
 });
 

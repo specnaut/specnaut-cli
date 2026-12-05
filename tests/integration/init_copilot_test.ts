@@ -103,8 +103,9 @@ Deno.test("specnaut init --ai copilot scaffolds a Copilot layout", async () => {
     // its issue phase. 50 since cli#774 gave `task` its plan-reentry document.
     // 53 since `task` gained its script-gate, review-gates and review-untrusted
     // documents. 54 since cli#818 gave `task` its skill-approvals document. 51 since
-    // cli#844 folded quality-gates, review-gates and remote-gates into the phases.
-    assertEquals(instructionsCount, 51);
+    // cli#844 folded quality-gates, review-gates and remote-gates into the phases. 48 since
+    // cli#839 and cli#841 removed script-gate, skill-approvals and review-untrusted.
+    assertEquals(instructionsCount, 48);
     const instr = (n: string) => join(root, `.github/instructions/${n}.instructions.md`);
     assertEquals(await exists(instr("specnaut-design")), true);
     assertEquals(await exists(instr("specnaut-agent-ui-ux-designer")), false);

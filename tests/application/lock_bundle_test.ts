@@ -17,7 +17,7 @@ const lock: InstalledLock = {
 Deno.test("a lock's bundle is the harness's mapping through the lock's own options", () => {
   const bundle = bundleForLock(CORE_BUNDLE, lock, findHarness);
   assertEquals(bundle, findHarness("claude")!.mapBundle(CORE_BUNDLE, bundleOptionsOf(lock)));
-  assertEquals(bundle?.[".specnaut/scripts/bash/git-read.sh"] !== undefined, true);
+  assertEquals(bundle?.[".specnaut/scripts/bash/land-feature.sh"] !== undefined, true);
 });
 
 Deno.test("a lock naming no harness the binary knows maps to no bundle, never a throw", () => {
