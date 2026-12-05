@@ -15,9 +15,9 @@ import { skillNameFor } from "./skill_folder.ts";
  * `destinationFor` puts a skill and its documents:
  *
  *   - documents nested under their skill's own folder → the skill takes the
- *     document as an argument, `/task plan`, `/ship tag`
+ *     document as an argument, `/task plan`, `/release tag`
  *   - documents emitted as sibling files on an invocable flat layout → each is its own command,
- *     `/specnaut-task-plan`, `/specnaut-ship-tag`
+ *     `/specnaut-task-plan`, `/specnaut-release-tag`
  *   - Copilot writes `.github/instructions/*.instructions.md`, which the agent
  *     applies by context rather than by invocation — there is no command to
  *     name, so it is `{ invocable: false }` and callers must narrow.
@@ -32,8 +32,8 @@ import { skillNameFor } from "./skill_folder.ts";
  *
  * The command shares its **inputs** with the destination, never its output: a
  * destination cannot be parsed back into `(owner, document)`, because
- * `specnaut-ship-release` splits as (`specnaut-ship`, `release`) or
- * (`specnaut`, `ship-release`) with nothing to choose between them.
+ * `specnaut-release-tag` splits as (`specnaut-release`, `tag`) or
+ * (`specnaut`, `release-tag`) with nothing to choose between them.
  *
  * `harness_commands_test.ts` cross-checks every harness against the
  * destinations it really emits, so this cannot drift from the code it
@@ -43,11 +43,11 @@ export type HarnessCommands =
   | { readonly invocable: false }
   | {
     readonly invocable: true;
-    /** How a top-level skill is invoked: `/task`, `/specnaut-task`, `/ship`. */
+    /** How a top-level skill is invoked: `/task`, `/specnaut-task`, `/release`. */
     readonly skill: (name: string) => string;
     /**
      * How one of a skill's documents is invoked:
-     * `/task plan`, `/ship tag`, `/specnaut-ship-tag`.
+     * `/task plan`, `/release tag`, `/specnaut-release-tag`.
      */
     readonly skillDoc: (owner: string, doc: string) => string;
   };

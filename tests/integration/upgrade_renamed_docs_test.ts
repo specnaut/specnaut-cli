@@ -8,8 +8,8 @@ const MAIN = fromFileUrl(new URL("../../src/main.ts", import.meta.url));
  * Spec 033 — a document that changed address must carry its identity across the
  * move, and a customisation must arrive with it.
  *
- * Release concerns moved from `/specnaut` to `/ship`, so
- * `phases/tag-version.md` became `skills/ship/phases/tag.md`. Without the
+ * Release concerns moved from `/specnaut` to `/release` (then `/ship`), so
+ * `phases/tag-version.md` became `skills/release/phases/tag.md`. Without the
  * rename that is two unrelated events: an orphan at the old path and a new file
  * at the new one.
  *
@@ -26,7 +26,7 @@ const MAIN = fromFileUrl(new URL("../../src/main.ts", import.meta.url));
  */
 
 const OLD_DEST = ".claude/skills/specnaut/phases/tag-version.md";
-const NEW_DEST = ".claude/skills/ship/phases/tag.md";
+const NEW_DEST = ".claude/skills/release/phases/tag.md";
 
 /** A string only the planted customisation can produce. */
 const USER_EDIT = "NEVER PUBLISH WITHOUT A SIGNED TAG — house rule, do not remove";
@@ -167,7 +167,7 @@ Deno.test("an unmodified document is updated at the new address, not preserved",
     // to the content it had before the move.
     assertStringIncludes(
       moved,
-      "/ship tag",
+      "/release tag",
       "the document at the new address still names the retired command, so the " +
         "clean case carried the old bytes instead of taking the update",
     );
@@ -188,7 +188,7 @@ Deno.test("a declared document stays at the old address, and the new one is adde
     assertEquals(up.code, 0, `upgrade failed: ${up.stderr}\n${up.stdout}`);
 
     assertEquals(await Deno.readTextFile(join(dir, OLD_DEST)), frozen, "the declared copy moved");
-    assertStringIncludes(await Deno.readTextFile(join(dir, NEW_DEST)), "/ship tag");
+    assertStringIncludes(await Deno.readTextFile(join(dir, NEW_DEST)), "/release tag");
     assertStringIncludes(up.stdout, "upstream no longer ships this path");
   } finally {
     await Deno.remove(dir, { recursive: true });

@@ -168,6 +168,7 @@ Deno.test("the retired section was found, and read from its first column only", 
       "/specnaut merge",
       "/specnaut tag-version",
       "/specnaut brainstorm",
+      "/ship",
       "/board",
       "/board update",
       "/code-audit",
@@ -182,7 +183,7 @@ Deno.test("the retired section was found, and read from its first column only", 
   }
   // The successors live in the second column. Reading them would retire the
   // addresses users are sent to.
-  for (const successor of ["/task plan", "/task", "/ship tag", "/task audit", "/task edit"]) {
+  for (const successor of ["/task plan", "/task", "/release tag", "/task audit", "/task edit"]) {
     assert(!got.has(successor), `${successor} was read as retired`);
   }
 });

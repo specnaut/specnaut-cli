@@ -8,9 +8,9 @@ $ARGUMENTS
 You **MUST** consider the user input before proceeding (if not empty).
 Common natural-language requests:
 
-- `/ship release` — generate notes for the latest tag
-- `/ship release v1.2.3` — generate notes for a specific tag
-- `/ship release --baseline v1.2.0` — override the baseline (default: the
+- `/release release` — generate notes for the latest tag
+- `/release release v1.2.3` — generate notes for a specific tag
+- `/release release --baseline v1.2.0` — override the baseline (default: the
   previous tag)
 
 ## What this command does
@@ -73,7 +73,7 @@ to adopt (exit 3).
 **Publishing always prompts.** On Claude Code the scaffolded settings carry
 `ask` rules for `gh release create`, `gh release edit … --draft…` and
 `gh run rerun`. `ask` beats `allow`, so a broad `gh release *` you add to
-run `/ship` unattended still stops at the one step you cannot take back.
+run `/release` unattended still stops at the one step you cannot take back.
 
 ### GitLab remote — prefer the bundled wrapper
 

@@ -1,5 +1,5 @@
 ---
-name: ship
+name: release
 description: Take a built thing to production — compute and push a version tag, publish a release with categorized notes, or publish a release for a tag that already exists. Inspects repository state first and asks only when the intent is genuinely ambiguous. The versioning scheme is fixed at init time and recorded in `.specnaut/installed.lock`.
 argument-hint: "[tag|release|<version>] [--bump major|minor|patch] [--no-push]"
 when_to_use: |
@@ -11,13 +11,13 @@ when_to_use: |
   Do NOT route here for merging a feature branch — that is `/task merge`.
 ---
 
-# Ship skill
+# Release skill
 
 Read `docs/constitution.md` before anything else: it is this project's binding rules, and no agent edits it unasked.
 
 **Response style** — brevity, visual order, questions as selections, badge colours — follows the `response-style-contract` skill; read it, never restate it here.
 
-**`/ship`** owns production — getting a built thing out the door. One unit of
+**`/release`** owns production — getting a built thing out the door. One unit of
 work is `/task`; the framework itself is `/specnaut`.
 
 ## The three paths
@@ -53,17 +53,17 @@ Resolve from the argument when it is unambiguous. Ask only when it is not.
 
 | Input | Path |
 | :--- | :--- |
-| `/ship tag` | A |
-| `/ship release` with an unreleased tag present | C, on that tag |
-| `/ship release` with no unreleased tag | B |
-| `/ship <version>` where the tag does not exist | B, at that version |
-| `/ship <version>` where the tag exists and has no release | C |
-| `/ship` with no argument | see below |
+| `/release tag` | A |
+| `/release release` with an unreleased tag present | C, on that tag |
+| `/release release` with no unreleased tag | B |
+| `/release <version>` where the tag does not exist | B, at that version |
+| `/release <version>` where the tag exists and has no release | C |
+| `/release` with no argument | see below |
 
-**`/ship` with no argument, and an unreleased tag exists** → path C is the
+**`/release` with no argument, and an unreleased tag exists** → path C is the
 answer; state that you are publishing the release for that tag and proceed.
 
-**`/ship` with no argument and nothing to disambiguate it** → ask once, as a
+**`/release` with no argument and nothing to disambiguate it** → ask once, as a
 selection, per the response-style contract:
 
 > **What would you like to do?**
@@ -82,7 +82,7 @@ reimplement what the bundled scripts already do.
 | B | `phases/tag.md`, then `phases/release.md` | `tag.sh`, then `release.sh` |
 | C | `phases/release.md` | `release.sh` |
 
-With each phase document, read the project addendum `.specnaut/addenda/ship/<phase>.md` (`tag` or
+With each phase document, read the project addendum `.specnaut/addenda/release/<phase>.md` (`tag` or
 `release`) if it exists — the project's own addition to that phase, such as a pre-flight check. It
 adds to the phase at the step it names and never replaces or skips a bundled step: where it
 contradicts one, the bundled step stands and you say so. No file means no addendum — say nothing

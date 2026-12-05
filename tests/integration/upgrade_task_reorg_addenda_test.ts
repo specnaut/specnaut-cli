@@ -34,7 +34,7 @@ for (const ai of HARNESSES) {
       assertEquals(await exists(join(dir, addendum("specnaut", "plan"))), false);
       assertStringIncludes(up.stdout, `moved to ${addendum("task", "plan")}`);
       // The spec 033 rename's addendum moves now too.
-      await assertBytes(dir, addendum("ship", "tag"), ADDENDUM);
+      await assertBytes(dir, addendum("release", "tag"), ADDENDUM);
       assertEquals(await exists(join(dir, addendum("specnaut", "tag-version"))), false);
       // `upgrade` did not move, so neither does its addendum.
       await assertBytes(dir, addendum("specnaut", "upgrade"), ADDENDUM);

@@ -1,14 +1,13 @@
 import type { FsReader, FsWriter, Harness } from "./ports.ts";
 import type { BundleOptions } from "./bundle_options.ts";
 import type { Bundle } from "../domain/template.ts";
-import type { CoreEntry } from "../domain/core_bundle.ts";
+import type { CoreBundle, CoreEntry } from "../domain/core_bundle.ts";
 import type { InstalledLock } from "../domain/installed_lock.ts";
 import {
+  entryRenames,
   PHASES_LEFT_ROUTER,
   predatesPhaseMove,
-  renameEndpointEntry,
   routerEndpointEntry,
-  SKILL_DOC_RENAMES,
   staleRouterAdvice,
 } from "../domain/skill_doc_renames.ts";
 import { judgeExactMove } from "../domain/exact_move.ts";
@@ -36,6 +35,8 @@ export type RenameContext = {
   readonly writer: FsWriter;
   readonly harness: Harness;
   readonly bundleOpts: BundleOptions;
+  /** The bundle's entries, read to expand a renamed skill into its documents. */
+  readonly core: CoreBundle;
   readonly projectDir: string;
   readonly dryRun: boolean;
   readonly isDeclaredPreserved?: (dest: string) => boolean;
@@ -153,9 +154,9 @@ async function applicableRenames(
 ): Promise<ApplicableRename[]> {
   const destFor = destResolver(ctx.harness, ctx.bundleOpts);
   const applicable: ApplicableRename[] = [];
-  for (const r of SKILL_DOC_RENAMES) {
-    const oldDest = destFor(renameEndpointEntry(r.from.owner, r.from.doc, r.kind));
-    const newDest = destFor(renameEndpointEntry(r.to.owner, r.to.doc, r.kind));
+  for (const r of entryRenames(ctx.core)) {
+    const oldDest = destFor(r.from);
+    const newDest = destFor(r.to);
     if (oldDest === null || newDest === null) continue;
     // Only when the project is actually mid-migration: the old path is
     // tracked AND present and not declared preserved (cli#668: it stays put,

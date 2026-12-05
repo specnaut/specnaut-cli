@@ -26,14 +26,14 @@ Specnaut gives your harness three skills, and they divide by what they own:
 | :---------- | :-------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |
 | `/task`     | one unit of work — from backlog item to merged branch, audits included                              | `/task add "…"`, `/task plan <id>`, `/task audit --security` |
 | `/specnaut` | the framework itself — its documentation, what is installed, upgrading, reporting a problem with it | `/specnaut doc`, `/specnaut upgrade`, `/specnaut issue "…"`  |
-| `/ship`     | production — getting a built thing out the door                                                     | `/ship`, `/ship tag`, `/ship release`                        |
+| `/release`  | production — getting a built thing out the door                                                     | `/release`, `/release tag`, `/release release`               |
 
 Shipping is deliberately not part of delivering a unit of work. It has a different cadence, a
 different risk profile — irreversible, outward-facing, it triggers live pipelines — and a different
 audience from writing a plan.
 
 On harnesses that namespace their skills the names carry a prefix (`/specnaut-task`,
-`/specnaut-ship`); `specnaut init` prints the exact commands for the harness you chose.
+`/specnaut-release`); `specnaut init` prints the exact commands for the harness you chose.
 
 > **Upgrading an existing project?** Some releases rename or remove things `specnaut upgrade` cannot
 > fix inside files you wrote — your `AGENTS.md`, your own skills, your saved prompts. Check
@@ -115,8 +115,8 @@ To upgrade, change the tag to the
 
 - Plugin: cross-project, always up-to-date, no `specnaut init` needed; the harness discovers the
   skills and agents from the plugin.
-- Binary: project-local customization, short slash-commands (`/task plan`, `/ship`), backlog + hooks
-  support.
+- Binary: project-local customization, short slash-commands (`/task plan`, `/release`), backlog +
+  hooks support.
 
 Most teams use both. See [the docs](https://specnaut.com) for the full boundary table and
 per-harness tool-mapping references. The website and documentation source live in their own repo,
@@ -197,28 +197,28 @@ files that are now missing and tell you how to recover them.
 
 ### Adding to a bundled phase without preserving it
 
-Most customisations of a `/task` or `/ship` phase are one project-specific rule — "run the migration
-check before tagging". Preserving the whole phase doc for that freezes it: it stops receiving
-upstream changes, and every one has to be merged in by hand from then on. Write the rule in a phase
-addendum instead — a file your project owns at `.specnaut/addenda/<skill>/<phase>.md`:
+Most customisations of a `/task` or `/release` phase are one project-specific rule — "run the
+migration check before tagging". Preserving the whole phase doc for that freezes it: it stops
+receiving upstream changes, and every one has to be merged in by hand from then on. Write the rule
+in a phase addendum instead — a file your project owns at `.specnaut/addenda/<skill>/<phase>.md`:
 
 ```markdown
-<!-- .specnaut/addenda/ship/release.md -->
+<!-- .specnaut/addenda/release/release.md -->
 
 Before computing the tag, run `./scripts/check-pending-migrations.sh`. If it reports a pending
 migration, stop and name it.
 ```
 
-`<skill>` is `specnaut` or `ship`; `<phase>` is the phase's name as its router lists it (`plan`,
-`review`, `merge`, `tag`, `release`). The path is the same under every harness. The routers read the
-addendum right after the phase doc, and a managed block in `AGENTS.md` carries the same instruction
-to the surfaces that reach a phase without a router. An addendum adds to the phase at the step it
-names; it cannot replace or skip a bundled step — where it contradicts one, the bundled step stands
-and the assistant says so. No file is no addendum: nothing is printed, nothing is scaffolded.
-Contract docs a phase loads (`plan-audits`, `merge-close`, …) take no addendum of their own; write
-it in the parent phase's addendum and name the step. Specnaut never writes, tracks or upgrades
-anything under `.specnaut/addenda/`, so `upgrade` keeps refreshing the phase doc beside it. Commit
-the directory. `specnaut check --project` warns about any file there that no router reads — a
+`<skill>` is `specnaut`, `task` or `release`; `<phase>` is the phase's name as its router lists it
+(`plan`, `review`, `merge`, `tag`, `release`). The path is the same under every harness. The routers
+read the addendum right after the phase doc, and a managed block in `AGENTS.md` carries the same
+instruction to the surfaces that reach a phase without a router. An addendum adds to the phase at
+the step it names; it cannot replace or skip a bundled step — where it contradicts one, the bundled
+step stands and the assistant says so. No file is no addendum: nothing is printed, nothing is
+scaffolded. Contract docs a phase loads (`plan-audits`, `merge-close`, …) take no addendum of their
+own; write it in the parent phase's addendum and name the step. Specnaut never writes, tracks or
+upgrades anything under `.specnaut/addenda/`, so `upgrade` keeps refreshing the phase doc beside it.
+Commit the directory. `specnaut check --project` warns about any file there that no router reads — a
 mistyped or renamed phase, a contract doc, a wrong directory — and names the path it belongs at.
 
 Use an addendum when you are adding a step, a check, or a project fact to a phase. A full preserve

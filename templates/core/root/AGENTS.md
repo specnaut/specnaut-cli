@@ -118,7 +118,7 @@ workflow, a chained step — read its addendum if the file exists:
 | What runs | Its addendum |
 | :--- | :--- |
 | `plan`, `implement`, `review`, `merge`, `audit`, `constitution`, `groom` | `.specnaut/addenda/task/<name>.md` |
-| `tag`, `release` | `.specnaut/addenda/ship/<name>.md` |
+| `tag`, `release` | `.specnaut/addenda/release/<name>.md` |
 | `doc`, `list`, `upgrade`, `issue` | `.specnaut/addenda/specnaut/<name>.md` |
 
 So `/task plan` reads `.specnaut/addenda/task/plan.md`, and so does any older router that still runs

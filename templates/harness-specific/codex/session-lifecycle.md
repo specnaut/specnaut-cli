@@ -46,7 +46,7 @@ may be the user's other conversation.
 
 ## The session sweep
 
-A run is one invocation of `/task <phase>`, `/ship`, or one direct request from the user. Run the
+A run is one invocation of `/task <phase>`, `/release`, or one direct request from the user. Run the
 session sweep at the end of every run that spawned children: a delivery runs it at `merge`'s final
 step, any other run at its own end. It closes children by the table above. On a delivery whose
 branch landed, it then archives worktrees. No other run archives a worktree.

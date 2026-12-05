@@ -96,7 +96,7 @@ export class UpgradeProjectUseCase {
     const inputs = await gatherPlanInputs(io, input.projectDir, planned, lock, isDeclaredPreserved);
     // Renamed docs, then the addenda of moved phases; what it did or refused is said.
     const carried = await carryRenames(
-      { ...input, reader, writer, harness, bundleOpts: bundleOptionsOf(lock) },
+      { ...input, reader, writer, harness, core, bundleOpts: bundleOptionsOf(lock) },
       inputs.bundle,
       inputs.lockForPlan,
       inputs.diskShas,

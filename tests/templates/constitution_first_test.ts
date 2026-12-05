@@ -3,7 +3,7 @@ import { parse as parseToml } from "@std/toml";
 import { CORE_BUNDLE, HARNESS_STATIC } from "../../src/templates_bundle.ts";
 import { HARNESSES } from "../../src/cli/harnesses.ts";
 import { CONSTITUTION_PATH } from "../../src/domain/constitution_paths.ts";
-import { ADDENDUM_SKILLS, ROUTABLE_PHASES } from "../../src/domain/addendum_audit.ts";
+import { READING_SKILLS, ROUTABLE_PHASES } from "../../src/domain/addendum_audit.ts";
 import { AGENT_FOLDERS, agentFile } from "../../src/domain/agent_folders.ts";
 import { linkTargetPath } from "../../src/domain/context_link.ts";
 import type { CoreEntry } from "../../src/domain/core_bundle.ts";
@@ -137,10 +137,10 @@ Deno.test("every router opens with the reference, or says on the file why it doe
 
 Deno.test("no agent and no task-routing router may opt out", () => {
   const taskRouters = routers().filter((e) =>
-    (ADDENDUM_SKILLS as ReadonlyArray<string>).includes(e.name)
+    (READING_SKILLS as ReadonlyArray<string>).includes(e.name)
   );
   // A renamed router would leave the ban checking agents alone, and a quoted key free (cli#706).
-  assertEquals(taskRouters.length, ADDENDUM_SKILLS.length, "a task-routing router is missing");
+  assertEquals(taskRouters.length, READING_SKILLS.length, "a task-routing router is missing");
   const banned = [
     ...agents(),
     ...taskRouters,

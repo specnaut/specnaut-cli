@@ -12,7 +12,7 @@ export const CORE_BUNDLE: CoreBundle = [
     suffix: null,
     content: `---
 name: specnaut
-description: The Specnaut framework itself — \`/specnaut doc\` explains how it works, \`/specnaut list\` shows the skills and agents installed in this project, \`/specnaut upgrade\` updates the binary and the project's Specnaut files, \`/specnaut issue\` reports a Specnaut problem or proposal to Specnaut's public tracker. Work on the project goes through \`/task\`; production through \`/ship\`.
+description: The Specnaut framework itself — \`/specnaut doc\` explains how it works, \`/specnaut list\` shows the skills and agents installed in this project, \`/specnaut upgrade\` updates the binary and the project's Specnaut files, \`/specnaut issue\` reports a Specnaut problem or proposal to Specnaut's public tracker. Work on the project goes through \`/task\`; production through \`/release\`.
 argument-hint: <doc|list|upgrade|issue> [args]
 when_to_use: |
   Trigger phrases that should route here:
@@ -48,7 +48,7 @@ All four are one-shot; none chains.
 | :--- | :--- |
 | \`/task\` | one unit of work — from backlog item to merged branch, audits included |
 | \`/specnaut\` | the framework itself — its documentation, what is installed, upgrading it, reporting a problem with it |
-| \`/ship\` | production — getting a built thing out the door |
+| \`/release\` | production — getting a built thing out the door |
 
 ## Routing
 
@@ -75,10 +75,11 @@ someone following an instruction written before the move, which is exactly who a
 | \`/specnaut merge\` | \`/task merge\` |
 | \`/specnaut constitution\` | \`/task constitution\` |
 | \`/specnaut audit\` (any axis or spelling) | \`/task audit\` (\`--security\`, \`--archi\`, \`--perf\`, \`--a11y\`, \`--deps\`, \`--scan\`) |
-| \`/specnaut tag-version\` | \`/ship tag\` |
-| \`/specnaut release-version\` | \`/ship release\` |
+| \`/specnaut tag-version\` | \`/release tag\` |
+| \`/specnaut release-version\` | \`/release release\` |
 | \`/board\` | \`/task\` (\`list\`, \`next\`, \`add\`, \`close\`, \`groom\`, …) |
 | \`/board update\` | \`/task edit\` |
+| \`/ship\` | \`/release\` (\`tag\`, \`release\`) |
 | \`/code-audit\` | \`/task audit\` |
 | \`/sec-audit\` | \`/task audit --security\` |
 | \`/arch-audit\` | \`/task audit --archi\` |
@@ -88,8 +89,8 @@ someone following an instruction written before the move, which is exactly who a
 
 The line to print: "\`<retired>\` moved to \`<new>\`." — then stop.
 
-\`/board\` and the \`*-audit\` skills are no longer installed, so the harness itself answers them as
-unknown; their rows are here so a reader looking for them finds the new address.
+\`/board\`, \`/ship\` and the \`*-audit\` skills are no longer installed, so the harness itself answers
+them; their rows are here so a reader looking for them finds the new address.
 
 | Gone without a successor address | Where its work happens now |
 | :--- | :--- |
@@ -1607,7 +1608,7 @@ agents, and what changed between releases. One-shot; it changes nothing.
    Specnaut" when \`\$ARGUMENTS\` is empty). It answers from the live docs at \`https://specnaut.com\`
    and falls back to the vendored \`specnaut-facts\` skill when they cannot be fetched.
 2. **Relay its answer.** Name the commands it cites at their current addresses — \`/task\` for work,
-   \`/specnaut\` for the framework, \`/ship\` for production.
+   \`/specnaut\` for the framework, \`/release\` for production.
 3. **A question about this project's own work** (an item, a plan, a branch) is not a \`doc\`
    question: name the \`/task\` verb that answers it and stop.
 `,
@@ -1637,7 +1638,7 @@ Shows what Specnaut installed in this project. Read-only and one-shot.
    For each, give its name and the first sentence of its \`description\` frontmatter.
 3. **Mark local changes.** An entry whose file differs from its recorded hash is customised; name
    it as such. A recorded file missing on disk is named as missing.
-4. **End with the three entry points**: \`/task\` for work, \`/specnaut\` for the framework, \`/ship\`
+4. **End with the three entry points**: \`/task\` for work, \`/specnaut\` for the framework, \`/release\`
    for production.
 `,
     executable: false,
@@ -2785,10 +2786,10 @@ pre-step. The flow ends with its push, at the plan stop or step 8, and invokes n
   },
   {
     category: "skill",
-    name: "ship",
+    name: "release",
     suffix: null,
     content: `---
-name: ship
+name: release
 description: Take a built thing to production — compute and push a version tag, publish a release with categorized notes, or publish a release for a tag that already exists. Inspects repository state first and asks only when the intent is genuinely ambiguous. The versioning scheme is fixed at init time and recorded in \`.specnaut/installed.lock\`.
 argument-hint: "[tag|release|<version>] [--bump major|minor|patch] [--no-push]"
 when_to_use: |
@@ -2800,13 +2801,13 @@ when_to_use: |
   Do NOT route here for merging a feature branch — that is \`/task merge\`.
 ---
 
-# Ship skill
+# Release skill
 
 Read \`docs/constitution.md\` before anything else: it is this project's binding rules, and no agent edits it unasked.
 
 **Response style** — brevity, visual order, questions as selections, badge colours — follows the \`response-style-contract\` skill; read it, never restate it here.
 
-**\`/ship\`** owns production — getting a built thing out the door. One unit of
+**\`/release\`** owns production — getting a built thing out the door. One unit of
 work is \`/task\`; the framework itself is \`/specnaut\`.
 
 ## The three paths
@@ -2842,17 +2843,17 @@ Resolve from the argument when it is unambiguous. Ask only when it is not.
 
 | Input | Path |
 | :--- | :--- |
-| \`/ship tag\` | A |
-| \`/ship release\` with an unreleased tag present | C, on that tag |
-| \`/ship release\` with no unreleased tag | B |
-| \`/ship <version>\` where the tag does not exist | B, at that version |
-| \`/ship <version>\` where the tag exists and has no release | C |
-| \`/ship\` with no argument | see below |
+| \`/release tag\` | A |
+| \`/release release\` with an unreleased tag present | C, on that tag |
+| \`/release release\` with no unreleased tag | B |
+| \`/release <version>\` where the tag does not exist | B, at that version |
+| \`/release <version>\` where the tag exists and has no release | C |
+| \`/release\` with no argument | see below |
 
-**\`/ship\` with no argument, and an unreleased tag exists** → path C is the
+**\`/release\` with no argument, and an unreleased tag exists** → path C is the
 answer; state that you are publishing the release for that tag and proceed.
 
-**\`/ship\` with no argument and nothing to disambiguate it** → ask once, as a
+**\`/release\` with no argument and nothing to disambiguate it** → ask once, as a
 selection, per the response-style contract:
 
 > **What would you like to do?**
@@ -2871,7 +2872,7 @@ reimplement what the bundled scripts already do.
 | B | \`phases/tag.md\`, then \`phases/release.md\` | \`tag.sh\`, then \`release.sh\` |
 | C | \`phases/release.md\` | \`release.sh\` |
 
-With each phase document, read the project addendum \`.specnaut/addenda/ship/<phase>.md\` (\`tag\` or
+With each phase document, read the project addendum \`.specnaut/addenda/release/<phase>.md\` (\`tag\` or
 \`release\`) if it exists — the project's own addition to that phase, such as a pre-flight check. It
 adds to the phase at the step it names and never replaces or skips a bundled step: where it
 contradicts one, the bundled step stands and you say so. No file means no addendum — say nothing
@@ -2903,7 +2904,7 @@ the target remote, the commit subject and the resulting URL. Nothing here asks a
   },
   {
     category: "phase",
-    name: "ship",
+    name: "release",
     suffix: "tag.md",
     content: `
 ## User Input
@@ -2915,10 +2916,10 @@ the target remote, the commit subject and the resulting URL. Nothing here asks a
 You **MUST** consider the user input before proceeding (if not empty).
 Common natural-language requests:
 
-- \`/ship tag\` — tag HEAD with the next version
-- \`/ship tag <sha>\` — tag a specific commit
-- \`/ship tag --bump minor\` — SemVer only (also \`major\` / \`patch\`)
-- \`/ship tag --no-push\` — skip pushing to \`origin\`
+- \`/release tag\` — tag HEAD with the next version
+- \`/release tag <sha>\` — tag a specific commit
+- \`/release tag --bump minor\` — SemVer only (also \`major\` / \`patch\`)
+- \`/release tag --no-push\` — skip pushing to \`origin\`
 
 ## What this command does
 
@@ -2947,7 +2948,7 @@ What the script does:
 
 ## What this command does NOT do
 
-- It does **not** publish a release — that is \`/ship release\`.
+- It does **not** publish a release — that is \`/release release\`.
 - Nor deploy, edit version fields, or run quality gates — see \`SKILL.md\`,
   "What this skill does not do".
 
@@ -2955,7 +2956,7 @@ What the script does:
 
 On a non-zero exit, read stderr — it names what failed.
 
-On success, suggest \`/ship release\` as the natural next
+On success, suggest \`/release release\` as the natural next
 step. Do NOT run it automatically — releasing is an explicit,
 deliberate user action.
 `,
@@ -2965,7 +2966,7 @@ deliberate user action.
   },
   {
     category: "phase",
-    name: "ship",
+    name: "release",
     suffix: "release.md",
     content: `
 ## User Input
@@ -2977,9 +2978,9 @@ deliberate user action.
 You **MUST** consider the user input before proceeding (if not empty).
 Common natural-language requests:
 
-- \`/ship release\` — generate notes for the latest tag
-- \`/ship release v1.2.3\` — generate notes for a specific tag
-- \`/ship release --baseline v1.2.0\` — override the baseline (default: the
+- \`/release release\` — generate notes for the latest tag
+- \`/release release v1.2.3\` — generate notes for a specific tag
+- \`/release release --baseline v1.2.0\` — override the baseline (default: the
   previous tag)
 
 ## What this command does
@@ -3042,7 +3043,7 @@ to adopt (exit 3).
 **Publishing always prompts.** On Claude Code the scaffolded settings carry
 \`ask\` rules for \`gh release create\`, \`gh release edit … --draft…\` and
 \`gh run rerun\`. \`ask\` beats \`allow\`, so a broad \`gh release *\` you add to
-run \`/ship\` unattended still stops at the one step you cannot take back.
+run \`/release\` unattended still stops at the one step you cannot take back.
 
 ### GitLab remote — prefer the bundled wrapper
 
@@ -3372,7 +3373,7 @@ while [ "\$#" -gt 0 ]; do
 done
 
 # A tag names a commit, but what ships is built from the tree around it: a
-# release cut from a dirty tree records a state nobody committed. \`/ship\` says
+# release cut from a dirty tree records a state nobody committed. \`/release\` says
 # a dirty tree stops; this is where that becomes true.
 DIRTY=\$(git status --porcelain)
 if [ -n "\$DIRTY" ]; then
@@ -4565,7 +4566,7 @@ Enhanced fork of [\`specify\` CLI](https://github.com/github/spec-kit), distribu
 
 - \`/task\` — one unit of work: backlog (\`list\`, \`next\`, \`add\`, \`edit\`, \`close\`, \`groom\`, \`kanban\` — the board in the browser), pipeline (\`plan\`, \`implement\`, \`review\`, \`merge\`), \`audit\` (\`--security\`, \`--archi\`, \`--perf\`, \`--a11y\`, \`--deps\`; every applicable axis with no flag; opened by the \`specnaut scan\` map, \`--scan\` for the map alone), \`constitution\`.
 - \`/specnaut\` — the framework: \`doc\`, \`list\`, \`upgrade\`, \`issue\` (reports a Specnaut problem or proposal upstream, after the user approves the exact text).
-- \`/ship\` — production: \`tag\`, \`release\`.
+- \`/release\` — production: \`tag\`, \`release\`.
 - \`/design\` — the project's \`DESIGN.md\` design system: discovery when absent, edit when present, \`audit\` for drift. Started by the user only.
 
 Earlier releases kept the pipeline, the backlog and the audits at other addresses; the \`specnaut\` skill's **Retired addresses** table maps each to its new one, and \`specnaut upgrade\` moves them.
@@ -6197,7 +6198,7 @@ unknown verb → print the verb table and stop.
 | :--- | :--- |
 | \`/task\` | one unit of work — from backlog item to merged branch, audits included |
 | \`/specnaut\` | the framework itself — its documentation, what is installed, upgrading it |
-| \`/ship\` | production — getting a built thing out the door |
+| \`/release\` | production — getting a built thing out the door |
 
 ## All backlog writes go through the Product Owner
 
@@ -32709,7 +32710,7 @@ workflow, a chained step — read its addendum if the file exists:
 | What runs | Its addendum |
 | :--- | :--- |
 | \`plan\`, \`implement\`, \`review\`, \`merge\`, \`audit\`, \`constitution\`, \`groom\` | \`.specnaut/addenda/task/<name>.md\` |
-| \`tag\`, \`release\` | \`.specnaut/addenda/ship/<name>.md\` |
+| \`tag\`, \`release\` | \`.specnaut/addenda/release/<name>.md\` |
 | \`doc\`, \`list\`, \`upgrade\`, \`issue\` | \`.specnaut/addenda/specnaut/<name>.md\` |
 
 So \`/task plan\` reads \`.specnaut/addenda/task/plan.md\`, and so does any older router that still runs
@@ -34561,7 +34562,7 @@ may be the user's other conversation.
 
 ## The session sweep
 
-A run is one invocation of \`/task <phase>\`, \`/ship\`, or one direct request from the user. Run the
+A run is one invocation of \`/task <phase>\`, \`/release\`, or one direct request from the user. Run the
 session sweep at the end of every run that spawned children: a delivery runs it at \`merge\`'s final
 step, any other run at its own end. It closes children by the table above. On a delivery whose
 branch landed, it then archives worktrees. No other run archives a worktree.

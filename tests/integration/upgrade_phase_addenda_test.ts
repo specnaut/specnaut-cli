@@ -68,11 +68,11 @@ async function ageBundledFile(dir: string, dest: string, olderContent: string) {
 /** Invented. Nothing here names a real project, tool or vendor. */
 const ADDENDUM = "Before computing the tag, run `./scripts/check-pending-migrations.sh`.\n" +
   "If it reports a pending migration, stop and name it.\n";
-const ADDENDUM_PATH = ".specnaut/addenda/ship/release.md";
+const ADDENDUM_PATH = ".specnaut/addenda/release/release.md";
 
 const HARNESS_CASES = [
-  { ai: "claude", phaseDoc: ".claude/skills/ship/phases/release.md" },
-  { ai: "copilot", phaseDoc: ".github/instructions/specnaut-ship-release.instructions.md" },
+  { ai: "claude", phaseDoc: ".claude/skills/release/phases/release.md" },
+  { ai: "copilot", phaseDoc: ".github/instructions/specnaut-release-release.instructions.md" },
 ] as const;
 
 for (const { ai, phaseDoc } of HARNESS_CASES) {
@@ -84,7 +84,7 @@ for (const { ai, phaseDoc } of HARNESS_CASES) {
       const bundled = await Deno.readTextFile(join(dir, phaseDoc));
       assertStringIncludes(bundled, "# ", `${phaseDoc} was not scaffolded as a phase doc`);
 
-      await Deno.mkdir(join(dir, ".specnaut/addenda/ship"), { recursive: true });
+      await Deno.mkdir(join(dir, ".specnaut/addenda/release"), { recursive: true });
       await Deno.writeTextFile(join(dir, ADDENDUM_PATH), ADDENDUM);
       const OLDER = "# Release phase (an older bundled revision)\n";
       await ageBundledFile(dir, phaseDoc, OLDER);
@@ -116,7 +116,7 @@ for (const { ai, phaseDoc } of HARNESS_CASES) {
     // bundled file, so it has nothing to overwrite.
     await withTempDir(async (dir) => {
       assertEquals((await runSpecnaut(INIT, dir)).code, 0);
-      await Deno.mkdir(join(dir, ".specnaut/addenda/ship"), { recursive: true });
+      await Deno.mkdir(join(dir, ".specnaut/addenda/release"), { recursive: true });
       await Deno.writeTextFile(join(dir, ADDENDUM_PATH), ADDENDUM);
 
       const forced = await runSpecnaut([...INIT, "--force"], dir);
@@ -168,7 +168,7 @@ Deno.test("upgrade grafts the phase-addenda pointer into an AGENTS.md that preda
     // The BODY, not the file — fences around nothing deliver no instruction.
     // cli#683: the section names each phase's addendum home, by phase.
     assertStringIncludes(body, ".specnaut/addenda/task/<name>.md");
-    assertStringIncludes(body, ".specnaut/addenda/ship/<name>.md");
+    assertStringIncludes(body, ".specnaut/addenda/release/<name>.md");
     assertEquals(after.split(START).length - 1, 1, "grafted twice");
     assert(after.startsWith(own.trimEnd()), "the user's own content must stay the exact prefix");
   });

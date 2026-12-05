@@ -140,20 +140,20 @@
     },
     {
       "category": "skill",
-      "name": "ship",
-      "source": "core/skills/ship/SKILL.md"
+      "name": "release",
+      "source": "core/skills/release/SKILL.md"
     },
     {
       "category": "phase",
-      "name": "ship",
+      "name": "release",
       "suffix": "tag.md",
-      "source": "core/skills/ship/phases/tag.md"
+      "source": "core/skills/release/phases/tag.md"
     },
     {
       "category": "phase",
-      "name": "ship",
+      "name": "release",
       "suffix": "release.md",
-      "source": "core/skills/ship/phases/release.md"
+      "source": "core/skills/release/phases/release.md"
     },
     {
       "category": "phase",
@@ -171,35 +171,35 @@
       "category": "phase-script",
       "name": "tag",
       "suffix": "tag.sh",
-      "source": "core/skills/ship/scripts/tag.sh",
+      "source": "core/skills/release/scripts/tag.sh",
       "executable": true
     },
     {
       "category": "phase-script",
       "name": "release",
       "suffix": "release.sh",
-      "source": "core/skills/ship/scripts/release.sh",
+      "source": "core/skills/release/scripts/release.sh",
       "executable": true
     },
     {
       "category": "phase-script",
       "name": "release-github",
       "suffix": "release-github.sh",
-      "source": "core/skills/ship/scripts/release-github.sh",
+      "source": "core/skills/release/scripts/release-github.sh",
       "executable": true
     },
     {
       "category": "phase-script",
       "name": "release-gitlab",
       "suffix": "release-gitlab.sh",
-      "source": "core/skills/ship/scripts/release-gitlab.sh",
+      "source": "core/skills/release/scripts/release-gitlab.sh",
       "executable": true
     },
     {
       "category": "phase-script",
       "name": "release-local",
       "suffix": "release-local.sh",
-      "source": "core/skills/ship/scripts/release-local.sh",
+      "source": "core/skills/release/scripts/release-local.sh",
       "executable": true
     },
     {

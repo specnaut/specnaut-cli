@@ -223,7 +223,7 @@ const POINTED_BY_DECISION: ReadonlyMap<string, string> = new Map([
     "the design-system pass (#678) — its discovery interview asks the user questions, so questions-as-selections is load-bearing",
   ],
   [
-    "skill/ship",
+    "skill/release",
     "the production verb — it asks a disambiguation question when the repository cannot resolve the intent, so questions-as-selections is load-bearing rather than incidental;",
   ],
   [

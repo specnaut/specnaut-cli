@@ -1,6 +1,6 @@
 ---
 name: specnaut
-description: The Specnaut framework itself — `/specnaut doc` explains how it works, `/specnaut list` shows the skills and agents installed in this project, `/specnaut upgrade` updates the binary and the project's Specnaut files, `/specnaut issue` reports a Specnaut problem or proposal to Specnaut's public tracker. Work on the project goes through `/task`; production through `/ship`.
+description: The Specnaut framework itself — `/specnaut doc` explains how it works, `/specnaut list` shows the skills and agents installed in this project, `/specnaut upgrade` updates the binary and the project's Specnaut files, `/specnaut issue` reports a Specnaut problem or proposal to Specnaut's public tracker. Work on the project goes through `/task`; production through `/release`.
 argument-hint: <doc|list|upgrade|issue> [args]
 when_to_use: |
   Trigger phrases that should route here:
@@ -36,7 +36,7 @@ All four are one-shot; none chains.
 | :--- | :--- |
 | `/task` | one unit of work — from backlog item to merged branch, audits included |
 | `/specnaut` | the framework itself — its documentation, what is installed, upgrading it, reporting a problem with it |
-| `/ship` | production — getting a built thing out the door |
+| `/release` | production — getting a built thing out the door |
 
 ## Routing
 
@@ -63,10 +63,11 @@ someone following an instruction written before the move, which is exactly who a
 | `/specnaut merge` | `/task merge` |
 | `/specnaut constitution` | `/task constitution` |
 | `/specnaut audit` (any axis or spelling) | `/task audit` (`--security`, `--archi`, `--perf`, `--a11y`, `--deps`, `--scan`) |
-| `/specnaut tag-version` | `/ship tag` |
-| `/specnaut release-version` | `/ship release` |
+| `/specnaut tag-version` | `/release tag` |
+| `/specnaut release-version` | `/release release` |
 | `/board` | `/task` (`list`, `next`, `add`, `close`, `groom`, …) |
 | `/board update` | `/task edit` |
+| `/ship` | `/release` (`tag`, `release`) |
 | `/code-audit` | `/task audit` |
 | `/sec-audit` | `/task audit --security` |
 | `/arch-audit` | `/task audit --archi` |
@@ -76,8 +77,8 @@ someone following an instruction written before the move, which is exactly who a
 
 The line to print: "`<retired>` moved to `<new>`." — then stop.
 
-`/board` and the `*-audit` skills are no longer installed, so the harness itself answers them as
-unknown; their rows are here so a reader looking for them finds the new address.
+`/board`, `/ship` and the `*-audit` skills are no longer installed, so the harness itself answers
+them; their rows are here so a reader looking for them finds the new address.
 
 | Gone without a successor address | Where its work happens now |
 | :--- | :--- |

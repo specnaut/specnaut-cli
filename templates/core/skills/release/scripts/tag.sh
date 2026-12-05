@@ -27,7 +27,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 # A tag names a commit, but what ships is built from the tree around it: a
-# release cut from a dirty tree records a state nobody committed. `/ship` says
+# release cut from a dirty tree records a state nobody committed. `/release` says
 # a dirty tree stops; this is where that becomes true.
 DIRTY=$(git status --porcelain)
 if [ -n "$DIRTY" ]; then

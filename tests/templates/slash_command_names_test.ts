@@ -89,7 +89,7 @@ Deno.test("the check is anchored to something that exists", () => {
   const valid = emittedNames();
   assertEquals(valid.has("specnaut"), true, "the router must be in the set");
   assertEquals(valid.has("specnaut-task"), true, "the task skill must be in the set");
-  assertEquals(valid.has("specnaut-ship"), true, "the ship skill must be in the set");
+  assertEquals(valid.has("specnaut-release"), true, "the release skill must be in the set");
   // Retired names must be gone — `backlog` before #571, `board` and the
   // audit skills since cli#683.
   for (

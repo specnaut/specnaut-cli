@@ -34,7 +34,7 @@ git -C "$dir" init -q || fail "could not create a throwaway git repository"
   { tail -20 "$dir/.init.log"; fail "\`specnaut init\` exited non-zero"; }
 
 for f in AGENTS.md .claude/skills/specnaut/SKILL.md .claude/skills/task/SKILL.md .claude/skills/task/phases/plan.md \
-  .claude/skills/ship/SKILL.md .specnaut/workflow.yml .specnaut/installed.lock; do
+  .claude/skills/release/SKILL.md .specnaut/workflow.yml .specnaut/installed.lock; do
   [ -f "$dir/$f" ] || fail "the scaffold is missing $f"
 done
 

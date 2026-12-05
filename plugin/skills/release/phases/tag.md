@@ -8,10 +8,10 @@ $ARGUMENTS
 You **MUST** consider the user input before proceeding (if not empty).
 Common natural-language requests:
 
-- `/ship tag` — tag HEAD with the next version
-- `/ship tag <sha>` — tag a specific commit
-- `/ship tag --bump minor` — SemVer only (also `major` / `patch`)
-- `/ship tag --no-push` — skip pushing to `origin`
+- `/release tag` — tag HEAD with the next version
+- `/release tag <sha>` — tag a specific commit
+- `/release tag --bump minor` — SemVer only (also `major` / `patch`)
+- `/release tag --no-push` — skip pushing to `origin`
 
 ## What this command does
 
@@ -40,7 +40,7 @@ What the script does:
 
 ## What this command does NOT do
 
-- It does **not** publish a release — that is `/ship release`.
+- It does **not** publish a release — that is `/release release`.
 - Nor deploy, edit version fields, or run quality gates — see `SKILL.md`,
   "What this skill does not do".
 
@@ -48,6 +48,6 @@ What the script does:
 
 On a non-zero exit, read stderr — it names what failed.
 
-On success, suggest `/ship release` as the natural next
+On success, suggest `/release release` as the natural next
 step. Do NOT run it automatically — releasing is an explicit,
 deliberate user action.

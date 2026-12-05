@@ -77,7 +77,7 @@ export function isPluginCoveredPath(
 
   // Membership in the coverage list is the primary answer, and it is the only
   // branch that knows about owners other than `specnaut` — so it must come
-  // first. Spec 033 put `/ship` alongside `/specnaut`; nothing below can see it.
+  // first. Spec 033 put `/release` (then `/ship`) alongside `/specnaut`; nothing below can see it.
   if (PLUGIN_COVERED_PATHS_CLAUDE.includes(dest)) return true;
 
   // LEGACY TOLERANCE, deliberately kept. These patterns accept any well-formed

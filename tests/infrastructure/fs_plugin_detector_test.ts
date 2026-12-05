@@ -253,7 +253,7 @@ Deno.test("pluginHasPath answers from the installed tree, not from a compile-tim
       // Without this probe, upgrade deletes the project's copy of a file the
       // installed plugin version does not serve.
       assertEquals(
-        await det.pluginHasPath("specnaut-plugin", "skills/ship/SKILL.md"),
+        await det.pluginHasPath("specnaut-plugin", "skills/release/SKILL.md"),
         false,
         "a path the installed plugin does not carry was reported as served — " +
           "upgrade would delete the project's copy and nothing would replace it",

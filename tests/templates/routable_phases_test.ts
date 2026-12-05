@@ -3,6 +3,7 @@ import {
   ADDENDUM_SKILLS,
   auditAddendum,
   CONTRACT_DOCS,
+  READING_SKILLS,
   ROUTABLE_PHASES,
 } from "../../src/domain/addendum_audit.ts";
 import { SKILL_DOC_RENAMES } from "../../src/domain/skill_doc_renames.ts";
@@ -34,7 +35,7 @@ function phaseDocsOnDisk(skill: string): string[] {
 
 /**
  * The `phases/<doc>.md` references in the router's table rows, in row order,
- * first mention only — used for `/ship`, whose tables are by path.
+ * first mention only — used for `/release`, whose tables are by path.
  */
 function phaseRefOrder(content: string): string[] {
   const seen: string[] = [];
@@ -50,8 +51,11 @@ function phaseRefOrder(content: string): string[] {
 const contractDocsOf = (skill: string) =>
   CONTRACT_DOCS.filter((c) => c.skill === skill).map((c) => c.doc);
 
-Deno.test("the routers that read an addendum are specnaut, task and ship", () => {
-  assertEquals([...ADDENDUM_SKILLS], ["specnaut", "task", "ship"]);
+Deno.test("the routers that read an addendum are specnaut, task and release", () => {
+  assertEquals([...READING_SKILLS], ["specnaut", "task", "release"]);
+  // `ship` was renamed to `release` (cli#847): kept so its addenda are carried, read by nothing.
+  assertEquals([...ADDENDUM_SKILLS], ["specnaut", "task", "release", "ship"]);
+  assertEquals(ROUTABLE_PHASES.ship, []);
   // Non-vacuity for the table parser the tests below lean on: both verb-table
   // routers must yield rows, or every "in the table" check passes on nothing.
   assert(verbTable(router("specnaut")).length >= 3, "read no verb table from /specnaut");
@@ -59,7 +63,7 @@ Deno.test("the routers that read an addendum are specnaut, task and ship", () =>
 });
 
 Deno.test("routable phases and contract docs together are exactly each skill's phases/ dir", () => {
-  for (const skill of ADDENDUM_SKILLS) {
+  for (const skill of READING_SKILLS) {
     const onDisk = phaseDocsOnDisk(skill);
     assert(onDisk.length > 0, `read nothing from templates/core/skills/${skill}/phases/`);
     const inPhases = ROUTABLE_PHASES[skill]
@@ -70,7 +74,7 @@ Deno.test("routable phases and contract docs together are exactly each skill's p
 });
 
 Deno.test("every routable verb is a row of its router's table, and its document ships", () => {
-  for (const skill of ADDENDUM_SKILLS) {
+  for (const skill of READING_SKILLS) {
     const rows = verbTable(router(skill)).map((r) => r.verb);
     for (const verb of ROUTABLE_PHASES[skill]) {
       if (rows.length > 0) {
@@ -89,7 +93,7 @@ Deno.test("every routable verb is a row of its router's table, and its document 
 });
 
 Deno.test("routable phases are declared in the router's table order", () => {
-  for (const skill of ADDENDUM_SKILLS) {
+  for (const skill of READING_SKILLS) {
     const rows = verbTable(router(skill)).map((r) => r.verb);
     const routable = new Set(ROUTABLE_PHASES[skill]);
     const tableOrder = rows.length > 0

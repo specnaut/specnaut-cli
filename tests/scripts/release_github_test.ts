@@ -14,7 +14,9 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { fromFileUrl, join } from "@std/path";
 
-const SCRIPTS = fromFileUrl(new URL("../../templates/core/skills/ship/scripts/", import.meta.url));
+const SCRIPTS = fromFileUrl(
+  new URL("../../templates/core/skills/release/scripts/", import.meta.url),
+);
 
 const GH_STUB = `#!/usr/bin/env bash
 set -euo pipefail

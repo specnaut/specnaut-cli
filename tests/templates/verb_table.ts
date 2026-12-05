@@ -22,7 +22,7 @@ export function router(skill: string): string {
 
 /**
  * The router's verb table, in row order: `| \`<verb> [args]\` | \`<doc>.md\` |`.
- * `/ship` routes by path, not by a verb table, so it yields nothing here and
+ * `/release` routes by path, not by a verb table, so it yields nothing here and
  * its verbs are `phases/<verb>.md` by construction.
  */
 export function verbTable(content: string): Array<{ verb: string; doc: string }> {

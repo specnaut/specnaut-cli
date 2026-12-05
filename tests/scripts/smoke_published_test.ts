@@ -18,7 +18,7 @@ const FILES = [
   ".claude/skills/specnaut/SKILL.md",
   ".claude/skills/task/SKILL.md",
   ".claude/skills/task/phases/plan.md",
-  ".claude/skills/ship/SKILL.md",
+  ".claude/skills/release/SKILL.md",
   ".specnaut/workflow.yml",
 ];
 

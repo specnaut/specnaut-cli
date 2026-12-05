@@ -16,5 +16,5 @@ Shows what Specnaut installed in this project. Read-only and one-shot.
    For each, give its name and the first sentence of its `description` frontmatter.
 3. **Mark local changes.** An entry whose file differs from its recorded hash is customised; name
    it as such. A recorded file missing on disk is named as missing.
-4. **End with the three entry points**: `/task` for work, `/specnaut` for the framework, `/ship`
+4. **End with the three entry points**: `/task` for work, `/specnaut` for the framework, `/release`
    for production.

@@ -21,12 +21,12 @@ export const PLUGIN_COVERED_PATHS_CLAUDE: ReadonlyArray<string> = [
     "dependency-expert",
   ].map((name) => `.claude/agents/${name}.md`),
   ".claude/skills/specnaut/SKILL.md",
-  // The /ship skill (spec 033) — release concerns left /specnaut. Claiming a
-  // skill means claiming all of its files: the parity test fails a skill that
-  // is covered only in part.
-  ".claude/skills/ship/SKILL.md",
-  ".claude/skills/ship/phases/tag.md",
-  ".claude/skills/ship/phases/release.md",
+  // The /release skill (spec 033, then named /ship) — release concerns left
+  // /specnaut. Claiming a skill means claiming all of its files: the parity
+  // test fails a skill that is covered only in part.
+  ".claude/skills/release/SKILL.md",
+  ".claude/skills/release/phases/tag.md",
+  ".claude/skills/release/phases/release.md",
   ...["doc", "list", "upgrade", "issue"].map((name) => `.claude/skills/specnaut/phases/${name}.md`),
 
   // `task` (cli#683): the backlog verbs, the delivery pipeline and audits. Its

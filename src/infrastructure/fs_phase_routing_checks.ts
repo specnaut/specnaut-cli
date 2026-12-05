@@ -1,10 +1,10 @@
 import { join } from "@std/path";
 import {
   ADDENDA_ROOT,
-  ADDENDUM_SKILLS,
   type AddendumFinding,
   addendumPath,
   auditAddendum,
+  READING_SKILLS,
 } from "../domain/addendum_audit.ts";
 import { PathRefusal } from "../application/path_refusal.ts";
 import type { CheckOutcome } from "../domain/check_result.ts";
@@ -40,7 +40,7 @@ function describeAddendumFinding(f: AddendumFinding): string {
       }`;
     case "unknown-skill":
       return `\`${f.problem.skill}\` is not a skill that reads addenda (${
-        ADDENDUM_SKILLS.join(", ")
+        READING_SKILLS.join(", ")
       }) — ${unread}${hint}`;
     case "wrong-depth":
       return `not at ${ADDENDA_ROOT}/<skill>/<phase>.md — ${unread}${hint}`;

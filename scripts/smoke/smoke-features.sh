@@ -165,16 +165,16 @@ check "phase doc doc.md scaffolded, and routed by the /specnaut router (spec 037
   '[ -f .claude/skills/specnaut/phases/doc.md ] && grep -qF "phases/doc.md" .claude/skills/specnaut/SKILL.md'
 check "phase doc list.md scaffolded, and routed by the /specnaut router (spec 037)" \
   '[ -f .claude/skills/specnaut/phases/list.md ] && grep -qF "phases/list.md" .claude/skills/specnaut/SKILL.md'
-# Spec 033 moved these two out of /specnaut and into /ship. The assertions
+# Spec 033 moved these two out of /specnaut and into /ship, since renamed /release. The assertions
 # follow the documents rather than the router: they are still scaffolded, at a
 # different owner's address, and a check left pointing at the old path would
 # report a correct migration as a regression.
-check "/ship skill scaffolded" \
-  '[ -f .claude/skills/ship/SKILL.md ]'
-check "ship doc tag.md scaffolded (was specnaut/phases/tag-version.md)" \
-  '[ -f .claude/skills/ship/phases/tag.md ]'
-check "ship doc release.md scaffolded (was specnaut/phases/release-version.md)" \
-  '[ -f .claude/skills/ship/phases/release.md ]'
+check "/release skill scaffolded" \
+  '[ -f .claude/skills/release/SKILL.md ]'
+check "release doc tag.md scaffolded (was specnaut/phases/tag-version.md)" \
+  '[ -f .claude/skills/release/phases/tag.md ]'
+check "release doc release.md scaffolded (was specnaut/phases/release-version.md)" \
+  '[ -f .claude/skills/release/phases/release.md ]'
 check "the retired addresses are gone, not duplicated" \
   '[ ! -f .claude/skills/specnaut/phases/tag-version.md ] && [ ! -f .claude/skills/specnaut/phases/release-version.md ] &&
    [ ! -f .claude/skills/task/phases/tag-version.md ] && [ ! -f .claude/skills/task/phases/release-version.md ]'

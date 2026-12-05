@@ -68,7 +68,7 @@ Deno.test("check --project points a renamed phase's addendum at the new address,
   const outcomes = await inspectWithAddenda(["specnaut/tag-version.md"]);
   const o = outcomeFor(outcomes, "specnaut/tag-version.md");
   assertEquals(o.status, "warn");
-  assertStringIncludes(o.message, ".specnaut/addenda/ship/tag.md");
+  assertStringIncludes(o.message, ".specnaut/addenda/release/tag.md");
   // Spec 037: a phase that moved to /task is pointed there.
   const plan = outcomeFor(await inspectWithAddenda(["specnaut/plan.md"]), "specnaut/plan.md");
   assertStringIncludes(plan.message, "move it to .specnaut/addenda/task/plan.md");
@@ -88,7 +88,7 @@ Deno.test("check --project stays silent about valid addenda", async () => {
     "task/review.md",
     "task/groom.md",
     "specnaut/upgrade.md",
-    "ship/release.md",
+    "release/release.md",
   ]);
   assertEquals(outcomes.filter(aboutAddenda), []);
 });
@@ -119,11 +119,11 @@ Deno.test("check --project lists wrong nesting, an unknown skill and a non-.md f
   const outcomes = await inspectWithAddenda([
     "plan.md",
     "specnut/review.md",
-    "ship/tag.txt",
+    "release/tag.txt",
   ]);
   assertStringIncludes(outcomeFor(outcomes, "plan.md").message, "task/plan.md");
   assertStringIncludes(outcomeFor(outcomes, "specnut/review.md").message, "task/review.md");
-  assertStringIncludes(outcomeFor(outcomes, "ship/tag.txt").message, "ship/tag.md");
+  assertStringIncludes(outcomeFor(outcomes, "release/tag.txt").message, "release/tag.md");
   for (const o of outcomes.filter(aboutAddenda)) assertEquals(o.status, "warn", o.name);
 });
 

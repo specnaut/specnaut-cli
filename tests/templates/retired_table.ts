@@ -7,7 +7,7 @@ import { CORE_BUNDLE } from "../../src/templates_bundle.ts";
  *
  *   - `retired_addresses_test.ts` (FR-006): no shipped file names a retired
  *     address outside this section;
- *   - `phase_mentions_resolve_test.ts`: every `/specnaut|/task|/ship <verb>` a
+ *   - `phase_mentions_resolve_test.ts`: every `/specnaut|/task|/release <verb>` a
  *     shipped file names is routed, or is a row here.
  */
 
@@ -45,7 +45,7 @@ export function retiredSection(router: string = specnautRouter()): string {
 
 /**
  * Every address the section retires, read from the FIRST column of its tables
- * only. The second column holds the successors (`/task plan`, `/ship tag`), and
+ * only. The second column holds the successors (`/task plan`, `/release tag`), and
  * counting those would retire the very addresses users are sent to.
  *
  * Two tables: one that names the retired address in full (`/specnaut plan`,

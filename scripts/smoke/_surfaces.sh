@@ -16,9 +16,9 @@ SURFACES=(
   # `task/*.md` backlog-doc glob below, which `case` would otherwise let
   # swallow them — its `*` traverses `/`.
   'templates/core/skills/task/phases/*.md|smoke-features.sh smoke-agents.sh smoke-contracts.sh smoke-merge.sh smoke-task.sh|phase-doc'
-  'templates/core/skills/ship/SKILL.md|smoke-tag-release.sh|bundled-skill'
-  'templates/core/skills/ship/phases/*.md|smoke-tag-release.sh|ship-doc'
-  'templates/core/skills/ship/scripts/*|smoke-tag-release.sh|tag-release-script'
+  'templates/core/skills/release/SKILL.md|smoke-tag-release.sh|bundled-skill'
+  'templates/core/skills/release/phases/*.md|smoke-tag-release.sh|release-doc'
+  'templates/core/skills/release/scripts/*|smoke-tag-release.sh|tag-release-script'
   'templates/core/skills/task/scripts/github/*|smoke-backlog-github.sh smoke-backlog-plan.sh|github-backlog-script'
   'templates/core/skills/task/scripts/gitlab/*|smoke-backlog-gitlab.sh smoke-backlog-plan.sh|gitlab-backlog-script'
   'templates/core/skills/task/scripts/local/*|smoke-backlog-local.sh smoke-backlog-plan.sh|local-backlog-script'

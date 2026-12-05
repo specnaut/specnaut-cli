@@ -4,7 +4,7 @@ import { retiredAddresses } from "./retired_table.ts";
 import { router } from "./verb_table.ts";
 
 /**
- * Every `/specnaut <verb>`, `/task <verb>` and `/ship <verb>` a shipped document
+ * Every `/specnaut <verb>`, `/task <verb>` and `/release <verb>` a shipped document
  * tells someone to run resolves: to a verb its router routes, or to a row of
  * the `/specnaut` router's "Retired addresses" section, which answers it with a
  * one-line notice. Anything else is an instruction that leads nowhere — what
@@ -18,7 +18,7 @@ import { router } from "./verb_table.ts";
  * retired address may be named at all is `retired_addresses_test.ts`'s lock.
  */
 
-const ROUTERS = ["specnaut", "task", "ship"] as const;
+const ROUTERS = ["specnaut", "task", "release"] as const;
 type Router = typeof ROUTERS[number];
 
 const documents: Array<{ where: string; content: string; isStatic: boolean }> = [
@@ -51,12 +51,12 @@ function shippedDocs(name: Router): Set<string> {
  * `phases/` — `merge-squash`, `plan-audits` and the other contract docs sit
  * there too, and the router answers them with its table, not a verb.
  *
- * `/ship` routes by path rather than by a verb table; its verbs are the phase
+ * `/release` routes by path rather than by a verb table; its verbs are the phase
  * documents it ships (`tag`, `release`).
  */
 function routedBy(name: Router): Set<string> {
   const shipped = shippedDocs(name);
-  if (name === "ship") {
+  if (name === "release") {
     return new Set(
       [...shipped].filter((d) => d.startsWith("phases/")).map((d) =>
         d.slice("phases/".length).replace(/\.md$/, "")
@@ -74,7 +74,7 @@ function routedBy(name: Router): Set<string> {
 const routed: Record<Router, Set<string>> = {
   specnaut: routedBy("specnaut"),
   task: routedBy("task"),
-  ship: routedBy("ship"),
+  release: routedBy("release"),
 };
 
 /**
@@ -89,7 +89,7 @@ const retired = new Set(
 /**
  * `/<router> <verb>`, the plugin's `/specnaut-plugin:<router> <verb>` included.
  * Leading `--flags` are skipped, as the router strips them. A version
- * (`/ship v7.2.0`, `/ship 7.2.0`) is the `/ship` input, not a verb.
+ * (`/release v7.2.0`, `/release 7.2.0`) is the `/release` input, not a verb.
  *
  * In Markdown only inside a code span: prose says "the `/task` router", and a
  * word after the command is a verb only where the text is quoting a command. A
@@ -97,7 +97,7 @@ const retired = new Set(
  */
 function mentions(where: string, content: string): Array<{ router: Router; verb: string }> {
   const script = /\.(sh|ps1|js|ts)$/.test(where);
-  const body = "\\/(?:specnaut-plugin:)?(specnaut|task|ship) (?:--[a-z-]+ )*([a-z][a-z0-9.-]*)";
+  const body = "\\/(?:specnaut-plugin:)?(specnaut|task|release) (?:--[a-z-]+ )*([a-z][a-z0-9.-]*)";
   const re = script ? new RegExp(body, "g") : new RegExp("`" + body + "[^`]*`", "g");
   return [...content.matchAll(re)]
     .filter(([, , verb]) => !/^v?\d/.test(verb))
@@ -109,7 +109,7 @@ Deno.test("the routers and the retired section were found, and read narrowly", (
   assert(routed.task.has("groom") && routed.task.has("edit"), "no backlog verb read from /task");
   assert(!routed.task.has("merge-squash"), "a contract doc read as a routed verb");
   assert(routed.specnaut.has("upgrade") && !routed.specnaut.has("plan"), "/specnaut read wrongly");
-  assert(routed.ship.has("tag") && routed.ship.has("release"), "no /ship verb read");
+  assert(routed.release.has("tag") && routed.release.has("release"), "no /release verb read");
   assert(
     retired.has("specnaut plan") && retired.has("specnaut brainstorm"),
     "no retired row read",
@@ -118,12 +118,12 @@ Deno.test("the routers and the retired section were found, and read narrowly", (
   assert(!retired.has("task plan") && !retired.has("specnaut security"), "retired reads too wide");
 });
 
-Deno.test("every /specnaut, /task and /ship <verb> a shipped document names resolves", () => {
+Deno.test("every /specnaut, /task and /release <verb> a shipped document names resolves", () => {
   const dangling: string[] = [];
   const seen = new Set<string>();
   let total = 0;
   const from = { script: 0, static: 0 };
-  const per: Record<Router, number> = { specnaut: 0, task: 0, ship: 0 };
+  const per: Record<Router, number> = { specnaut: 0, task: 0, release: 0 };
   for (const { where, content, isStatic } of documents) {
     for (const { router, verb } of mentions(where, content)) {
       total++;

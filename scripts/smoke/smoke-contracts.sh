@@ -215,8 +215,8 @@ check "the /specnaut router reads the specnaut addendum" \
 check "the /task router reads the task addendum, audit included (spec 037)" \
   'grep -qF ".specnaut/addenda/task/<verb>.md" .claude/skills/task/SKILL.md &&
    grep -qF "\`merge\`, \`audit\`, \`constitution\`" .claude/skills/task/SKILL.md'
-check "the /ship router reads the ship addendum" \
-  'grep -qF ".specnaut/addenda/ship/<phase>.md" .claude/skills/ship/SKILL.md'
+check "the /release router reads the release addendum" \
+  'grep -qF ".specnaut/addenda/release/<phase>.md" .claude/skills/release/SKILL.md'
 check "init scaffolds no addenda tree — the seam is opt-in by file" \
   'test ! -e .specnaut/addenda'
 

@@ -2,7 +2,7 @@ import { assert } from "@std/assert";
 import { fromFileUrl } from "@std/path";
 
 /**
- * The guards `/ship`, `/task backlog` and `/task groom` may not lose to a trim
+ * The guards `/release`, `/task backlog` and `/task groom` may not lose to a trim
  * (cli#679, plan 044 FR-008).
  *
  * FR-003 verifies a trim by diffing every script invocation and step heading
@@ -35,8 +35,8 @@ function backend(name: string): string {
 
 const KEEP: ReadonlyArray<{ file: string; body: () => string; sentences: readonly string[] }> = [
   {
-    file: "ship/SKILL.md",
-    body: () => read("ship/SKILL.md"),
+    file: "release/SKILL.md",
+    body: () => read("release/SKILL.md"),
     sentences: [
       // Step 4 — the order to ship is the approval.
       "## Step 4 — push, and report",
@@ -46,10 +46,10 @@ const KEEP: ReadonlyArray<{ file: string; body: () => string; sentences: readonl
     ],
   },
   {
-    file: "ship/phases/release.md",
-    body: () => read("ship/phases/release.md"),
+    file: "release/phases/release.md",
+    body: () => read("release/phases/release.md"),
     sentences: [
-      "`ask` beats `allow`, so a broad `gh release *` you add to run `/ship` unattended still stops at the one step you cannot take back.",
+      "`ask` beats `allow`, so a broad `gh release *` you add to run `/release` unattended still stops at the one step you cannot take back.",
       // A positive instruction on its own line: as the tail of a "Do NOT:" list it read inverted.
       "**Show the user the generated body and wait before publishing when invoked interactively.**",
       // The deploy recipe: least privilege and per-step secrets.
@@ -61,8 +61,8 @@ const KEEP: ReadonlyArray<{ file: string; body: () => string; sentences: readonl
     ],
   },
   {
-    file: "ship/phases/tag.md",
-    body: () => read("ship/phases/tag.md"),
+    file: "release/phases/tag.md",
+    body: () => read("release/phases/tag.md"),
     sentences: [
       "Do NOT run it automatically — releasing is an explicit, deliberate user action.",
     ],

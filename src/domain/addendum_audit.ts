@@ -1,4 +1,4 @@
-import { SKILL_DOC_RENAMES } from "./skill_doc_renames.ts";
+import { SKILL_DOC_RENAMES, SKILL_RENAMES } from "./skill_doc_renames.ts";
 
 /**
  * Where a project's phase addenda live (#611). Under `.specnaut/`, the one root
@@ -6,9 +6,21 @@ import { SKILL_DOC_RENAMES } from "./skill_doc_renames.ts";
  */
 export const ADDENDA_ROOT = ".specnaut/addenda";
 
-/** The skills whose routers read an addendum. No other skill reads one. */
-export const ADDENDUM_SKILLS = ["specnaut", "task", "ship"] as const;
+/**
+ * The skills whose routers read an addendum. No other skill reads one.
+ *
+ * `ship` is `/release` now (cli#847) and reads nothing, but stays named: an
+ * addendum under `addenda/ship/` is one the upgrade still has to carry, and a
+ * skill missing here is dropped from {@link addendumRenames} without a word.
+ */
+export const ADDENDUM_SKILLS = ["specnaut", "task", "release", "ship"] as const;
 export type AddendumSkill = typeof ADDENDUM_SKILLS[number];
+
+/** The skill an addendum under `skill` belongs to now: its rename's target, else itself. */
+function currentSkill(skill: AddendumSkill): AddendumSkill {
+  const to = SKILL_RENAMES.find((r) => r.from === skill)?.to ?? null;
+  return isAddendumSkill(to) ? to : skill;
+}
 
 /** One `<skill>/<phase>` an addendum can be written for. */
 export interface PhaseAddress {
@@ -36,8 +48,15 @@ export const ROUTABLE_PHASES: Readonly<Record<AddendumSkill, ReadonlyArray<strin
   // `groom` is the one backlog verb that reads an addendum: it is a full pass,
   // where the others are single reads or writes (plan 037 § 10).
   task: ["groom", "plan", "implement", "review", "merge", "audit", "constitution"],
-  ship: ["tag", "release"],
+  release: ["tag", "release"],
+  // Renamed to `release`: no router reads an addendum here any more.
+  ship: [],
 };
+
+/** The skills whose router reads an addendum today: {@link ADDENDUM_SKILLS} less the renamed. */
+export const READING_SKILLS: ReadonlyArray<AddendumSkill> = ADDENDUM_SKILLS.filter((s) =>
+  ROUTABLE_PHASES[s].length > 0
+);
 
 /**
  * A document that sits beside the phases but is loaded BY a phase (or by the
@@ -201,7 +220,8 @@ export interface AddendumRename {
  * Rows whose both ends sit under a skill that reads addenda. The backlog docs
  * leaving `/board` carry none: `/board` read no addendum, so a file under
  * `addenda/board/` was never in force, and moving it would switch it on with
- * nobody having asked. The {@link PHASE_FOLDS} follow, with their own reason.
+ * nobody having asked. A renamed skill's routable phases follow, then the
+ * {@link PHASE_FOLDS}, each with its own reason.
  */
 export function addendumRenames(): ReadonlyArray<AddendumRename> {
   return [
@@ -214,6 +234,15 @@ export function addendumRenames(): ReadonlyArray<AddendumRename> {
         reason: r.reason,
       }];
     }),
+    ...SKILL_RENAMES.flatMap((r) => {
+      const { from, to } = r;
+      if (!isAddendumSkill(from) || !isAddendumSkill(to)) return [];
+      return ROUTABLE_PHASES[to].map((phase) => ({
+        from: { skill: from, phase },
+        to: { skill: to, phase },
+        reason: r.reason,
+      }));
+    }),
     ...PHASE_FOLDS.map((f) => ({ from: f.from, to: f.into, reason: f.reason })),
   ];
 }
@@ -225,6 +254,10 @@ function renameOf(
 ): { to: PhaseAddress; reason: string } | null {
   const fold = PHASE_FOLDS.find((f) => f.from.skill === skill && f.from.phase === stem);
   if (fold) return { to: fold.into, reason: fold.reason };
+  const renamed = SKILL_RENAMES.find((x) => x.from === skill);
+  if (renamed && isAddendumSkill(renamed.to) && ROUTABLE_PHASES[renamed.to].includes(stem)) {
+    return { to: { skill: renamed.to, phase: stem }, reason: renamed.reason };
+  }
   const r = SKILL_DOC_RENAMES.find((x) => x.from.owner === skill && stemOf(x.from.doc) === stem);
   if (!r || !isAddendumSkill(r.to.owner)) return null;
   return { to: { skill: r.to.owner, phase: stemOf(r.to.doc) }, reason: r.reason };
@@ -232,7 +265,8 @@ function renameOf(
 
 /**
  * The nearest routable phase to `stem`: one of the same skill when the file
- * sits under a known skill, else one of any skill.
+ * sits under a known skill — the skill it was renamed to, for a renamed one —
+ * else one of any skill.
  *
  * **Why prefix-or-two-edits and not a bare distance threshold** (settled on
  * #622): `planning` → `plan` is four edits, and any threshold wide enough to
@@ -242,7 +276,7 @@ function renameOf(
  * of the router's phase table.
  */
 function suggestFor(skill: string | null, stem: string): PhaseAddress | null {
-  const skills = isAddendumSkill(skill) ? [skill] : ADDENDUM_SKILLS;
+  const skills = isAddendumSkill(skill) ? [currentSkill(skill)] : ADDENDUM_SKILLS;
   const candidates = skills.flatMap((s) =>
     ROUTABLE_PHASES[s].map((phase) => ({ skill: s, phase }))
   );

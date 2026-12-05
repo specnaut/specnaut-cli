@@ -4,7 +4,7 @@ import type { CoreEntry } from "../../src/domain/core_bundle.ts";
 import { HARNESSES } from "../../src/cli/harnesses.ts";
 import { extractBlock } from "../../src/domain/merge_block.ts";
 import { managedSectionLabels } from "../../src/domain/template.ts";
-import { ADDENDUM_SKILLS, ROUTABLE_PHASES } from "../../src/domain/addendum_audit.ts";
+import { READING_SKILLS, ROUTABLE_PHASES } from "../../src/domain/addendum_audit.ts";
 import { router } from "./verb_table.ts";
 
 /**
@@ -12,7 +12,7 @@ import { router } from "./verb_table.ts";
  *
  * The seam is a project-owned sidecar at `.specnaut/addenda/<skill>/<phase>.md`,
  * read at one defined position by four surfaces: the `/task` and `/specnaut`
- * routers' Routing step 2, the `/ship` router's Step 3, and a managed
+ * routers' Routing step 2, the `/release` router's Step 3, and a managed
  * `phase-addenda` block in `AGENTS.md` for the surfaces that reach a phase
  * without a router (a per-phase workflow, an always-on context file, a stale
  * plugin router). Since cli#683 that block names addenda **by phase**, so an
@@ -34,7 +34,7 @@ import { router } from "./verb_table.ts";
 const ADDENDA_ROOT = ".specnaut/addenda/";
 const TASK_ADDENDUM = ".specnaut/addenda/task/<verb>.md";
 const SPECNAUT_ADDENDUM = ".specnaut/addenda/specnaut/<verb>.md";
-const SHIP_ADDENDUM = ".specnaut/addenda/ship/<phase>.md";
+const RELEASE_ADDENDUM = ".specnaut/addenda/release/<phase>.md";
 
 /**
  * The precedence rule, as every surface must spell it. One string, so a
@@ -52,7 +52,7 @@ const LABEL = "phase-addenda";
 const ROUTER_MARKERS = [
   ["# Task router", TASK_ADDENDUM],
   ["# Specnaut router", SPECNAUT_ADDENDUM],
-  ["# Ship skill", SHIP_ADDENDUM],
+  ["# Release skill", RELEASE_ADDENDUM],
 ] as const;
 
 const OPTS = {
@@ -113,17 +113,17 @@ Deno.test("/task contract docs are anchored through their parent verb, not addre
   );
 });
 
-Deno.test("/ship reads the addendum in Step 3, before Step 4's irreversible act", () => {
-  const ship = router("ship");
-  const step3 = section(ship, "## Step 3 — execute");
-  assertStringIncludes(step3, SHIP_ADDENDUM);
+Deno.test("/release reads the addendum in Step 3, before Step 4's irreversible act", () => {
+  const release = router("release");
+  const step3 = section(release, "## Step 3 — execute");
+  assertStringIncludes(step3, RELEASE_ADDENDUM);
   assertStringIncludes(unwrap(step3), PRECEDENCE);
   assertStringIncludes(unwrap(step3), NO_OP);
   // An addendum is most often a pre-flight ("run the migration check before
   // tagging"). Read after the confirmation, it arrives once the tag is pushed.
   assert(
-    ship.indexOf(SHIP_ADDENDUM) < ship.indexOf("## Step 4"),
-    "the ship addendum is read after the push it would have guarded",
+    release.indexOf(RELEASE_ADDENDUM) < release.indexOf("## Step 4"),
+    "the release addendum is read after the push it would have guarded",
   );
 });
 
@@ -143,7 +143,7 @@ Deno.test("AGENTS.md declares the phase-addenda section and fences the rule insi
   // the phases that router reads an addendum for, its second the address. A
   // phase missing from the row is a guardrail an older router never finds.
   const rows = body!.split("\n").filter((l) => l.startsWith("| `"));
-  for (const skill of ADDENDUM_SKILLS) {
+  for (const skill of READING_SKILLS) {
     const address = `\`.specnaut/addenda/${skill}/<name>.md\``;
     const row = rows.find((r) => r.split("|")[2]?.trim() === address);
     assert(row !== undefined, `no phase-addenda row for ${address}`);
@@ -194,8 +194,8 @@ Deno.test("no bundled phase doc carries a character of the addendum seam", () =>
   // Non-vacuity: both routed skills, and the two docs the ACs are about.
   assert(phases.length >= 15, `only ${phases.length} phase docs found — the sweep read nothing`);
   assert(
-    phases.some((e) => e.name === "ship" && e.suffix === "release.md"),
-    "ship/release.md not swept",
+    phases.some((e) => e.name === "release" && e.suffix === "release.md"),
+    "release/release.md not swept",
   );
   assert(
     phases.some((e) => e.name === "task" && e.suffix === "plan.md"),

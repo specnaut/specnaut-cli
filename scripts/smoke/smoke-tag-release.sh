@@ -33,12 +33,12 @@ echo "═══ #227  scheme=semver scaffold ═══"
 run_init "semver" "semver"
 cd "$(scenario_dir "${NAME}-semver")"
 
-check "/ship skill scaffolded" \
-  '[ -f .claude/skills/ship/SKILL.md ]'
-check "ship doc tag.md scaffolded" \
-  '[ -f .claude/skills/ship/phases/tag.md ]'
-check "ship doc release.md scaffolded" \
-  '[ -f .claude/skills/ship/phases/release.md ]'
+check "/release skill scaffolded" \
+  '[ -f .claude/skills/release/SKILL.md ]'
+check "release doc tag.md scaffolded" \
+  '[ -f .claude/skills/release/phases/tag.md ]'
+check "release doc release.md scaffolded" \
+  '[ -f .claude/skills/release/phases/release.md ]'
 check "tag.sh present + executable" \
   '[ -x .specnaut/scripts/release/tag.sh ]'
 check "release.sh present + executable" \
@@ -79,7 +79,7 @@ check "lock records version_scheme: semver" \
   'grep -q "version_scheme: semver" .specnaut/installed.lock'
 # INVERTED by spec 033. These two used to assert that the /specnaut router
 # REFERENCES tag-version and release-version. It must now reference neither:
-# release concerns moved to /ship, and a router still advertising a phase it no
+# release concerns moved to /release (first named /ship), and a router still advertising a phase it no
 # longer owns is the defect this migration exists to remove.
 # Precise on purpose. The router MUST still name the retired phases — that is
 # FR-004, the retirement notice, and whoever arrives typing them is following an
@@ -90,11 +90,11 @@ check "lock records version_scheme: semver" \
 check "specnaut SKILL.md no longer advertises the retired phases" \
   '! grep -qE "^\| .(tag-version|release-version). \|" .claude/skills/specnaut/SKILL.md && ! grep -q "argument-hint:.*tag-version" .claude/skills/specnaut/SKILL.md'
 check "specnaut SKILL.md retires them explicitly rather than dropping them" \
-  'grep -q "Retired addresses — this is deliberate, not a gap" .claude/skills/specnaut/SKILL.md && grep -qF "| \`/specnaut tag-version\` | \`/ship tag\` |" .claude/skills/specnaut/SKILL.md && grep -qF "| \`/specnaut release-version\` | \`/ship release\` |" .claude/skills/specnaut/SKILL.md'
-check "specnaut SKILL.md names /ship as the new address" \
-  'grep -q "/ship" .claude/skills/specnaut/SKILL.md'
-check "ship SKILL.md offers the three paths" \
-  'grep -q "Tag only" .claude/skills/ship/SKILL.md && grep -q "Release an existing tag" .claude/skills/ship/SKILL.md'
+  'grep -q "Retired addresses — this is deliberate, not a gap" .claude/skills/specnaut/SKILL.md && grep -qF "| \`/specnaut tag-version\` | \`/release tag\` |" .claude/skills/specnaut/SKILL.md && grep -qF "| \`/specnaut release-version\` | \`/release release\` |" .claude/skills/specnaut/SKILL.md'
+check "specnaut SKILL.md names /release as the new address" \
+  'grep -qF "| \`/ship\` | \`/release\`" .claude/skills/specnaut/SKILL.md'
+check "release SKILL.md offers the three paths" \
+  'grep -q "Tag only" .claude/skills/release/SKILL.md && grep -q "Release an existing tag" .claude/skills/release/SKILL.md'
 
 cd "$CLI"
 

@@ -48,6 +48,14 @@ or `--objects`. Review a contributor's branch with your forge and your harness.
   `specnaut upgrade` removes `.claude/hooks/record-checkout.sh` and its `SessionStart` entry and
   reports `.specnaut/approved-skills.txt` as no longer read; delete that file yourself.
 
+### Lane D
+
+Run `specnaut upgrade`. The `/ship` skill is `/release` now: Claude Code's built-in `/ship` shadows
+it. Its phases keep their names, so `/ship tag` is `/release tag` and `/ship release` is
+`/release release`. `upgrade` moves `skills/ship/` to `skills/release/` and an addendum under
+`.specnaut/addenda/ship/` to `.specnaut/addenda/release/`; a customised copy moves too and is named
+in the report. Update any instruction of your own that tells someone to run `/ship`.
+
 ## 9.1.0 → 9.2.0
 
 Run `specnaut upgrade`. The default size limits become file 200 / 500 lines, function 20 / 50 and

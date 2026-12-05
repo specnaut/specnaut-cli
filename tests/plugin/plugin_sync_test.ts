@@ -35,16 +35,16 @@ const SYNC_PAIRS: ReadonlyArray<{ plugin: string; source: string }> = [
     plugin: `plugin/skills/task/phases/${name}.md`,
     source: `templates/core/skills/task/phases/${name}.md`,
   })),
-  // The /ship skill — release concerns left /specnaut in spec 033. It owns its
-  // documents the way /task owns groom.md: the owner is the entry's `name`,
-  // the document its `suffix`.
+  // The /release skill — release concerns left /specnaut in spec 033 (then
+  // named /ship). It owns its documents the way /task owns groom.md: the owner
+  // is the entry's `name`, the document its `suffix`.
   {
-    plugin: "plugin/skills/ship/SKILL.md",
-    source: "templates/core/skills/ship/SKILL.md",
+    plugin: "plugin/skills/release/SKILL.md",
+    source: "templates/core/skills/release/SKILL.md",
   },
   ...["tag", "release"].map((name) => ({
-    plugin: `plugin/skills/ship/phases/${name}.md`,
-    source: `templates/core/skills/ship/phases/${name}.md`,
+    plugin: `plugin/skills/release/phases/${name}.md`,
+    source: `templates/core/skills/release/phases/${name}.md`,
   })),
   // Machine-readable output-contract skills (#378). `user-invocable:
   // false` — never user-invoked; preloaded into agent context via the

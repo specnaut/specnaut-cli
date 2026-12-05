@@ -8,7 +8,7 @@ import { auditAddendum, type PhaseAddress } from "../../src/domain/addendum_audi
 
 const specnaut = (phase: string): PhaseAddress => ({ skill: "specnaut", phase });
 const task = (phase: string): PhaseAddress => ({ skill: "task", phase });
-const ship = (phase: string): PhaseAddress => ({ skill: "ship", phase });
+const release = (phase: string): PhaseAddress => ({ skill: "release", phase });
 
 Deno.test("a routable phase of any skill is a valid addendum", () => {
   for (
@@ -19,8 +19,8 @@ Deno.test("a routable phase of any skill is a valid addendum", () => {
       "task/merge.md",
       "task/audit.md",
       "task/groom.md",
-      "ship/tag.md",
-      "ship/release.md",
+      "release/tag.md",
+      "release/release.md",
     ]
   ) {
     assertEquals(auditAddendum(rel), null, rel);
@@ -44,7 +44,7 @@ Deno.test("a stem that a phase prefixes, or that prefixes a phase, suggests that
 });
 
 Deno.test("prefix ties go to the earliest row of the router's phase table", () => {
-  // `re` prefixes `review` (task) and `release` (ship); task's table comes first.
+  // `re` prefixes `review` (task) and `release` (release); task's table comes first.
   assertEquals(auditAddendum("other/re.md")?.suggestion, task("review"));
 });
 
@@ -57,7 +57,9 @@ Deno.test("an addendum for a retired phase is reported, not silently read (spec 
 
 Deno.test("a stem within two edits of a phase suggests it", () => {
   assertEquals(auditAddendum("task/reveiw.md")?.suggestion, task("review"));
-  assertEquals(auditAddendum("ship/relaese.md")?.suggestion, ship("release"));
+  assertEquals(auditAddendum("release/relaese.md")?.suggestion, release("release"));
+  // Under the skill's former name, the suggestion is the successor's phase.
+  assertEquals(auditAddendum("ship/relaese.md")?.suggestion, release("release"));
 });
 
 Deno.test("no suggestion when neither prefix nor two edits reaches a phase", () => {
@@ -67,17 +69,29 @@ Deno.test("no suggestion when neither prefix nor two edits reaches a phase", () 
     suggestion: null,
   });
   // Suggestions stay within the skill the file sits under: `plan` is a
-  // /task phase, and /ship has nothing near it.
-  assertEquals(auditAddendum("ship/plan.md")?.suggestion, null);
+  // /task phase, and /release has nothing near it.
+  assertEquals(auditAddendum("release/plan.md")?.suggestion, null);
 });
 
 Deno.test("a renamed phase suggests its new address, which may be under the other skill", () => {
   assertEquals(auditAddendum("specnaut/tag-version.md"), {
     path: "specnaut/tag-version.md",
-    problem: { kind: "renamed", reason: "release concerns moved from /specnaut to /ship" },
-    suggestion: ship("tag"),
+    problem: { kind: "renamed", reason: "release concerns moved from /specnaut to /release" },
+    suggestion: release("tag"),
   });
-  assertEquals(auditAddendum("specnaut/release-version.md")?.suggestion, ship("release"));
+  assertEquals(auditAddendum("specnaut/release-version.md")?.suggestion, release("release"));
+});
+
+Deno.test("an addendum under a renamed skill's old name is named, with the new address (cli#847)", () => {
+  assertEquals(auditAddendum("ship/tag.md"), {
+    path: "ship/tag.md",
+    problem: {
+      kind: "renamed",
+      reason: "Claude Code's built-in /ship shadows the skill, so it is /release now",
+    },
+    suggestion: release("tag"),
+  });
+  assertEquals(auditAddendum("ship/release.md")?.suggestion, release("release"));
 });
 
 Deno.test("a contract doc is listed and points at the phase(s) that load it", () => {
@@ -99,7 +113,7 @@ Deno.test("a file outside <skill>/<phase>.md depth is listed with the nearest ph
     suggestion: task("plan"),
   });
   // At the root there is no skill, so both skills are candidates.
-  assertEquals(auditAddendum("release.md")?.suggestion, ship("release"));
+  assertEquals(auditAddendum("release.md")?.suggestion, release("release"));
   assertEquals(auditAddendum("task/extra/review.md"), {
     path: "task/extra/review.md",
     problem: { kind: "wrong-depth" },
@@ -122,10 +136,10 @@ Deno.test("an unknown skill directory is listed with the nearest phase of any sk
 });
 
 Deno.test("a non-.md file is listed, even when its stem names a phase", () => {
-  assertEquals(auditAddendum("ship/tag.txt"), {
-    path: "ship/tag.txt",
+  assertEquals(auditAddendum("release/tag.txt"), {
+    path: "release/tag.txt",
     problem: { kind: "not-markdown" },
-    suggestion: ship("tag"),
+    suggestion: release("tag"),
   });
   assertEquals(auditAddendum("task/plan")?.problem, { kind: "not-markdown" });
 });

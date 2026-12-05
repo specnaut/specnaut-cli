@@ -1,6 +1,6 @@
 // Behaviour tests for the bundled `tag.sh` (#682).
 //
-// `/ship` says a dirty tree stops the release, and nothing enforced it: the
+// `/release` says a dirty tree stops the release, and nothing enforced it: the
 // script tagged and pushed whatever HEAD was while uncommitted work sat beside
 // it. These run the real script in a throwaway repo with a bare origin, and
 // read the outcome from git — the tag list and the origin's refs — rather than
@@ -10,7 +10,7 @@ import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { fromFileUrl, join } from "@std/path";
 
 const TAG_SH = fromFileUrl(
-  new URL("../../templates/core/skills/ship/scripts/tag.sh", import.meta.url),
+  new URL("../../templates/core/skills/release/scripts/tag.sh", import.meta.url),
 );
 
 type Run = { code: number; stdout: string; stderr: string };

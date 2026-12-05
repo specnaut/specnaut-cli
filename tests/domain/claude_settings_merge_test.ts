@@ -171,7 +171,7 @@ Deno.test("mergeClaudeSettings: preserves unrelated top-level keys verbatim", ()
 // ---------------------------------------------------------------- #610
 //
 // Publishing a release is irreversible wherever a workflow listens for it. A
-// project that adds a broad `Bash(gh release *)` allow to make `/ship` run
+// project that adds a broad `Bash(gh release *)` allow to make `/release` run
 // smoothly also pre-authorises `gh release edit <tag> --draft=false` — a
 // publish with no prompt. Specnaut ships `permissions.ask` rules for the
 // publish-capable commands; Claude Code evaluates `ask` before `allow`, so they
@@ -181,7 +181,7 @@ Deno.test("mergeClaudeSettings: preserves unrelated top-level keys verbatim", ()
 const SHIPPED = Deno.readTextFileSync(
   new URL("../../templates/harness-specific/claude/settings.json", import.meta.url),
 );
-// The script rules exist because `/ship` never types `gh release create` or
+// The script rules exist because `/release` never types `gh release create` or
 // `git push` itself: the scripts do (#682). The last four complete
 // release-commands.txt, the Codex guard's list (spec 036, F4); `gh release
 // new` is `gh release create` under its alias (cli#711).

@@ -81,7 +81,7 @@ const TASK_PHASE_DOCS = [
   "constitution",
 ];
 
-Deno.test("addendumRenames() yields the 11 phase moves to /task, the /ship moves, the folds, nothing from /board", () => {
+Deno.test("addendumRenames() yields the 11 phase moves to /task, the /release moves, the folds, nothing from /board", () => {
   const moves = addendumRenames().map((m) =>
     `${m.from.skill}/${m.from.phase}→${m.to.skill}/${m.to.phase}`
   );
@@ -98,15 +98,20 @@ Deno.test("addendumRenames() yields the 11 phase moves to /task, the /ship moves
     "the tasks fold carries both addendum addresses, each straight to its end",
   );
   assert(
-    moves.includes("specnaut/tag-version→ship/tag"),
-    "the /ship rename addendum is left behind",
+    moves.includes("specnaut/tag-version→release/tag"),
+    "the /release rename addendum is left behind",
   );
-  assert(moves.includes("specnaut/release-version→ship/release"));
+  assert(moves.includes("specnaut/release-version→release/release"));
+  assert(
+    moves.includes("ship/tag→release/tag"),
+    "the /ship skill rename's addendum is left behind",
+  );
+  assert(moves.includes("ship/release→release/release"));
   assert(
     !moves.some((m) => m.startsWith("board/")),
     "an addendum under board/ was never read — moving it would switch it on unasked",
   );
-  assertEquals(moves.length, TASK_PHASE_DOCS.length + 2 + folds.length);
+  assertEquals(moves.length, TASK_PHASE_DOCS.length + 4 + folds.length);
 });
 
 Deno.test("an addendum left at a moved phase's old address is named, with the new one", () => {

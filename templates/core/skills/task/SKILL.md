@@ -77,7 +77,7 @@ unknown verb → print the verb table and stop.
 | :--- | :--- |
 | `/task` | one unit of work — from backlog item to merged branch, audits included |
 | `/specnaut` | the framework itself — its documentation, what is installed, upgrading it |
-| `/ship` | production — getting a built thing out the door |
+| `/release` | production — getting a built thing out the door |
 
 ## All backlog writes go through the Product Owner
 

@@ -91,7 +91,7 @@ Deno.test("specnaut init --ai codex scaffolds a Codex layout", async () => {
     const agentsSkillsCount = (await Array.fromAsync(
       Deno.readDir(join(root, ".agents/skills")),
     )).length;
-    // 27 since spec 033 (/ship is a top-level skill folder; its documents live
+    // 27 since spec 033 (/release, then /ship, is a top-level skill folder; its documents live
     // inside it). 20 since spec 034 retired seven skills. 14 since cli#683:
     // `board`, `code-audit` and the five `*-audit` skills became `specnaut-task`.
     // 11 since #678 retired handoff-protocol, qa-report-contract and

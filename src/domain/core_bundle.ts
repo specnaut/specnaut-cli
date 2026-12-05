@@ -34,7 +34,7 @@ export type CoreEntry = {
    * document in both fields and had no owner at all, so every harness adapter
    * hardcoded `specnaut` into the destination it composed — which made a second
    * top-level skill with its own documents impossible without editing all
-   * seven. Converging the two categories is what `/ship` needed (spec 033), and
+   * seven. Converging the two categories is what `/release` (then `/ship`) needed (spec 033), and
    * `skillDocDestination` is now the only place that composes such a path.
    */
   readonly name: string;
