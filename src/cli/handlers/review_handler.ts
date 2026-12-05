@@ -18,6 +18,7 @@ import { exportCacheRoot, FsExportStore } from "../../infrastructure/fs_tree_exp
 import { keptExport } from "../../infrastructure/fs_kept_export.ts";
 import { closeExport, type CloseOutcome } from "../../application/untrusted_review_close.ts";
 import { GitBranchFetcher } from "../../infrastructure/git_branch_fetch.ts";
+import { UntrustedGit } from "../../infrastructure/untrusted_git.ts";
 import { GitObjects } from "../../infrastructure/git_object_reader.ts";
 import type { GitObjectReader } from "../../application/script_trust_ports.ts";
 import { declaredToolchain } from "../../domain/gates_toolchain.ts";
@@ -125,7 +126,7 @@ function defaultDeps(): ReviewDeps {
     gate: () => runReviewGate(),
     guard: () => runReviewGuard(),
     trust: (pr, head) => {
-      const forge = new GhPullRequests(new DenoSubprocessRunner(), cwd);
+      const forge = new GhPullRequests(new DenoSubprocessRunner(), new UntrustedGit(cwd));
       return decideTrust({ pullRequest: (n) => forge.facts(n) }, pr, head);
     },
     end: (sha) => closeExport(closeDeps(cache, cwd), sha),

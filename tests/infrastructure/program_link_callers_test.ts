@@ -47,8 +47,8 @@ Deno.test({
   name: "DenoSubprocessRunner: a program reached through a link in the tree is not started",
   ignore: !POSIX,
   fn: linkedIntoTree("gh", async (tree, bin) => {
-    const runner = new DenoSubprocessRunner({ wholeEnv: true });
-    const result = await runner.run("gh", ["--version"], { cwd: tree, env: { PATH: bin } });
+    const runner = new DenoSubprocessRunner({ wholeEnv: true, tree });
+    const result = await runner.run("gh", ["--version"], { env: { PATH: bin } });
     assertEquals(result.code, 127);
     assertEquals(result.stderr.endsWith(refusal(bin, "gh", tree)), true, result.stderr);
   }),

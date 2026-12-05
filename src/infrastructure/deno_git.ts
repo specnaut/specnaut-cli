@@ -1,5 +1,6 @@
 import type { GitAdapter } from "../application/ports.ts";
-import { type Dropped, filterGitPath, gitMissing } from "./git_path.ts";
+import { atRepository, type Dropped, filterGitPath, gitMissing } from "./git_path.ts";
+import { startOutside } from "./neutral_folder.ts";
 import { programOnPath } from "./program_on_path.ts";
 import { UNREACHABLE } from "./fs_containment.ts";
 
@@ -51,7 +52,7 @@ export class DenoGit implements GitAdapter {
 
 /**
  * The project's tags, for the version scheme `init` suggests: none when there is no git, no folder
- * yet (Windows says NotADirectory there), no repository or no tag: "no signal", never a failure.
+ * yet, no repository or no tag: "no signal", never a failure.
  */
 export function listTags(dir: string): string[] {
   const { command } = projectGit(dir, ["tag", "-l"], "piped");
@@ -75,10 +76,10 @@ type ProjectGit = {
 };
 
 /**
- * git in `dir` with the caller's environment, its PATH kept outside `dir`'s tree, started by the
+ * git on `dir` with the caller's environment, its PATH kept outside `dir`'s tree, started by the
  * file found there (`programOnPath`): Windows would look in the working folder first, which is the
- * project. With no entry left, or no git on them, there is no command: an empty PATH can mean the
- * working folder too.
+ * project. It starts outside that tree, pointed at `dir` (`atRepository`). With no entry left, or
+ * no git on them, there is no command: an empty PATH can mean the working folder too.
  */
 function projectGit(dir: string, args: string[], stdout: "null" | "piped"): ProjectGit {
   const filtered = filterGitPath(Deno.env.get("PATH") ?? "", dir);
@@ -89,10 +90,8 @@ function projectGit(dir: string, args: string[], stdout: "null" | "piped"): Proj
   // Every spelling of the caller's PATH goes: Windows would see `Path` and `PATH` as two.
   const env = Object.entries(Deno.env.toObject()).filter(([k]) => k.toUpperCase() !== "PATH");
   const command = new Deno.Command(git, {
-    args,
-    cwd: dir,
-    clearEnv: true,
-    env: { ...Object.fromEntries(env), PATH: kept },
+    args: atRepository(dir, args),
+    ...startOutside(filtered.top, { ...Object.fromEntries(env), PATH: kept }),
     stdout,
     stderr: "null",
   });

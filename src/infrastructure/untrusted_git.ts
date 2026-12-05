@@ -1,5 +1,6 @@
 import { isAbsolute, join } from "@std/path";
-import { type Dropped, filterGitPath, gitMissing } from "./git_path.ts";
+import { atRepository, type Dropped, filterGitPath, gitMissing } from "./git_path.ts";
+import { startOutside } from "./neutral_folder.ts";
 import { programOnPath } from "./program_on_path.ts";
 import {
   ENV_ALLOWLIST,
@@ -60,8 +61,8 @@ export type GitEnv = {
   readonly dropped: Dropped | undefined;
 };
 
-/** Where git runs, and the environment it starts with. */
-type Place = { readonly cwd: string; gitEnv(): GitEnv };
+/** The repository git reads, the tree it starts outside of, and the environment it starts with. */
+type Place = { readonly cwd: string; readonly tree: string; gitEnv(): GitEnv };
 
 /** Where git's allowlisted variables are read from. */
 export type EnvSource = (name: string) => string | undefined;
@@ -182,10 +183,8 @@ async function spawnGit(at: Place, args: string[], input?: Uint8Array): Promise<
 function start(at: Place, args: string[], piped: boolean): Deno.ChildProcess {
   const { env, git, dropped } = at.gitEnv();
   const command = new Deno.Command(git, {
-    args,
-    cwd: at.cwd,
-    clearEnv: true,
-    env,
+    args: atRepository(at.cwd, args),
+    ...startOutside(at.tree, env),
     stdin: piped ? "piped" : "null",
     stdout: "piped",
     stderr: "piped",

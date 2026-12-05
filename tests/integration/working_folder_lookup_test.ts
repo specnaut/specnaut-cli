@@ -38,7 +38,7 @@ const NOT_ON_PATH = (program: string) => `${program} is not on the PATH`;
 
 Deno.test("the runner does not start a gh the working folder holds: 127", () =>
   plantedIn("gh", async ({ repo }) => {
-    const out = await new DenoSubprocessRunner().run("gh", ["--version"], { cwd: repo });
+    const out = await new DenoSubprocessRunner({ tree: repo }).run("gh", ["--version"]);
     assertEquals(out, { code: 127, stdout: "", stderr: NOT_ON_PATH("gh") });
   }));
 
@@ -90,7 +90,7 @@ Deno.test({
   fn: () =>
     plantedIn("gh", async ({ repo, outside }) => {
       const gh = await startedAs(outside, "gh");
-      const out = await new DenoSubprocessRunner().run("gh", ["--version"], { cwd: repo });
+      const out = await new DenoSubprocessRunner({ tree: repo }).run("gh", ["--version"]);
       assertEquals(out, { code: 0, stdout: gh, stderr: "" });
     }),
 });

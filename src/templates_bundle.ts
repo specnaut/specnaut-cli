@@ -3922,9 +3922,11 @@ no \`BASH_ENV\` and no exported function runs before its first line.
 The rule judges where a command is found, not what ran before it was asked. Out of its reach: what
 the session's shell loaded when it started (its rc files, \`BASH_ENV\`), and a function of that shell
 named \`builtin\` or \`[\`; the dynamic loader's \`LD_LIBRARY_PATH\`, \`LD_PRELOAD\` and \`DYLD_*\`, read
-before any shell runs a line, where an empty entry is the working folder; and a version manager's
-shim, found outside the tree, which picks the program it runs from a file in the working folder. A
-session that carries one of them is not protected from it by this block, the landing or the hooks.
+before any shell runs a line, where an empty entry is the working folder; and what a program the
+session's shell starts from the project folder, the shipped scripts' git included, reads from that
+folder. Every program \`specnaut\` starts starts outside the tree; one the session's shell starts is
+not. A session that carries one of them is not protected from it by this block, the landing or the
+hooks.
 Codex hook commands still start bash from the PATH as given.
 
 <!-- script-gate: resolve-verifier -->

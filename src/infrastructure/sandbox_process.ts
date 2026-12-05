@@ -1,3 +1,4 @@
+import { startOutside } from "./neutral_folder.ts";
 import { groupStop, LEADS_A_GROUP } from "./sandbox_process_group.ts";
 
 /**
@@ -15,6 +16,10 @@ export type ProcessSpec = {
   readonly args: readonly string[];
   /** Its whole environment: never ours, which a branch's folders may be named in. */
   readonly env: Readonly<Record<string, string>>;
+  /**
+   * The folder it starts in, named only by the sandboxed run, which runs the branch's code there on
+   * purpose; any other process starts outside the tree (`neutral_folder.ts`).
+   */
   readonly cwd?: string;
   readonly stdin?: Uint8Array;
   /**
@@ -144,11 +149,10 @@ async function copy(
 }
 
 function command(spec: ProcessSpec, stdin: "piped" | "null"): Deno.Command {
+  const named = { cwd: spec.cwd, env: { ...spec.env }, clearEnv: true };
   return new Deno.Command(spec.cmd, {
     args: [...spec.args],
-    clearEnv: true,
-    env: { ...spec.env },
-    cwd: spec.cwd,
+    ...(spec.cwd === undefined ? startOutside(Deno.cwd(), spec.env) : named),
     stdin,
     stdout: spec.stdout === "discarded" ? "null" : "piped",
     stderr: "piped",

@@ -4,6 +4,7 @@ import type {
   SubprocessRunner,
 } from "../application/ports.ts";
 import { type Dropped, type FilteredPath, filterGitPath, gitMissing } from "./git_path.ts";
+import { startOutside } from "./neutral_folder.ts";
 import { programOnPath } from "./program_on_path.ts";
 
 export type RunnerOptions = {
@@ -12,6 +13,11 @@ export type RunnerOptions = {
    * none keeps ours either way.
    */
   readonly wholeEnv?: boolean;
+  /**
+   * The tree the runner keeps its programs out of, the PATH they are found on and the folder they
+   * start in: the working folder's when not given.
+   */
+  readonly tree?: string;
 };
 
 /** The child's environment, and its PATH as kept outside the tree. */
@@ -19,10 +25,10 @@ type Launch = { readonly env: Record<string, string>; readonly path: FilteredPat
 
 /**
  * Programs started by their bare name (`gh`, the toolchain `specnaut check` probes), looked up
- * as every git the binary starts is: only on PATH entries outside the tree the program starts in
+ * as every git the binary starts is: only on PATH entries outside the runner's tree
  * (`git_path.ts`), so a `gh` a checkout carries in its folders is never the one that runs. The
  * spawn is handed the file found there (`programOnPath`), never the bare name: Windows would look
- * in the working folder first.
+ * in the working folder first. It starts outside that tree too (`neutral_folder.ts`).
  */
 export class DenoSubprocessRunner implements SubprocessRunner {
   constructor(readonly options: RunnerOptions = {}) {}
@@ -35,9 +41,7 @@ export class DenoSubprocessRunner implements SubprocessRunner {
     if (program === undefined) return notFound(gitMissing(missing(cmd, kept), dropped, refused));
     const p = new Deno.Command(program, {
       args,
-      cwd: opts?.cwd,
-      env,
-      clearEnv: true,
+      ...startOutside(path.top, env),
       stdin: opts?.stdin ? "piped" : "null",
       stdout: "piped",
       stderr: "piped",
@@ -52,19 +56,19 @@ export class DenoSubprocessRunner implements SubprocessRunner {
   private launch(opts?: SubprocessOptions): Launch {
     const whole = this.options.wholeEnv === true && opts?.env !== undefined;
     const given = whole ? opts?.env : { ...Deno.env.toObject(), ...opts?.env };
-    return outsideTree(given ?? {}, opts?.cwd ?? Deno.cwd());
+    return outsideTree(given ?? {}, this.options.tree ?? Deno.cwd());
   }
 }
 
 /**
- * `given` with its PATH kept outside the tree `cwd` is in, under one spelling: Windows would see
+ * `given` with its PATH kept outside the tree `tree` is in, under one spelling: Windows would see
  * `Path` and `PATH` as two. No entry left, no PATH at all, never an empty one.
  */
-function outsideTree(given: Record<string, string>, cwd: string): Launch {
+function outsideTree(given: Record<string, string>, tree: string): Launch {
   const entries = Object.entries(given);
   const rest = Object.fromEntries(entries.filter(([k]) => k.toUpperCase() !== "PATH"));
   const path = entries.findLast(([k]) => k.toUpperCase() === "PATH")?.[1] ?? "";
-  const filtered = filterGitPath(path, cwd);
+  const filtered = filterGitPath(path, tree);
   if (filtered.kept === "") return { env: rest, path: filtered };
   return { env: { ...rest, PATH: filtered.kept }, path: filtered };
 }

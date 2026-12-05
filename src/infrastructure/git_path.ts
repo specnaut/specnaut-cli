@@ -13,7 +13,7 @@ import { UNREACHABLE } from "./fs_containment.ts";
  */
 
 type Os = typeof Deno.build.os;
-type PathApi = Pick<typeof posix, "dirname" | "join">;
+type PathApi = Pick<typeof posix, "dirname" | "join" | "resolve">;
 
 const INSIDE = "is inside the repository";
 const UNENTERABLE = "names a folder that cannot be entered";
@@ -172,6 +172,15 @@ function identity(p: string): string | undefined {
   const info = attempt(() => Deno.statSync(p));
   if (info === undefined) return undefined;
   return info.ino === null ? attempt(() => Deno.realPathSync(p)) : `${info.dev}:${info.ino}`;
+}
+
+/**
+ * `args` with `-C <dir>`, resolved, first; a call addressing none (`version`, `init -- <d>`) as is.
+ */
+export function atRepository(dir: string, args: readonly string[]): string[] {
+  const sub = args.find((a, i) => a !== "-c" && args[i - 1] !== "-c" && !/^--(?!version$)/.test(a));
+  const none = sub === "version" || sub === "--version" || (sub === "init" && args.at(-2) === "--");
+  return none ? [...args] : ["-C", pathApi(Deno.build.os).resolve(dir), ...args];
 }
 
 /**

@@ -10,8 +10,8 @@ import { FsBacklogConfigStore } from "../../infrastructure/fs_backlog_config_sto
 
 /**
  * What `init` decides and writes about a remote backlog: the Kanban URL it
- * resolves, the repository it reads off the git remote, and the
- * `.specnaut/backlog-config.yml` stub it leaves for the user to finish.
+ * resolves, and the `.specnaut/backlog-config.yml` stub it leaves for the user
+ * to finish, with the repository read off the git remote (`github_remote.ts`).
  */
 
 export async function writeBacklogConfigStub(
@@ -34,27 +34,6 @@ export async function writeBacklogConfigStub(
   for (const msg of strategy.initConfigMessages(ctx)) {
     console.log(dim(msg));
   }
-}
-
-/**
- * Parses `<owner>/<name>` out of a git remote URL. Handles both
- * `https://github.com/owner/repo(.git)` and `git@github.com:owner/repo(.git)`
- * shapes. Returns `null` for any other host or malformed input — the
- * caller falls back to the empty-stub path.
- */
-export function parseGithubRepoFromRemote(remote: string): string | null {
-  // SSH: git@github.com:owner/repo(.git)
-  const ssh = remote.match(/^git@github\.com:([^/\s]+)\/([^/\s]+?)(?:\.git)?$/);
-  if (ssh) return `${ssh[1]}/${ssh[2]}`;
-  if (!URL.canParse(remote)) return null;
-  const u = new URL(remote);
-  if (u.host !== "github.com") return null;
-  const segs = u.pathname.split("/").filter((s) => s.length > 0);
-  if (segs.length < 2) return null;
-  const owner = segs[0];
-  const repo = segs[1].replace(/\.git$/, "");
-  if (!owner || !repo) return null;
-  return `${owner}/${repo}`;
 }
 
 /**

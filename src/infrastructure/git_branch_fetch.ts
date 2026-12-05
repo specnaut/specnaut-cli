@@ -2,7 +2,8 @@ import { join } from "@std/path";
 import { type BranchFetcher, ExportRefused } from "../application/untrusted_review_ports.ts";
 import { type BranchSource, FETCHED_REF, refspecOf } from "../domain/branch_source.ts";
 import { decode, firstLine } from "./git_text.ts";
-import { gitMissing } from "./git_path.ts";
+import { atRepository, gitMissing } from "./git_path.ts";
+import { startOutside } from "./neutral_folder.ts";
 import {
   type EnvSource,
   type GitEnv,
@@ -22,9 +23,10 @@ import { UNTRUSTED_GIT_FLAGS } from "./untrusted_git_flags.ts";
  * the branch adds crosses the network, and only what crosses it is checked by fsck: an object
  * borrowed through `alternates` never is. So the tree planner (`tree_plan.ts`) is the gate that
  * refuses a name such as `..` or `.git` and lists an odd mode unwritten, whichever side the tree
- * came from; fsck is only the earlier check on what is received. The repository has no template, so no hook; it
- * fetches no tag, no submodule and no bundle a server advertises; the remote's URL is read from
- * the user's own configuration and only after `--`, with the transports pinned to an allowlist.
+ * came from; fsck is only the earlier check on what is received. The repository has no template,
+ * so no hook; it fetches no tag, no submodule and no bundle a server advertises; the remote's URL
+ * is read from the user's own configuration and only after `--`, with the transports pinned to an
+ * allowlist.
  */
 
 /**
@@ -121,9 +123,9 @@ export class GitBranchFetcher implements BranchFetcher {
   }
 
   /** git with the fetch's environment and timeout; a failure is refused with git's cause. */
-  async #git(what: string, cwd: string, args: string[]): Promise<void> {
+  async #git(what: string, dir: string, args: string[]): Promise<void> {
     const signal = AbortSignal.timeout(this.#timeoutMs);
-    const out = await spawn(cwd, args, this.#fetchEnv(), signal);
+    const out = await spawn({ dir, tree: this.projectDir }, args, this.#fetchEnv(), signal);
     if (signal.aborted) {
       throw new ExportRefused(`the fetch did not finish within ${this.#timeoutMs / 1000} s`);
     }
@@ -143,14 +145,15 @@ export class GitBranchFetcher implements BranchFetcher {
 /** No input, and only stderr kept: it carries git's cause when the step fails. */
 const QUIET = { stdin: "null", stdout: "null", stderr: "piped" } as const;
 
-/** One git process; a spawn that finds no git program is a refusal the user can act on. */
+/** One git process, outside the tree; no git found to start is a refusal the user can act on. */
 async function spawn(
-  cwd: string,
+  { dir, tree }: { readonly dir: string; readonly tree: string },
   args: string[],
   { env, git, dropped }: GitEnv,
   signal: AbortSignal,
 ): Promise<Deno.CommandOutput> {
-  const command = new Deno.Command(git, { ...QUIET, args, cwd, clearEnv: true, env, signal });
+  const at = { ...QUIET, args: atRepository(dir, args), ...startOutside(tree, env), signal };
+  const command = new Deno.Command(git, at);
   try {
     return await command.output();
   } catch (err) {

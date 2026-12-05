@@ -96,7 +96,6 @@ export interface SubprocessRunner {
 }
 
 export type SubprocessOptions = {
-  cwd?: string;
   stdin?: string;
   env?: Record<string, string>;
 };

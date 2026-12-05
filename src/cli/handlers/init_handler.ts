@@ -27,11 +27,8 @@ import { FsParentWorkspaceReader } from "../../infrastructure/fs_parent_workspac
 import { FsPreserveStore } from "../../infrastructure/fs_preserve_store.ts";
 import { isAgenticPath, isParentManaged } from "../../domain/parent_managed.ts";
 import { resolvePreserveDeclarations } from "./preserve_resolution.ts";
-import {
-  parseGithubRepoFromRemote,
-  resolveKanbanURL,
-  writeBacklogConfigStub,
-} from "./init_backlog_config.ts";
+import { resolveKanbanURL, writeBacklogConfigStub } from "./init_backlog_config.ts";
+import { parseGithubRepoFromRemote } from "../../domain/github_remote.ts";
 import { backupLine, contextLinkLine, linkMovedLine } from "./write_report.ts";
 import { printInitNextSteps } from "./init_next_steps.ts";
 import { CORE_BUNDLE } from "../../templates_bundle.ts";

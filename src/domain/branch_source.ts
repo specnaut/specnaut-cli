@@ -13,8 +13,11 @@ export type ParsedSource = BranchSource | { readonly kind: "refused"; readonly w
 /** The one ref the fetched head is written to, in a repository made for the fetch alone. */
 export const FETCHED_REF = "refs/specnaut/head";
 
-/** The remote a bare PR number is fetched from: forges publish `refs/pull/<n>/head` there. */
-const PR_REMOTE = "origin";
+/**
+ * The remote a bare PR number is fetched from: forges publish `refs/pull/<n>/head` there. The
+ * forge's facts about that PR are looked up in this remote's repository too (`gh_pull_request.ts`).
+ */
+export const PR_REMOTE = "origin";
 
 /** Ten digits at most, no leading zero: a PR number, never an expression git or a shell reads. */
 const PR_NUMBER = /^#?([1-9][0-9]{0,9})$/;

@@ -8,6 +8,7 @@ import {
 import { isFullSha } from "../domain/commit_sha.ts";
 import { HOME_RECEIPTS } from "../domain/sandbox_paths.ts";
 import { armExitTrap } from "./exit_trap.ts";
+import { startOutside } from "./neutral_folder.ts";
 import { securePrivateFolder } from "./private_folder.ts";
 
 /**
@@ -136,7 +137,8 @@ export const REOPEN_ARGS = (dir: string) => ["-R", "-P", "u+rwx", dir];
 export type ChmodRun = (args: string[]) => Promise<{ code: number; stderr: string }>;
 
 const systemChmod: ChmodRun = async (args) => {
-  const out = await new Deno.Command("/bin/chmod", { args, stdout: "null", stderr: "piped" })
+  const at = { args, ...startOutside(Deno.cwd(), Deno.env.toObject()) };
+  const out = await new Deno.Command("/bin/chmod", { ...at, stdout: "null", stderr: "piped" })
     .output();
   return { code: out.code, stderr: new TextDecoder().decode(out.stderr) };
 };

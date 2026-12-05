@@ -72,10 +72,11 @@ for (const [name, { entries, missing }] of Object.entries(PATHS)) {
       assertRows(said.said, missing, c.bin);
     }));
 
-  Deno.test(`the review's trust call skips a gh the checkout holds (${name}), naming the entry`, () =>
+  Deno.test(`the review's trust call skips a git the checkout holds (${name}), naming the entry`, () =>
     inCheckout(async (c) => {
       const said = await withPath(entries(c), () => printed(() => runReview(TRUST)));
-      const why = `gh exited 127: ${missing("gh")}; ${leftOut(c.bin)}`;
+      // The repository a PR number means is read through git before gh is asked.
+      const why = `${missing("git")}; ${leftOut(c.bin)}`;
       assertEquals(said, { code: 1, said: `untrusted the forge could not be read: ${why}` });
     }));
 
