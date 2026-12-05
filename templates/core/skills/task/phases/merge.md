@@ -38,8 +38,8 @@ under `--no-close`, once more after the push: there the item must read `"deliver
    hook, a bundled script or a harness setting the branch changed is what the next session runs:
    the user sees it before it lands. The list of paths is this one, and no other. Under
    `.specnaut/` it leaves out only what every `/task` branch commits as its record — the feature
-   file, the spec folders and the local backlog — so an unattended merge stays unattended; the
-   settings, scripts, memory and addenda are still shown:
+   file, the spec folders and the local backlog — so an unattended merge stays unattended; every
+   other file under it is still shown:
 
    ```bash
    base=$(git merge-base HEAD "refs/remotes/origin/<base>")
