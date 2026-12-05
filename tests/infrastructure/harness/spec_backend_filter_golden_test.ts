@@ -39,6 +39,8 @@ import { skillDocName } from "../../../src/domain/core_bundle.ts";
 // Re-captured when step 1 began resolving the verifier first and calling it as "$sn".
 // cli#844 re-captured plan's and review's: the gate docs folded into review's Phase 2.
 // cli#839 and cli#841 re-captured review's: step 1 fixes the range with no verifier, no PR mode.
+// cli#846 re-captured plan's: the caller names the epic (`--epic`) and moves the card itself.
+// Review's re-captured when Phase 2 named the test command under a declared `fast_gate`.
 
 function abs(rel: string): string {
   return fromFileUrl(new URL(`../../${rel}`, import.meta.url));

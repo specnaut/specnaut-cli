@@ -5,8 +5,7 @@ import { fromFileUrl, relative, SEPARATOR } from "@std/path";
 /**
  * Every program the binary starts starts outside the tree it works on (`neutral_folder.ts`). Each
  * module under `src/` that can start a process is a spawn home: it takes the neutral folder and
- * gives a spawn no folder of its own. The one exception is named here: the sandboxed run's
- * launcher starts the folder its spec names, since it runs the branch's code there on purpose.
+ * gives a spawn no folder of its own.
  */
 
 const SRC = fromFileUrl(new URL("../../src/", import.meta.url));
@@ -17,9 +16,6 @@ const GENERATED = "templates_bundle.ts";
 const SPAWN_HOMES = [
   "infrastructure/deno_git.ts",
   "infrastructure/deno_subprocess.ts",
-  "infrastructure/fs_sandbox_host.ts",
-  "infrastructure/git_branch_fetch.ts",
-  "infrastructure/sandbox_process.ts",
   "infrastructure/untrusted_git.ts",
 ];
 
@@ -42,11 +38,6 @@ const SPAWNS = new RegExp(
  * `cwd: cwd`); a type's field is not one.
  */
 const CWD_GIVEN = /(?<!readonly\s)\bcwd\s*:\s*([^,}\s]+)|[{,]\s*(cwd)\s*[,}]/g;
-
-/** The folder named on purpose, by its file and its text. */
-const NAMED: Record<string, string[]> = {
-  "infrastructure/sandbox_process.ts": ["spec.cwd"],
-};
 
 /** Each `.ts` file under `src/` but the generated bundle, by its path from `src/` with `/`. */
 async function sources(): Promise<Map<string, string>> {
@@ -87,7 +78,7 @@ Deno.test("the API is a spawn by any reference, through an alias of it or of Den
   assertEquals(none.filter((text) => SPAWNS.test(text)), []);
 });
 
-Deno.test("each spawn home takes the neutral folder and names no folder but the sandbox's", async () => {
+Deno.test("each spawn home takes the neutral folder and names no folder of its own", async () => {
   const all = await sources();
   for (const home of SPAWN_HOMES) {
     const text = all.get(home) ?? "";
@@ -97,7 +88,7 @@ Deno.test("each spawn home takes the neutral folder and names no folder but the 
       home,
     );
     const given = [...text.matchAll(CWD_GIVEN)].map((m) => m[1] ?? m[2]);
-    assertEquals(given, NAMED[home] ?? [], home);
+    assertEquals(given, [], home);
   }
 });
 

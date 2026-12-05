@@ -222,9 +222,9 @@ Deno.test("every harness and option set ships the script and the rules that call
       if (opts.backlogBackend === "cloud") {
         assert(
           files.some((c) =>
-            c.includes("A card that stays in In Progress is audited by `/task groom`")
+            c.includes("A card that stays in In progress is audited by `/task groom`")
           ),
-          `${tag}: the cloud reconcile row lost its pointer`,
+          `${tag}: the cloud stage reconcile lost its pointer to groom`,
         );
       }
     }
