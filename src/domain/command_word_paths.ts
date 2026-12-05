@@ -1,6 +1,6 @@
 import { climb, readings } from "./project_path.ts";
 import { fold, type PathIndex } from "./path_index.ts";
-import { backquoteEnd, closing } from "./shell_words.ts";
+import { backquoteEnd, closing } from "./shell_word_parts.ts";
 import type { Reading } from "./command_words.ts";
 import { belowProject } from "./project_variable.ts";
 import { assignmentOf } from "./command_program.ts";

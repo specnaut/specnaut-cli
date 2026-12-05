@@ -1,4 +1,5 @@
-import { backquoteEnd, closing, shellSegments, shellWords } from "./shell_words.ts";
+import { backquoteEnd, closing } from "./shell_word_parts.ts";
+import { shellSegments, shellWords } from "./shell_words.ts";
 
 /**
  * The commands a command runs inside itself, each read as a command of its own: the inside of a
