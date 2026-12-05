@@ -9,8 +9,7 @@
 # ordinary file through, silent, and refuses an edit to the lock with exit 2, even once
 # the lock is gone, and fails closed on an empty payload; log-subagent appends
 # one line per event, `unknown` for a missing field. check-backlog-prereqs is
-# fired here only with no lock; its own checks are in smoke-backlog-prereqs.sh,
-# the session's record in smoke-record-checkout.sh.
+# fired here only with no lock; its own checks are in smoke-backlog-prereqs.sh.
 #
 # Usage: smoke-hooks.sh <name>
 set -euo pipefail

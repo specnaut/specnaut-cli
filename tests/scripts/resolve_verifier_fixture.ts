@@ -3,11 +3,11 @@ import { hermetic, run } from "./git_sandbox.ts";
 import { ifMissing, type Layout, type Shells } from "./resolve_verifier_layout.ts";
 
 /**
- * The spellings of the rule that judges the PATH before anything runs: `refuse_unsafe_path` of
- * `_hooks_off.sh`, as `land-feature.sh` and `lfs-push.sh` source it, and `_clean-path.sh`, which the
- * record hook and the launcher of the Claude Code hooks source. They cannot share code, so one table
- * of PATHs runs
- * every one of them, in the layout of resolve_verifier_layout.ts.
+ * The PATH rule as the landing runs it: `refuse_unsafe_path` of `_hooks_off.sh`, which
+ * `land-feature.sh` and `lfs-push.sh` source, run as a snippet and as `land-feature.sh` itself.
+ * One table of PATHs runs both, in the layout of resolve_verifier_layout.ts; `_clean-path.sh`,
+ * which the launcher of the Claude Code hooks sources, holds the same functions
+ * (resolve_verifier_test.ts).
  */
 
 const TEMPLATES = new URL("../../templates/", import.meta.url);
@@ -75,12 +75,11 @@ const path = (r: Run) => ({ PATH: r.entries.join(DELIMITER) });
 /** A tool call of session s-1, as the harness hands it to a hook. */
 export const CALL = '{"session_id":"s-1","tool_name":"Bash"}';
 
-/** The answer of each spelling, in one shell's run each; `zsh` only where it is installed. */
-export async function answers(l: Layout, r: Run): Promise<Record<string, Answer>> {
+/** The answer of each spelling, in one run of bash each. */
+export async function answers(r: Run): Promise<Record<string, Answer>> {
   const all: Record<string, Answer> = {
     land: await resolver(r.bash, ["-c"], LAND, r),
     landScript: await landScript(r),
-    record: await hook(l, r, "record-checkout.sh", ""),
   };
   return all;
 }

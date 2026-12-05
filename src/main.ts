@@ -63,15 +63,6 @@ async function dispatch(argv: string[]): Promise<number> {
       return (await import("./cli/handlers/diff_handler.ts")).runDiff(intent);
     case "scan":
       return (await import("./cli/handlers/scan_handler.ts")).runScan(intent);
-    case "verify-scripts":
-      return (await import("./cli/handlers/verify_scripts_handler.ts"))
-        .runVerifyScripts(undefined, intent.approved);
-    case "record-approvals":
-      return (await import("./cli/handlers/record_approvals_handler.ts")).runRecordApprovals(
-        intent,
-      );
-    case "record-checkout":
-      return (await import("./cli/handlers/record_checkout_handler.ts")).runRecordCheckout();
     case "reconcile-status":
     case "reconcile-path":
       return (await import("./cli/handlers/reconcile_handler.ts")).runReconcile(intent);

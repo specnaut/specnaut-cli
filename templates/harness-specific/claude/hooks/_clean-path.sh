@@ -1,10 +1,10 @@
 # shellcheck shell=sh disable=SC3043 # `local`: every sh that runs a hook has it
-# Sourced, never run: the rule that cleans the PATH, shared by the review hooks beside it and by
-# run-hook.sh, which starts them. An empty or a relative entry is searched from the working folder,
-# and an entry in the tree finds what a branch put there, so either could supply `git`, `cat`,
-# `bash` or `specnaut` itself. The hooks drop such entries rather than refuse: they run before
-# every call of every session, review or not, and removal gives the same guarantee. The rule of
-# refuse_unsafe_path in _hooks_off.sh; one test runs both.
+# Sourced, never run: the rule that cleans the PATH, read by run-hook.sh, which starts every hook
+# settings.json runs with bash. An empty or a relative entry is searched from the working folder,
+# and an entry in the tree finds what a branch put there, so either could supply `bash` itself.
+# The launcher drops such entries rather than refuse: it runs before every call of every session,
+# and removal gives the same guarantee. The rule of refuse_unsafe_path in _hooks_off.sh; one test
+# holds both to the same functions.
 # Builtins only until PATH is exported: git is one of the commands it judges. POSIX sh and `local`,
 # so the /bin/sh that runs the launcher reads it as bash does; an assignment is quoted, as a shell
 # that splits the arguments of `local` and `export` reads it the same.

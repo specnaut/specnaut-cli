@@ -21,10 +21,11 @@ const BASH_HOOKS = [
   [".specnaut", "log-subagent", " stop"],
 ] as const;
 /**
- * The hooks 9.x registered from `.claude/hooks/` for the untrusted-branch review, gone in 10.0:
- * still recognised as Specnaut's, in either spelling, so an upgrade removes their entries.
+ * The hooks 9.x registered from `.claude/hooks/` for the untrusted-branch review and the
+ * instruction check, both gone in 10.0: still recognised as Specnaut's, in either spelling, so an
+ * upgrade removes their entries.
  */
-const RETIRED = ["review-gate", "review-lock"] as const;
+const RETIRED = ["review-gate", "review-lock", "record-checkout"] as const;
 const script = (folder: string, name: string) => `"$CLAUDE_PROJECT_DIR/${folder}/hooks/${name}.sh"`;
 const BEFORE = (folder: string, name: string, args: string) =>
   `bash ${script(folder, name)}${args}`;
@@ -57,7 +58,7 @@ Deno.test("specnautHookFile: a bash hook, launched or as it was registered befor
   }
 });
 
-Deno.test("specnautHookFile: a retired review hook, launched or as registered before, names its script", () => {
+Deno.test("specnautHookFile: a retired hook, launched or as registered before, names its script", () => {
   for (const name of RETIRED) {
     assertEquals(specnautHookFile(BEFORE(".claude", name, "")), name);
     assertEquals(specnautHookFile(LAUNCHED(".claude", name, "")), name);
@@ -123,7 +124,7 @@ Deno.test("an upgrade rewrites each bash hook registered before in place, once",
   );
 });
 
-/** A Claude `settings.json` as 9.x wrote it: the kept hooks, and the three retired review ones. */
+/** A Claude `settings.json` as 9.x wrote it: the kept hooks, and the three retired ones. */
 function settings9x(spell: (folder: string, name: string, args: string) => string): string {
   const entry = (folder: string, name: string, args = "") => ({
     type: "command",
@@ -149,7 +150,7 @@ function settings9x(spell: (folder: string, name: string, args: string) => strin
   });
 }
 
-Deno.test("a 9.x settings.json upgrades to one naming no retired review hook, the kept ones intact", () => {
+Deno.test("a 9.x settings.json upgrades to one naming no retired hook, the kept ones intact", () => {
   for (const spell of [LAUNCHED, BEFORE]) {
     const { content } = mergeClaudeSettings(settings9x(spell), BUNDLED, DEST);
     const all = commands(content);

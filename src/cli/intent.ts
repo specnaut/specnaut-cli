@@ -1,7 +1,5 @@
 import type { BacklogBackend, SpecBackend } from "../domain/installed_lock.ts";
-import type { RecordApprovalsIntent } from "./record_approvals_parser.ts";
 import type { ScanIntent } from "./scan_parser.ts";
-import type { VerifyScriptsIntent } from "./verify_scripts_parser.ts";
 
 /**
  * What the command line asks for: `parseArgs` returns one, `main.ts` dispatches on its `kind`.
@@ -140,8 +138,4 @@ export type Intent =
     task: number | null;
     apiUrl: string | null;
   }
-  | ScanIntent
-  | VerifyScriptsIntent
-  | RecordApprovalsIntent
-  /** `specnaut record-checkout`: a `SessionStart` hook records the checkout (record_checkout_handler.ts). */
-  | { kind: "record-checkout" };
+  | ScanIntent;

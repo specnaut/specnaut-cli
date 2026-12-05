@@ -1,12 +1,11 @@
 import { assertEquals } from "@std/assert";
 import { fromFileUrl } from "@std/path";
-import { plainBranchName } from "../../src/domain/base_branch.ts";
 
 /**
- * `base-branch.sh` and the binary agree on which names are a branch they hand to git: each name is
- * set as `init.defaultBranch` in a repository with no origin, and the script's answer, printed or
- * refused, is compared with `plainBranchName`'s. The name only: where the binary reads it from is
- * its own rule (origin/HEAD, else the global configuration).
+ * Which names `base-branch.sh` hands to git as a branch: each name is set as `init.defaultBranch`
+ * in a repository with no origin, and the script prints it unchanged or refuses it (exit 3). The
+ * names it prints are the ones the binary's own reading accepted while it had one, so a name
+ * either side once refused stays refused.
  */
 
 const SCRIPT = fromFileUrl(
@@ -18,6 +17,18 @@ const NAMES = [
   "main", "trunk", "release/1.0", "feat_x-2", "9lives", "-x", "--exec=touch", "a..b", ".hidden",
   "a b", "a~1", "a^", "a:b", "_x", "/main", "main/", "x\ty", "é", "a.lock", "A-Z.0/9",
 ];
+
+/** The names the script prints as they are; it refuses every other one in NAMES. */
+const PLAIN = new Set([
+  "main",
+  "trunk",
+  "release/1.0",
+  "feat_x-2",
+  "9lives",
+  "main/",
+  "a.lock",
+  "A-Z.0/9",
+]);
 
 async function scriptAnswer(dir: string, name: string): Promise<string | null> {
   const env = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
@@ -35,14 +46,15 @@ async function scriptAnswer(dir: string, name: string): Promise<string | null> {
 }
 
 Deno.test({
-  name: "base-branch.sh and plainBranchName print and refuse the same names",
+  name: "base-branch.sh prints a plain branch name and refuses every other",
   ignore: Deno.build.os === "windows",
   fn: async () => {
     const dir = await Deno.makeTempDir({ prefix: "base-branch-diff-" });
     try {
       await new Deno.Command("git", { args: ["init", "-q"], cwd: dir }).output();
       for (const name of NAMES) {
-        assertEquals(plainBranchName(name), await scriptAnswer(dir, name), JSON.stringify(name));
+        const want = PLAIN.has(name) ? name : null;
+        assertEquals(await scriptAnswer(dir, name), want, JSON.stringify(name));
       }
     } finally {
       await Deno.remove(dir, { recursive: true });

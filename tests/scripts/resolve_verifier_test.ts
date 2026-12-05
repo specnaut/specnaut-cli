@@ -2,21 +2,19 @@ import { assertEquals } from "@std/assert";
 import { DELIMITER, join } from "@std/path";
 import { entryUnsafe, filterGitPath, treeTop } from "../../src/infrastructure/git_path.ts";
 import { type Answer, answers, BASH_DIR, HOOKS } from "./resolve_verifier_fixture.ts";
-import { fired, inLayout, type Layout } from "./resolve_verifier_layout.ts";
+import { fired, inLayout } from "./resolve_verifier_layout.ts";
 import { type Case, NO_TOP, table } from "./resolve_verifier_table.ts";
 
 /**
- * The rule that judges the PATH before anything runs has spellings that cannot share code:
+ * The rule that judges the PATH before anything runs has two spellings that cannot share code:
  * `refuse_unsafe_path` of `_hooks_off.sh`, which `land-feature.sh` and `lfs-push.sh` source, and
- * `_clean-path.sh`, which the record hook and the launcher of the Claude Code hooks source. One
- * table of PATHs runs every script that holds one, and each case must get the same
- * answer from each.
+ * `_clean-path.sh`, which the launcher of the Claude Code hooks sources. One table of PATHs runs
+ * the landing's, and each case must get the same answer from the snippet and the script; the
+ * launcher's holds the same functions (below).
  *
  * A PATH entry that is empty, relative, holds a `.` or `..`, or sits in the tree can supply any
- * command the scripts look up, and the branch under review or being landed can put one there.
- * The landing refuses such a PATH, naming its first entry. The record hook runs as every session
- * starts, so a refusal would stop work that has nothing to do with it: it drops the entries
- * instead, and the binary it starts is given what is left.
+ * command the scripts look up, and the branch being landed can put one there. The landing refuses
+ * such a PATH, naming its first entry.
  * The binary drops the same entries from the PATH it starts git with (`git_path.ts`): the last test
  * holds its predicate to the same table.
  */
@@ -27,28 +25,18 @@ const REFUSES_WITH: Record<string, number> = {
   landScript: 13,
 };
 
-/**
- * What `spelling` must answer. A bad entry: refused by name; the record alone cleans the PATH, its
- * binary run with that entry gone. Otherwise the answer past the PATH, which the record gives with
- * the PATH its binary saw; with no `specnaut`, the record is never more than a silent exit.
- */
-function expected(c: Case, spelling: string, l: Layout): Answer | undefined {
+/** What `spelling` must answer: a bad entry refused by name, else the answer past the PATH. */
+function expected(c: Case, spelling: string): Answer | undefined {
   if (c.want?.[spelling]) return c.want[spelling];
-  const joined = (entries: string[]) => entries.join(DELIMITER);
   if (c.bad) {
     const [i, why] = c.bad;
-    if (spelling !== "record") {
-      return { refused: why, entry: c.entries[i], exit: REFUSES_WITH[spelling] };
-    }
-    return { resolved: l.outside, path: joined(c.entries.filter((_, j) => j !== i)) };
+    return { refused: why, entry: c.entries[i], exit: REFUSES_WITH[spelling] };
   }
   if (spelling === "landScript") return undefined;
   // The landing judges the PATH and resolves no command past it.
   if (spelling === "land") return { resolved: "passed" };
   const spec = c.spec!;
-  const hook = spelling === "record";
-  if ("resolved" in spec) return hook ? { ...spec, path: joined(c.entries) } : spec;
-  if (hook) return { exit: 0 };
+  if ("resolved" in spec) return spec;
   return { ...spec, exit: REFUSES_WITH[spelling] };
 }
 
@@ -64,9 +52,9 @@ Deno.test({
           continue;
         }
         const run = { entries: c.entries, cwd: c.cwd, project: c.project, ...shells };
-        const got = await answers(l, run);
+        const got = await answers(run);
         for (const [spelling, answer] of Object.entries(got)) {
-          const want = expected(c, spelling, l);
+          const want = expected(c, spelling);
           if (want) assertEquals(answer, want, `${spelling}, ${c.name}`);
         }
         assertEquals(await fired(l), "", `a command the PATH entry supplied ran, ${c.name}`);
@@ -98,7 +86,7 @@ Deno.test({
     inLayout(async (l, shells) => {
       const outside = join(l.tmp, "outside", "real");
       const run = { entries: [outside, l.tools], cwd: outside, ...shells };
-      const got = await answers(l, run);
+      const got = await answers(run);
       assertEquals(got.land, { refused: NO_TOP, exit: 13 });
     }),
 });

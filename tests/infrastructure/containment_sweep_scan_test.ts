@@ -134,7 +134,7 @@ Deno.test("parseSinks: the parse finds every mutating call the text shows, acros
     assertEquals(sinks.map((s) => s.at), textual, `${rel}: the parse and the text disagree`);
     total += sinks.length;
   }
-  assertGreaterOrEqual(total, 36, `the parse found ${total} sinks; 36 when this was written`);
+  assertGreaterOrEqual(total, 35, `the parse found ${total} sinks; 35 when this was written`);
 });
 
 Deno.test("readExclusions ignores comments and blank lines", () => {

@@ -17,6 +17,10 @@ const REMOVED: string[][] = [
   ["review", "end", "0123456789abcdef0123456789abcdef01234567"],
   ["sandbox", "probe"],
   ["sandbox", "exec", "0123456789abcdef0123456789abcdef01234567", "--", "true"],
+  ["verify-scripts"],
+  ["verify-scripts", "--approved-scripts", "0".repeat(64)],
+  ["record-approvals", "--instructions-digest", "0".repeat(64)],
+  ["record-checkout"],
 ];
 
 for (const argv of REMOVED) {

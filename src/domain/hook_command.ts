@@ -78,6 +78,7 @@ export const RETIRED_HOOK_SCRIPTS: ReadonlySet<string> = new Set([
   "approve-on-prompt",
   "review-gate",
   "review-lock",
+  "record-checkout",
 ]);
 
 const SCRIPT_NAME = "([A-Za-z0-9_-]+)\\.sh";

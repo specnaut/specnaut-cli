@@ -50,9 +50,7 @@ function spelledBad(l: Layout): Case[] {
     { name: "a trailing empty entry", entries: [o, l.tools, ""], cwd: l.bin, bad: [2, "is empty"] },
     bad(l, "a `.` entry", ".", RELATIVE, l.bin),
     bad(l, "a `~` entry, a `~` folder in the working folder", "~/bin", RELATIVE),
-    // Nothing left to run `cat`, `git` or `rm` with: the record is still a silent exit.
-    { name: "one empty entry and nothing else", entries: [""], cwd: l.bin, bad: [0, "is empty"],
-      want: { record: { exit: 0 } } },
+    { name: "one empty entry and nothing else", entries: [""], cwd: l.bin, bad: [0, "is empty"] },
   ];
 }
 
@@ -113,8 +111,7 @@ function pastThePath(l: Layout): Case[] {
  * Trees of their own, judged from inside: a linked work tree outside the repository, whose `.git`
  * file is the top from any folder below it; a clone in a submodule, whose `.git` folder ends the
  * walk, so the submodule's folders above it are outside. Below a `.git` folder git would not open,
- * in no repository, there is no tree: the doc block and the landing refuse, and the record hook and
- * the binary take the folder they start from, so the folder beside it is outside.
+ * in no repository, there is no tree: the doc block and the landing refuse, and the binary takes the folder they start from, so the folder beside it is outside.
  */
 function ownTrees(l: Layout): Case[] {
   const sub = join(l.worktree, "sub");

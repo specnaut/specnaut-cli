@@ -33132,11 +33132,6 @@ prompts cost more tokens and drift out of relevance.
             "type": "command",
             "command": ".claude/hooks/check-backlog-prereqs.sh",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "/bin/sh \\"\$CLAUDE_PROJECT_DIR/.claude/hooks/run-hook.sh\\" \\"\$CLAUDE_PROJECT_DIR/.claude/hooks/record-checkout.sh\\"",
-            "timeout": 30
           }
         ]
       }
@@ -33702,12 +33697,12 @@ b2859eca33343d90825e83dfbdeae2652ea8e72185c024024c63716e72f65535  _paths.sh
     },
     ".claude/hooks/_clean-path.sh": {
       content: `# shellcheck shell=sh disable=SC3043 # \`local\`: every sh that runs a hook has it
-# Sourced, never run: the rule that cleans the PATH, shared by the review hooks beside it and by
-# run-hook.sh, which starts them. An empty or a relative entry is searched from the working folder,
-# and an entry in the tree finds what a branch put there, so either could supply \`git\`, \`cat\`,
-# \`bash\` or \`specnaut\` itself. The hooks drop such entries rather than refuse: they run before
-# every call of every session, review or not, and removal gives the same guarantee. The rule of
-# refuse_unsafe_path in _hooks_off.sh; one test runs both.
+# Sourced, never run: the rule that cleans the PATH, read by run-hook.sh, which starts every hook
+# settings.json runs with bash. An empty or a relative entry is searched from the working folder,
+# and an entry in the tree finds what a branch put there, so either could supply \`bash\` itself.
+# The launcher drops such entries rather than refuse: it runs before every call of every session,
+# and removal gives the same guarantee. The rule of refuse_unsafe_path in _hooks_off.sh; one test
+# holds both to the same functions.
 # Builtins only until PATH is exported: git is one of the commands it judges. POSIX sh and \`local\`,
 # so the /bin/sh that runs the launcher reads it as bash does; an assignment is quoted, as a shell
 # that splits the arguments of \`local\` and \`export\` reads it the same.
@@ -33863,35 +33858,6 @@ WARN
     ;;
 esac
 
-exit 0
-`,
-      executable: true,
-    },
-    ".claude/hooks/record-checkout.sh": {
-      content: `#!/usr/bin/env bash
-# Records the checkout this session started on: HEAD and the instruction and
-# config files the harness has just loaded, so a later check judges what the
-# session loaded rather than what the folder holds by then. The binary does the
-# work (\`specnaut record-checkout\` reads this hook's input on stdin and says
-# which sources take a record); this script only calls it.
-#
-# With no \`specnaut\` on PATH, or one that resolves into the tree, nothing is
-# recorded, and a check that needs the record refuses. Always exits 0 and
-# prints nothing on stdout: a SessionStart hook's stdout is added to the
-# session's context.
-# The PATH rule - tree_top, clean_path, resolve_cmd - from _clean-path.sh beside this file, by its
-# path: nothing is looked up before the PATH is cleaned.
-lib=\${BASH_SOURCE[0]%/*}
-[ "\$lib" != "\${BASH_SOURCE[0]}" ] || lib=.
-# shellcheck source-path=SCRIPTDIR source=_clean-path.sh
-. "\$lib/_clean-path.sh" || exit 0
-cd "\${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
-dir=\$(pwd -P)
-tree_top "\$dir"
-top=\${top:-\$dir}
-clean_path
-resolve_cmd specnaut || exit 0
-"\$cmd" record-checkout >/dev/null || true
 exit 0
 `,
       executable: true,

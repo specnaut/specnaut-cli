@@ -6,8 +6,6 @@ import { parseInit } from "./init_parser.ts";
 import { validateKnownArg } from "./known_value.ts";
 import { parseReconcile } from "./reconcile_parser.ts";
 import { parseScan } from "./scan_parser.ts";
-import { parseRecordApprovals } from "./record_approvals_parser.ts";
-import { parseVerifyScripts } from "./verify_scripts_parser.ts";
 
 export type { Intent } from "./intent.ts";
 
@@ -56,15 +54,6 @@ export function parseArgs(argv: string[]): Intent {
   if (command === "init") return parseInit(parsed, rest);
 
   if (command === "scan") return parseScan(parsed, rest);
-
-  if (command === "verify-scripts") return parseVerifyScripts(argv);
-
-  if (command === "record-approvals") return parseRecordApprovals(argv);
-
-  if (command === "record-checkout") {
-    if (rest.length > 0) return { kind: "unknown", received: "record-checkout takes no argument" };
-    return { kind: "record-checkout" };
-  }
 
   if (command === "self-update") {
     return { kind: "self-update", checkOnly: Boolean(parsed.check) };

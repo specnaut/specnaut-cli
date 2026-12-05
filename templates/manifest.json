@@ -2547,12 +2547,6 @@
     },
     {
       "harness": "claude",
-      "destination": ".claude/hooks/record-checkout.sh",
-      "source": "harness-specific/claude/hooks/record-checkout.sh",
-      "executable": true
-    },
-    {
-      "harness": "claude",
       "destination": ".claude/hooks/run-hook.sh",
       "source": "harness-specific/claude/hooks/run-hook.sh",
       "executable": true

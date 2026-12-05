@@ -43,6 +43,10 @@ or `--objects`. Review a contributor's branch with your forge and your harness.
 - `specnaut sandbox probe` and `specnaut sandbox exec` are gone, with Specnaut's own sandbox
   (bubblewrap, Seatbelt, container). Gates run as plain commands; the sandbox your harness provides
   is the one that applies.
+- `specnaut verify-scripts`, `record-approvals` and `record-checkout` are gone, with the instruction
+  check behind them. A merge now shows the diff of any changed agent instruction file and asks once.
+  `specnaut upgrade` removes `.claude/hooks/record-checkout.sh` and its `SessionStart` entry and
+  reports `.specnaut/approved-skills.txt` as no longer read; delete that file yourself.
 
 ## 9.1.0 → 9.2.0
 

@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import {
   RETIRED_AGENTS,
+  RETIRED_APPROVALS_PATH,
   RETIRED_EXTENSIONS_PATH,
   retiredConfigNotices,
 } from "../../src/application/upgrade_retired_notices.ts";
@@ -94,4 +95,13 @@ Deno.test("the extensions.yml notice still fires on its own", async () => {
   const out = await notices({ [RETIRED_EXTENSIONS_PATH]: "hooks: {}\n" });
   assertEquals(out.length, 1);
   assert(out[0].startsWith(`${RETIRED_EXTENSIONS_PATH} is no longer read`));
+});
+
+Deno.test("a project's approvals file is named as no longer read, and left where it is", async () => {
+  const out = await notices({ [RETIRED_APPROVALS_PATH]: "skill-a 0123\n" });
+  assertEquals(out.length, 1, out.join("\n"));
+  assertStringIncludes(out[0], RETIRED_APPROVALS_PATH);
+  assertStringIncludes(out[0], "no longer read");
+  assertStringIncludes(out[0], "delete it");
+  assertEquals(await notices({}), []);
 });

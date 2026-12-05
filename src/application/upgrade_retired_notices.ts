@@ -11,6 +11,13 @@ import { AGENT_FOLDERS, type AgentFolder } from "../domain/agent_folders.ts";
 export const RETIRED_EXTENSIONS_PATH = ".specnaut/extensions.yml";
 
 /**
+ * Where 9.x recorded the customised shipped skills a merge's instruction check had approved. 10.0
+ * shows a changed instruction file at merge and asks instead, so nothing reads it. The project
+ * committed it and the lock never recorded it, so upgrade says so and deletes nothing.
+ */
+export const RETIRED_APPROVALS_PATH = ".specnaut/approved-skills.txt";
+
+/**
  * Each agent spec 043 retired, and what does its work now. The one table of
  * it: the files themselves leave through the lock-driven orphan path like any
  * file the bundle stopped shipping, so nothing deletes by these names — they
@@ -98,6 +105,12 @@ export async function retiredConfigNotices(
     out.push(
       `${RETIRED_EXTENSIONS_PATH} is no longer read — the /task phases dropped their extension ` +
         `hooks. Move each hook into the phase's addendum, .specnaut/addenda/task/<phase>.md`,
+    );
+  }
+  if ((await reader.readEntry(projectDir, RETIRED_APPROVALS_PATH)) !== null) {
+    out.push(
+      `${RETIRED_APPROVALS_PATH} is no longer read — merge now shows a changed agent ` +
+        `instruction file and asks. You can delete it`,
     );
   }
   return [...out, ...await retiredAgentNotices(reader, projectDir, tracked)];
