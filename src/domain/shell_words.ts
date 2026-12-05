@@ -27,7 +27,10 @@ const LINE_END = /[\n\r]/;
  * rule `Bash(npm test:*)`, only ends the word: what follows is not a command's first word. A `(`
  * after an assignment's `=` opens an array (`path=(tools $path)`): the `(` stays on its word
  * (`path=(`), each item is a word, a line's end inside it is a blank, and the `)` closing it is a
- * word of its own, which an array that never closes lacks (`arrayName`).
+ * word of its own, which an array that never closes lacks (`arrayName`). A `)` that closes no `(`
+ * opened inside a word, a group's or a `case` pattern's (`*) npm test ;;`), starts a new command
+ * at the next word, but for a word a redirect is aimed at or from (`(cd x && make) > "$LOG"`,
+ * `2>`), which stays in the command it redirects.
  */
 export function shellSegments(text: string): string[][] {
   const split: Split = { segments: [[]], word: null, opened: [], arrays: 0 };
@@ -51,20 +54,25 @@ type Opened = "array" | "word" | "group";
 
 /**
  * A split under way: the commands so far, the last one being read, the word being read, what each
- * `(` not yet closed opened, and how many of them are arrays.
+ * `(` not yet closed opened, how many of them are arrays, whether the next word starts a command,
+ * and whether the word being read follows a redirect.
  */
 type Split = {
   readonly segments: string[][];
   word: string | null;
   readonly opened: Opened[];
   arrays: number;
+  starts?: boolean;
+  redirected?: boolean;
 };
 
 /** Ends the word at the separator `c`, and starts another command where `c` does. */
 function separate(split: Split, c: string): void {
   if (c === "(") return open(split);
   if (c === ")") return close(split);
-  endWord(split);
+  const redirect = c === "<" || c === ">";
+  endWord(split, redirect);
+  split.redirected = redirect || (split.redirected && (c === " " || c === "\t"));
   if (NEXT_COMMAND.test(c) && !(split.arrays > 0 && LINE_END.test(c))) startCommand(split);
 }
 
@@ -79,22 +87,33 @@ function open(split: Split): void {
   if (kind === "group") startCommand(split);
 }
 
-/** A `)`: one closing an array is a word of its own. */
+/**
+ * A `)`: one closing an array is a word of its own; one closing no `(` opened inside a word starts
+ * a command at the next word.
+ */
 function close(split: Split): void {
   endWord(split);
-  if (split.opened.pop() !== "array") return;
-  split.arrays--;
-  split.segments.at(-1)!.push(")");
+  const kind = split.opened.pop();
+  if (kind === "array") {
+    split.arrays--;
+    split.segments.at(-1)!.push(")");
+  } else if (kind !== "word") split.starts = true;
 }
 
-/** Adds the word being read, if any, to the command being read. */
-function endWord(split: Split): void {
-  if (split.word !== null) split.segments.at(-1)!.push(split.word);
-  split.word = null;
+/**
+ * Adds the word being read, if any, to the command being read, or to a new one when a `)` starts
+ * one, unless a redirect is aimed at the word or from it (`redirects`, a glued `2>`).
+ */
+function endWord(split: Split, redirects = false): void {
+  if (split.word === null) return;
+  if (split.starts && !redirects && !split.redirected) startCommand(split);
+  split.segments.at(-1)!.push(split.word);
+  [split.word, split.redirected] = [null, false];
 }
 
 /** Starts another command, unless the one being read holds no word yet. */
 function startCommand(split: Split): void {
+  split.starts = false;
   if (split.segments.at(-1)!.length > 0) split.segments.push([]);
 }
 

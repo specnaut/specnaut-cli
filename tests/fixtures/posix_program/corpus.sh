@@ -49,3 +49,10 @@ env -uPATH bash -c lint
 env --ignore-env bash -c lint
 echo lint | xargs -I% sh -c 'tools/%'
 echo lint | xargs sh -c
+case $X in *) lint ;; esac
+case $X in tool|other) lint ;; esac
+(lint)
+case $X in tool) zzfmt ;& other) lint ;; esac
+case $X in tool) zzfmt ;;& tool) lint ;; esac
+case ")" in ")") lint ;; esac
+case ")" in \)) lint ;; esac
