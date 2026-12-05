@@ -24,8 +24,6 @@ export type CodexHookCall = {
 };
 
 const SHA = `(sha256sum 2>/dev/null || shasum -a 256)`;
-/** The root walk's test: climb while nothing is at `.specnaut/hooks`. */
-const WALK = `[ ! -e "$r/.specnaut/hooks" ] && [ ! -L "$r/.specnaut/hooks" ]`;
 const CHECK =
   `(sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)`;
 
@@ -44,9 +42,10 @@ const CHECK =
  * a directory: a file or a dangling link there is that project's hooks gone
  * wrong, and it refuses too (cli#700).
  */
-function codexShape(hash: string, script: string, args: string, exit: string, walk = WALK): string {
+function codexShape(hash: string, script: string, args: string, exit: string): string {
   return [
-    `r=$PWD; while [ -n "$r" ] && ${walk}; do r=\${r%/*}; done`,
+    // Climb while nothing is at `.specnaut/hooks`.
+    `r=$PWD; while [ -n "$r" ] && [ ! -e "$r/.specnaut/hooks" ] && [ ! -L "$r/.specnaut/hooks" ]; do r=\${r%/*}; done`,
     `[ "$( ${SHA} < "$r/.specnaut/hooks/SHA256SUMS" 2>/dev/null | cut -c1-64)" = "${hash}" ]` +
     ` && (cd "$r/.specnaut/hooks" && ${CHECK})` +
     ` && exec bash "$r/.specnaut/hooks/${script}"${args}`,
@@ -80,9 +79,9 @@ const SCRIPT_NAME = "([A-Za-z0-9_-]+)\\.sh";
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** `codexShape` with each variable part punched out: any hash, any script, any args, exit 0|2. */
-function codexPattern(walk: string): RegExp {
+function codexPattern(): RegExp {
   const hole = { hash: "\u0000H", script: "\u0000S", args: "\u0000A", exit: "\u0000E" };
-  const source = escapeRegExp(codexShape(hole.hash, hole.script, hole.args, hole.exit, walk))
+  const source = escapeRegExp(codexShape(hole.hash, hole.script, hole.args, hole.exit))
     .replace(hole.hash, "[0-9a-f]{64}")
     .replace(hole.script, SCRIPT_NAME)
     .replace(hole.args, "(?: [a-z]+)?")
@@ -111,7 +110,7 @@ const ARGS = "(?: [a-z]+)?";
 export const SPECNAUT_HOOK_SHAPES: readonly RegExp[] = [
   new RegExp(`^${LAUNCH}${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
   new RegExp(`^bash ${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
-  codexPattern(WALK),
+  codexPattern(),
   new RegExp(`^${LAUNCH}${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
   new RegExp(`^bash ${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
 ];
