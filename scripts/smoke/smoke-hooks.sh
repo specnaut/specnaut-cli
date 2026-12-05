@@ -5,8 +5,8 @@
 # no registration naming a script that is missing; on Codex, the status ledger
 # registered and the installed hooks matching their SHA256SUMS. Then fire the
 # hooks with a synthetic stdin payload and check their exit codes and side
-# effects: review-gate lets a command that never mentions a review through,
-# silent; protect-generated refuses an edit to the lock with exit 2, even once
+# effects: protect-generated, started through run-hook.sh, lets an edit of an
+# ordinary file through, silent, and refuses an edit to the lock with exit 2, even once
 # the lock is gone, and fails closed on an empty payload; log-subagent appends
 # one line per event, `unknown` for a missing field. check-backlog-prereqs is
 # fired here only with no lock; its own checks are in smoke-backlog-prereqs.sh,
@@ -44,29 +44,14 @@ done
 check ".specnaut/hooks/.gitattributes keeps git from converting the hooks" \
   'grep -qxF "* -text" .specnaut/hooks/.gitattributes'
 check "check-backlog-prereqs.sh executable" '[ -x .claude/hooks/check-backlog-prereqs.sh ]'
-# The checkout gate before each shell command: registered on Bash, and a command
-# that never mentions a review is let through without starting the binary.
-check "review-gate.sh executable" '[ -x .claude/hooks/review-gate.sh ]'
-check "review-gate.sh registered on PreToolUse for Bash" \
-  'jq -e "[.hooks.PreToolUse[] | select(.matcher == \"Bash\") | .hooks[].command | select(test(\"review-gate\\\\.sh\"))] | length == 1" .claude/settings.json >/dev/null'
-out=$(echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | bash .claude/hooks/review-gate.sh 2>&1; echo "ec=$?")
-[ "$out" = "ec=0" ] && pass "review-gate.sh lets a command with no review through, silent" \
-  || fail "review-gate.sh stopped or spoke on an unrelated command" "$out"
-# The review lock before every tool call: registered on every tool, and with no
-# lock held a call is let through without starting the binary.
-check "review-lock.sh executable" '[ -x .claude/hooks/review-lock.sh ]'
-check "review-lock.sh registered on PreToolUse for every tool" \
-  'jq -e "[.hooks.PreToolUse[] | select(.matcher == \"*\") | .hooks[].command | select(test(\"review-lock\\\\.sh\"))] | length == 1" .claude/settings.json >/dev/null'
-out=$(echo '{"session_id":"s","tool_name":"Bash","tool_input":{"command":"ls"}}' | bash .claude/hooks/review-lock.sh 2>&1; echo "ec=$?")
-[ "$out" = "ec=0" ] && pass "review-lock.sh lets a call through with no lock held, silent" \
-  || fail "review-lock.sh stopped or spoke with no lock held" "$out"
 # Every hook run with bash is launched through run-hook.sh, which finds bash on the PATH the rule keeps.
 check "run-hook.sh executable" '[ -x .claude/hooks/run-hook.sh ]'
 check "_clean-path.sh installed beside the hooks that source it" '[ -f .claude/hooks/_clean-path.sh ]'
-out=$(echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' |
-  /bin/sh .claude/hooks/run-hook.sh .claude/hooks/review-gate.sh 2>&1; echo "ec=$?")
-[ "$out" = "ec=0" ] && pass "run-hook.sh starts review-gate.sh, which lets an unrelated command through" \
-  || fail "run-hook.sh did not start review-gate.sh silently" "$out"
+out=$(jq -cn --arg cwd "$PWD" \
+  '{cwd: $cwd, hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: {file_path: ($cwd + "/notes.md")}}' |
+  /bin/sh .claude/hooks/run-hook.sh .specnaut/hooks/protect-generated.sh claude 2>&1; echo "ec=$?")
+[ "$out" = "ec=0" ] && pass "run-hook.sh starts protect-generated.sh, which lets an ordinary edit through" \
+  || fail "run-hook.sh did not start protect-generated.sh silently" "$out"
 check "retired protect-generated copy not scaffolded" '[ ! -e .claude/hooks/protect-generated.sh ]'
 check "retired log-subagent copy not scaffolded" '[ ! -e .claude/hooks/log-subagent.sh ]'
 # Every script a registration runs exists: a moved hook left registered at its

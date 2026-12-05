@@ -24,26 +24,6 @@
         ]
       },
       {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run-hook.sh\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/review-gate.sh\"",
-            "timeout": 60
-          }
-        ]
-      },
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run-hook.sh\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/review-lock.sh\"",
-            "timeout": 60
-          }
-        ]
-      },
-      {
         "matcher": "Agent|Task",
         "hooks": [
           {

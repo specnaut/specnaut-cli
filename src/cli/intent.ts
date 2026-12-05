@@ -24,19 +24,6 @@ export type SandboxIntent =
     log: string | null;
   };
 
-/**
- * `specnaut review`: `gate` is the hook's checkout check, `guard` the hook's review lock, `start`
- * exports the branch `source` names once the gate passed, refusing a head other than `expect`
- * when given, `trust` decides whether PR `pr` at commit `head` may be reviewed as trusted, `end`
- * removes the export of `sha` (review_handler.ts).
- */
-export type ReviewIntent =
-  | { kind: "review"; sub: "gate" }
-  | { kind: "review"; sub: "guard" }
-  | { kind: "review"; sub: "start"; source: string; expect?: string }
-  | { kind: "review"; sub: "trust"; pr: string; head: string }
-  | { kind: "review"; sub: "end"; sha: string };
-
 export type Intent =
   | { kind: "version" }
   | { kind: "help" }
@@ -174,5 +161,4 @@ export type Intent =
   | VerifyScriptsIntent
   | RecordApprovalsIntent
   /** `specnaut record-checkout`: a `SessionStart` hook records the checkout (record_checkout_handler.ts). */
-  | { kind: "record-checkout" }
-  | ReviewIntent;
+  | { kind: "record-checkout" };

@@ -4,14 +4,10 @@
 // process, through their real adapters.
 
 import { recordCheckout } from "../../src/application/record_checkout.ts";
-import { type CheckoutOutcome, verifyCheckout } from "../../src/application/verify_checkout.ts";
-import { findHarness } from "../../src/cli/harnesses.ts";
 import { FsHeadReflog } from "../../src/infrastructure/fs_head_reflog.ts";
 import { FsSessionRecords } from "../../src/infrastructure/fs_session_records.ts";
-import { FsScriptTreeWalker } from "../../src/infrastructure/fs_script_tree_walker.ts";
 import { FsTreeWalker } from "../../src/infrastructure/fs_tree_walker.ts";
 import { GitObjects } from "../../src/infrastructure/git_object_reader.ts";
-import { CORE_BUNDLE } from "../../src/templates_bundle.ts";
 import {
   bundled,
   commitAll,
@@ -47,14 +43,11 @@ export async function setUp(files: Record<string, string> = BASE_FILES, prefix?:
   return { root, project, head };
 }
 
-/** The id of the session that started last in each folder, as the harness gives it to a hook. */
-const sessionIds = new Map<string, string>();
-
 let sessions = 0;
 
 /**
  * A session starts in `dir`, a new one each call unless `sessionId` names one: its record is taken
- * of the checkout as it is now, or, for a session that has one, kept. It becomes `dir`'s session.
+ * of the checkout as it is now, or, for a session that has one, kept.
  */
 export async function startSession(
   dir: string,
@@ -70,7 +63,6 @@ export async function startSession(
   if (outcome.kind !== "taken" && outcome.kind !== "existing") {
     throw new Error(`no record: ${JSON.stringify(outcome)}`);
   }
-  sessionIds.set(dir, sessionId);
   return outcome.path;
 }
 
@@ -87,22 +79,3 @@ export async function onBase(root: string, change: () => Promise<void>) {
   await git(root, "merge", "-q", "--ff-only", "main");
   await startSession(root);
 }
-
-/** The check, run in `root` by the session that started there last, or by the one `session.id` names. */
-export async function check(
-  root: string,
-  head: string | null,
-  session: { id: string } = { id: sessionIds.get(root) ?? "" },
-): Promise<CheckoutOutcome> {
-  return await verifyCheckout({
-    git: await GitObjects.open(root),
-    reflog: await FsHeadReflog.open(root),
-    walker: new FsScriptTreeWalker(root),
-    checkout: new FsTreeWalker(root),
-    session: (await FsSessionRecords.open(root))!.reader(session.id),
-    core: CORE_BUNDLE,
-    findHarness,
-  }, head);
-}
-
-export const reasons = (o: CheckoutOutcome) => o.kind === "restart" ? o.reasons : [];

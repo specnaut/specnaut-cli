@@ -30,21 +30,6 @@ ${bold("Usage:")}
                                       commits it). Exit 0 written or unchanged, 1 the yes does not hold
   specnaut record-checkout            Record the checkout a session started on (HEAD and the instruction and
                                       config files it loaded), from a SessionStart hook's input on stdin
-  specnaut review gate                Check, from a Claude Code PreToolUse hook's input on stdin, that the
-                                      session's checkout may start a review of a branch it cannot trust.
-                                      Exit 0 let through, 2 refused
-  specnaut review guard               Judge, from a Claude Code PreToolUse hook's input on stdin, a tool
-                                      call of a session under the review lock: only Read, Grep, Glob,
-                                      TodoWrite, the review seats and the review's commands run. Exit 0, 2 refused
-  specnaut review start <pr|remote/branch> [--expect <sha>]
-                                      Once the gate let it through: lock the session until it ends, export
-                                      the branch as inert files outside the project, and print where
-                                      (HEAD, SEATS, SCRATCH, OBJECTS, LOGS). --expect: refuse a fetched
-                                      head other than <sha>, the one the forge reported
-  specnaut review trust <pr> <sha>    Print trusted, or untrusted and why, for reviewing PR <pr> at commit
-                                      <sha>, from the forge's facts alone: a team member's PR, its head in
-                                      this repository and at <sha>. Exit 0 trusted, 1 untrusted
-  specnaut review end <sha>           Remove the export of <sha>
   specnaut sandbox probe              Report which sandbox would run a branch's gates, and why each other
                                       one cannot (read-only). Exit 0 one is available, 1 none: static only
   specnaut sandbox exec <sha> [--toolchain <dir>[:<dir>...]] [--log <file>] -- <command> [<arg>...]

@@ -2,7 +2,6 @@ import { assertEquals, assertThrows } from "@std/assert";
 import { dirname, join } from "@std/path";
 import { DenoGit } from "../../src/infrastructure/deno_git.ts";
 import { DenoSubprocessRunner } from "../../src/infrastructure/deno_subprocess.ts";
-import { GitBranchFetcher } from "../../src/infrastructure/git_branch_fetch.ts";
 import {
   checkedOutside,
   neutralFolder,
@@ -135,8 +134,6 @@ function outside(logged: [string, string, string][], dir?: string): void {
   }
 }
 
-const SOURCE = { kind: "ref", remote: "origin", branch: "main" } as const;
-
 Deno.test({
   name: "every place a program is started starts it outside the tree",
   ignore: STUBS_IGNORED,
@@ -148,13 +145,6 @@ Deno.test({
       outside(await starts(w), w.tree);
       await new UntrustedGit(w.tree).call("rev-parse", ["HEAD"]);
       outside(await starts(w), w.tree);
-      const gitDir = join(w.cache, "x");
-      assertEquals(await new GitBranchFetcher(w.tree).fetch(SOURCE, gitDir), "answer");
-      const fetched = await starts(w);
-      const inCache = ([, , a]: string[]) => a.startsWith(`-C ${gitDir} `);
-      outside(fetched.filter((l) => !inCache(l)), w.tree);
-      outside(fetched.filter(inCache), gitDir);
-      assertEquals(fetched.some((l) => inCache(l) && l[2].includes(" fetch ")), true);
       await new DenoSubprocessRunner({ tree: w.tree }).run("gh", ["api"]);
       outside(await starts(w));
     }),

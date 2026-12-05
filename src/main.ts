@@ -72,8 +72,6 @@ async function dispatch(argv: string[]): Promise<number> {
       return (await import("./cli/handlers/record_approvals_handler.ts")).runRecordApprovals(
         intent,
       );
-    case "review":
-      return (await import("./cli/handlers/review_handler.ts")).runReview(intent);
     case "record-checkout":
       return (await import("./cli/handlers/record_checkout_handler.ts")).runRecordCheckout();
     case "reconcile-status":

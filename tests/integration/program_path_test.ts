@@ -1,14 +1,13 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { join } from "@std/path";
 import { runCheck } from "../../src/cli/handlers/check_handler.ts";
-import { runReview } from "../../src/cli/handlers/review_handler.ts";
 import { DenoSubprocessRunner } from "../../src/infrastructure/deno_subprocess.ts";
 import { GhCli } from "../../src/infrastructure/gh_cli.ts";
 import { plantGit, ran, withPath } from "../helpers/planted_git.ts";
 
 /**
- * The programs the binary starts by name beside git, `specnaut check`'s toolchain probe, the
- * review's trust call and `gh`, are looked up as git is: only on PATH entries outside the tree they
+ * The programs the binary starts by name beside git, `specnaut check`'s toolchain probe and
+ * `gh`, are looked up as git is: only on PATH entries outside the tree they
  * start in (`git_path.ts`). They start in the folder the binary runs in, so the checkout here is a
  * folder under it, whose `bin` holds a `git` and a `gh` of its own, first on the PATH. Each case
  * leaves no real program after it, so nothing reaches the network, and what proves the planted one
@@ -72,14 +71,6 @@ for (const [name, { entries, missing }] of Object.entries(PATHS)) {
       assertRows(said.said, missing, c.bin);
     }));
 
-  Deno.test(`the review's trust call skips a git the checkout holds (${name}), naming the entry`, () =>
-    inCheckout(async (c) => {
-      const said = await withPath(entries(c), () => printed(() => runReview(TRUST)));
-      // The repository a PR number means is read through git before gh is asked.
-      const why = `${missing("git")}; ${leftOut(c.bin)}`;
-      assertEquals(said, { code: 1, said: `untrusted the forge could not be read: ${why}` });
-    }));
-
   Deno.test(`gh's backlog calls skip a gh the checkout holds (${name}), naming the entry`, () =>
     inCheckout(async (c) => {
       const gh = new GhCli(new DenoSubprocessRunner());
@@ -95,4 +86,3 @@ for (const [name, { entries, missing }] of Object.entries(PATHS)) {
 }
 
 const CHECK = { kind: "check", projectMode: false } as const;
-const TRUST = { kind: "review", sub: "trust", pr: "12", head: "c".repeat(40) } as const;

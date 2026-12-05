@@ -36,6 +36,10 @@ or `--objects`. Review a contributor's branch with your forge and your harness.
   went with it: the `remote:` block of a Cloud `backlog-config.yml` and `SPECNAUT_REMOTE` are no
   longer read, so delete the block if you wrote one. `specnaut cloud`, `specnaut spec` and the Cloud
   backlog backend are unchanged. A decision the agent needs from you is asked in the session.
+- `specnaut review gate`, `guard`, `start`, `trust` and `end` are gone: Specnaut no longer fetches
+  and reviews a branch it cannot trust. Review an outside contribution with your harness and your
+  forge. `specnaut upgrade` removes `.claude/hooks/review-gate.sh` and `review-lock.sh` and their
+  `settings.json` entries; a copy you changed is kept and reported.
 
 ## 9.1.0 → 9.2.0
 

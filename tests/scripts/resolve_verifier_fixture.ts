@@ -5,7 +5,8 @@ import { ifMissing, type Layout, type Shells } from "./resolve_verifier_layout.t
 /**
  * The spellings of the rule that judges the PATH before anything runs: `refuse_unsafe_path` of
  * `_hooks_off.sh`, as `land-feature.sh` and `lfs-push.sh` source it, and `_clean-path.sh`, which the
- * Claude Code hooks and their launcher source. They cannot share code, so one table of PATHs runs
+ * record hook and the launcher of the Claude Code hooks source. They cannot share code, so one table
+ * of PATHs runs
  * every one of them, in the layout of resolve_verifier_layout.ts.
  */
 
@@ -71,23 +72,14 @@ export async function resolver(
 
 const path = (r: Run) => ({ PATH: r.entries.join(DELIMITER) });
 
-/**
- * A tool call of session s-1, whose lock is held; a shell command that starts a review, which runs
- * on the session's own PATH; one that names a review and starts none.
- */
+/** A tool call of session s-1, as the harness hands it to a hook. */
 export const CALL = '{"session_id":"s-1","tool_name":"Bash"}';
-export const START = '{"tool_input":{"command":"specnaut review start 1"}}';
-const MENTION = '{"tool_input":{"command":"specnaut review status"}}';
 
 /** The answer of each spelling, in one shell's run each; `zsh` only where it is installed. */
 export async function answers(l: Layout, r: Run): Promise<Record<string, Answer>> {
   const all: Record<string, Answer> = {
     land: await resolver(r.bash, ["-c"], LAND, r),
     landScript: await landScript(r),
-    lock: await hook(l, r, "review-lock.sh", CALL),
-    launch: await launched(l, r, "review-lock.sh", CALL),
-    gate: await hook(l, r, "review-gate.sh", START),
-    mention: await hook(l, r, "review-gate.sh", MENTION),
     record: await hook(l, r, "record-checkout.sh", ""),
   };
   return all;
@@ -106,18 +98,28 @@ export function hook(l: Layout, r: Run, name: string, input: string): Promise<An
 
 /**
  * A hook as settings.json registers it: `sh` (`/bin/sh` unless given) runs the launcher, which
- * finds bash on the PATH the rule keeps and starts the shipped hook. `env` adds to the run's
+ * finds bash on the PATH the rule keeps and starts the hook at `file`. `env` adds to the run's
  * variables.
  */
 export function launched(
   l: Layout,
   r: Run,
-  name: string,
+  file: string,
   input: string,
   env: Record<string, string> = {},
   sh = "/bin/sh",
 ): Promise<Answer> {
-  return fire(l, r, [sh, join(HOOKS, "run-hook.sh"), join(HOOKS, name)], input, env);
+  return fire(l, r, [sh, join(HOOKS, "run-hook.sh"), file], input, env);
+}
+
+/**
+ * A hook for the launcher to start, written in the layout: it runs `specnaut` from the PATH it is
+ * given, so the stub that answers says which PATH the launcher handed back.
+ */
+export async function probeHook(l: Layout): Promise<string> {
+  const file = join(l.tmp, "outside", "probe-hook.sh");
+  await Deno.writeTextFile(file, "specnaut\n");
+  return file;
 }
 
 /** `argv` run from `r.cwd` with `input` on stdin, started directly: no shell reads `more` first. */

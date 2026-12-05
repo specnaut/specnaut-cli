@@ -10,6 +10,11 @@ const REMOVED: string[][] = [
   ["gate", "status"],
   ["gate", "raise", "--type", "decision", "--title", "t"],
   ["gate", "cancel", "g"],
+  ["review", "gate"],
+  ["review", "guard"],
+  ["review", "start", "12"],
+  ["review", "trust", "12", "0123456789abcdef0123456789abcdef01234567"],
+  ["review", "end", "0123456789abcdef0123456789abcdef01234567"],
 ];
 
 for (const argv of REMOVED) {

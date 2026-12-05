@@ -76,6 +76,8 @@ export const RETIRED_HOOK_SCRIPTS: ReadonlySet<string> = new Set([
   "guard-release",
   "protect-constitution",
   "approve-on-prompt",
+  "review-gate",
+  "review-lock",
 ]);
 
 const SCRIPT_NAME = "([A-Za-z0-9_-]+)\\.sh";
@@ -93,11 +95,10 @@ function codexPattern(walk: string): RegExp {
 }
 
 /**
- * The review hooks of `.claude/hooks/`, named for the reason below. Every hook Specnaut runs with
- * bash is registered through `run-hook.sh`, which finds bash on the PATH the hooks' rule keeps;
- * registered before as `bash "<script>"`, bash was looked up on the session's raw PATH, where an
- * entry inside the repository could supply it. Both spellings are Specnaut's, so an upgrade
- * rewrites the old one in place.
+ * The hooks 9.x registered from `.claude/hooks/`, all retired (`RETIRED_HOOK_SCRIPTS`), named so
+ * that an upgrade still recognises their entries as Specnaut's and removes them, in either
+ * spelling: launched through `run-hook.sh`, or as `bash "<script>"`, the way they were registered
+ * before the launcher. Named, not globbed: that folder also holds the user's own scripts.
  */
 const REVIEW_HOOK = "(review-gate|review-lock|record-checkout)\\.sh";
 const CLAUDE_HOOKS = '"\\$CLAUDE_PROJECT_DIR/\\.claude/hooks/';
@@ -108,8 +109,8 @@ const ARGS = "(?: [a-z]+)?";
 /**
  * Every shape a Specnaut hook command has, each capturing the script's basename:
  * the Claude registration (`templates/harness-specific/claude/settings.json`) launched and as it
- * was before, the Codex one (`codexHookCommand`) and its 7.3 walk, the review hooks launched and as
- * they were before, and the two scripts 7.1 registered under
+ * was before, the Codex one (`codexHookCommand`) and its 7.3 walk, the retired `.claude/hooks/` ones
+ * launched and as they were before, and the two scripts 7.1 registered under
  * `.claude/hooks/` before they moved — named, not globbed, because that folder
  * also holds the user's own scripts and `check-backlog-prereqs.sh`, which did
  * not move.

@@ -1,8 +1,8 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
-import { join } from "@std/path";
+import { DELIMITER, join } from "@std/path";
 import { toolsIn } from "../integration/hook_tools.ts";
 import { hermetic } from "./git_sandbox.ts";
-import { CALL, HOOKS, launched, spawnWith } from "./resolve_verifier_fixture.ts";
+import { CALL, HOOKS, launched, probeHook, spawnWith } from "./resolve_verifier_fixture.ts";
 import { fired, inLayout, type Layout } from "./resolve_verifier_layout.ts";
 
 /**
@@ -30,7 +30,7 @@ Deno.test({
       await Deno.symlink(join(l.bin, "bash"), join(links, "bash"));
       const r = { entries: [links, join(l.tmp, "outside", "real"), l.tools], cwd: l.repo, bash };
       const want = { refused: "is inside the repository", exit: 2 };
-      assertEquals(await launched(l, r, "review-lock.sh", CALL), want);
+      assertEquals(await launched(l, r, await probeHook(l), CALL), want);
       assertEquals(await fired(l), "", "the bash the link names ran");
     }),
 });
@@ -42,7 +42,7 @@ Deno.test({
     inLayout(async (l) => {
       await Deno.mkdir(join(l.tmp, "few"));
       const few = await toolsIn(join(l.tmp, "few"), ["git", "cat", "env", "rm", "readlink"]);
-      const argv = ["/bin/sh", join(HOOKS, "run-hook.sh"), join(HOOKS, "review-lock.sh")];
+      const argv = ["/bin/sh", join(HOOKS, "run-hook.sh"), await probeHook(l)];
       const none = await call(l, argv, [join(l.tmp, "outside", "real"), few]);
       assertEquals(none, { code: 2, stderr: "run-hook: no bash on the PATH\n" });
       const dropped = await call(l, argv, [l.bin, few]);
@@ -53,25 +53,53 @@ Deno.test({
 });
 
 Deno.test({
-  name: "with _clean-path.sh missing, the launcher and the review hooks refuse, saying so",
+  name: "with _clean-path.sh missing, the launcher refuses, saying so",
+  ignore: Deno.build.os === "windows",
+  fn: () =>
+    inLayout(async (l) => {
+      const bare = join(l.tmp, "outside", "hooks");
+      await Deno.mkdir(bare);
+      await Deno.copyFile(join(HOOKS, "run-hook.sh"), join(bare, "run-hook.sh"));
+      const entries = [join(l.tmp, "outside", "real"), l.tools];
+      const argv = ["/bin/sh", join(bare, "run-hook.sh"), await probeHook(l)];
+      const out = await call(l, argv, entries);
+      assertEquals(out.code, 2);
+      assertStringIncludes(out.stderr, `run-hook: cannot read ${bare}/_clean-path.sh\n`);
+    }),
+});
+
+/**
+ * A `BASH_ENV` file and exported functions named like the builtins the launcher and the rule run
+ * before the PATH is cleaned (a bash run as /bin/sh imports them too), each recording its name in
+ * the layout's markers when it runs.
+ */
+async function startupMarkers(l: Layout): Promise<Record<string, string>> {
+  const mark = (name: string) => `echo ${name} >>'${join(l.tmp, "fired")}'`;
+  const startup = join(l.tmp, "outside", "startup");
+  await Deno.writeTextFile(startup, `${mark("BASH_ENV")}\n`);
+  const env: Record<string, string> = { BASH_ENV: startup };
+  for (const name of ["cd", "pwd", "command", "local"]) {
+    env[`BASH_FUNC_${name}%%`] = `() {  ${mark(name)}; builtin ${name} "$@"\n}`;
+  }
+  return env;
+}
+
+Deno.test({
+  name: "launched as settings.json registers it, nothing of the environment runs before the hook",
   ignore: Deno.build.os === "windows",
   fn: () =>
     inLayout(async (l, { bash }) => {
-      const bare = join(l.tmp, "outside", "hooks");
-      await Deno.mkdir(bare);
-      for (const name of ["run-hook.sh", "review-lock.sh", "review-gate.sh"]) {
-        await Deno.copyFile(join(HOOKS, name), join(bare, name));
-      }
-      const entries = [join(l.tmp, "outside", "real"), l.tools];
-      const runs: [string, string[]][] = [
-        ["run-hook", ["/bin/sh", join(bare, "run-hook.sh"), join(bare, "review-lock.sh")]],
-        ["review-lock", [bash, join(bare, "review-lock.sh")]],
-        ["review-gate", [bash, join(bare, "review-gate.sh")]],
-      ];
-      for (const [who, argv] of runs) {
-        const out = await call(l, argv, entries);
-        assertEquals(out.code, 2, who);
-        assertStringIncludes(out.stderr, `${who}: cannot read ${bare}/_clean-path.sh\n`, who);
+      const env = await startupMarkers(l);
+      const r = { entries: [join(l.tmp, "outside", "real"), l.tools], cwd: l.repo, bash };
+      const want = { resolved: l.outside, path: r.entries.join(DELIMITER) };
+      // `/bin/sh` as the system has it, and bash started as `sh`: a /bin/sh that is not bash
+      // imports no function, so only the second holds the launcher to it on every runner.
+      const sh = join(l.tmp, "shell", "sh");
+      await Deno.mkdir(join(l.tmp, "shell"));
+      await Deno.symlink(bash, sh);
+      for (const shell of ["/bin/sh", sh]) {
+        assertEquals(await launched(l, r, await probeHook(l), CALL, env, shell), want, shell);
+        assertEquals(await fired(l), "", `BASH_ENV or an exported function ran, ${shell}`);
       }
     }),
 });

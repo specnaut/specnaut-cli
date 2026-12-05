@@ -1,9 +1,7 @@
 import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { join } from "@std/path";
 import { SandboxRefused } from "../../src/application/sandbox_ports.ts";
-import { ExportRefused } from "../../src/application/untrusted_review_ports.ts";
 import { reopen, systemChmod } from "../../src/infrastructure/fs_sandbox_host.ts";
-import { GitBranchFetcher } from "../../src/infrastructure/git_branch_fetch.ts";
 import { neutralFolder } from "../../src/infrastructure/neutral_folder.ts";
 import { DenoProcessLauncher } from "../../src/infrastructure/sandbox_process.ts";
 import { type GitEnv, GitRefused, UntrustedGit } from "../../src/infrastructure/untrusted_git.ts";
@@ -42,18 +40,6 @@ Deno.test("a git found for such a tree is refused as git, not started", async ()
     GitRefused,
     NO_FOLDER,
   );
-});
-
-Deno.test("a fetch from a project on such a tree is refused in the export's terms first", async () => {
-  const fetcher = new GitBranchFetcher(ROOT, { protocols: ["file"], env: source });
-  const branch = { kind: "ref", remote: "origin", branch: "topic" } as const;
-  const out = join(await Deno.makeTempDir({ prefix: "no-folder-outside-" }), "out.git");
-  try {
-    await assertRejects(() => fetcher.remotes(), ExportRefused, NO_ENTRY);
-    await assertRejects(() => fetcher.fetch(branch, out), ExportRefused, NO_ENTRY);
-  } finally {
-    await Deno.remove(join(out, ".."), { recursive: true });
-  }
 });
 
 Deno.test("the system chmod for such a tree fails as a chmod run fails, its reason said", async () => {
