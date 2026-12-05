@@ -1,16 +1,15 @@
 import { assignmentOf } from "./command_program.ts";
 
 /**
- * A command string split into words the way a shell would before it runs it, as far as a path is
+ * What ends a word outside quotes is `SEPARATOR`. A command string split into words the way a shell would before it runs it, as far as a path is
  * concerned: quotes removed and the parts of one word joined (`"$DIR"/x.sh` is one word), a
  * `$(…)`, `${…}` or backquoted command kept whole inside its word, and a word ended by a blank or
  * by `;`, `&`, `|`, `<`, `>`, `(`, `)`. Nothing is expanded or run: a variable stays as written.
  */
 
-/** What ends a word outside quotes. */
 const SEPARATOR = /[\s;&|<>()]/;
 
-/** What a backslash escapes outside quotes; before anything else it is kept, as a Windows path. */
+/** What a backslash escapes outside quotes; else it is kept, as in a Windows path. */
 const ESCAPED = /[\s"'\\$`;&|<>()]/;
 
 export function shellWords(text: string): string[] {
@@ -27,7 +26,9 @@ const LINE_END = /[\n\r]/;
  * rule `Bash(npm test:*)`, only ends the word: what follows is not a command's first word. A `(`
  * after an assignment's `=` opens an array (`path=(tools $path)`): the `(` stays on its word
  * (`path=(`), each item is a word, a line's end inside it is a blank, and the `)` closing it is a
- * word of its own, which an array that never closes lacks (`arrayName`). A `)` that closes no `(`
+ * word of its own, which an array that never closes lacks (`arrayName`). The text may open an
+ * array where the shell opens none (in a comment), so the lines of a text holding one that spans
+ * lines are read as commands of their own too: a command is read twice, never missed. A `)` that closes no `(`
  * opened inside a word, a group's or a `case` pattern's (`*) npm test ;;`), starts a new command
  * at the next word, but for a word a redirect is aimed at or from (`(cd x && make) > "$LOG"`,
  * `2>`), which stays in the command it redirects.
@@ -46,22 +47,29 @@ export function shellSegments(text: string): string[][] {
     i = next;
   }
   endWord(split);
-  return split.segments.filter((s) => s.length > 0);
+  const read = split.segments.filter((s) => s.length > 0);
+  return split.spans ? read.concat(byLine(text)) : read;
 }
+
+/** Each line's commands, read on their own, without the words that open an array. */
+const byLine = (text: string): string[][] =>
+  text.split(LINE_END).flatMap((line) => shellSegments(line))
+    .map((s) => s.filter((word) => arrayName(word) === undefined)).filter((s) => s.length > 0);
 
 /** What a `(` opened: an array's items, a part of a word, or a group of commands. */
 type Opened = "array" | "word" | "group";
 
 /**
  * A split under way: the commands so far, the last one being read, the word being read, what each
- * `(` not yet closed opened, how many of them are arrays, whether the next word starts a command,
- * and whether the word being read follows a redirect.
+ * `(` not yet closed opened, how many of them are arrays, whether one spans lines, whether the
+ * next word starts a command, and whether the word being read follows a redirect.
  */
 type Split = {
   readonly segments: string[][];
   word: string | null;
   readonly opened: Opened[];
   arrays: number;
+  spans?: boolean;
   starts?: boolean;
   redirected?: boolean;
 };
@@ -73,7 +81,9 @@ function separate(split: Split, c: string): void {
   const redirect = c === "<" || c === ">";
   endWord(split, redirect);
   split.redirected = redirect || (split.redirected && (c === " " || c === "\t"));
-  if (NEXT_COMMAND.test(c) && !(split.arrays > 0 && LINE_END.test(c))) startCommand(split);
+  const inArray = split.arrays > 0 && LINE_END.test(c);
+  if (inArray) split.spans = true;
+  if (NEXT_COMMAND.test(c) && !inArray) startCommand(split);
 }
 
 /** A `(`: an array after an assignment's `=`, kept on its word; a group where no word is read. */
@@ -87,10 +97,7 @@ function open(split: Split): void {
   if (kind === "group") startCommand(split);
 }
 
-/**
- * A `)`: one closing an array is a word of its own; one closing no `(` opened inside a word starts
- * a command at the next word.
- */
+/** A `)`: an array's is a word of its own; one closing no in-word `(` starts a command next. */
 function close(split: Split): void {
   endWord(split);
   const kind = split.opened.pop();
@@ -100,10 +107,7 @@ function close(split: Split): void {
   } else if (kind !== "word") split.starts = true;
 }
 
-/**
- * Adds the word being read, if any, to the command being read, or to a new one when a `)` starts
- * one, unless a redirect is aimed at the word or from it (`redirects`, a glued `2>`).
- */
+/** Adds the word read to the command read, or to a new one a `)` starts, but for a redirect's. */
 function endWord(split: Split, redirects = false): void {
   if (split.word === null) return;
   if (split.starts && !redirects && !split.redirected) startCommand(split);
@@ -160,10 +164,7 @@ export function backquoteEnd(text: string, open: number): number {
   return text.length;
 }
 
-/**
- * A double-quoted part: `\"`, `\\`, `` \` `` and `\$` unescaped, a `$(…)` or a backquoted command
- * inside kept whole, its own escapes with it.
- */
+/** A double-quoted part: `\"`, `\\`, `` \` ``, `\$` unescaped; a `$(…)` or backquoted command whole. */
 function doubleQuoted(text: string, i: number): [string, number] {
   let out = "";
   let j = i + 1;

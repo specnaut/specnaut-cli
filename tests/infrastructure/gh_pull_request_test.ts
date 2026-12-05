@@ -114,11 +114,13 @@ Deno.test("an answer naming no PR is no facts, and a failed or unreadable one is
   });
 });
 
-Deno.test("outside a repository the lookup is a throw", async () => {
+Deno.test("outside a repository the lookup is a throw, and gh is not asked", async () => {
   const dir = await Deno.makeTempDir({ prefix: "gh-pull-request-none-" });
   try {
-    const forge = new GhPullRequests(gh(BODY), new UntrustedGit(join(dir, "none")));
-    await assertRejects(() => forge.facts(12), Error);
+    const ran: string[][] = [];
+    const forge = new GhPullRequests(gh(BODY, 0, ran), new UntrustedGit(join(dir, "none")));
+    await assertRejects(() => forge.facts(12), Error, "git config");
+    assertEquals(ran, []);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

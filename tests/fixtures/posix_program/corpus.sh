@@ -51,6 +51,7 @@ echo lint | xargs -I% sh -c 'tools/%'
 echo lint | xargs sh -c
 case $X in *) lint ;; esac
 case $X in tool|other) lint ;; esac
+case $X in (tool) lint ;; esac
 (lint)
 case $X in tool) zzfmt ;& other) lint ;; esac
 case $X in tool) zzfmt ;;& tool) lint ;; esac

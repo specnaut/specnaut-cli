@@ -24,6 +24,12 @@ Deno.test("a command after a case pattern names its runner's manifest", () => {
   }
 });
 
+Deno.test("a command on a line after one a comment opens an array on names its runner's manifest", () => {
+  for (const command of ["# x=(\nnpm run build", "path=(tools # (\n bin)\nnpm run build"]) {
+    assertEquals(block(command).paths.includes("package.json"), true, command);
+  }
+});
+
 Deno.test("a command after a case pattern carries the file it sources", () => {
   const found = block("case $x in *) . ./env.sh ;; esac");
   assertEquals([found.sourced, found.whole], [["env.sh"], true]);

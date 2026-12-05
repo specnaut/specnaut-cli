@@ -13,7 +13,7 @@ import {
 
 const ACME = { owner: "acme", name: "my-app" };
 
-Deno.test("the three forms name github.com's owner and name, with or without .git", () => {
+Deno.test("the three forms name github.com's owner and name, with or without .git or a closing slash", () => {
   for (
     const url of [
       "https://github.com/acme/my-app",
@@ -22,6 +22,9 @@ Deno.test("the three forms name github.com's owner and name, with or without .gi
       "ssh://git@github.com:22/acme/my-app",
       "git@github.com:acme/my-app.git",
       "git@github.com:acme/my-app",
+      "https://github.com/acme/my-app/",
+      "git@github.com:acme/my-app.git/",
+      "https://GitHub.com/acme/my-app",
     ]
   ) {
     assertEquals(githubRepoOf(url), ACME, url);
@@ -43,7 +46,7 @@ Deno.test("any other host, user part, segment, query, escape or name is no repos
       "acme@github.com:acme/my-app",
       "git@github.com:/acme/my-app",
       "https://github.com/acme/my-app/extra",
-      "https://github.com/acme/my-app/",
+      "https://github.com/acme/my-app//",
       "https://github.com/acme",
       "https://github.com/acme/my-app?x=1",
       "https://github.com/acme/my-app#x",
@@ -57,7 +60,7 @@ Deno.test("any other host, user part, segment, query, escape or name is no repos
       "https://github.com/ac--me/my-app",
       `https://github.com/${"a".repeat(40)}/my-app`,
       `https://github.com/acme/${"a".repeat(101)}`,
-      "https://GitHub.com/acme/my-app",
+      "https://GitHub.com.example.com/acme/my-app",
       "not a url",
       "",
     ]

@@ -1,7 +1,7 @@
 /**
- * Which GitHub repository a remote's URL names, read strictly: host `github.com` only, in one of
- * git's three forms (HTTPS, SSH, scp-like), ending in an owner, a name and an optional `.git`, with
- * nothing else in it. A PR number is looked up in the repository it is fetched from, so a URL this
+ * Which GitHub repository a remote's URL names, read strictly: host `github.com` only, in any
+ * letter case, in one of git's three forms (HTTPS, SSH, scp-like), ending in an owner, a name, an
+ * optional `.git` and an optional `/`, with nothing else in it. A PR number is looked up in the repository it is fetched from, so a URL this
  * cannot read names no repository, never a guess at one. Pure: the reads of git config are the
  * adapter's (`gh_pull_request.ts`).
  */
@@ -13,9 +13,9 @@ export const GITHUB_HOST = "github.com";
 
 /** The three forms, each capturing the owner and the name; the SSH one on port 22 or none. */
 const FORMS = [
-  /^https:\/\/github\.com\/([^/]+)\/([^/]+)$/,
-  /^ssh:\/\/git@github\.com(?::22)?\/([^/]+)\/([^/]+)$/,
-  /^git@github\.com:([^/]+)\/([^/]+)$/,
+  /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/?$/i,
+  /^ssh:\/\/git@github\.com(?::22)?\/([^/]+)\/([^/]+)\/?$/i,
+  /^git@github\.com:([^/]+)\/([^/]+)\/?$/i,
 ];
 
 /** No blank, control character, percent-escape, query, fragment or backslash anywhere. */
