@@ -101,6 +101,12 @@ Deno.test("github set-status.sh: no such option or field is exit 1, its options 
     assertStringIncludes(prio.calls, "--field-id\tF_PRIO\t--single-select-option-id\tO_P1");
     const text = await p.run("set-status.sh", ["5", "x", "--field", "Title"]);
     assertEquals(text.code, 1, "a field with no options is no single-select");
+    const lower = await p.run("set-status.sh", ["5", "ready"]);
+    assertEquals(lower.code, 0, "an option's name matches case-insensitively");
+    assertStringIncludes(lower.calls, "--single-select-option-id\tO_READY");
+    const noCard = await p.run("set-status.sh", ["5", "Ready"], { FAKE_NO_CARD: "1" });
+    assertEquals(noCard.code, 3, "no card on the project is its own exit");
+    assert(!noCard.calls.includes("item-edit"), noCard.calls);
     const notId = await p.run("set-status.sh", ["5x", "Ready"]);
     assertEquals(notId.code, 2);
     assertEquals(notId.calls, "");

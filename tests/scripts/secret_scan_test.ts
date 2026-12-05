@@ -142,3 +142,16 @@ Deno.test("secret-scan.sh judges the same in a UTF-8 locale", async () => {
     await p.cleanup();
   }
 });
+
+Deno.test("secret-scan.sh: a quick action early in a long text is refused, never a scan that could not run", async () => {
+  const p = await project("gitlab");
+  try {
+    // grep stops at the first match; read through a pipe, the writer's early exit made the
+    // scan report "could not run" (2) under pipefail instead of the refusal.
+    await p.write("long.md", "/close\n" + "plain line of text\n".repeat(200_000));
+    const r = await p.run("secret-scan.sh", ["long.md"]);
+    assertEquals([r.code, r.stderr.trim()], [1, "REFUSED quick-action"]);
+  } finally {
+    await p.cleanup();
+  }
+});

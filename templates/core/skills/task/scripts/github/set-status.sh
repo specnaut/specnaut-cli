@@ -7,12 +7,14 @@
 # issue that is already there returns its card).
 #
 # Usage: set-status.sh <number> <option> [--field <name>]
-#   <option>  the option's name, as the board shows it: `Ready`, `In progress`, `P1`, `M`
+#   <option>  the option's name, as the board shows it: `Ready`, `In progress`, `P1`, `M`;
+#             matched case-insensitively
 #   --field   the field's name, matched case-insensitively; default `Status`
 # Output: `SET #<number> <field> <option>`.
 # Exit: 0 set · 1 the project has no such field or option, its options listed
 # on stderr (Priority, Size: write the label instead, `backlog.md`) · 2 usage
-# or configuration · any other: the failing `gh` call's own exit.
+# or configuration · 3 the issue has no card on the project and none could be
+# added · any other: the failing `gh` call's own exit.
 set -euo pipefail
 
 # shellcheck source=./_config.sh
@@ -37,7 +39,7 @@ FIELDS=$(gh project field-list "$PROJECT_NUMBER" --owner "$REPO_OWNER" --format 
 IDS=$(printf '%s' "$FIELDS" | jq_lf -r --arg f "$FIELD" --arg o "$OPTION" '
   [.fields[]? | select(((.name // "") | ascii_downcase) == ($f | ascii_downcase)) | select(.options != null)]
   | first // empty
-  | .id + "\t" + ([.options[] | select(.name == $o) | .id] | first // "")')
+  | .id + "\t" + ([.options[] | select((.name | ascii_downcase) == ($o | ascii_downcase)) | .id] | first // "")')
 FIELD_ID=${IDS%%$'\t'*}
 OPTION_ID=${IDS#*$'\t'}
 if [ -z "$IDS" ] || [ -z "$FIELD_ID" ]; then
@@ -54,7 +56,7 @@ fi
 
 ITEM_ID=$(gh project item-add "$PROJECT_NUMBER" --owner "$REPO_OWNER" \
   --url "https://github.com/$REPO/issues/$NUM" --format json | jq_lf -r '.id')
-[ -n "$ITEM_ID" ] && [ "$ITEM_ID" != null ] || { echo "set-status.sh: #$NUM has no card on Project #$PROJECT_NUMBER" >&2; exit 1; }
+[ -n "$ITEM_ID" ] && [ "$ITEM_ID" != null ] || { echo "set-status.sh: #$NUM has no card on Project #$PROJECT_NUMBER" >&2; exit 3; }
 
 gh project item-edit --id "$ITEM_ID" --project-id "$PROJECT_ID" \
   --field-id "$FIELD_ID" --single-select-option-id "$OPTION_ID" >/dev/null

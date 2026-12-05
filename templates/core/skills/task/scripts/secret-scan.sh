@@ -49,7 +49,9 @@ text=${bytes%x}
 
 if quick_actions_on; then
   rc=0
-  printf '%s\n' "$text" | tr '\r' '\n' | LC_ALL=C grep -Eq '^[[:blank:]]*/[A-Za-z]' || rc=$?
+  # A CR ends a line too. No pipe: grep stops at its first match, and an early
+  # exit under pipefail would read as a scan that could not run.
+  LC_ALL=C grep -Eq '^[[:blank:]]*/[A-Za-z]' <<<"${text//$'\r'/$'\n'}" || rc=$?
   case $rc in
     0) refuse quick-action ;;
     1) ;;

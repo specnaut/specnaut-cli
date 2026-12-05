@@ -98,7 +98,7 @@ case "$1 \${2:-}" in
   "issue view") ans=$(jq -n --arg b "\${FAKE_OLD_BODY-}" '{body: $b}') ;;
   "project view") ans='{"id":"PVT_1","url":"https://github.com/orgs/acme/projects/7"}' ;;
   "project field-list") ans='{"fields":[{"id":"F_STATUS","name":"Status","options":[{"id":"O_BACKLOG","name":"Backlog"},{"id":"O_READY","name":"Ready"},{"id":"O_DONE","name":"Done"}]},{"id":"F_PRIO","name":"Priority","options":[{"id":"O_P1","name":"P1"}]},{"id":"F_TITLE","name":"Title"}]}' ;;
-  "project item-add") ans='{"id":"PVTI_5"}' ;;
+  "project item-add") ans='{"id":"PVTI_5"}'; [ -z "\${FAKE_NO_CARD-}" ] || ans='{}' ;;
 esac
 jqp=""; prev=""
 for a in "$@"; do [ "$prev" != --jq ] || jqp=$a; prev=$a; done
