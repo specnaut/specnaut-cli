@@ -115,6 +115,21 @@ inPlanted(
   Deno.build.os === "windows",
 );
 
+inPlanted(
+  "a repository to fill named by a relative path is made from the working folder",
+  async (p) => {
+    const back = Deno.cwd();
+    try {
+      Deno.chdir(p.base);
+      const fetcher = new GitBranchFetcher(p.project, { protocols: ["file"] });
+      assertEquals(await fetcher.fetch(TOPIC, "out.git"), p.head);
+    } finally {
+      Deno.chdir(back);
+    }
+    assertEquals((await Deno.stat(join(p.base, "out.git", "objects"))).isDirectory, true);
+  },
+);
+
 /** The git the caller's PATH finds, by its absolute path. */
 async function whichGit(): Promise<string> {
   const out = await new Deno.Command("sh", { args: ["-c", "command -v git"] }).output();

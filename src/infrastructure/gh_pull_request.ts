@@ -1,14 +1,19 @@
 import type { SubprocessRunner } from "../application/ports.ts";
 import { PR_REMOTE } from "../domain/branch_source.ts";
-import { GITHUB_HOST, type GithubRepo, originRepo } from "../domain/github_remote.ts";
+import {
+  GITHUB_HOST,
+  type GithubRepo,
+  type InsteadOf,
+  remoteRepo,
+} from "../domain/github_remote.ts";
 import type { UntrustedGit } from "./untrusted_git.ts";
 
 /**
  * A PR's facts from the forge, through `gh`: GraphQL, because only there does the PR object carry
  * `authorAssociation` under that name (`gh pr view` has no such field). A PR number is looked up
- * in the repository it is fetched from, the remote `PR_REMOTE`, read off that remote's one URL
- * (`originRepo`) and handed to `gh` as raw fields on `github.com`: `gh` is never left to find a
- * repository from where it was started.
+ * in the repository it is fetched from, the remote `PR_REMOTE`, read off that remote's one URL as
+ * git rewrites it (`remoteRepo`) and handed to `gh` as raw fields on `github.com`: `gh` is never
+ * left to find a repository from where it was started.
  */
 export const PR_FACTS_QUERY = "query($owner: String!, $repo: String!, $number: Int!) { " +
   "repository(owner: $owner, name: $repo) { pullRequest(number: $number) { " +
@@ -36,20 +41,32 @@ export class GhPullRequests {
     return said?.data?.repository?.pullRequest ?? null;
   }
 
-  /** The remote's every URL and every `insteadOf` prefix, judged by `originRepo`. */
+  /** The remote's every URL and every `insteadOf` setting, judged by `remoteRepo`. */
   async #repository(): Promise<GithubRepo> {
     const urls = await this.#values(["-z", "--get-all", `remote.${PR_REMOTE}.url`]);
     const rewrites = await this.#values(["-z", "--get-regexp", INSTEAD_OF]);
-    // `<key>\n<value>`; a key with no value has no newline, and is read as the empty prefix.
-    const prefixes = rewrites.map((e) => e.includes("\n") ? e.slice(e.indexOf("\n") + 1) : "");
-    return originRepo(PR_REMOTE, urls, prefixes);
+    return remoteRepo(PR_REMOTE, urls, rewrites.map(insteadOfEntry));
   }
 
-  /** The values git config prints, each ended by a NUL; none when it holds none (exit 1). */
+  /**
+   * The values git config prints, each ended by a NUL; none when it holds none (exit 1). Bytes that
+   * are no UTF-8 are a throw, never a value decoded otherwise than git holds it.
+   */
   async #values(args: string[]): Promise<string[]> {
     const out = await this.git.call("config", args);
     if (out.code === 1) return [];
     if (out.code !== 0) throw new Error(`git config failed: ${out.why || `exit ${out.code}`}`);
-    return new TextDecoder().decode(out.stdout).split("\0").slice(0, -1);
+    return new TextDecoder("utf-8", { fatal: true }).decode(out.stdout).split("\0").slice(0, -1);
   }
+}
+
+/**
+ * One `--get-regexp` entry, `<key>\n<value>`, as its setting: the base is the key between `url.`
+ * and `.insteadof`, its letter case and dots kept; a key with no value has no newline.
+ */
+function insteadOfEntry(entry: string): InsteadOf {
+  const end = entry.indexOf("\n");
+  const key = end === -1 ? entry : entry.slice(0, end);
+  const base = key.slice("url.".length, -".insteadof".length);
+  return { base, prefix: end === -1 ? null : entry.slice(end + 1) };
 }

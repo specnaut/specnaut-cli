@@ -10,6 +10,14 @@ import { entryInTree, treeTop } from "./git_path.ts";
 
 type Os = typeof Deno.build.os;
 
+/**
+ * No folder is known to start a program in: the tree's top is the neutral folder, or Windows names
+ * no system drive. Nothing is started; each caller refuses in its own terms.
+ */
+export class NoFolderOutside extends Error {
+  override name = "NoFolderOutside";
+}
+
 /** What a spawn is given: the folder, the environment telling it so, and nothing of ours added. */
 export type Outside = {
   readonly cwd: string;
@@ -21,7 +29,9 @@ export type Outside = {
 export function neutralFolder(os: Os, systemRoot: string | undefined): string {
   if (os !== "windows") return "/";
   const drive = /^([A-Za-z]:)[\\/]/.exec(systemRoot ?? "");
-  if (drive === null) throw new Error("SystemRoot names no drive: no folder to start programs in");
+  if (drive === null) {
+    throw new NoFolderOutside("SystemRoot names no drive: no folder to start programs in");
+  }
   return `${drive[1].toUpperCase()}\\`;
 }
 
@@ -31,7 +41,9 @@ export function neutralFolder(os: Os, systemRoot: string | undefined): string {
  */
 export function checkedOutside(folder: string, tree: string, os: Os): string {
   const why = entryInTree(folder, treeTop(tree, os), os);
-  if (why !== undefined) throw new Error(`the folder programs start in, ${folder}, ${why}`);
+  if (why !== undefined) {
+    throw new NoFolderOutside(`the folder programs start in, ${folder}, ${why}`);
+  }
   return folder;
 }
 

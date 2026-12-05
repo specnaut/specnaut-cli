@@ -1,6 +1,6 @@
 import { isAbsolute, join } from "@std/path";
 import { atRepository, type Dropped, filterGitPath, gitMissing } from "./git_path.ts";
-import { startOutside } from "./neutral_folder.ts";
+import { NoFolderOutside, startOutside } from "./neutral_folder.ts";
 import { programOnPath } from "./program_on_path.ts";
 import {
   ENV_ALLOWLIST,
@@ -182,16 +182,16 @@ async function spawnGit(at: Place, args: string[], input?: Uint8Array): Promise<
 
 function start(at: Place, args: string[], piped: boolean): Deno.ChildProcess {
   const { env, git, dropped } = at.gitEnv();
-  const command = new Deno.Command(git, {
-    args: atRepository(at.cwd, args),
-    ...startOutside(at.tree, env),
-    stdin: piped ? "piped" : "null",
-    stdout: "piped",
-    stderr: "piped",
-  });
   try {
-    return command.spawn();
+    return new Deno.Command(git, {
+      args: atRepository(at.cwd, args),
+      ...startOutside(at.tree, env),
+      stdin: piped ? "piped" : "null",
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
   } catch (err) {
+    if (err instanceof NoFolderOutside) throw new GitRefused(err.message, { cause: err });
     if (!(err instanceof Deno.errors.NotFound)) throw err;
     throw new GitRefused(gitMissing(NOT_ON_PATH, dropped), { cause: err });
   }

@@ -1,6 +1,7 @@
 import { assertEquals, assertRejects } from "@std/assert";
 import { join } from "@std/path";
 import type { SubprocessRunner } from "../../src/application/ports.ts";
+import { githubRepoOf } from "../../src/domain/github_remote.ts";
 import { GhPullRequests, PR_FACTS_QUERY } from "../../src/infrastructure/gh_pull_request.ts";
 import { UntrustedGit } from "../../src/infrastructure/untrusted_git.ts";
 
@@ -82,7 +83,7 @@ Deno.test("another remote beside origin is never the one asked about", async () 
   assertEquals(ran[0].filter((a) => /^(owner|repo)=/.test(a)), ["owner=acme", "repo=my-app"]);
 });
 
-Deno.test("no origin, two URLs, a rewritten or a foreign URL is a throw, gh never asked", async () => {
+Deno.test("no origin, two URLs, a URL rewritten off github.com or a foreign URL is a throw, gh never asked", async () => {
   const cases: [[string, string][], string][] = [
     [[["remote.upstream.url", ORIGIN]], "remote origin has no URL"],
     [[origin(), origin("https://github.com/acme/other.git")], "remote origin has 2 URLs"],
@@ -98,6 +99,78 @@ Deno.test("no origin, two URLs, a rewritten or a foreign URL is a throw, gh neve
     );
     assertEquals(ran, [], why);
   }
+});
+
+/** The URL git fetches `origin` from in `dir`, with no setting of the user's own read. */
+async function fetchedFrom(dir: string): Promise<string> {
+  const none = join(dir, "no-config");
+  const env = {
+    HOME: dir,
+    XDG_CONFIG_HOME: dir,
+    GIT_CONFIG_GLOBAL: none,
+    GIT_CONFIG_NOSYSTEM: "1",
+  };
+  const args = ["ls-remote", "--get-url", "origin"];
+  const out = await new Deno.Command("git", { args, cwd: dir, env }).output();
+  return new TextDecoder().decode(out.stdout).trim();
+}
+
+const insteadOf = (base: string, prefix: string): [string, string] => [
+  `url.${base}.insteadOf`,
+  prefix,
+];
+
+/** Each config, and the `owner/name` the PR is looked up in. */
+const REWRITTEN: [[string, string][], string][] = [
+  [[origin("gh:acme/my-app"), insteadOf("https://github.com/", "gh:")], "acme/my-app"],
+  [[
+    origin("gh:acme/my-app"),
+    insteadOf("https://github.com/", "gh:"),
+    insteadOf("https://github.com/other/", "gh:acme/"),
+  ], "other/my-app"],
+  [[
+    origin("ab:my-app"),
+    insteadOf("https://github.com/acme/", "ab:"),
+    insteadOf("https://github.com/other/", "https://github.com/acme/"),
+  ], "acme/my-app"],
+  [[origin("gh:app"), insteadOf("https://GitHub.com/Acme/my.", "gh:")], "Acme/my.app"],
+  [[origin(), insteadOf("https://example.com/", "https://gitlab.example.com/")], "acme/my-app"],
+  [[origin(), ["url.https://example.com/.pushInsteadOf", "https://github.com/"]], "acme/my-app"],
+];
+
+Deno.test("the PR is looked up in the repository git fetches origin from, as insteadOf rewrites it", async () => {
+  for (const [config, expected] of REWRITTEN) {
+    const ran: string[][] = [];
+    const git = await inRepo(config, async (git) => {
+      await new GhPullRequests(gh(BODY, 0, ran), git).facts(12);
+      return githubRepoOf(await fetchedFrom(git.cwd));
+    });
+    const asked = ran[0].filter((a) => /^(owner|repo)=/.test(a)).map((a) => a.split("=")[1]);
+    assertEquals(asked.join("/"), expected, expected);
+    assertEquals(git === null ? null : `${git.owner}/${git.name}`, expected, `git: ${expected}`);
+  }
+});
+
+Deno.test("an insteadOf key with no value is a throw, gh never asked", async () => {
+  const ran: string[][] = [];
+  await inRepo([origin()], async (git) => {
+    await Deno.writeTextFile(join(git.cwd, ".git", "config"), '[url "x"]\n\tinsteadOf\n', {
+      append: true,
+    });
+    const facts = () => new GhPullRequests(gh(BODY, 0, ran), git).facts(12);
+    await assertRejects(facts, Error, "holds no prefix");
+  });
+  assertEquals(ran, []);
+});
+
+Deno.test("a config value that is no UTF-8 is a throw, gh never asked", async () => {
+  const ran: string[][] = [];
+  const bytes = [...new TextEncoder().encode('[url "x"]\n\tinsteadOf = gh:'), 0xff, 0x0a];
+  await inRepo([origin()], async (git) => {
+    await Deno.writeFile(join(git.cwd, ".git", "config"), new Uint8Array(bytes), { append: true });
+    await assertRejects(() => new GhPullRequests(gh(BODY, 0, ran), git).facts(12), TypeError);
+  });
+  assertEquals(ran, []);
 });
 
 Deno.test("an answer naming no PR is no facts, and a failed or unreadable one is a throw", async () => {

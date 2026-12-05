@@ -23,8 +23,19 @@ const SPAWN_HOMES = [
   "infrastructure/untrusted_git.ts",
 ];
 
-/** Any way to start a process: the API by any reference, or node's module. */
-const SPAWNS = /\bDeno\.Command\b|["']node:child_process["']/;
+/**
+ * Any way to start a process: the API by any reference (`Deno.Command`, `Deno["Command"]`, or
+ * `Deno` itself or its members bound to a name: `const { Command } = Deno`, `const D = Deno`,
+ * through `globalThis` too), or node's module.
+ */
+const SPAWNS = new RegExp(
+  [
+    String.raw`\bDeno\s*\??\.\s*Command\b`,
+    String.raw`\bDeno\s*\??\.?\s*\[`,
+    String.raw`=\s*(?:globalThis\s*\??\.\s*)?Deno\b(?!\s*\??\.)`,
+    String.raw`["']node:child_process["']`,
+  ].join("|"),
+);
 
 /**
  * A `cwd` given to an object, as a key with its value or as a shorthand property (read as
@@ -50,6 +61,30 @@ async function sources(): Promise<Map<string, string>> {
 Deno.test("the modules that can start a process are the spawn homes, and only they", async () => {
   const starting = [...(await sources())].filter(([, text]) => SPAWNS.test(text)).map(([p]) => p);
   assertEquals(starting.sort(), SPAWN_HOMES);
+});
+
+Deno.test("the API is a spawn by any reference, through an alias of it or of Deno too", () => {
+  const spawns = [
+    'new Deno.Command("git")',
+    'new Deno?.Command("git")',
+    'new Deno["Command"]("git")',
+    'const { Command } = Deno;\nnew Command("git")',
+    'const { Command: C } = Deno;\nnew C("git")',
+    'const D = Deno;\nnew D.Command("git")',
+    "let d;\nd = Deno;",
+    "const D = globalThis.Deno;",
+    'const { Command } = globalThis.Deno;\nnew Command("git")',
+    'import { spawn } from "node:child_process";',
+  ];
+  assertEquals(spawns.filter((text) => !SPAWNS.test(text)), []);
+  const none = [
+    "Deno.cwd()",
+    "type Os = typeof Deno.build.os;",
+    "x === Deno.build.os",
+    "a Deno run",
+    "const os = globalThis.Deno.build.os;",
+  ];
+  assertEquals(none.filter((text) => SPAWNS.test(text)), []);
 });
 
 Deno.test("each spawn home takes the neutral folder and names no folder but the sandbox's", async () => {

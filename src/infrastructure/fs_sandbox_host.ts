@@ -8,7 +8,7 @@ import {
 import { isFullSha } from "../domain/commit_sha.ts";
 import { HOME_RECEIPTS } from "../domain/sandbox_paths.ts";
 import { armExitTrap } from "./exit_trap.ts";
-import { startOutside } from "./neutral_folder.ts";
+import { NoFolderOutside, startOutside } from "./neutral_folder.ts";
 import { securePrivateFolder } from "./private_folder.ts";
 
 /**
@@ -136,8 +136,9 @@ export const REOPEN_ARGS = (dir: string) => ["-R", "-P", "u+rwx", dir];
 /** Runs `chmod` with `args`; the exit code and what it printed on stderr. */
 export type ChmodRun = (args: string[]) => Promise<{ code: number; stderr: string }>;
 
-const systemChmod: ChmodRun = async (args) => {
-  const at = { args, ...startOutside(Deno.cwd(), Deno.env.toObject()) };
+/** The system `chmod`, started outside the tree `tree()` is in: the working folder's by default. */
+export const systemChmod = (tree = () => Deno.cwd()): ChmodRun => async (args) => {
+  const at = { args, ...startOutside(tree(), Deno.env.toObject()) };
   const out = await new Deno.Command("/bin/chmod", { ...at, stdout: "null", stderr: "piped" })
     .output();
   return { code: out.code, stderr: new TextDecoder().decode(out.stderr) };
@@ -148,10 +149,16 @@ const systemChmod: ChmodRun = async (args) => {
  * The walk is the system `chmod -R -P`'s, which descends through each folder it opened, rather than
  * one made here path by path.
  */
-export async function reopen(dir: string, run: ChmodRun = systemChmod): Promise<void> {
+export async function reopen(dir: string, run: ChmodRun = systemChmod()): Promise<void> {
   if (!(await Deno.lstat(dir)).isDirectory) return;
-  const { code, stderr } = await run(REOPEN_ARGS(dir));
+  const { code, stderr } = await run(REOPEN_ARGS(dir)).catch(noneStarted);
   if (code !== 0) throw new Error(`chmod could not open ${dir} to its owner: ${stderr.trim()}`);
+}
+
+/** A chmod no folder was known to start in: a failed run (126, could not run), and why. */
+function noneStarted(err: unknown): { code: number; stderr: string } {
+  if (!(err instanceof NoFolderOutside)) throw err;
+  return { code: 126, stderr: err.message };
 }
 
 /** Whether `path` was an empty folder, now removed; one that holds something is left as it was. */

@@ -1,4 +1,5 @@
-import { startOutside } from "./neutral_folder.ts";
+import { SandboxRefused } from "../application/sandbox_ports.ts";
+import { NoFolderOutside, type Outside, startOutside } from "./neutral_folder.ts";
 import { groupStop, LEADS_A_GROUP } from "./sandbox_process_group.ts";
 
 /**
@@ -66,10 +67,12 @@ export class DenoProcessLauncher implements ProcessLauncher {
   constructor(
     readonly out: WritableStream<Uint8Array> = Deno.stdout.writable,
     readonly err: WritableStream<Uint8Array> = Deno.stderr.writable,
+    /** The tree a process with no folder of its own starts outside: the working folder's. */
+    readonly tree: () => string = () => Deno.cwd(),
   ) {}
 
   start(spec: ProcessSpec): Started {
-    const child = command(spec, spec.stdin ? "piped" : "null").spawn();
+    const child = command(spec, spec.stdin ? "piped" : "null", this.tree()).spawn();
     const { stop, retire } = groupStop(child);
     const released = new AbortController();
     const output = this.#copy(child, spec, released.signal);
@@ -104,7 +107,7 @@ export class DenoProcessLauncher implements ProcessLauncher {
   }
 
   runSync(spec: ProcessSpec): number {
-    return command(spec, "null").outputSync().code;
+    return command(spec, "null", this.tree()).outputSync().code;
   }
 }
 
@@ -148,16 +151,26 @@ async function copy(
   }
 }
 
-function command(spec: ProcessSpec, stdin: "piped" | "null"): Deno.Command {
+function command(spec: ProcessSpec, stdin: "piped" | "null", tree: string): Deno.Command {
   const named = { cwd: spec.cwd, env: { ...spec.env }, clearEnv: true };
   return new Deno.Command(spec.cmd, {
     args: [...spec.args],
-    ...(spec.cwd === undefined ? startOutside(Deno.cwd(), spec.env) : named),
+    ...(spec.cwd === undefined ? outside(spec, tree) : named),
     stdin,
     stdout: spec.stdout === "discarded" ? "null" : "piped",
     stderr: "piped",
     detached: LEADS_A_GROUP,
   });
+}
+
+/** A process with no folder of its own starts outside `tree`; with none known, nothing runs. */
+function outside(spec: ProcessSpec, tree: string): Outside {
+  try {
+    return startOutside(tree, spec.env);
+  } catch (err) {
+    if (!(err instanceof NoFolderOutside)) throw err;
+    throw new SandboxRefused(`${spec.cmd} cannot start: ${err.message}`, { cause: err });
+  }
 }
 
 /** Writes `bytes` to the child's input and closes it; a child that ended first is reported. */

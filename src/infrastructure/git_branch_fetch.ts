@@ -1,4 +1,4 @@
-import { join } from "@std/path";
+import { join, resolve } from "@std/path";
 import { type BranchFetcher, ExportRefused } from "../application/untrusted_review_ports.ts";
 import { type BranchSource, FETCHED_REF, refspecOf } from "../domain/branch_source.ts";
 import { decode, firstLine } from "./git_text.ts";
@@ -104,7 +104,8 @@ export class GitBranchFetcher implements BranchFetcher {
       .map((key) => key.slice("remote.".length, -".url".length));
   }
 
-  async fetch(source: BranchSource, gitDir: string): Promise<string> {
+  async fetch(source: BranchSource, at: string): Promise<string> {
+    const gitDir = resolve(at); // `git init` starts in the neutral folder: resolved from ours.
     const url = await this.#read("config", ["--get", `remote.${source.remote}.url`]);
     const common = await this.#read("rev-parse", ["--path-format=absolute", "--git-common-dir"]);
     const format = await this.#read("rev-parse", ["--show-object-format"]);
