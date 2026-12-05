@@ -164,7 +164,7 @@ URL.
 
 **github + gitlab backends only.** List the issues closed in the last 7 days and
 the open ones, each with its column (GitHub: `gh issue list --repo <repo> --state
-closed --limit 100 --json number,closedAt,projectItems`; GitLab: `glab issue list
+closed --search "closed:>=<the date 7 days ago>" --json number,projectItems`; GitLab: `glab issue list
 --repo <p> --closed --output json`, the `Status::` label). Report, one line each,
 a closed item whose column is not `Done` (`DRIFT`) and an open item in `Done`
 (`REOPENED`), then `drifted <count>` — `drifted 0` is the evidence the board was

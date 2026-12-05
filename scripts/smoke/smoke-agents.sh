@@ -159,15 +159,15 @@ check "the installed script prepares a clean report, with no identity to post as
   'o=$(printf "A title\n\nA body\n" | HOME="$PWD" PATH="$PWD/.smoke-bin:$PATH" .specnaut/scripts/bash/report-upstream.sh prepare --kind bug) &&
    grep -qx -- "POSTING_AS -" <<<"$o" && grep -q "^DIGEST [0-9a-f]\{64\}$" <<<"$o"'
 
-echo "═══ #180  PO doc — epic detection heuristic; the close gate is cascade-check.sh ═══"
+echo "═══ #180  PO doc — epic detection heuristic; the close gate is the open-children check ═══"
 check "PO doc documents the epic detection heuristic" \
   'grep -q "Epic detection heuristic" .claude/agents/product-owner.md'
-# Since 103be0dd the product owner holds no shell: the session protocol names
-# the gate (task/backlog.md, outside every backend block), the executor runs
-# it, and the PO's own doc keeps only the pointer at the executor.
-check "the close gate is cascade-check.sh (task/backlog.md); the PO points at the executor" \
-  'grep -qF "\`cascade-check.sh <num>\` is the close gate" .claude/skills/task/backlog.md &&
-   grep -qF "The executor runs the cascade check before every" .claude/agents/product-owner.md'
+# The product owner holds no shell: the session protocol names the gate
+# (task/backlog.md, outside every backend block), the session runs it, and the
+# PO's own doc keeps only the pointer.
+check "the close gate is the open-children check (task/backlog.md); the PO points at it" \
+  'grep -qF "runs the backend'"'"'s **open children** command first" .claude/skills/task/backlog.md &&
+   grep -qF "The session checks for open children before every" .claude/agents/product-owner.md'
 check "PO doc covers GitLab backend epic story (parent::# scoped label)" \
   'grep -q "parent::#" .claude/agents/product-owner.md'
 

@@ -13,12 +13,11 @@ state. Each backend's **close** in `backlog.md` closes first and moves second.
 
 ## The procedure
 
-Run these only while `HEAD` is the commit `LANDED` ends at, and only past the board fence of
-`phases/merge.md` step 5. Re-entry differs only where it says.
+Run these only while `HEAD` is the commit `LANDED` ends at, once `phases/merge.md` step 5 has
+chosen this file. Re-entry differs only where it says.
 
-1. **What shipped.** Standalone: the item `phases/merge.md` step 5 settled, read there under its
-   `VERDICT linked-issue trusted` rule, never `linked_issue` again from the tree (none → skip this
-   file). Epic: the children are the `CHILD` lines, and the
+1. **What shipped.** Standalone: the item `phases/merge.md` step 5 settled — the `linked_issue`
+   it read and checked there, never read again from the tree (none → skip this file). Epic: the children are the `CHILD` lines, and the
    epic the `EPIC` line, that `epic-status.sh` printed at `phases/merge.md` step 1, before the landing
    — or at its re-run after a clean rebase (step 4, exit 5), whose lines replace the first. Never
    re-run it now: its range is empty after the landing. A child whose commit is not on the
@@ -38,7 +37,7 @@ Run these only while `HEAD` is the commit `LANDED` ends at, and only past the bo
      ```
 
      `<shipped>` is `<first>..<last>` from `land-feature.sh`'s `LANDED` line, matching
-     `^[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}$`; on re-entry, the `<sha>` of the gate's line, matching
+     `^[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}$`; on re-entry, the `<sha>` of § Re-entry step 2, matching
      `^[0-9a-f]{40}$`. No other text reaches it. On local and cloud the close is the move to
      `Done`, so an epic's check sees the children this closeout closed.
 3. **A close or a move that fails** stops the loop: the closes before it stand, the card is
@@ -55,7 +54,7 @@ Run these only while `HEAD` is the commit `LANDED` ends at, and only past the bo
    ```
 
    `<branch>` is the feature branch `land-feature.sh` just landed — the one you merged, not one read
-   back from `feature.json`; on re-entry, the last segment of the gate's `<dir>`. What it removes,
+   back from `feature.json`; on re-entry, the last segment of § Re-entry step 2's `<dir>`. What it removes,
    and when it refuses, is the script's header; this list maps every exit that header lists — an
    exit it does not list is a failure: report it verbatim.
    Never run it before the close succeeded: nobody authorised a removal then.
@@ -76,23 +75,30 @@ Run these only while `HEAD` is the commit `LANDED` ends at, and only past the bo
 
 ## Re-entry — finishing a closeout an earlier run left
 
-`resume.md` comes here with one line of the intake gate, `OWN closeout <n> <dir> <sha>`, after a
-`FENCED` one was answered yes when there was one.
+`resume.md` comes here when the intake gate's closeout read (`phases/auto-chain.md`) finds the
+published `.specnaut/feature.json` linking the item `<id>`: the landing pushed, and its closeout,
+whose last step removes that file, did not finish.
 
 1. **The base.** Switch to it (`git -c core.hooksPath=/dev/null checkout <base>`); when it is strictly behind
    `refs/remotes/origin/<base>`, fast-forward it there
    (`git -c core.hooksPath=/dev/null merge --ff-only refs/remotes/origin/<base>`). Run the steps there.
-2. **The item, the directory and the sha** come from the gate's line and nowhere else: never open
-   `.specnaut/feature.json`.
+2. **The item, the directory and the sha.** The item is `<id>`. `<dir>` is the `feature_directory`
+   of `git -c core.hooksPath=/dev/null show refs/remotes/origin/<base>:.specnaut/feature.json`,
+   matching `^\.specnaut/specs/[A-Za-z0-9._-]+$` (none: the marker goes alone, step 4's
+   `--marker-only`). `<sha>` is the last landing on the base that touched it: `git -c
+   core.hooksPath=/dev/null log -1 --format=%H refs/remotes/origin/<base> -- <dir>` (no `<dir>`:
+   `-- .specnaut/feature.json`). Anything else in the file is not read; a value outside these
+   shapes stops here, quoted.
 3. **What shipped.** An epic is an item `bash .specnaut/scripts/bash/epic-status.sh --landed
    <n>@<epoch>` (`<epoch>`, its creation time) prints a `CHILD` line for. Its children are those
    that both that call and the backend's **open children** list; any other child did not ship and
    is not closed, so the epic stays open and its spec is kept. `epic-status.sh`'s
    exits other than 0 stop here, quoted.
 4. **Steps 2 to 4, as written above.** A step that already ran answers the same way again: a
-   closed issue is skipped, a removed marker is no gate line at all.
+   closed issue is skipped, a removed marker is no closeout at all.
 
-A `PARTIAL` line over a closed item (`resume.md`) runs 1 and 2, then step 4 alone: nothing closes.
+A partial delivery over a closed item (`resume.md`'s `"delivery": "partial"` row) runs 1 and 2,
+then step 4 alone: nothing closes.
 
 ## The report names every item, one line each
 

@@ -34,7 +34,9 @@ refuse() {
 # Fails closed: a lock that cannot be read leaves the quick-action check on.
 quick_actions_on() {
   [ -r "$LOCK" ] || return 0
-  ! LC_ALL=C grep -Eq '"backlog_backend"[[:space:]]*:[[:space:]]*"(github|local|cloud)"' "$LOCK"
+  # A trailing CR (a CRLF checkout) is blank space to [[:space:]]; no pipe, so
+  # no early exit of grep can turn a match into a failure under pipefail.
+  ! LC_ALL=C grep -Eq "^backlog_backend:[[:space:]]*[\"']?(github|local|cloud)[\"']?[[:space:]]*\$" "$LOCK"
 }
 
 # shellcheck source=../../../specnaut/scripts/bash/_report_text.sh

@@ -127,8 +127,9 @@ check "the loop never returns to the user between children (#554 AC3)" \
 # #553 — one branch per epic, and the two degradation outcomes
 # that AC 14 requires to be distinguishable: a missing install is fixable
 # here, a backend with no enumerator is a capability gap with a ticket.
-check "create-new-feature.sh detects an epic from the board link (#553)" \
-  'grep -qF "parent-of.sh" .specnaut/scripts/bash/create-new-feature.sh'
+check "create-new-feature.sh takes the epic the caller read from the board (#553, cli#846)" \
+  'grep -qF -- "--epic <id>" .specnaut/scripts/bash/create-new-feature.sh &&
+   ! grep -qF "parent-of.sh" .specnaut/scripts/bash/create-new-feature.sh'
 # #563 AC 4 retired this. #553 needed a branch telling "this backend ships no
 # enumerator" from "no script installed", because two backends could not
 # answer. All four can now, so the branch is REMOVED rather than left standing
@@ -246,24 +247,14 @@ check "LABELS.md lists the canonical 7-label palette" \
 
 # #88 (hooks bundled, settings.json registrations) lives in smoke-hooks.sh, which owns hooks.
 echo
-echo "═══ #260  Auto-propagate parent Epic status (local backend scaffold) ═══"
-check "propagate-parent-status.sh scaffolded into local backend" \
-  '[ -x .specnaut/scripts/backlog/propagate-parent-status.sh ]'
-check "local move.sh invokes the propagator as a tail hook" \
-  'grep -q "propagate-parent-status.sh" .specnaut/scripts/backlog/move.sh'
-check "propagator promotes only Backlog/Ready parents (regression guard)" \
-  'grep -qE "\"Backlog\"\|\"Ready\"" .specnaut/scripts/backlog/propagate-parent-status.sh'
-check "propagator carries the SPECNAUT_INTERNAL_PROPAGATION recursion guard" \
-  'grep -q "SPECNAUT_INTERNAL_PROPAGATION" .specnaut/scripts/backlog/propagate-parent-status.sh'
-
 echo
 echo "═══ #180  backlog.md — Epics & sub-tasks section ═══"
 check "backlog.md gains an Epics & sub-tasks section" \
   'grep -q "Epics & sub-tasks" .claude/skills/task/backlog.md'
-check "backlog.md describes the --parent flag" \
-  'grep -q -- "--parent" .claude/skills/task/backlog.md'
-check "backlog.md describes the cascade-check close gate" \
-  'grep -q "cascade-check.sh" .claude/skills/task/backlog.md'
+check "backlog.md creates a child with a parent" \
+  'grep -qF "A child is a \`create\` with a \`parent\`" .claude/skills/task/backlog.md'
+check "backlog.md gates a close on the open children" \
+  'grep -qF "**close** runs **open children**" .claude/skills/task/backlog.md'
 
 echo
 echo "═══ #251  auto-chain — chain mechanics file present ═══"

@@ -36,38 +36,25 @@ SCAFFOLD=$PWD
 
 echo "═══ merge phase — close, remove, fold, land ═══"
 # #560 — an epic merge closes N children AND the epic, and moves N+1 cards.
-# Close first: a Done card over an open issue is REOPENED drift. close-shipped.sh
-# moves no such card (exit 20) — close_shipped_test, smoke-backlog-github.sh;
-# cascade-check.sh holds an epic's close on its children —
-# cascade_check_fails_open_test. On --backlog local the move IS the close.
+# Close first: a Done card over an open issue is drift. The commands are
+# backlog.md's (cli#846), run against stand-ins by backlog_backends_e2e_test.
 check "companion doc merge-close.md scaffolded (#560)" \
   '[ -f .claude/skills/task/phases/merge-close.md ]'
 # Instruction only: which doc the agent loads after a push — no script reads it.
 check "merge.md routes to it after a push (#560)" \
   'grep -qF "phases/merge-close.md" .claude/skills/task/phases/merge.md'
-# The report is built from close-shipped.sh's lines: one per item, and no count.
-check "close-shipped.sh moves each number once, in the order given, and reports one line per item (#560 AC1, AC5)" \
-  'probe_close_shipped "" "" 51 52 50 && close_shipped_was 0 "$(printf "move 51 Done\nmove 52 Done\nmove 50 Done")" &&
-   [ "$CS_OUT" = "$(printf "DONE #51\nDONE #52\nDONE #50")" ]'
-# Instruction only: the order the agent runs close.sh and close-shipped.sh in,
-# on both paths. `!e`/`!c`/`!m` keep the FIRST of each; a missing marker
-# fails, so a renamed command must re-state its order (#588).
-check "the procedure enumerates, closes, then moves — standalone and epic alike (#588 AC4)" \
+# Instruction only: the order of the procedure, on both paths. `!e`/`!o`/`!c`
+# keep the FIRST of each; a missing marker fails (#588).
+check "the procedure enumerates, checks the children, then closes — standalone and epic alike (#588 AC4)" \
   'awk "/^## The procedure/{s=1; next} /^## /{s=0}
         s && /Epic: the children are/ && !e {e=NR}
-        s && /backlog\/close\.sh <n> completed/ && !c {c=NR}
-        s && /close-shipped\.sh <n>/ && !m {m=NR}
-        END{exit !(e && c && m && e < c && c < m)}" \
+        s && /\*\*Open children\*\* first/ && !o {o=NR}
+        s && /\*\*close\*\*/ && !c {c=NR}
+        END{exit !(e && o && c && e < o && o < c)}" \
      .claude/skills/task/phases/merge-close.md'
-# --backlog local installs the local copy, where the move IS the close. A forge
-# copy here (it calls cascade-check.sh) is the installer picking the wrong one.
-check "the installed close-shipped.sh is the local copy: the move is the close, no forge asked (spec 042)" \
-  'probe_close_shipped "" "" 5 6 && close_shipped_was 0 "$(printf "move 5 Done\nmove 6 Done")" "DONE #5" "DONE #6"'
-# Instruction only: the agent asks cascade-check.sh before a forge close; its
-# verdicts are cascade_check_fails_open_test's, and on local the step is skipped.
-check "cascade-check still gates the parent close (#560 AC2)" \
-  'grep -qF "cascade-check.sh <n>" .claude/skills/task/phases/merge-close.md &&
-   grep -qF "only exit 0 authorises the close" .claude/skills/task/phases/merge-close.md'
+# Instruction only: the close comment is a scanned file, its text fixed.
+check "the close comment is fixed text, scanned before it is sent (cli#846)" \
+  'grep -qF "bash .specnaut/scripts/backlog/secret-scan.sh \"\$d/close.md\"" .claude/skills/task/phases/merge-close.md'
 # The CHILD lines are the branch's commits, read back by epic-status.sh after
 # the base moved on — and past a tag named like the base.
 check "children are enumerated from the branch, not from memory (#560)" \
@@ -183,8 +170,6 @@ for s in land-feature.sh lfs-push.sh fold-fixups.sh epic-status.sh remove-spec.s
   check "$s scaffolded + executable (spec 042)" \
     "[ -x .specnaut/scripts/bash/$s ]"
 done
-check "close-shipped.sh scaffolded + executable (spec 042)" \
-  '[ -x .specnaut/scripts/backlog/close-shipped.sh ]'
 # Instruction only: which script the doc tells the agent to land with, and no inline copy.
 check "merge.md lands through land-feature.sh, not inline git (spec 042), which sources _hooks_off.sh alone" \
   'B=.specnaut/scripts/bash && grep -qF "bash $B/land-feature.sh" .claude/skills/task/phases/merge.md && grep -qF "/_hooks_off.sh" "$B/land-feature.sh" && [ -f "$B/_hooks_off.sh" ] &&
@@ -194,11 +179,11 @@ check "epic-fixups.md folds through fold-fixups.sh, not an inline rebase (spec 0
   'grep -qF "bash .specnaut/scripts/bash/fold-fixups.sh" .claude/skills/task/phases/epic-fixups.md &&
    ! grep -qF "GIT_SEQUENCE_EDITOR" .claude/skills/task/phases/epic-fixups.md'
 # Instruction only: which scripts the doc tells the agent to settle with, and no inline copy.
-check "merge-close.md settles through close-shipped.sh and remove-spec.sh (spec 042)" \
+check "merge-close.md settles through backlog.md's close and remove-spec.sh (spec 042, cli#846)" \
   'P=.claude/skills/task/phases;
-   grep -qF "bash .specnaut/scripts/backlog/close-shipped.sh" "$P/merge-close.md" &&
+   grep -qF "the commands of \`backlog.md\`" "$P/merge-close.md" &&
    grep -qF "bash .specnaut/scripts/bash/remove-spec.sh" "$P/merge-close.md" &&
-   ! grep -qE "git rm -r|move\.sh <|sweep-closed\.sh --passes" "$P/merge-close.md"'
+   ! grep -qE "git rm -r|move\.sh <|close-shipped\.sh" "$P/merge-close.md"'
 # Instruction only: which script the loop doc tells the agent to resume from.
 check "epic-loop.md resumes from epic-status.sh (spec 042)" \
   'grep -qF "bash .specnaut/scripts/bash/epic-status.sh" .claude/skills/task/phases/epic-loop.md'
@@ -244,8 +229,8 @@ check "gates.yml no longer documents a toolchain: list" \
   '! grep -qF "toolchain:" .specnaut/gates.yml'
 check "workflow.yml scaffolded with merge: auto as the default" \
   '[ -f .specnaut/workflow.yml ] && grep -qE "^merge: auto$" .specnaut/workflow.yml'
-check "merge-mode.sh, base-branch.sh, groom-rules.sh scaffolded; merge-mode reads the default as auto (spec 036)" \
-  '[ -x .specnaut/scripts/bash/base-branch.sh ] && [ -x .specnaut/scripts/bash/groom-rules.sh ] &&
+check "merge-mode.sh, base-branch.sh scaffolded; merge-mode reads the default as auto (spec 036)" \
+  '[ -x .specnaut/scripts/bash/base-branch.sh ] &&
    [ "$(bash .specnaut/scripts/bash/merge-mode.sh 2>/dev/null)" = auto ]'
 check "the gate runner is retired: the gates are run from review.md's prose" \
   '[ ! -e .specnaut/scripts/bash/run-gate.sh ] && [ ! -e .specnaut/scripts/bash/gate-impact.sh ] &&

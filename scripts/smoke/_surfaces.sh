@@ -19,14 +19,14 @@ SURFACES=(
   'templates/core/skills/release/SKILL.md|smoke-tag-release.sh|bundled-skill'
   'templates/core/skills/release/phases/*.md|smoke-tag-release.sh|release-doc'
   'templates/core/skills/release/scripts/*|smoke-tag-release.sh|tag-release-script'
-  'templates/core/skills/task/scripts/github/*|smoke-backlog-github.sh smoke-backlog-plan.sh|github-backlog-script'
-  'templates/core/skills/task/scripts/gitlab/*|smoke-backlog-gitlab.sh smoke-backlog-plan.sh|gitlab-backlog-script'
-  'templates/core/skills/task/scripts/local/*|smoke-backlog-local.sh smoke-backlog-plan.sh|local-backlog-script'
+  'templates/core/skills/task/scripts/github/*|smoke-backlog-github.sh|github-backlog-script'
+  'templates/core/skills/task/scripts/gitlab/*|smoke-backlog-gitlab.sh|gitlab-backlog-script'
+  'templates/core/skills/task/scripts/local/*|smoke-backlog-local.sh|local-backlog-script'
   # #563: this directory had NO glob and NO smoke, so every script the
   # cloud backend ships was asserted on by nothing — and the coverage scan
   # could not report it, because an unclaimed directory is invisible to a
   # map keyed on claims.
-  'templates/core/skills/task/scripts/cloud/*|smoke-backlog-cloud.sh smoke-backlog-plan.sh|cloud-backlog-script'
+  'templates/core/skills/task/scripts/cloud/*|smoke-backlog-cloud.sh|cloud-backlog-script'
   'templates/core/hooks/*|smoke-hooks.sh|bundled-hook'
   'templates/core/specnaut/scripts/*/*|smoke-features.sh smoke-agents.sh smoke-contracts.sh smoke-merge.sh smoke-gates.sh|specnaut-helper-script'
   'templates/core/specnaut/LABELS.md|smoke-features.sh smoke-backlog-github.sh smoke-backlog-gitlab.sh|labels-doc'
@@ -38,22 +38,11 @@ SURFACES=(
   # Named, not `task/scripts/*`: that glob would claim the four backend
   # directories above if it were ever moved ahead of them.
   'templates/core/skills/task/scripts/collect-audit-scope.sh|smoke-task.sh|skill-script'
-  # cli#711: the body every backend's close-shipped.sh sources. One source,
-  # installed by all four backends, so each backend's smoke runs it.
-  # The product owner's write plan: the executor's shared body, the plan's
-  # vocabulary, scope and text check, the inert-text rule and the read,
-  # installed by all four backends and run end to end by smoke-backlog-plan.sh.
-  'templates/core/skills/task/scripts/_apply_plan.sh|smoke-backlog-plan.sh|backlog-shared-body'
-  'templates/core/skills/task/scripts/_backlog_plan.sh|smoke-backlog-plan.sh|backlog-shared-body'
-  'templates/core/skills/task/scripts/_backlog_args.sh|smoke-backlog-plan.sh|backlog-shared-body'
-  'templates/core/skills/task/scripts/_backlog_scope.sh|smoke-backlog-plan.sh|backlog-shared-body'
-  'templates/core/skills/task/scripts/_clean_text.sh|smoke-backlog-plan.sh|backlog-shared-body'
-  'templates/core/skills/task/scripts/_issue_text.sh|smoke-backlog-plan.sh|backlog-shared-body'
-  'templates/core/skills/task/scripts/read-items.sh|smoke-backlog-plan.sh|backlog-shared-body'
-  # cli#803: the board verb and its opener, installed by all four backends.
-  'templates/core/skills/task/scripts/kanban.sh|smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-cloud.sh smoke-backlog-plan.sh|backlog-shared-body'
-  'templates/core/skills/task/scripts/_open_url.sh|smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-cloud.sh smoke-backlog-plan.sh|backlog-shared-body'
-  'templates/core/skills/task/scripts/_close_shipped.sh|smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-local.sh smoke-backlog-cloud.sh|backlog-shared-body'
+  # cli#846: the shared scripts every backend installs beside its own, each
+  # run by the four backend smokes through backlog_smoke_common.
+  'templates/core/skills/task/scripts/secret-scan.sh|smoke-backlog-local.sh smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-cloud.sh|backlog-shared-body'
+  'templates/core/skills/task/scripts/read-items.sh|smoke-backlog-local.sh|backlog-shared-body'
+  'templates/core/skills/task/scripts/_issue_text.sh|smoke-backlog-local.sh|backlog-shared-body'
   'templates/core/skills/status-audit/scripts/*|smoke-features.sh smoke-contracts.sh|skill-script'
   # #562 split two contracts out of the board skill (now `/task`, spec 037).
   # The map used to name `groom.md` alone, so a sibling doc added beside it was

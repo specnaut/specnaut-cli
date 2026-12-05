@@ -106,7 +106,6 @@ smoke-backlog-local.sh
 smoke-backlog-github.sh
 smoke-backlog-gitlab.sh
 smoke-backlog-cloud.sh
-smoke-backlog-plan.sh
 smoke-hooks.sh
 smoke-backlog-prereqs.sh
 smoke-picker.sh
@@ -170,9 +169,9 @@ check() {
   if eval "$2" >/dev/null 2>&1; then pass "$1"; else fail "$1" "command: $2"; fi
 }
 
-# The close-shipped probe (cli#711): probe_close_shipped, close_shipped_was.
-# shellcheck source=./_close_shipped_probe.sh
-. "$SMOKE_DIR/_close_shipped_probe.sh"
+# The four backlog backends' shared checks (cli#846): backlog_smoke_common.
+# shellcheck source=./_backlog_smoke.sh
+. "$SMOKE_DIR/_backlog_smoke.sh"
 
 # check_context_link, check_context_file (cli#680).
 # shellcheck source=./_context_file.sh

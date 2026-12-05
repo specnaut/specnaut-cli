@@ -67,6 +67,24 @@ about a `/specnaut` router customised before that move, the notice about addenda
 The binary no longer warns when it runs under its old name, `specflow`: install it as `specnaut`
 (`specnaut self-update` or the installer does).
 
+### Lane C
+
+Run `specnaut upgrade`. The backlog's per-operation scripts are gone from
+`.specnaut/scripts/backlog/` — `add.sh`, `edit.sh`, `move.sh`, `close.sh`, `list.sh`, `view.sh`,
+`apply-plan.sh`, `cascade-check.sh`, `parent-of.sh`, `sweep-closed.sh`, `groom-columns.sh`,
+`groom-verify.sh`, `detect-fields.sh`, `set-field.sh`, `ensure-labels.sh`, `kanban.sh`,
+`reconcile.sh`, `close-shipped.sh` and their helpers — and so is
+`.specnaut/scripts/bash/groom-rules.sh`. `upgrade` deletes the copies you never edited and lists the
+ones you did, which it keeps. The `/task` skill's `backlog.md` now names the `gh`, `glab` or
+`request.sh` command, or the file edit, for every operation on each of the four backends, and the
+session applies the product owner's plan line by line with them. Five scripts stay: `secret-scan.sh`
+(every text is a file judged before it is sent), `read-items.sh` with `_issue_text.sh` and the
+backend's `item-record.sh` (tracker text reaches the product owner as data), `set-status.sh` on
+GitHub (a single-select option by name) and `request.sh` on Cloud (the token never on a command
+line). A script of your own that called a removed one runs the command `backlog.md` gives instead.
+`create-new-feature.sh` no longer looks the epic up or moves the card: pass `--epic <id>`, and move
+the card with the backend's **move**; the bundled `/task plan` does both.
+
 ## 9.1.0 → 9.2.0
 
 Run `specnaut upgrade`. The default size limits become file 200 / 500 lines, function 20 / 50 and

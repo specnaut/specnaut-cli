@@ -8,7 +8,7 @@ import { spellingUnsafe } from "./git_path.ts";
 
 export type BrowserOpener = (url: string) => Promise<void>;
 
-/** An http(s) URL in plain characters: all a verification page needs (and `_open_url.sh`). */
+/** An http(s) URL in plain characters: all a verification page needs. */
 export const PLAIN_URL = /^https?:\/\/[A-Za-z0-9._~:\[\]\/?#=&%+,-]+$/;
 
 /**

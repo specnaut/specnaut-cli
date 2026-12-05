@@ -16,7 +16,7 @@ backend is fixed at init time and recorded in `.specnaut/installed.lock`; run `s
 | `status` | Dashboard summary |
 | `brief <id>` | Product-owner business brief |
 | `kanban [--no-open]` | Show the backend's **board** address as a link and, without `--no-open`, open it with the platform's opener (`open` on macOS, `xdg-open` on Linux, `start ""` on Windows). Nothing else: no read, no dispatch, no write. |
-| `<number>` | The session protocol with the verb `show`; when the item is in progress, point to `/task resume <number>` |
+| `<number>` | The session protocol with the verb `show`; when it is in progress, point to `/task resume <number>` |
 
 ## The session protocol — every product-owner dispatch
 
@@ -118,8 +118,13 @@ written are the bytes scanned. The index line is updated in the same step.
 <!-- BEGIN: backend=github -->
 ## Backend: GitHub Issues + Project
 
-`.specnaut/backlog-config.yml` holds `repo: <owner>/<name>` and `project_number: <N>`; below,
-`<repo>`, `<owner>` and `<N>` are those values (`gh project list --owner <owner>` lists the
+```yaml
+# .specnaut/backlog-config.yml
+repo: myorg/myproject              # GitHub repo (owner/name)
+project_number: <N>                # GitHub Project V2 number
+```
+
+Below, `<repo>`, `<owner>` and `<N>` are those values (`gh project list --owner <owner>` lists the
 numbers). `gh` needs the `project` scope: on a 404 from `gh project`, `gh auth refresh -s project`.
 `B=.specnaut/scripts/backlog`.
 
@@ -139,29 +144,39 @@ numbers). `gh` needs the `project` scope: on a 404 from `gh project`, `gh auth r
 | **close** | `gh issue close <n> --repo <repo> --reason completed` (`--reason "not planned"`), then `bash $B/set-status.sh <n> Done`. Close first: a `Done` card over an open issue is drift |
 | **board** | `gh project view <N> --owner <owner> --format json --jq .url` |
 
-Titles are short imperatives; bodies are `## Why` / `## Acceptance criteria` / `## Out of scope`.
-Every item is a real issue, never a draft.
+- **Titles** — short imperative phrases; **bodies** — `## Why` / `## Acceptance criteria` / `## Out of scope`.
+- **Closing** — close the issue (don't just move to Done). The repo's issue history is the audit trail.
+- **Drafts** are not used. Every task is a real issue.
 <!-- END: backend=github -->
 
 <!-- BEGIN: backend=gitlab -->
 ## Backend: GitLab Issues + scoped Status labels
 
-`.specnaut/backlog-config.yml` holds `host:` and `project_id:` (a numeric id or `group/project`).
+```yaml
+# .specnaut/backlog-config.yml
+host: gitlab.com         # or your self-hosted instance
+project_id: ""           # numeric id (e.g. "12345") or path "group/project"
+```
+
 Every command runs with `GITLAB_HOST=<host>`; `<p>` is `project_id`, and `<path>` is it as one URL
 segment (`group%2Fproject`, or the number). `glab auth login` once on that host. A column is the
 scoped label `Status::<column>` (`Backlog`, `Ready`, `In progress`, `In review`, `Done`): one per
 scope, so setting one replaces the other. GitLab runs a quick action found on a line of text, which
 is why `secret-scan.sh` refuses one here.
 
-A JSON body is built from the scanned files and sent on stdin, never as an argument:
-`jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\n")), description: $b}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input -`.
+A JSON body is built from the scanned files and sent on stdin, never as an argument — the
+**create**:
+
+```bash
+jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\n")), description: $b, labels: "Status::Backlog"}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input -
+```
 
 | Operation | Command |
 | :--- | :--- |
 | **list** | `glab issue list --repo <p> --per-page 100 --output json \| jq -r '.[] \| "#\(.iid)  \(([.labels[] \| select(startswith("Status::"))][0] // "Status::-") \| ltrimstr("Status::"))  \(.title)"'` |
 | **column** | `glab issue list --repo <p> --label 'Status::<column>' --per-page 100 --output json \| jq '.[].iid'` |
-| **create** | the POST above, with `labels: "Status::Backlog"` added; the answer's `.iid` is the number |
-| **edit** | the same JSON, `-X PUT "projects/<path>/issues/<n>"`, with `{title}` or `{description}`; to append, `glab api "projects/<path>/issues/<n>" \| jq -r .description > <d>/old.md` first (never printed) and send `old.md` + `append.md` |
+| **create** | the command above; the answer's `.iid` is the number. A `parent`: **link** next |
+| **edit** | the same form, `-X PUT "projects/<path>/issues/<n>"`, with `{title}` or `{description}` alone; to append, `glab api "projects/<path>/issues/<n>" \| jq -r .description > <d>/old.md` first (never printed) and send `old.md` + `append.md` |
 | **comment** | `jq -n --rawfile b <d>/comment.md '{body: $b}' \| glab api -X POST "projects/<path>/issues/<n>/notes" -H "Content-Type: application/json" --input -` |
 | **move** | `glab issue update <n> --repo <p> --label 'Status::<column>'` |
 | **classify** | `--label 'priority::<value>'`, `'size::<value>'`, `'type::<value>'`; the date and estimate axes do not exist here: say so |
@@ -171,13 +186,21 @@ A JSON body is built from the scanned files and sent on stdin, never as an argum
 | **parent** | `glab issue view <n> --repo <p> --output json \| jq -r '.labels[] \| select(test("^parent::#[0-9]+$")) \| ltrimstr("parent::#")'` |
 | **close** | `glab issue close <n> --repo <p>`, then **move** to `Done`. GitLab records no close reason: for `not_planned`, add the label `not-planned` and say so |
 | **board** | `https://<host>/<group/project>/-/boards` (a numeric id: `glab api projects/<p> \| jq -r .path_with_namespace`) |
+
+- **Closing** — close the issue (don't just move to Done). The repo's issue history is the audit trail.
 <!-- END: backend=gitlab -->
 
 <!-- BEGIN: backend=cloud -->
 ## Backend: Specnaut Cloud
 
-`.specnaut/backlog-config.yml` holds `api_url` (optional) and `project_key`. **No token is stored
-there**: `specnaut cloud login` keeps it in the OS keychain (or a `0600` file under `~/.specnaut`);
+```yaml
+# .specnaut/backlog-config.yml
+backend: cloud
+api_url: https://api.specnaut.com               # optional — defaults to Specnaut Cloud
+project_key: CLOUD                              # the project's short key
+```
+
+**No token is stored here.** `specnaut cloud login` keeps credentials in the OS keychain (or a `0600` file under `~/.specnaut`);
 CI sets `SPECNAUT_CLOUD_TOKEN`. Every call goes through `bash .specnaut/scripts/backlog/request.sh
 <method> <path>`, which sends the token on curl's stdin and never prints it; `{project}` in a path
 is the project key, and a body is a JSON file on stdin. `curl`, `jq` and the `specnaut` CLI are on
@@ -208,7 +231,9 @@ and start from it next time (no file: the whole history replays). Each event (`c
 `toStage`, `moved` with `fromStage` → `toStage`) goes to the product owner as a `groom` read, per
 the session protocol. It plans, per destination column: **Backlog / Ready** (and `created`) —
 classify size, priority and type when they are missing; **In Review**, **Done** — a comment only
-where the user turned one on; anything else — nothing. Delivery is at least once: never repeat what
+where the user turned one on; anything else — nothing.
+A card that stays in In Progress is audited by `/task groom` ("WIP audit — Ready and In progress"),
+not by this hook. Delivery is at least once: never repeat what
 the items file already shows.
 <!-- END: backend=cloud -->
 

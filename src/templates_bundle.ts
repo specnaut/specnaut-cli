@@ -175,7 +175,7 @@ This project stores specifications on SpecNaut Cloud. Do **NOT** create a git br
 creates the branch and links it.
 
 1. The task is the item's id: \`plan <id>\`, or \`--issue <N>\`. With no item, the product-owner
-   creates one first, per \`backlog.md\`'s session protocol; \`specnaut spec push\` needs a task number.
+   creates one first, per \`backlog.md\`'s session protocol (an \`add\` reads with \`read-items.sh\` only the parent it names); \`specnaut spec push\` needs a task number.
 2. Write the planning document to the gitignored cache as the \`plan\` step:
    \`.specnaut/specs/.cache/<task>/1-plan.md\`. Step 8 pushes it.
 
@@ -614,12 +614,11 @@ state. Each backend's **close** in \`backlog.md\` closes first and moves second.
 
 ## The procedure
 
-Run these only while \`HEAD\` is the commit \`LANDED\` ends at, and only past the board fence of
-\`phases/merge.md\` step 5. Re-entry differs only where it says.
+Run these only while \`HEAD\` is the commit \`LANDED\` ends at, once \`phases/merge.md\` step 5 has
+chosen this file. Re-entry differs only where it says.
 
-1. **What shipped.** Standalone: the item \`phases/merge.md\` step 5 settled, read there under its
-   \`VERDICT linked-issue trusted\` rule, never \`linked_issue\` again from the tree (none → skip this
-   file). Epic: the children are the \`CHILD\` lines, and the
+1. **What shipped.** Standalone: the item \`phases/merge.md\` step 5 settled — the \`linked_issue\`
+   it read and checked there, never read again from the tree (none → skip this file). Epic: the children are the \`CHILD\` lines, and the
    epic the \`EPIC\` line, that \`epic-status.sh\` printed at \`phases/merge.md\` step 1, before the landing
    — or at its re-run after a clean rebase (step 4, exit 5), whose lines replace the first. Never
    re-run it now: its range is empty after the landing. A child whose commit is not on the
@@ -639,7 +638,7 @@ Run these only while \`HEAD\` is the commit \`LANDED\` ends at, and only past th
      \`\`\`
 
      \`<shipped>\` is \`<first>..<last>\` from \`land-feature.sh\`'s \`LANDED\` line, matching
-     \`^[0-9a-f]{7,40}\\.\\.[0-9a-f]{7,40}\$\`; on re-entry, the \`<sha>\` of the gate's line, matching
+     \`^[0-9a-f]{7,40}\\.\\.[0-9a-f]{7,40}\$\`; on re-entry, the \`<sha>\` of § Re-entry step 2, matching
      \`^[0-9a-f]{40}\$\`. No other text reaches it. On local and cloud the close is the move to
      \`Done\`, so an epic's check sees the children this closeout closed.
 3. **A close or a move that fails** stops the loop: the closes before it stand, the card is
@@ -656,7 +655,7 @@ Run these only while \`HEAD\` is the commit \`LANDED\` ends at, and only past th
    \`\`\`
 
    \`<branch>\` is the feature branch \`land-feature.sh\` just landed — the one you merged, not one read
-   back from \`feature.json\`; on re-entry, the last segment of the gate's \`<dir>\`. What it removes,
+   back from \`feature.json\`; on re-entry, the last segment of § Re-entry step 2's \`<dir>\`. What it removes,
    and when it refuses, is the script's header; this list maps every exit that header lists — an
    exit it does not list is a failure: report it verbatim.
    Never run it before the close succeeded: nobody authorised a removal then.
@@ -677,23 +676,30 @@ Run these only while \`HEAD\` is the commit \`LANDED\` ends at, and only past th
 
 ## Re-entry — finishing a closeout an earlier run left
 
-\`resume.md\` comes here with one line of the intake gate, \`OWN closeout <n> <dir> <sha>\`, after a
-\`FENCED\` one was answered yes when there was one.
+\`resume.md\` comes here when the intake gate's closeout read (\`phases/auto-chain.md\`) finds the
+published \`.specnaut/feature.json\` linking the item \`<id>\`: the landing pushed, and its closeout,
+whose last step removes that file, did not finish.
 
 1. **The base.** Switch to it (\`git -c core.hooksPath=/dev/null checkout <base>\`); when it is strictly behind
    \`refs/remotes/origin/<base>\`, fast-forward it there
    (\`git -c core.hooksPath=/dev/null merge --ff-only refs/remotes/origin/<base>\`). Run the steps there.
-2. **The item, the directory and the sha** come from the gate's line and nowhere else: never open
-   \`.specnaut/feature.json\`.
+2. **The item, the directory and the sha.** The item is \`<id>\`. \`<dir>\` is the \`feature_directory\`
+   of \`git -c core.hooksPath=/dev/null show refs/remotes/origin/<base>:.specnaut/feature.json\`,
+   matching \`^\\.specnaut/specs/[A-Za-z0-9._-]+\$\` (none: the marker goes alone, step 4's
+   \`--marker-only\`). \`<sha>\` is the last landing on the base that touched it: \`git -c
+   core.hooksPath=/dev/null log -1 --format=%H refs/remotes/origin/<base> -- <dir>\` (no \`<dir>\`:
+   \`-- .specnaut/feature.json\`). Anything else in the file is not read; a value outside these
+   shapes stops here, quoted.
 3. **What shipped.** An epic is an item \`bash .specnaut/scripts/bash/epic-status.sh --landed
    <n>@<epoch>\` (\`<epoch>\`, its creation time) prints a \`CHILD\` line for. Its children are those
    that both that call and the backend's **open children** list; any other child did not ship and
    is not closed, so the epic stays open and its spec is kept. \`epic-status.sh\`'s
    exits other than 0 stop here, quoted.
 4. **Steps 2 to 4, as written above.** A step that already ran answers the same way again: a
-   closed issue is skipped, a removed marker is no gate line at all.
+   closed issue is skipped, a removed marker is no closeout at all.
 
-A \`PARTIAL\` line over a closed item (\`resume.md\`) runs 1 and 2, then step 4 alone: nothing closes.
+A partial delivery over a closed item (\`resume.md\`'s \`"delivery": "partial"\` row) runs 1 and 2,
+then step 4 alone: nothing closes.
 
 ## The report names every item, one line each
 
@@ -1983,7 +1989,7 @@ backend is fixed at init time and recorded in \`.specnaut/installed.lock\`; run 
 | \`status\` | Dashboard summary |
 | \`brief <id>\` | Product-owner business brief |
 | \`kanban [--no-open]\` | Show the backend's **board** address as a link and, without \`--no-open\`, open it with the platform's opener (\`open\` on macOS, \`xdg-open\` on Linux, \`start ""\` on Windows). Nothing else: no read, no dispatch, no write. |
-| \`<number>\` | The session protocol with the verb \`show\`; when the item is in progress, point to \`/task resume <number>\` |
+| \`<number>\` | The session protocol with the verb \`show\`; when it is in progress, point to \`/task resume <number>\` |
 
 ## The session protocol — every product-owner dispatch
 
@@ -2085,8 +2091,13 @@ written are the bytes scanned. The index line is updated in the same step.
 <!-- BEGIN: backend=github -->
 ## Backend: GitHub Issues + Project
 
-\`.specnaut/backlog-config.yml\` holds \`repo: <owner>/<name>\` and \`project_number: <N>\`; below,
-\`<repo>\`, \`<owner>\` and \`<N>\` are those values (\`gh project list --owner <owner>\` lists the
+\`\`\`yaml
+# .specnaut/backlog-config.yml
+repo: myorg/myproject              # GitHub repo (owner/name)
+project_number: <N>                # GitHub Project V2 number
+\`\`\`
+
+Below, \`<repo>\`, \`<owner>\` and \`<N>\` are those values (\`gh project list --owner <owner>\` lists the
 numbers). \`gh\` needs the \`project\` scope: on a 404 from \`gh project\`, \`gh auth refresh -s project\`.
 \`B=.specnaut/scripts/backlog\`.
 
@@ -2106,29 +2117,39 @@ numbers). \`gh\` needs the \`project\` scope: on a 404 from \`gh project\`, \`gh
 | **close** | \`gh issue close <n> --repo <repo> --reason completed\` (\`--reason "not planned"\`), then \`bash \$B/set-status.sh <n> Done\`. Close first: a \`Done\` card over an open issue is drift |
 | **board** | \`gh project view <N> --owner <owner> --format json --jq .url\` |
 
-Titles are short imperatives; bodies are \`## Why\` / \`## Acceptance criteria\` / \`## Out of scope\`.
-Every item is a real issue, never a draft.
+- **Titles** — short imperative phrases; **bodies** — \`## Why\` / \`## Acceptance criteria\` / \`## Out of scope\`.
+- **Closing** — close the issue (don't just move to Done). The repo's issue history is the audit trail.
+- **Drafts** are not used. Every task is a real issue.
 <!-- END: backend=github -->
 
 <!-- BEGIN: backend=gitlab -->
 ## Backend: GitLab Issues + scoped Status labels
 
-\`.specnaut/backlog-config.yml\` holds \`host:\` and \`project_id:\` (a numeric id or \`group/project\`).
+\`\`\`yaml
+# .specnaut/backlog-config.yml
+host: gitlab.com         # or your self-hosted instance
+project_id: ""           # numeric id (e.g. "12345") or path "group/project"
+\`\`\`
+
 Every command runs with \`GITLAB_HOST=<host>\`; \`<p>\` is \`project_id\`, and \`<path>\` is it as one URL
 segment (\`group%2Fproject\`, or the number). \`glab auth login\` once on that host. A column is the
 scoped label \`Status::<column>\` (\`Backlog\`, \`Ready\`, \`In progress\`, \`In review\`, \`Done\`): one per
 scope, so setting one replaces the other. GitLab runs a quick action found on a line of text, which
 is why \`secret-scan.sh\` refuses one here.
 
-A JSON body is built from the scanned files and sent on stdin, never as an argument:
-\`jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: (\$t | rtrimstr("\\n")), description: \$b}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input -\`.
+A JSON body is built from the scanned files and sent on stdin, never as an argument — the
+**create**:
+
+\`\`\`bash
+jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: (\$t | rtrimstr("\\n")), description: \$b, labels: "Status::Backlog"}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input -
+\`\`\`
 
 | Operation | Command |
 | :--- | :--- |
 | **list** | \`glab issue list --repo <p> --per-page 100 --output json \\| jq -r '.[] \\| "#\\(.iid)  \\(([.labels[] \\| select(startswith("Status::"))][0] // "Status::-") \\| ltrimstr("Status::"))  \\(.title)"'\` |
 | **column** | \`glab issue list --repo <p> --label 'Status::<column>' --per-page 100 --output json \\| jq '.[].iid'\` |
-| **create** | the POST above, with \`labels: "Status::Backlog"\` added; the answer's \`.iid\` is the number |
-| **edit** | the same JSON, \`-X PUT "projects/<path>/issues/<n>"\`, with \`{title}\` or \`{description}\`; to append, \`glab api "projects/<path>/issues/<n>" \\| jq -r .description > <d>/old.md\` first (never printed) and send \`old.md\` + \`append.md\` |
+| **create** | the command above; the answer's \`.iid\` is the number. A \`parent\`: **link** next |
+| **edit** | the same form, \`-X PUT "projects/<path>/issues/<n>"\`, with \`{title}\` or \`{description}\` alone; to append, \`glab api "projects/<path>/issues/<n>" \\| jq -r .description > <d>/old.md\` first (never printed) and send \`old.md\` + \`append.md\` |
 | **comment** | \`jq -n --rawfile b <d>/comment.md '{body: \$b}' \\| glab api -X POST "projects/<path>/issues/<n>/notes" -H "Content-Type: application/json" --input -\` |
 | **move** | \`glab issue update <n> --repo <p> --label 'Status::<column>'\` |
 | **classify** | \`--label 'priority::<value>'\`, \`'size::<value>'\`, \`'type::<value>'\`; the date and estimate axes do not exist here: say so |
@@ -2138,13 +2159,21 @@ A JSON body is built from the scanned files and sent on stdin, never as an argum
 | **parent** | \`glab issue view <n> --repo <p> --output json \\| jq -r '.labels[] \\| select(test("^parent::#[0-9]+\$")) \\| ltrimstr("parent::#")'\` |
 | **close** | \`glab issue close <n> --repo <p>\`, then **move** to \`Done\`. GitLab records no close reason: for \`not_planned\`, add the label \`not-planned\` and say so |
 | **board** | \`https://<host>/<group/project>/-/boards\` (a numeric id: \`glab api projects/<p> \\| jq -r .path_with_namespace\`) |
+
+- **Closing** — close the issue (don't just move to Done). The repo's issue history is the audit trail.
 <!-- END: backend=gitlab -->
 
 <!-- BEGIN: backend=cloud -->
 ## Backend: Specnaut Cloud
 
-\`.specnaut/backlog-config.yml\` holds \`api_url\` (optional) and \`project_key\`. **No token is stored
-there**: \`specnaut cloud login\` keeps it in the OS keychain (or a \`0600\` file under \`~/.specnaut\`);
+\`\`\`yaml
+# .specnaut/backlog-config.yml
+backend: cloud
+api_url: https://api.specnaut.com               # optional — defaults to Specnaut Cloud
+project_key: CLOUD                              # the project's short key
+\`\`\`
+
+**No token is stored here.** \`specnaut cloud login\` keeps credentials in the OS keychain (or a \`0600\` file under \`~/.specnaut\`);
 CI sets \`SPECNAUT_CLOUD_TOKEN\`. Every call goes through \`bash .specnaut/scripts/backlog/request.sh
 <method> <path>\`, which sends the token on curl's stdin and never prints it; \`{project}\` in a path
 is the project key, and a body is a JSON file on stdin. \`curl\`, \`jq\` and the \`specnaut\` CLI are on
@@ -2175,7 +2204,9 @@ and start from it next time (no file: the whole history replays). Each event (\`
 \`toStage\`, \`moved\` with \`fromStage\` → \`toStage\`) goes to the product owner as a \`groom\` read, per
 the session protocol. It plans, per destination column: **Backlog / Ready** (and \`created\`) —
 classify size, priority and type when they are missing; **In Review**, **Done** — a comment only
-where the user turned one on; anything else — nothing. Delivery is at least once: never repeat what
+where the user turned one on; anything else — nothing.
+A card that stays in In Progress is audited by \`/task groom\` ("WIP audit — Ready and In progress"),
+not by this hook. Delivery is at least once: never repeat what
 the items file already shows.
 <!-- END: backend=cloud -->
 
@@ -2367,7 +2398,7 @@ URL.
 
 **github + gitlab backends only.** List the issues closed in the last 7 days and
 the open ones, each with its column (GitHub: \`gh issue list --repo <repo> --state
-closed --limit 100 --json number,closedAt,projectItems\`; GitLab: \`glab issue list
+closed --search "closed:>=<the date 7 days ago>" --json number,projectItems\`; GitLab: \`glab issue list
 --repo <p> --closed --output json\`, the \`Status::\` label). Report, one line each,
 a closed item whose column is not \`Done\` (\`DRIFT\`) and an open item in \`Done\`
 (\`REOPENED\`), then \`drifted <count>\` — \`drifted 0\` is the evidence the board was
@@ -6193,7 +6224,9 @@ refuse() {
 # Fails closed: a lock that cannot be read leaves the quick-action check on.
 quick_actions_on() {
   [ -r "\$LOCK" ] || return 0
-  ! LC_ALL=C grep -Eq '"backlog_backend"[[:space:]]*:[[:space:]]*"(github|local|cloud)"' "\$LOCK"
+  # A trailing CR (a CRLF checkout) is blank space to [[:space:]]; no pipe, so
+  # no early exit of grep can turn a match into a failure under pipefail.
+  ! LC_ALL=C grep -Eq "^backlog_backend:[[:space:]]*[\\"']?(github|local|cloud)[\\"']?[[:space:]]*\\\$" "\$LOCK"
 }
 
 # shellcheck source=../../../specnaut/scripts/bash/_report_text.sh
@@ -6606,7 +6639,9 @@ refuse() {
 # Fails closed: a lock that cannot be read leaves the quick-action check on.
 quick_actions_on() {
   [ -r "\$LOCK" ] || return 0
-  ! LC_ALL=C grep -Eq '"backlog_backend"[[:space:]]*:[[:space:]]*"(github|local|cloud)"' "\$LOCK"
+  # A trailing CR (a CRLF checkout) is blank space to [[:space:]]; no pipe, so
+  # no early exit of grep can turn a match into a failure under pipefail.
+  ! LC_ALL=C grep -Eq "^backlog_backend:[[:space:]]*[\\"']?(github|local|cloud)[\\"']?[[:space:]]*\\\$" "\$LOCK"
 }
 
 # shellcheck source=../../../specnaut/scripts/bash/_report_text.sh
@@ -7138,7 +7173,9 @@ refuse() {
 # Fails closed: a lock that cannot be read leaves the quick-action check on.
 quick_actions_on() {
   [ -r "\$LOCK" ] || return 0
-  ! LC_ALL=C grep -Eq '"backlog_backend"[[:space:]]*:[[:space:]]*"(github|local|cloud)"' "\$LOCK"
+  # A trailing CR (a CRLF checkout) is blank space to [[:space:]]; no pipe, so
+  # no early exit of grep can turn a match into a failure under pipefail.
+  ! LC_ALL=C grep -Eq "^backlog_backend:[[:space:]]*[\\"']?(github|local|cloud)[\\"']?[[:space:]]*\\\$" "\$LOCK"
 }
 
 # shellcheck source=../../../specnaut/scripts/bash/_report_text.sh
@@ -7612,7 +7649,9 @@ refuse() {
 # Fails closed: a lock that cannot be read leaves the quick-action check on.
 quick_actions_on() {
   [ -r "\$LOCK" ] || return 0
-  ! LC_ALL=C grep -Eq '"backlog_backend"[[:space:]]*:[[:space:]]*"(github|local|cloud)"' "\$LOCK"
+  # A trailing CR (a CRLF checkout) is blank space to [[:space:]]; no pipe, so
+  # no early exit of grep can turn a match into a failure under pipefail.
+  ! LC_ALL=C grep -Eq "^backlog_backend:[[:space:]]*[\\"']?(github|local|cloud)[\\"']?[[:space:]]*\\\$" "\$LOCK"
 }
 
 # shellcheck source=../../../specnaut/scripts/bash/_report_text.sh
@@ -20758,7 +20797,7 @@ resolve_base_refs() {
 # \`<n>@<epoch>\` — the item's creation time — ignores commits older than it: a
 # number reused by imported history, or a PR number, names something else.
 # The feature.json link carries no date and is never filtered.
-# An item with no creation time to read (\`view.sh\` printed \`—\`) is passed as
+# An item with no creation time to read (its items file's \`created:\` line reads \`-\`) is passed as
 # \`<n>\` alone, and the caller says the date filter was off for it.
 #
 # A read that fails is never taken for one that found nothing: git's own
