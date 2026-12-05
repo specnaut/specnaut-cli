@@ -3,11 +3,12 @@
 `list`, `next`, `add`, `edit`, `close`, `estimate`, `status`, `brief`, `kanban` and `<id>`. The
 router (`SKILL.md`, beside this file) dispatched here; `groom` has its own document, `groom.md`. The
 backend is fixed at init time and recorded in `.specnaut/installed.lock`; run `specnaut upgrade
---backlog <new>` to switch. Every command below runs from the repository root.
+--backlog <new>` to switch. Every command below runs from the repository root, and a command that
+pipes into `jq` runs after `set -o pipefail`, so a failed call is never read as an empty answer.
 
 | Input | Action |
 | --- | --- |
-| _(empty)_ or `list` | Backlog overview: the backend's **list** command, below |
+| _(empty)_ or `list` | Backlog overview: the backend's **list** command gives numbers and columns; the session protocol with the verb `list` adds the titles |
 | `next` | Count work in progress, then recommend the top 3 items, with workflow advice |
 | `add <title>` | Create an item |
 | `edit <id>` | Update an existing item — title, body, status, fields |
@@ -27,11 +28,12 @@ the tech-debt intake — runs these steps, and this section is their one home.
 
 1. **Read.** `bash .specnaut/scripts/backlog/read-items.sh <n>...` with the items the verb acts on:
    the id the user gave (for `add`, the parent the user named), a column's numbers (the backend's
-   **column** command), and for `close <id>` its open children too. `add` with no parent reads
+   **column** command), for `list` the numbers its **list** printed, and for `close <id>` its open children too. `add` with no parent reads
    nothing: skip to 2 with no file. Keep only the `ITEMS_FILE:` path; never open that file — its
    `key: value` lines (`created:`, `status:`) may be grepped, its blocks never. Exit 2: report its
    stderr and dispatch nothing. **Tracker text reaches no agent another way**: never a raw
-   `gh issue view`, `glab issue view` or Cloud answer.
+   `gh issue view`, `glab issue view` or Cloud answer: every other command below prints numbers,
+   columns and ids only, through its own `jq`.
 2. **Dispatch** the `product-owner` with the verb, the user's request and that path — no item text.
    None of the calls `product-owner.md`'s "What you decide" gives it is asked of the user, and the
    dispatch carries one only when the user stated it.
@@ -136,16 +138,16 @@ numbers). `gh` needs the `project` scope: on a 404 from `gh project`, `gh auth r
 
 | Operation | Command |
 | :--- | :--- |
-| **list** | `gh issue list --repo <repo> --state open --limit 200 --json number,title,projectItems --jq '.[] \| select(.projectItems \| length > 0) \| "#\(.number)  \(.projectItems[0].status.name // "-")  \(.title)"'` |
+| **list** | `gh issue list --repo <repo> --state open --limit 200 --json number,projectItems --jq '.[] \| select(.projectItems \| length > 0) \| "#\(.number)  \(.projectItems[0].status.name // "-")"'` |
 | **column** | `gh project item-list <N> --owner <owner> --format json --limit 1000 \| jq --arg c '<column>' '.items[] \| select(.status == $c) \| .content.number'` |
 | **create** | `gh issue create --repo <repo> --title "$(cat <d>/title.txt)" --body-file <d>/body.md [--label '<a>,<b>']` prints the issue URL, whose last segment is the number; then `bash .specnaut/scripts/backlog/set-status.sh <n> Backlog`, which puts it on the board. A `parent`: **link** next |
 | **edit** | title: `gh issue edit <n> --repo <repo> --title "$(cat <d>/title.txt)"`. Append: `gh issue view <n> --repo <repo> --json body --jq .body > <d>/old.md` (never printed), `cat <d>/old.md <d>/append.md > <d>/body.md`, `gh issue edit <n> --repo <repo> --body-file <d>/body.md` |
 | **comment** | `gh issue comment <n> --repo <repo> --body-file <d>/comment.md` |
 | **move** | `bash .specnaut/scripts/backlog/set-status.sh <n> '<column>'` — its header has the exits |
-| **classify** | `Priority`, `Size`: `bash .specnaut/scripts/backlog/set-status.sh <n> '<value>' --field '<axis>'`; exit 1 (no such field): the label `'priority:<value>'` / `'size:<value>'` instead (**label**), and say so — never both. `IssueType`: `gh api -X PATCH repos/<repo>/issues/<n> -f type='<value>'`. `StartDate`, `TargetDate`, `Estimate`: only when `gh project field-list <N> --owner <owner> --format json` lists the field; then `gh project item-edit --id <item> --project-id <project> --field-id <field> --date '<value>'` (`--number` for `Estimate`), with `<item>` from `gh project item-add <N> --owner <owner> --url https://github.com/<repo>/issues/<n> --format json --jq .id` and `<project>` from `gh project view <N> --owner <owner> --format json --jq .id`. No field: say nothing |
+| **classify** | `Priority`, `Size`: `bash .specnaut/scripts/backlog/set-status.sh <n> '<value>' --field '<axis>'`; exit 1 (no such field): the label `'priority:<value>'` / `'size:<value>'` instead (**label**), and say so — never both. `IssueType`: `gh api -X PATCH repos/<repo>/issues/<n> -f type='<value>' --jq .number`. `StartDate`, `TargetDate`, `Estimate`: only when `gh project field-list <N> --owner <owner> --format json` lists the field; then `gh project item-edit --id <item> --project-id <project> --field-id <field> --date '<value>'` (`--number` for `Estimate`), with `<item>` from `gh project item-add <N> --owner <owner> --url https://github.com/<repo>/issues/<n> --format json --jq .id` and `<project>` from `gh project view <N> --owner <owner> --format json --jq .id`. No field: say nothing |
 | **label** | `gh issue edit <n> --repo <repo> --add-label '<a>,<b>'` |
 | **labels** | `gh label list --repo <repo> --limit 1000 --json name --jq '.[].name'` |
-| **link** | `gh api -X POST repos/<repo>/issues/<parent>/sub_issues -F sub_issue_id=$(gh api repos/<repo>/issues/<n> --jq .id)` |
+| **link** | `gh api -X POST repos/<repo>/issues/<parent>/sub_issues -F sub_issue_id=$(gh api repos/<repo>/issues/<n> --jq .id) --jq .number` |
 | **open children** | `gh api repos/<repo>/issues/<n>/sub_issues --paginate --jq '.[] \| select(.state == "open") \| .number'` |
 | **parent** | `gh api repos/<repo>/issues/<n> --jq '.parent_issue_url // "" \| split("/") \| last'` — empty: no parent |
 | **close** | `gh issue close <n> --repo <repo> --reason completed` (`--reason "not planned"`), then `bash .specnaut/scripts/backlog/set-status.sh <n> Done`. Close first: a `Done` card over an open issue is drift |
@@ -175,24 +177,24 @@ A JSON body is built from the scanned files and sent on stdin, never as an argum
 **create**:
 
 ```bash
-jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\n")), description: $b, labels: "Status::Backlog"}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input -
+jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\n")), description: $b, labels: "Status::Backlog"}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input - | jq .iid
 ```
 
 | Operation | Command |
 | :--- | :--- |
-| **list** | `glab issue list --repo <p> --per-page 100 --output json \| jq -r '.[] \| "#\(.iid)  \(([.labels[] \| select(startswith("Status::"))][0] // "Status::-") \| ltrimstr("Status::"))  \(.title)"'` |
+| **list** | `glab issue list --repo <p> --per-page 100 --output json \| jq -r '.[] \| "#\(.iid)  \(([.labels[] \| select(startswith("Status::"))][0] // "Status::-") \| ltrimstr("Status::"))"'` |
 | **column** | `glab issue list --repo <p> --label 'Status::<column>' --per-page 100 --output json \| jq '.[].iid'` |
-| **create** | the command above; the answer's `.iid` is the number. A `parent`: **link** next |
+| **create** | the command above; it prints the number. A `parent`: **link** next |
 | **edit** | the same form, `-X PUT "projects/<path>/issues/<n>"`, with `{title}` or `{description}` alone; to append, `glab api "projects/<path>/issues/<n>" \| jq -r .description > <d>/old.md` first (never printed) and send `old.md` + `append.md` |
-| **comment** | `jq -n --rawfile b <d>/comment.md '{body: $b}' \| glab api -X POST "projects/<path>/issues/<n>/notes" -H "Content-Type: application/json" --input -` |
-| **move** | `glab issue update <n> --repo <p> --label 'Status::<column>'` |
+| **comment** | `jq -n --rawfile b <d>/comment.md '{body: $b}' \| glab api -X POST "projects/<path>/issues/<n>/notes" -H "Content-Type: application/json" --input - \| jq .id` |
+| **move** | `glab issue update <n> --repo <p> --label 'Status::<column>' >/dev/null` |
 | **classify** | `--label 'priority::<value>'`, `'size::<value>'`, `'type::<value>'`; the date and estimate axes do not exist here: say so |
-| **label** | `glab issue update <n> --repo <p> --label '<a>,<b>'` |
+| **label** | `glab issue update <n> --repo <p> --label '<a>,<b>' >/dev/null` |
 | **labels** | `glab api "projects/<path>/labels" --paginate \| jq -r '.[].name'` |
-| **link** | `glab issue update <n> --repo <p> --label 'parent::#<parent>'` |
+| **link** | `glab issue update <n> --repo <p> --label 'parent::#<parent>' >/dev/null` |
 | **open children** | `glab issue list --repo <p> --label 'parent::#<n>' --output json \| jq '.[].iid'` |
 | **parent** | `glab issue view <n> --repo <p> --output json \| jq -r '.labels[] \| select(test("^parent::#[0-9]+$")) \| ltrimstr("parent::#")'` |
-| **close** | `glab issue close <n> --repo <p>`, then **move** to `Done`. GitLab records no close reason: for `not_planned`, add the label `not-planned` and say so |
+| **close** | `glab issue close <n> --repo <p> >/dev/null`, then **move** to `Done`. GitLab records no close reason: for `not_planned`, add the label `not-planned` and say so |
 | **board** | `https://<host>/<group/project>/-/boards` (a numeric id: `glab api projects/<p> \| jq -r .path_with_namespace`) |
 
 - **Closing** — close the issue (don't just move to Done). The repo's issue history is the audit trail.
@@ -219,22 +221,23 @@ A body is built from the scanned files: `jq -n --arg k <key> --rawfile t <d>/tit
 
 | Operation | Command |
 | :--- | :--- |
-| **columns** | `bash .specnaut/scripts/backlog/request.sh GET '/columns?projectKey={project}'` — each column's `id`, `name` and `order`; the last by `order` is the done one |
-| **list** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}'`, each task's `columnId` named from **columns** |
-| **column** | the same, the `number` of each task in that column |
-| **create** | `bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json`, with `parentNumber` for a child; the answer's `.task.number` |
-| **comment** | `{projectKey, number, body}` from `comment.md`: `bash .specnaut/scripts/backlog/request.sh POST /comments < <d>/req.json` |
-| **move** | `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json` |
-| **open children** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&parentNumber=<n>'`, those not in the done column |
-| **parent** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>'`, its `.task.parentNumber` |
+| **columns** | `bash .specnaut/scripts/backlog/request.sh GET '/columns?projectKey={project}' \| jq -r '.columns[] \| "\(.id)  \(.order)  \(.name)"'` — the last by `order` is the done one |
+| **list** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \| jq -r '.tasks[] \| "#\(.number)  \(.columnId)"'`, each column id named from **columns** |
+| **column** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \| jq --arg c '<column id>' '.tasks[] \| select(.columnId == $c) \| .number'`, the id from **columns** |
+| **create** | `bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json \| jq .task.number`, with `parentNumber` for a child |
+| **comment** | `{projectKey, number, body}` from `comment.md`: `bash .specnaut/scripts/backlog/request.sh POST /comments < <d>/req.json >/dev/null` |
+| **move** | `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null` |
+| **open children** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&parentNumber=<n>' \| jq --arg done '<done id>' '.tasks[] \| select(.columnId != $done) \| .number'`, the done id from **columns** |
+| **parent** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \| jq '.task.parentNumber // empty'` — empty: no parent |
 | **close** | **move** to the done column. The API records no close reason: for `not_planned`, say so |
 | **edit**, **classify**, **label**, **link** | not in the Cloud API: use the board, and say so |
 | **board** | no browser address yet: say "open the board from the Specnaut Cloud web app", never one made from `api_url` |
 
 ### Stage reconcile (poll model)
 
-On request or on a cadence, `bash .specnaut/scripts/backlog/request.sh GET '/activity?projectKey={project}&limit=50'`, then again with
-`&cursor=<cursor>` while `hasMore` is true; keep the last `cursor` in `.specnaut/.cloud-cursor-<key>`
+On request or on a cadence, `bash .specnaut/scripts/backlog/request.sh GET '/activity?projectKey={project}&limit=50' | jq -r '(.events[] |
+"\(.kind) #\(.number) \(.fromStage // "-") -> \(.toStage // "-")"), "cursor \(.cursor) hasMore \(.hasMore)"'`,
+then again with `&cursor=<cursor>` while `hasMore` is true; keep the last `cursor` in `.specnaut/.cloud-cursor-<key>`
 and start from it next time (no file: the whole history replays). Each event (`created` with a
 `toStage`, `moved` with `fromStage` → `toStage`) goes to the product owner as a `groom` read, per
 the session protocol. It plans, per destination column: **Backlog / Ready** (and `created`) —

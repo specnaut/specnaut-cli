@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { fromFileUrl } from "@std/path";
-import { type Backend, type Project, project } from "./backlog_tracker_fixture.ts";
+import { type Backend, type Project, project, TRACKER_TEXT } from "./backlog_tracker_fixture.ts";
 
 /**
  * cli#846 — each backend adds, moves and closes an item with the commands the
@@ -166,7 +166,7 @@ Deno.test("gitlab: add, move and close an item with backlog.md's commands", asyn
       fill(
         documented(
           "gitlab",
-          `jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\\n")), description: $b, labels: "Status::Backlog"}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input -`,
+          `jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\\n")), description: $b, labels: "Status::Backlog"}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input - | jq .iid`,
         ),
         v,
       ),
@@ -177,7 +177,8 @@ Deno.test("gitlab: add, move and close an item with backlog.md's commands", asyn
       description: BODY,
       labels: "Status::Backlog",
     });
-    const n = String(JSON.parse(create.stdout).iid);
+    const n = create.stdout.trim();
+    assertEquals(n, "5");
 
     const moved = await ok(
       p,
@@ -275,7 +276,10 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
     const create = await ok(
       p,
       fill(
-        documented("cloud", "bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json"),
+        documented(
+          "cloud",
+          "bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json | jq .task.number",
+        ),
         v,
       ),
     );
@@ -285,13 +289,14 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
       body: BODY,
     });
     assertStringIncludes(create.calls, "http://127.0.0.1:9/api/v1/tasks");
-    const n = String(JSON.parse(create.stdout).task.number);
+    const n = create.stdout.trim();
+    assertEquals(n, "5");
 
     const move = (column: string) =>
       fill(
         documented(
           "cloud",
-          `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json`,
+          `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`,
         ),
         { ...v, "<n>": n, "<column>": column },
       );
@@ -307,4 +312,73 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
   } finally {
     await p.cleanup();
   }
+});
+
+/**
+ * A read hands the session numbers, columns and ids — never a title or a body: those reach an
+ * agent only through read-items.sh. Every canned answer carries TRACKER_TEXT in its titles and
+ * bodies; the documented command must print the expected lines and none of it.
+ */
+async function reads(backend: Backend, v: Record<string, string>, cases: [string, string][]) {
+  assertStringIncludes(flat(DOC), "a command that pipes into `jq` runs after `set -o pipefail`");
+  const p = await project(backend);
+  try {
+    for (const [command, expected] of cases) {
+      const r = await ok(p, "set -o pipefail; " + fill(documented(backend, command), v));
+      assert(!r.stdout.includes(TRACKER_TEXT), `${command} printed tracker text:\n${r.stdout}`);
+      assertEquals(r.stdout, expected, command);
+    }
+  } finally {
+    await p.cleanup();
+  }
+}
+
+Deno.test("github: list prints number and column, never a title", async () => {
+  await reads("github", { "<repo>": "acme/my-app" }, [[
+    String
+      .raw`gh issue list --repo <repo> --state open --limit 200 --json number,projectItems --jq '.[] | select(.projectItems | length > 0) | "#\(.number)  \(.projectItems[0].status.name // "-")"'`,
+    "#5  Ready\n",
+  ]]);
+});
+
+Deno.test("gitlab: list and the reads print numbers and columns, never a title", async () => {
+  await reads("gitlab", { "<p>": "acme/my-app", "<n>": "2", "<column>": "Ready" }, [
+    [
+      String
+        .raw`glab issue list --repo <p> --per-page 100 --output json | jq -r '.[] | "#\(.iid)  \(([.labels[] | select(startswith("Status::"))][0] // "Status::-") | ltrimstr("Status::"))"'`,
+      "#5  Ready\n",
+    ],
+    [
+      "glab issue list --repo <p> --label 'Status::<column>' --per-page 100 --output json | jq '.[].iid'",
+      "5\n",
+    ],
+  ]);
+});
+
+Deno.test("cloud: list, column, open children, parent and activity print numbers and ids, never a title", async () => {
+  const req = "bash .specnaut/scripts/backlog/request.sh";
+  await reads("cloud", { "<n>": "2", "<column id>": "c1", "<done id>": "c9" }, [
+    [
+      String
+        .raw`${req} GET '/tasks?projectKey={project}' | jq -r '.tasks[] | "#\(.number)  \(.columnId)"'`,
+      "#5  c1\n#6  c9\n",
+    ],
+    [
+      `${req} GET '/tasks?projectKey={project}' | jq --arg c '<column id>' '.tasks[] | select(.columnId == $c) | .number'`,
+      "5\n",
+    ],
+    [
+      `${req} GET '/tasks?projectKey={project}&parentNumber=<n>' | jq --arg done '<done id>' '.tasks[] | select(.columnId != $done) | .number'`,
+      "5\n",
+    ],
+    [
+      `${req} GET '/tasks?projectKey={project}&number=<n>' | jq '.task.parentNumber // empty'`,
+      "2\n",
+    ],
+    [
+      String
+        .raw`${req} GET '/activity?projectKey={project}&limit=50' | jq -r '(.events[] | "\(.kind) #\(.number) \(.fromStage // "-") -> \(.toStage // "-")"), "cursor \(.cursor) hasMore \(.hasMore)"'`,
+      "moved #5 Ready -> Done\ncursor c42 hasMore false\n",
+    ],
+  ]);
 });

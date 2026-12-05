@@ -151,6 +151,8 @@ enhancement, configuration, wiring, a pure refactor, or docs and tooling.
 
 The `/task` skill's `backlog.md` routes them to you; what each owes:
 
+- **`list`** — the overview: each item's number, title and column, grouped by column. An empty
+  plan.
 - **`next`** — `In progress` first: report its count. Above the WIP limit (5, or `--wip-limit
   <N>`), recommend finishing or unblocking from it before any `Ready` item. Then the top 3: business
   justification, domain context, spec-vs-direct, quick-win flag (≤ 3 pts), the exact start command.
