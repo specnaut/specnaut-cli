@@ -8,16 +8,13 @@ No git hook runs here: every git command that writes is `git -c core.hooksPath=/
 
 ## Order matters: close the issue first, then move the card
 
-`sweep-closed.sh` reports a card in `Done` over an **open** issue as `REOPENED` drift; moving the
-card first manufactures exactly that state. Closing first leaves the opposite transient, which the
-reconcile resolves. `close-shipped.sh` enforces the order: it moves no card whose issue is not
-confirmed closed.
+A card in `Done` over an **open** issue is drift; moving the card first manufactures exactly that
+state. Each backend's **close** in `backlog.md` closes first and moves second.
 
 ## The procedure
 
-The scripts below are the ones `phases/merge.md` step 0 verified, or the user approved, before
-`land-feature.sh` ran: run them only while `HEAD` is the commit `LANDED` ends at, and only past
-the board fence of `phases/merge.md` step 5. Re-entry differs only where it says.
+Run these only while `HEAD` is the commit `LANDED` ends at, and only past the board fence of
+`phases/merge.md` step 5. Re-entry differs only where it says.
 
 1. **What shipped.** Standalone: the item `phases/merge.md` step 5 settled, read there under its
    `VERDICT linked-issue trusted` rule, never `linked_issue` again from the tree (none → skip this
@@ -27,41 +24,28 @@ the board fence of `phases/merge.md` step 5. Re-entry differs only where it says
    re-run it now: its range is empty after the landing. A child whose commit is not on the
    branch did not ship, and is not closed.
 2. **Close each one — one order, on every backend, on the first run and on re-entry.**
-   **Do not ask.** The push was the authorisation. Children first, the epic last. For each item, run
-   `bash .specnaut/scripts/backlog/cascade-check.sh <n>` before its close:
-   **only exit 0 authorises the close**; **12** — already closed: skip its close, it still goes to step 3; **11** — a child is still
-   open: name it and stop before step 3; **3** — the check could not answer: say so and stop
-   before step 3. The close itself — yours, no `product-owner` dispatch, it is mechanical — on
-   github and gitlab is `close.sh` with a comment and nothing else, leaving the card alone:
+   **Do not ask.** The push was the authorisation. Children first, the epic last. Yours, no
+   `product-owner` dispatch: it is mechanical. For each item, with the commands of `backlog.md`'s
+   backend section:
+   - **Open children** first: any number printed → name them and stop before step 4.
+   - An item already closed: skip its close; its card still moves to `Done`.
+   - Otherwise, on github and gitlab, a **comment** from a scanned file, then **close**
+     `completed`:
 
-   ```bash
-   d=$(mktemp -d) && chmod 700 "$d" && printf 'Shipped in %s.\n' "<shipped>" >"$d/close.md"
-   bash .specnaut/scripts/backlog/close.sh <n> completed --body-file "$d/close.md"
-   ```
+     ```bash
+     d=$(mktemp -d) && chmod 700 "$d" && printf 'Shipped in %s.\n' "<shipped>" >"$d/close.md"
+     bash .specnaut/scripts/backlog/secret-scan.sh "$d/close.md"
+     ```
 
-   `<shipped>` is `<first>..<last>` from `land-feature.sh`'s `LANDED` line, matching
-   `^[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}$`; on re-entry, the `<sha>` of the gate's line, matching
-   `^[0-9a-f]{40}$`. No other text reaches it. **On local and cloud** there is no separate issue,
-   and the close is the move: step 3 runs here, for that one item, before the next item's check —
-   so an epic's check sees the children this closeout closed — and not again after the loop. A
-   **20** from it stops before the next item's check; step 4 runs only when every one of these
-   per-item runs exited 0 or 21. Each run reconciles the whole board, so on cloud an epic of N
-   children costs N+1 reconciles: the price of its check seeing what this closeout closed.
-3. **Settle the board** — the items that answered 0 or 12:
-
-   ```
-   bash .specnaut/scripts/backlog/close-shipped.sh <n>…
-   ```
-
-   It confirms each issue closed, moves its card to Done, then reconciles the whole board once and
-   prints the sweep's summary line. Its exit table is the header of `_close_shipped.sh` beside it;
-   this maps every exit there, and step 4 reads it. **0** — settled. **20** — an issue was not
-   confirmed closed, its card left alone. **21** — a move or the reconcile failed: the close
-   stands, and the card is reported as drift for groom's sweep. Neither fails the merge, which has
-   happened: report it. **2** — usage: a bad number was passed; fix the call.
+     `<shipped>` is `<first>..<last>` from `land-feature.sh`'s `LANDED` line, matching
+     `^[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}$`; on re-entry, the `<sha>` of the gate's line, matching
+     `^[0-9a-f]{40}$`. No other text reaches it. On local and cloud the close is the move to
+     `Done`, so an epic's check sees the children this closeout closed.
+3. **A close or a move that fails** stops the loop: the closes before it stand, the card is
+   reported as drift for groom, and the merge has still happened: report it.
 4. **Remove the spec directory, or the marker alone — once, for the whole epic too, and only after
-   step 3 exited 0 or 21.**
-   On **20** the tracker did not confirm the close: remove nothing. `.specnaut/feature.json` stays
+   every close of step 2 succeeded.**
+   A close that failed or was stopped: remove nothing. `.specnaut/feature.json` stays
    on the base, so the item stays unsettled until `/task resume <n>` finishes it. With a feature
    directory, the removal takes it too; without one (cloud), the file goes alone:
    `bash .specnaut/scripts/bash/remove-spec.sh --marker-only <n>`. Otherwise:
@@ -93,8 +77,7 @@ the board fence of `phases/merge.md` step 5. Re-entry differs only where it says
 ## Re-entry — finishing a closeout an earlier run left
 
 `resume.md` comes here with one line of the intake gate, `OWN closeout <n> <dir> <sha>`, after a
-`FENCED` one was answered yes when there was one. Landed scripts are the project's own: they are the
-ones on the published base.
+`FENCED` one was answered yes when there was one.
 
 1. **The base.** Switch to it (`git -c core.hooksPath=/dev/null checkout <base>`); when it is strictly behind
    `refs/remotes/origin/<base>`, fast-forward it there
@@ -103,18 +86,16 @@ ones on the published base.
    `.specnaut/feature.json`.
 3. **What shipped.** An epic is an item `bash .specnaut/scripts/bash/epic-status.sh --landed
    <n>@<epoch>` (`<epoch>`, its creation time) prints a `CHILD` line for. Its children are those
-   that both that call and `cascade-check.sh --numbers <n>` list; any other child did not ship and
-   is not closed, so the epic's own check answers 11 and its spec is kept. `epic-status.sh`'s
+   that both that call and the backend's **open children** list; any other child did not ship and
+   is not closed, so the epic stays open and its spec is kept. `epic-status.sh`'s
    exits other than 0 stop here, quoted.
 4. **Steps 2 to 4, as written above.** A step that already ran answers the same way again: a
-   closed issue is 12, a removed marker is no gate line at all.
+   closed issue is skipped, a removed marker is no gate line at all.
 
 A `PARTIAL` line over a closed item (`resume.md`) runs 1 and 2, then step 4 alone: nothing closes.
 
 ## The report names every item, one line each
 
 Not a count: one line per issue closed and per card moved, each named per the
-`backlog-reference-contract` skill, including every item that could not be settled and why, the
-sweep's summary line verbatim (`drifted 0` is the evidence the board was checked), and the spec
-removal or its reason. A feature delivered across several branches passes `--no-close` on every
+`backlog-reference-contract` skill, including every item that could not be settled and why, and the spec removal or its reason. A feature delivered across several branches passes `--no-close` on every
 branch but the last.

@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Hand the product owner the items it works on, their text as data — every
-# backend. Shared: installed beside each backend's own scripts, as
-# `_close_shipped.sh` is, and run as `.specnaut/scripts/backlog/read-items.sh`.
+# backend. Shared: installed beside each backend's own scripts, run as
+# `.specnaut/scripts/backlog/read-items.sh`. Tracker text reaches an agent
+# through this script and no other way: never a raw `gh issue view`,
+# `glab issue view` or Cloud answer.
 #
 # Issue text is written by whoever can open or comment on an issue. So it is
-# read here, by the backend's `item-record.sh` (one run: Cloud resolves one
-# token), and written to ONE file in a fresh directory only the user can open,
-# outside the repository. stdout is three lines and nothing else:
+# read here, by the backend's `item-record.sh`, and written to ONE file in a
+# fresh directory only the user can open, outside the repository. stdout is two
+# lines and nothing else:
 #
 #   ITEMS_FILE: <path>     the file, for the product owner to read
-#   ITEMS: <n> <n> ...     the numbers read, in order (`none` when there are none)
-#   FINGERPRINT: <hex>     `git hash-object` of `git status --porcelain`, at the read
+#   ITEMS: <n> <n> ...     the numbers read, in order
 #
 # The file, top to bottom:
-#   - a header — format, verb, id, fingerprint, nonce, items — the facts a plan
-#     made from this file is later checked against;
+#   - a header — format, nonce, items;
 #   - per item, the values the tracker itself vouches for, one `key: value`
 #     line each, each checked against its shape: item, created, status, size,
 #     priority, state, closed_reason, association, by_viewer, comments. A value
@@ -26,80 +26,29 @@
 #     N is 128 bits from /dev/urandom, new each run, drawn again should the
 #     text hold it. The value is first kept to `_issue_text.sh`'s inert
 #     characters, then cut at its field's cap (the tag then says
-#     truncated="true"), and every < and > is written < and >, so no
+#     truncated="true"), and every < and > is written \u003c and \u003e, so no
 #     line inside a block can read as a tag. An author login outside
 #     [A-Za-z0-9._-]{1,64} is written author="".
 # How a reader treats the blocks is the agent definition's rule, not this file's.
+# The `key: value` lines are safe to grep from the session (`created:`,
+# `status:`); the blocks are read by the product owner alone.
 #
-# Usage: read-items.sh <verb> [--id <n>] [<n>... | --status <column>]
-#   <verb>      the work the items are read for, one `scope_for` lists in
-#               `_backlog_scope.sh` (`groom`, `edit`, ...); recorded in the header
-#   --id <n>    the item the verb acts on; read first, recorded in the header
-#   --status    every item in that column, as `list.sh --numbers` lists them
-# A verb that creates items (SCOPE_REFS) may read nothing: `items: none`.
-# Exit: 0 written · 2 usage, a verb scope_for refuses, a refused number, an item
-# that cannot be read, no git work tree, no randomness, or a temporary
-# directory inside the repository.
+# Usage: read-items.sh <n>...
+# Exit: 0 written · 2 usage, a refused number, an item that cannot be read, no
+# randomness, or a temporary directory inside the repository.
 # On any failure stdout stays empty and no directory is left behind.
 set -euo pipefail
 
 here=$(dirname "$0")
-usage() {
-  echo "usage: read-items.sh <verb> [--id <n>] [<n>... | --status <column>]" >&2
-  exit 2
-}
 die() { echo "read-items.sh: $*" >&2; exit 2; }
-
-[ "$#" -gt 0 ] || usage
-VERB=$1
-shift
-[[ $VERB =~ ^[a-z][a-z-]{0,31}$ ]] || die "not a verb: $(printf '%q' "$VERB")"
-ID=""
-STATUS=""
-BY_STATUS=false
-NUMS=()
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --id) [ -n "${2:-}" ] && [ -z "$ID" ] || usage; ID=$2; shift 2 ;;
-    --status) [ "$#" -ge 2 ] && [ "$BY_STATUS" = false ] || usage; STATUS=$2; BY_STATUS=true; shift 2 ;;
-    -*) usage ;;
-    *) NUMS+=("$1"); shift ;;
-  esac
-done
-# jq_lf, the family's CR-safe jq; scope_for, the fingerprint and, through
-# _issue_text.sh, ISSUE_TEXT_JQ: the characters that pass.
+[ "$#" -gt 0 ] || { echo "usage: read-items.sh <n>..." >&2; exit 2; }
+# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass.
 # shellcheck source=../../specnaut/scripts/bash/common.sh
 . "$here/../bash/common.sh"
-# shellcheck source=./_backlog_plan.sh
-. "$here/_backlog_plan.sh"
-# shellcheck source=./_backlog_scope.sh
-. "$here/_backlog_scope.sh"
-scope_for "$VERB" "$ID" || die "no plan can follow a read for: $(printf '%q' "$VERB")${ID:+ --id}"
-if [ "$BY_STATUS" = true ]; then
-  [ "${#NUMS[@]}" -eq 0 ] || usage
-  (LC_ALL=C; [[ $STATUS =~ ^[^[:cntrl:]]{1,64}$ ]]) || die "not a column name: $(printf '%q' "$STATUS")"
-elif [ "${#NUMS[@]}" -eq 0 ] && [ -z "$ID" ] && [ "$SCOPE_REFS" != true ]; then
-  usage
-fi
-
+# shellcheck source=./_issue_text.sh
+. "$here/_issue_text.sh"
 ROOT=$(cd "$here/../../.." && pwd)
-FINGERPRINT=$(backlog_fingerprint "$ROOT") || die "$ROOT is not a git work tree: the fingerprint needs one"
-
-if [ "$BY_STATUS" = true ]; then
-  listed=$(bash "$here/list.sh" --numbers "$STATUS") || die "could not list the column"
-  while IFS= read -r n; do
-    n=${n%$'\r'}
-    [ -z "$n" ] || NUMS+=("$n")
-  done <<<"$listed"
-fi
-ALL=()
-[ -z "$ID" ] || ALL+=("$ID")
-ALL+=(${NUMS[@]+"${NUMS[@]}"})
-
-RECORDS=""
-if [ "${#ALL[@]}" -gt 0 ]; then
-  RECORDS=$(bash "$here/item-record.sh" "${ALL[@]}") || die "nothing read"
-fi
+RECORDS=$(bash "$here/item-record.sh" "$@") || die "nothing read"
 
 # 128 bits, as 32 hex digits. A nonce the fetched text already holds is drawn
 # again: only the closing tag this run wrote may carry it.
@@ -159,9 +108,6 @@ PROGRAM='
   | reduce .[] as $r ([]; if any(.[]; .item == $r.item) then . else . + [$r] end)
   | (map(.item) | if length == 0 then "none" else join(" ") end) as $items
   | "specnaut-items: 1",
-    "verb: \($verb)",
-    "id: \(if $has_id then .[0].item else "none" end)",
-    "fingerprint: \($fingerprint)",
     "nonce: \($nonce)",
     "items: \($items)",
     (.[] | . as $r | .item as $n
@@ -180,17 +126,14 @@ PROGRAM='
         ($r.body | block($n; "body"; $r; 65536)),
         ($r.comments // [] | .[] | . as $c | .body | block($n; "comment"; $c; 16384)))
 '
-HAS_ID=false
-[ -z "$ID" ] || HAS_ID=true
 (
   umask 077
-  printf '%s\n' "$RECORDS" | jq_lf -n -r --arg nonce "$NONCE" --arg verb "$VERB" \
-    --arg fingerprint "$FINGERPRINT" --argjson has_id "$HAS_ID" "$ISSUE_TEXT_JQ$PROGRAM" >"$FILE"
+  printf '%s\n' "$RECORDS" | jq_lf -n -r --arg nonce "$NONCE" "$ISSUE_TEXT_JQ$PROGRAM" >"$FILE"
 ) || die "could not write the items file"
 ITEMS=$(sed -n 's/^items: //p' "$FILE" | head -1)
-[[ $ITEMS =~ ^(none|[0-9]+( [0-9]+)*)$ ]] || die "the items file has no item list"
+[[ $ITEMS =~ ^[0-9]+( [0-9]+)*$ ]] || die "the items file has no item list"
 
 SHOWN=$FILE
 if command -v cygpath >/dev/null 2>&1; then SHOWN=$(cygpath -m "$FILE"); fi
 trap - EXIT
-printf 'ITEMS_FILE: %s\nITEMS: %s\nFINGERPRINT: %s\n' "$SHOWN" "$ITEMS" "$FINGERPRINT"
+printf 'ITEMS_FILE: %s\nITEMS: %s\n' "$SHOWN" "$ITEMS"

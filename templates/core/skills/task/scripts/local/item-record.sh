@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One record per item, as JSON Lines — local backend. The one read both
-# `groom-verify.sh` (through groom-rules.sh) and `read-items.sh` use.
+# One record per item, as JSON Lines — local backend. The read `read-items.sh`
+# uses.
 #
 # This script READS and NORMALISES; it decides nothing. Where each part of the
 # record comes from, in a task file (`.specnaut/backlog/NNN-slug.md`):
@@ -13,8 +13,8 @@
 #   sizes        the frontmatter `size:` value, split on commas — so `M, L` is
 #                two sizes. `complexity:` is a retired key and is NOT a size.
 #   priorities   the frontmatter `priority:` value, split the same way
-#   status       the frontmatter `status:` (the column `move.sh` writes)
-#   comments     each `## Clarification (…)` section `clarify-comment.sh`
+#   status       the frontmatter `status:` (the column a move writes)
+#   comments     each `## Clarification (…)` section a comment
 #                appends, as { body, author, association, by_viewer } with no
 #                author known
 #   state, closed_reason

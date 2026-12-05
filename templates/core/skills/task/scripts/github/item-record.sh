@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One record per issue, as JSON Lines — GitHub backend. The one fetch both
-# `groom-verify.sh` (through groom-rules.sh) and `read-items.sh` read.
+# `read-items.sh` reads.
 #
 # This script FETCHES and NORMALISES; it decides nothing. One GraphQL
 # round-trip per issue (`gh issue view --json projectItems` carries the Status
@@ -14,7 +14,7 @@
 #                NONE, ...) and viewerDidAuthor: whether the account `gh` is
 #                logged in as wrote it. A deleted account's login is null,
 #                and its by_viewer false: null for both is the local backend's
-#                own text (groom-rules.sh), never a remote comment's.
+#                own text, never a remote comment's.
 #   sizes        the `Size` single-select of THIS project's item (project number
 #                and owner from backlog-config.yml), plus every `size:<X>` label
 #   priorities   the same, `Priority` field + `priority:<X>` labels. Both
@@ -27,7 +27,7 @@
 #   state, closed_reason
 #                the issue's state and stateReason, lower-cased
 #                (`not_planned`, `completed`, …)
-# Field names match case-insensitively, as `detect-fields.sh` does. A projected
+# Field names match case-insensitively, as `set-status.sh` matches them. A projected
 # organization field is read as the project item lists it; if the item does not
 # carry the value, the axis reads as missing — never as present.
 #

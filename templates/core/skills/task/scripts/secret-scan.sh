@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# The check every backlog write runs first, on every backend. A title, a body or
+# a comment is written to a file, judged here, then sent as that same file
+# (`--body-file`, `--title "$(cat …)"` of the judged title file, `-F body=@…`,
+# `--data-binary @…`): the bytes sent are the bytes judged. Shared: installed
+# beside each backend's own scripts, run as `.specnaut/scripts/backlog/secret-scan.sh`.
+#
+# Usage: secret-scan.sh <file>
+# Refused, named on stderr as `REFUSED <class>`, never with the text:
+#   secret        a credential-like value: `scan_hard` of `../bash/_report_text.sh`,
+#                 its patterns `../bash/_secret_patterns.txt`
+#   hidden        an HTML comment, a link-reference definition, an invisible or
+#                 control character, a CRLF line ending
+#   quick-action  a line opening with `/` and a letter, unless `.specnaut/installed.lock`
+#                 names the backend as github, local or cloud: GitLab runs such a
+#                 line as a command with the writer's token
+# Exit: 0 clean · 1 refused · 2 usage, an unreadable file, or a scan that could
+# not run — no verdict, neither clean nor refused. Never 0 unscanned.
+set -uo pipefail
+
+[ "$#" -eq 1 ] && [ -f "$1" ] || { echo "usage: secret-scan.sh <file>" >&2; exit 2; }
+here=$(CDPATH="" cd "$(dirname "$0")" && pwd)
+LOCK="$here/../../installed.lock"
+
+# The scans end the run through this: `error` as the second word is a grep that
+# could not run, which is no verdict.
+# shellcheck disable=SC2329
+refuse() {
+  [ "${2-}" != error ] || { echo "secret-scan.sh: the scan could not run" >&2; exit 2; }
+  echo "REFUSED $1" >&2
+  exit 1
+}
+
+# Fails closed: a lock that cannot be read leaves the quick-action check on.
+quick_actions_on() {
+  [ -r "$LOCK" ] || return 0
+  ! LC_ALL=C grep -Eq '"backlog_backend"[[:space:]]*:[[:space:]]*"(github|local|cloud)"' "$LOCK"
+}
+
+# shellcheck source=../../../specnaut/scripts/bash/_report_text.sh
+if ! . "$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/dev/null; then
+  echo "secret-scan.sh: the secret scan is missing" >&2
+  exit 2
+fi
+bytes=$(read_bytes <"$1") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
+text=${bytes%x}
+
+if quick_actions_on; then
+  rc=0
+  printf '%s\n' "$text" | tr '\r' '\n' | LC_ALL=C grep -Eq '^[[:blank:]]*/[A-Za-z]' || rc=$?
+  case $rc in
+    0) refuse quick-action ;;
+    1) ;;
+    *) refuse quick-action error ;;
+  esac
+fi
+scan_hard "$text"
+exit 0

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # One record per issue, as JSON Lines — GitLab backend. The one fetch both
-# `groom-verify.sh` (through groom-rules.sh) and `read-items.sh` read.
+# `read-items.sh` reads.
 #
 # This script FETCHES and NORMALISES; it decides nothing. The signed-in user
 # once per run (`glab api user`), then two `glab` calls per issue:
-# `glab issue view --output json` (as `move.sh` reads labels) and the notes
+# `glab issue view --output json` (its labels) and the notes
 # API. Where each part of the record comes from:
 #   item         the issue's iid, as a string
 #   title, body  the issue's title and description
@@ -13,11 +13,11 @@
 #   association  CANNOT be read: GitLab has no author association. null.
 #   by_viewer    whether the author is the user `glab` is signed in as; null
 #                when that user could not be read, false when the author is
-#                null: null for both is the local backend's own text
-#                (groom-rules.sh), never a remote comment's
+#                null: null for both is the local backend's own text,
+#                never a remote comment's
 #   sizes        every `size::<X>` scoped label (`size::M`)
 #   priorities   every `priority::<X>` scoped label (`priority::P1`)
-#   status       the `Status::<X>` scoped label `move.sh` sets; "" without one
+#   status       the `Status::<X>` scoped label a move sets; "" without one
 #   comments     the latest 100 notes, system notes excluded — a label change
 #                is GitLab's note, not the groom's comment — each
 #                { body, author, association, by_viewer } as for the issue

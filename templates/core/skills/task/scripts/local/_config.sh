@@ -3,11 +3,9 @@
 #
 # `specnaut init --backlog local` writes no backlog-config.yml at all — the
 # local backend is identified by that file's *absence* — so unlike the other
-# backends there is nothing to read. This helper exists to give the local
-# backend the same `item_url` surface as the others, per
-# `backlog-reference-contract`.
+# backends there is nothing to read. This helper names the task files' home.
 #
-# Sourced by the other local-backend scripts.
+# Sourced by `item-record.sh`, the read `read-items.sh` runs.
 set -euo pipefail
 
 # jq_lf <jq args…> — jq, for every call in this script family (cli#701). A
@@ -47,47 +45,4 @@ require_issue_number() {
   if [[ $n =~ ^[1-9][0-9]{0,9}$ ]]; then printf '%s\n' "$n"; return 0; fi
   printf '%s: not an issue number: %q\n' "${0##*/}" "${1:-}" >&2
   return 2
-}
-
-# A Markdown backlog has no browser URL, but it does have a file — so emit a
-# repo-relative path that a harness can open. Prints nothing when no task file
-# matches. Never fails: a reference must never block a workflow.
-item_url() {
-  [ -n "${1:-}" ] || return 0
-  local padded
-  padded=$(printf '%03d' "$1" 2>/dev/null) || return 0
-  local candidate
-  for candidate in "$BACKLOG_DIR/$padded"-*.md; do
-    [ -e "$candidate" ] || continue
-    echo ".specnaut/backlog/$(basename "$candidate")"
-    return 0
-  done
-  return 0
-}
-
-# item_file <n> — the task file of item <n> on stdout, or nothing and status 1.
-item_file() {
-  local f
-  for f in "$BACKLOG_DIR/$(printf '%03d' "$((10#$1))")"-*.md; do
-    [ -f "$f" ] && { printf '%s\n' "$f"; return 0; }
-  done
-  return 1
-}
-
-# fm_set <file> <key> <value> — one frontmatter scalar set, or added before
-# the closing `---`. The value reaches awk through the environment, never
-# `-v`: `-v` turns a backslash sequence into a newline, and a newline in
-# frontmatter is a second key.
-fm_set() {
-  if FM_KEY="$2" FM_VALUE="$3" awk '
-    BEGIN { k = ENVIRON["FM_KEY"]; v = ENVIRON["FM_VALUE"] }
-    /^---[[:space:]]*$/ { n++; if (n == 2 && !done) { print k ": " v; done = 1 } print; next }
-    n == 1 && index($0, k ":") == 1 { if (!done) print k ": " v; done = 1; next }
-    { print }
-    END { if (n < 2) exit 3 }' "$1" >"$1.tmp"; then
-    mv "$1.tmp" "$1"
-  else
-    rm -f "$1.tmp"
-    return 1
-  fi
 }

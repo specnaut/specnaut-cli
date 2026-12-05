@@ -81,11 +81,11 @@ unknown verb → print the verb table and stop.
 
 ## All backlog writes go through the Product Owner
 
-The product owner proposes; a bundled executor applies. Every create, edit, move and close —
-including the ones `plan` makes — follows `backlog.md`'s "The session protocol" (`read-items.sh`, the
-dispatch, `apply-plan.sh`), its one home;
+The product owner proposes; the session applies its plan line by line. Every create, edit, move
+and close — including the ones `plan` makes — follows `backlog.md`'s "The session protocol"
+(`read-items.sh`, the dispatch, the backend's commands), its one home;
 `merge`'s close after a push is the one write it names itself (`phases/merge-close.md`). The
-read-only scripts (`list.sh`, `view.sh`, `kanban.sh`) may be run directly. The product owner
+backend's **list** and **board** commands may be run directly. The product owner
 decides what its "What you decide" section lists: the session neither asks the user those calls nor
 makes them (`backlog.md`, step 2).
 

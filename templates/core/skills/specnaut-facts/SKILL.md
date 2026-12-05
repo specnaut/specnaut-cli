@@ -54,7 +54,7 @@ Earlier releases kept the pipeline, the backlog and the audits at other addresse
 
 ### Backlog conventions (GitHub backend)
 
-`Priority` (P0–P3) and `Size` (XS–XL) via Project V2 native fields (`set-field.sh`); fall back to `priority:*`/`size:*` labels when the native field is absent. Two-step close: `gh issue close --reason completed` first, then `move.sh <num> Done` — moving first makes a sweep report the open card in Done as drift. `/task groom` catches items closed via paths that bypassed the move step.
+`Priority` (P0–P3) and `Size` (XS–XL) via Project V2 native fields (`set-status.sh --field`); fall back to `priority:*`/`size:*` labels when the native field is absent. Two-step close: `gh issue close --reason completed` first, then `set-status.sh <num> Done` — moving first makes a sweep report the open card in Done as drift. `/task groom` catches items closed via paths that bypassed the move step.
 
 ### Optional integrations
 

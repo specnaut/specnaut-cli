@@ -15,18 +15,19 @@ A grooming pass runs five independent checks.
 
 Dispatch the **`product-owner`** subagent to groom the items in the board's
 intake column, through `backlog.md`'s "The session protocol": `read-items.sh
-groom <n>...` with the numbers `list.sh --numbers` prints for the intake, ready
-and in-progress columns (check 2 audits the last two), and `apply-plan.sh groom`
-for its plan. **Grooming ends with a promotion** — the rule is in the PO's own
+<n>...` with the numbers the backend's **column** command prints for the intake,
+ready and in-progress columns (check 2 audits the last two), and the plan applied
+line by line. **Grooming ends with a promotion** — the rule is in the PO's own
 `/task groom` contract; name it in the dispatch, do not restate it here.
 
-**Resolve the columns once per run** (GitHub: `groom-columns.sh`). Exit `0`
-prints `INTAKE` / `READY` (`PROMOTE=no`: the user chose not to promote — report
-it). Exit `4`: ask the user **once**, a selection from `OPTIONS` — an existing
-column, add the missing one to the Status field and re-run, or no promotion —
-and persist it: `groom-columns.sh --set ready_column <column|none>`. Exit `13`:
-board unread — promote nothing, report it. GitLab's `Status::*` labels come
-from `ensure-labels.sh`; the local backend's columns are fixed, so it resolves nothing.
+**Resolve the columns once per run.** `intake_column` and `ready_column` in
+`.specnaut/backlog-config.yml` name them (default `Backlog` and `Ready`;
+`ready_column: "none"` is the user's choice not to promote — report it). On
+GitHub, check both against the board's Status options (`gh project field-list`);
+one missing: ask the user **once** — an existing column, add the missing one to
+the Status field, or no promotion — and write the answer to that key as one
+double-quoted value. The board unread: promote nothing, report it. The local
+backend's columns are fixed, so it resolves nothing.
 
 Epic and sub-task hygiene — orphaned children, parents due to close, sub-tasks
 that escaped a closed epic — is part of this dispatch and is specified in the
@@ -37,17 +38,15 @@ The PO will:
 
 - Read each item's body and existing comments in the items file.
 - **Skip** items groom already commented on in a previous run: a comment
-  starting with the marker `🤖 specnaut-groom` that counts by
-  `groom-rules.sh`'s rule — its own account's (`by_viewer="true"`), on the
-  backends whose comments name an author.
+  starting with the marker `🤖 specnaut-groom` posted by its own account
+  (`by_viewer="true"`), on the backends whose comments name an author.
 - **Process tickets one at a time, end-to-end** — body → size → priority
   → promote/comment, fully complete on ticket N before moving to N+1.
   Do NOT batch-clarify-then-batch-label across all tickets.
-- For each remaining item, the loop is a strict 4-step sequence. **What a
-  processed ticket must carry is decided by
-  `.specnaut/scripts/bash/groom-rules.sh`** — its header is the rule, and
-  `groom-verify.sh` checks it at the end of the run (see "Before the report").
-  The steps below are how the PO satisfies it:
+- For each remaining item, the loop is a strict 4-step sequence. **A processed
+  ticket carries one size, one priority, and either the ready column or a
+  `🤖 specnaut-groom` comment**, checked at the end of the run (see "Before the
+  report"):
 
   1. **Rewrite the body when it's poorly worded.** If the description is
      missing, incomplete, or unclear, the PO MUST rewrite it as
@@ -65,14 +64,11 @@ The PO will:
      - `P2` — important but deferrable; standard work
      - `P3` — nice-to-have / long horizon; pick up when slack appears
   3a. **Roadmap dates — soft, and only if the board has the fields.**
-     GitHub backend only; the session runs `detect-fields.sh` once per run,
-     which emits `TARGETDATE_FIELD_ID=` / `STARTDATE_FIELD_ID=` **empty** when
-     the field is absent, and hands them to the PO in the dispatch.
-     **Both IDs empty → say nothing.** A field present: a `classify` line
-     (`TargetDate` / `StartDate`) when the item fixes a date; else the report
-     carries `⚠ no target date set` / `⚠ no start date set`, and moves on.
+     GitHub backend only: a `classify` line (`TargetDate` / `StartDate`) when
+     the item fixes a date. A board with no such field records nothing, and
+     the report says nothing about it.
   4. **Decide the outcome:**
-     - **Promote to the ready column** (a `move` line to `$READY`) when the
+     - **Promote to the ready column** (a `move` line to the ready column) when the
        body is clear, both labels are applied, AND no scope decisions remain.
        A failed move goes in the report with its reason.
      - **Leave a clarification comment** marked with the `🤖 specnaut-groom`
@@ -87,30 +83,25 @@ The PO will:
        autonomously.
 
   **Mandatory sizing + priority contract.** Steps 2 and 3 are NOT
-  optional, whatever the outcome at step 4 — what counts as persisted is
-  `groom-rules.sh`'s to say. If persistence fails for an external reason
+  optional, whatever the outcome at step 4. If persistence fails for an external reason
   (missing scope, rate limit), the PO MUST surface the reason under
   "⚠ size / priority missing" in the final report — never a silent skip.
 
-The PO's writes are its plan; only the executor applies them.
+The PO's writes are its plan; the session applies them.
 
 #### How size and priority are persisted (field-first, label fallback)
 
-Each is a `classify` line, which the executor writes through the backend's
-`set-field.sh` — its header holds the axes and the exit codes:
+Each is a `classify` line, which the session writes with the backend's
+**classify** command (`backlog.md`):
 
 - **GitHub** — the native Project V2 fields `Priority` and `Size`. Where one is
-  absent the executor sets the matching label (`priority:P0..P3`,
-  `size:XS..XL`) and prints `FALLBACK classify <n>` — never both, which is drift.
-  `ensure-labels.sh` bootstraps those labels. The session's once-per-run
-  `detect-fields.sh` **is a sample, taken once** — `groom-report.md` says what
-  it costs and requires you to disclose it.
+  absent the session sets the matching label (`priority:P0..P3`,
+  `size:XS..XL`) and says so — never both, which is drift.
 - **GitLab** — the scoped labels `priority::P1`, `size::M`.
-- **Local** — the front-matter keys `size:` and `priority:`, which `add.sh`
-  writes empty. Its columns are the same five (`scripts/local/move.sh`).
+- **Local** — the front-matter keys `size:` and `priority:`, empty at
+  creation. Its columns are the same five.
 
-A value that persists neither way (`FAILED classify <n>`) goes under
-"⚠ size / priority missing".
+A value that persists neither way goes under "⚠ size / priority missing".
 
 ### 2. WIP audit — Ready and In progress
 
@@ -120,10 +111,10 @@ them. Every backend with columns runs this check, the local one included. It is 
 `product-owner` dispatch in check 1: the session runs steps 1 and 2, whose scripts print no item
 text, and hands their lines to the PO in that dispatch; the PO plans step 3.
 
-1. **List both columns** with `list.sh --numbers`: the ready column (`$READY`, from check 1; with
-   `PROMOTE=no`, the in-progress column only) and the in-progress column. For each item, take its
-   creation time (`view.sh`, or the `created:` front-matter key on the local backend), and pass the
-   items oldest first:
+1. **List both columns** with the backend's **column** command: the ready column (from check 1;
+   with no promotion, the in-progress column only) and the in-progress column. For each item, take
+   its creation time (the `created:` line of its items file, read with `grep`), and pass the items
+   oldest first:
 
    ```bash
    bash .specnaut/scripts/bash/wip-audit.sh <num>@<epoch>…
@@ -133,10 +124,9 @@ text, and hands their lines to the PO in that dispatch; the PO plans step 3.
    never restate it. Exit `3` means nothing was classified: act on nothing, and say so in the
    report. Exit `2` means the call was wrong: fix it. Any other exit: act on nothing, and report
    it verbatim.
-2. **An epic first.** Run `bash .specnaut/scripts/backlog/cascade-check.sh <n>` for every item
-   before the table. Exit `11` (an open child) means leave the item, whatever its line says. Exit
-   `3` (the gate could not answer) means leave it, and report the failure. Exit `12` (already
-   closed) means leave it, because check 3 reports it. Only exit `0` lets the table decide.
+2. **An epic first.** Run the backend's **open children** command for every item before the
+   table. Any number printed means leave the item, whatever its line says. A command that fails
+   means leave it, and report the failure. An item already closed: leave it, check 3 reports it.
 3. **Act per this table, and only per this table:**
 
    | Line | `In progress` card | `Ready` card |
@@ -146,11 +136,11 @@ text, and hands their lines to the PO in that dispatch; the PO plans step 3.
    | `LANDED` | move to the review column; report "landed at `<sha>`: close it with `/task close <n>` once it is complete" | same |
    | `IDLE`, blocked | leave; if groom has not said so since the card last moved, one `🤖 specnaut-groom` comment: "a team member reports a blocker; this card stays here until it is resolved" | same |
    | `IDLE`, not blocked, no idle warning of groom's own | one `🤖 specnaut-groom` comment: "no branch or commit references this item; the next groom moves it back to the ready column" | leave |
-   | `IDLE`, not blocked, that comment already there | move to `$READY` (`PROMOTE=no`: leave it, and report it) | leave |
+   | `IDLE`, not blocked, that comment already there | move to the ready column (no promotion: leave it, and report it) | leave |
    | `DEFERRED` | leave; count it | same |
 
-   The review column is the backend's own name for it, as listed in its `move.sh` usage. A move that
-   fails goes in the report with its reason.
+   The review column is the backend's own name for it (`In review`; on Cloud, the board's). A move
+   that fails goes in the report with its reason.
 
 **This table is the allowlist.** Each action applies only to the number `wip-audit.sh` printed, by
 the row for its line and for the card's column, which is re-read from the board just before
@@ -172,10 +162,13 @@ URL.
 
 ### 3. Board drift — closed items outside Done
 
-**github + gitlab backends only.** Run
-`bash .specnaut/scripts/backlog/sweep-closed.sh --since 168` and report its
-output verbatim, summary line included. The script's header documents what each
-line means; do not restate it, or the two definitions will drift.
+**github + gitlab backends only.** List the issues closed in the last 7 days and
+the open ones, each with its column (GitHub: `gh issue list --repo <repo> --state
+closed --limit 100 --json number,closedAt,projectItems`; GitLab: `glab issue list
+--repo <p> --closed --output json`, the `Status::` label). Report, one line each,
+a closed item whose column is not `Done` (`DRIFT`) and an open item in `Done`
+(`REOPENED`), then `drifted <count>` — `drifted 0` is the evidence the board was
+checked. Numbers and columns only: no title or body reaches the report.
 
 **Read-only — report, never move.** Correcting drift belongs to
 `/task merge`, which owns board mutations.
@@ -205,30 +198,16 @@ and the degradation ladder; do not restate it here.
 
 ## Before the report — prove the groom
 
-**The last step of the pass, after the five checks and before the report.**
-Run it with every item backlog grooming processed in this run. Items the WIP audit handled are
-not passed to it, because its rules judge intake grooming:
-
-```bash
-bash .specnaut/scripts/backlog/groom-verify.sh [--ready "$READY"] <num>...
-```
-
-`--ready` is the column `groom-columns.sh` resolved (`none` when
-`PROMOTE=no`); without it, `Ready`. The script fetches each item and hands it
-to `.specnaut/scripts/bash/groom-rules.sh`, the one definition of a complete
-item — read its header, do not restate it here.
-
-- **Exit `0`** — every item is complete.
-- **Exit `1`** — one line per incomplete item, naming what it lacks. Fix what
-  you can and re-run; each line still standing goes under "⚠ size / priority
-  missing", verbatim, with the persistence failure behind it when you know
-  it, and counts towards the report's `<K>`. Never report as groomed an item
-  the script listed.
-- **Exit `2`** — an item could not be read. The run is **not verified**: say
-  so at the top of the report with the script's stderr, never a clean run.
-
-A field a backend cannot expose is named in that backend's script header and
-reads as missing, never as present — report such a line as what it is.
+**The last step of the pass, after the five checks and before the report.** Read again every item
+backlog grooming processed in this run (items the WIP audit handled are not passed: its rules are
+not intake grooming's), `read-items.sh <n>...`, and `grep` its items file's `item:`, `size:`,
+`priority:` and `status:` lines. An item is complete when it holds exactly one size and one
+priority, and either sits in the ready column (`Ready` by default; with no promotion, the intake
+one) or carries a `🤖 specnaut-groom` comment of this run. Fix what you can and read again; each
+item still incomplete goes under "⚠ size / priority missing", with the persistence failure behind
+it when you know it, and counts towards the report's `<K>`. Never report as groomed an item still
+incomplete. A read that fails: the run is **not verified** — say so at the top of the report with
+its stderr, never a clean run.
 
 ## Output format
 

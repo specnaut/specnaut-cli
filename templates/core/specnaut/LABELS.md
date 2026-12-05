@@ -20,22 +20,13 @@ on top of this baseline if you need them.
 
 ### GitHub backend
 
-```bash
-.specnaut/scripts/backlog/ensure-labels.sh
-```
-
-Idempotent — creates only missing labels, never edits or deletes
-existing ones. Verifies that GitHub's default `bug` label is present and
-warns if it is not. Run once after `specnaut init` (or any time you want
-to bring an existing repo into alignment).
+Create each missing label once, never editing or deleting an existing one:
+`gh label create <name> --repo <repo> --color <hex> --description "<text>"` for each row above
+that `gh label list --repo <repo>` does not show. GitHub ships `bug` by default.
 
 ### GitLab backend
 
-```bash
-.specnaut/scripts/backlog/ensure-labels.sh
-```
-
-Same shape as the GitHub helper. Uses `glab label create`.
+The same, with `glab label create --name <name> --color '#<hex>' --description "<text>"`.
 
 ### Local Markdown backend
 
@@ -51,5 +42,5 @@ above so projects that later migrate to a remote backend keep continuity.
   but keep this base set stable.
 - **`priority:*` and `size:*` labels are deprecated.** Specnaut now
   writes those to native Project V2 fields (`Priority` / `Size`) when
-  available — see `set-field.sh`. Existing label-only projects still
+  available — see `set-status.sh`. Existing label-only projects still
   work via the same fallback path.

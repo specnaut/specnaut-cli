@@ -23,12 +23,12 @@ resolution: not-planned  # only on a Done item closed as not planned; absent = c
 size: XS | S | M | L | XL       # empty at creation; set when groomed
 priority: P0 | P1 | P2 | P3     # empty at creation; set when groomed
 parent: "#NNN"         # only on a sub-task: the local number of its parent epic
-created: YYYY-MM-DDTHH:MM:SSZ   # UTC, written by add.sh
+created: YYYY-MM-DDTHH:MM:SSZ   # UTC, written at creation
 ---
 ```
 
-This is what `scripts/local/add.sh` writes and `scripts/local/move.sh` accepts;
-`move.sh <num> Done --not-planned` writes `resolution`, and any other move drops it. `size` and
+This is what the local backend's **create** writes and its **move** accepts (`task/backlog.md`);
+a close as not planned writes `resolution`, and any other move drops it. `size` and
 `priority` start empty: an item is not groomed until both hold exactly one value.
 
 `parent: "#NNN"` is the local-Markdown sub-task convention (grep-friendly); absent means a

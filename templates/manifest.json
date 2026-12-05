@@ -319,33 +319,25 @@
     },
     {
       "category": "backlog-script",
-      "name": "_config",
-      "suffix": "_config.sh",
-      "source": "core/skills/task/scripts/local/_config.sh",
+      "name": "secret-scan",
+      "suffix": "secret-scan.sh",
+      "source": "core/skills/task/scripts/secret-scan.sh",
       "executable": true,
       "backend": "local"
     },
     {
       "category": "backlog-script",
-      "name": "list",
-      "suffix": "list.sh",
-      "source": "core/skills/task/scripts/local/list.sh",
+      "name": "read-items",
+      "suffix": "read-items.sh",
+      "source": "core/skills/task/scripts/read-items.sh",
       "executable": true,
       "backend": "local"
     },
     {
       "category": "backlog-script",
-      "name": "view",
-      "suffix": "view.sh",
-      "source": "core/skills/task/scripts/local/view.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "groom-verify",
-      "suffix": "groom-verify.sh",
-      "source": "core/skills/task/scripts/local/groom-verify.sh",
+      "name": "_issue_text",
+      "suffix": "_issue_text.sh",
+      "source": "core/skills/task/scripts/_issue_text.sh",
       "executable": true,
       "backend": "local"
     },
@@ -359,67 +351,19 @@
     },
     {
       "category": "backlog-script",
-      "name": "add",
-      "suffix": "add.sh",
-      "source": "core/skills/task/scripts/local/add.sh",
+      "name": "_config",
+      "suffix": "_config.sh",
+      "source": "core/skills/task/scripts/local/_config.sh",
       "executable": true,
       "backend": "local"
     },
     {
       "category": "backlog-script",
-      "name": "move",
-      "suffix": "move.sh",
-      "source": "core/skills/task/scripts/local/move.sh",
+      "name": "secret-scan",
+      "suffix": "secret-scan.sh",
+      "source": "core/skills/task/scripts/secret-scan.sh",
       "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "clarify-comment",
-      "suffix": "clarify-comment.sh",
-      "source": "core/skills/task/scripts/local/clarify-comment.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "render-index",
-      "suffix": "render-index.sh",
-      "source": "core/skills/task/scripts/local/render-index.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "propagate-parent-status",
-      "suffix": "propagate-parent-status.sh",
-      "source": "core/skills/task/scripts/local/propagate-parent-status.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "propagate-parent-status",
-      "suffix": "cascade-check.sh",
-      "source": "core/skills/task/scripts/local/cascade-check.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "close-shipped",
-      "suffix": "close-shipped.sh",
-      "source": "core/skills/task/scripts/local/close-shipped.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_close_shipped",
-      "suffix": "_close_shipped.sh",
-      "source": "core/skills/task/scripts/_close_shipped.sh",
-      "executable": true,
-      "backend": "local"
+      "backend": "github"
     },
     {
       "category": "backlog-script",
@@ -427,157 +371,13 @@
       "suffix": "read-items.sh",
       "source": "core/skills/task/scripts/read-items.sh",
       "executable": true,
-      "backend": "local"
+      "backend": "github"
     },
     {
       "category": "backlog-script",
       "name": "_issue_text",
       "suffix": "_issue_text.sh",
       "source": "core/skills/task/scripts/_issue_text.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "apply-plan",
-      "suffix": "apply-plan.sh",
-      "source": "core/skills/task/scripts/local/apply-plan.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "edit",
-      "suffix": "edit.sh",
-      "source": "core/skills/task/scripts/local/edit.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "close",
-      "suffix": "close.sh",
-      "source": "core/skills/task/scripts/local/close.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "set-field",
-      "suffix": "set-field.sh",
-      "source": "core/skills/task/scripts/local/set-field.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "link",
-      "suffix": "link.sh",
-      "source": "core/skills/task/scripts/local/link.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_plan",
-      "suffix": "_backlog_plan.sh",
-      "source": "core/skills/task/scripts/_backlog_plan.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_args",
-      "suffix": "_backlog_args.sh",
-      "source": "core/skills/task/scripts/_backlog_args.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "kanban",
-      "suffix": "kanban.sh",
-      "source": "core/skills/task/scripts/kanban.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_board",
-      "suffix": "_board.sh",
-      "source": "core/skills/task/scripts/local/_board.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_open_url",
-      "suffix": "_open_url.sh",
-      "source": "core/skills/task/scripts/_open_url.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_clean_text",
-      "suffix": "_clean_text.sh",
-      "source": "core/skills/task/scripts/_clean_text.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_scope",
-      "suffix": "_backlog_scope.sh",
-      "source": "core/skills/task/scripts/_backlog_scope.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_apply_plan",
-      "suffix": "_apply_plan.sh",
-      "source": "core/skills/task/scripts/_apply_plan.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "propagate-parent-status",
-      "suffix": "parent-of.sh",
-      "source": "core/skills/task/scripts/local/parent-of.sh",
-      "executable": true,
-      "backend": "local"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_config",
-      "suffix": "_config.sh",
-      "source": "core/skills/task/scripts/github/_config.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "list",
-      "suffix": "list.sh",
-      "source": "core/skills/task/scripts/github/list.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "view",
-      "suffix": "view.sh",
-      "source": "core/skills/task/scripts/github/view.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "groom-verify",
-      "suffix": "groom-verify.sh",
-      "source": "core/skills/task/scripts/github/groom-verify.sh",
       "executable": true,
       "backend": "github"
     },
@@ -591,99 +391,27 @@
     },
     {
       "category": "backlog-script",
-      "name": "add",
-      "suffix": "add.sh",
-      "source": "core/skills/task/scripts/github/add.sh",
+      "name": "_config",
+      "suffix": "_config.sh",
+      "source": "core/skills/task/scripts/github/_config.sh",
       "executable": true,
       "backend": "github"
     },
     {
       "category": "backlog-script",
-      "name": "move",
-      "suffix": "move.sh",
-      "source": "core/skills/task/scripts/github/move.sh",
+      "name": "set-status",
+      "suffix": "set-status.sh",
+      "source": "core/skills/task/scripts/github/set-status.sh",
       "executable": true,
       "backend": "github"
     },
     {
       "category": "backlog-script",
-      "name": "sweep-closed",
-      "suffix": "sweep-closed.sh",
-      "source": "core/skills/task/scripts/github/sweep-closed.sh",
+      "name": "secret-scan",
+      "suffix": "secret-scan.sh",
+      "source": "core/skills/task/scripts/secret-scan.sh",
       "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "move-batch",
-      "suffix": "move-batch.sh",
-      "source": "core/skills/task/scripts/github/move-batch.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "groom-columns",
-      "suffix": "groom-columns.sh",
-      "source": "core/skills/task/scripts/github/groom-columns.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "clarify-comment",
-      "suffix": "clarify-comment.sh",
-      "source": "core/skills/task/scripts/github/clarify-comment.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "detect-fields",
-      "suffix": "detect-fields.sh",
-      "source": "core/skills/task/scripts/github/detect-fields.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "set-field",
-      "suffix": "set-field.sh",
-      "source": "core/skills/task/scripts/github/set-field.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "ensure-labels",
-      "suffix": "ensure-labels.sh",
-      "source": "core/skills/task/scripts/github/ensure-labels.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "cascade-check",
-      "suffix": "cascade-check.sh",
-      "source": "core/skills/task/scripts/github/cascade-check.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "close-shipped",
-      "suffix": "close-shipped.sh",
-      "source": "core/skills/task/scripts/github/close-shipped.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_close_shipped",
-      "suffix": "_close_shipped.sh",
-      "source": "core/skills/task/scripts/_close_shipped.sh",
-      "executable": true,
-      "backend": "github"
+      "backend": "gitlab"
     },
     {
       "category": "backlog-script",
@@ -691,165 +419,13 @@
       "suffix": "read-items.sh",
       "source": "core/skills/task/scripts/read-items.sh",
       "executable": true,
-      "backend": "github"
+      "backend": "gitlab"
     },
     {
       "category": "backlog-script",
       "name": "_issue_text",
       "suffix": "_issue_text.sh",
       "source": "core/skills/task/scripts/_issue_text.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "apply-plan",
-      "suffix": "apply-plan.sh",
-      "source": "core/skills/task/scripts/github/apply-plan.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "edit",
-      "suffix": "edit.sh",
-      "source": "core/skills/task/scripts/github/edit.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "close",
-      "suffix": "close.sh",
-      "source": "core/skills/task/scripts/github/close.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "label",
-      "suffix": "label.sh",
-      "source": "core/skills/task/scripts/github/label.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "link",
-      "suffix": "link.sh",
-      "source": "core/skills/task/scripts/github/link.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_plan",
-      "suffix": "_backlog_plan.sh",
-      "source": "core/skills/task/scripts/_backlog_plan.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_args",
-      "suffix": "_backlog_args.sh",
-      "source": "core/skills/task/scripts/_backlog_args.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "kanban",
-      "suffix": "kanban.sh",
-      "source": "core/skills/task/scripts/kanban.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_board",
-      "suffix": "_board.sh",
-      "source": "core/skills/task/scripts/github/_board.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_open_url",
-      "suffix": "_open_url.sh",
-      "source": "core/skills/task/scripts/_open_url.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_clean_text",
-      "suffix": "_clean_text.sh",
-      "source": "core/skills/task/scripts/_clean_text.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_scope",
-      "suffix": "_backlog_scope.sh",
-      "source": "core/skills/task/scripts/_backlog_scope.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_apply_plan",
-      "suffix": "_apply_plan.sh",
-      "source": "core/skills/task/scripts/_apply_plan.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "cascade-check",
-      "suffix": "parent-of.sh",
-      "source": "core/skills/task/scripts/github/parent-of.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "propagate-parent-status",
-      "suffix": "propagate-parent-status.sh",
-      "source": "core/skills/task/scripts/github/propagate-parent-status.sh",
-      "executable": true,
-      "backend": "github"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_config",
-      "suffix": "_config.sh",
-      "source": "core/skills/task/scripts/gitlab/_config.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "list",
-      "suffix": "list.sh",
-      "source": "core/skills/task/scripts/gitlab/list.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "view",
-      "suffix": "view.sh",
-      "source": "core/skills/task/scripts/gitlab/view.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "groom-verify",
-      "suffix": "groom-verify.sh",
-      "source": "core/skills/task/scripts/gitlab/groom-verify.sh",
       "executable": true,
       "backend": "gitlab"
     },
@@ -863,67 +439,19 @@
     },
     {
       "category": "backlog-script",
-      "name": "add",
-      "suffix": "add.sh",
-      "source": "core/skills/task/scripts/gitlab/add.sh",
+      "name": "_config",
+      "suffix": "_config.sh",
+      "source": "core/skills/task/scripts/gitlab/_config.sh",
       "executable": true,
       "backend": "gitlab"
     },
     {
       "category": "backlog-script",
-      "name": "move",
-      "suffix": "move.sh",
-      "source": "core/skills/task/scripts/gitlab/move.sh",
+      "name": "secret-scan",
+      "suffix": "secret-scan.sh",
+      "source": "core/skills/task/scripts/secret-scan.sh",
       "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "sweep-closed",
-      "suffix": "sweep-closed.sh",
-      "source": "core/skills/task/scripts/gitlab/sweep-closed.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "clarify-comment",
-      "suffix": "clarify-comment.sh",
-      "source": "core/skills/task/scripts/gitlab/clarify-comment.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "ensure-labels",
-      "suffix": "ensure-labels.sh",
-      "source": "core/skills/task/scripts/gitlab/ensure-labels.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "cascade-check",
-      "suffix": "cascade-check.sh",
-      "source": "core/skills/task/scripts/gitlab/cascade-check.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "close-shipped",
-      "suffix": "close-shipped.sh",
-      "source": "core/skills/task/scripts/gitlab/close-shipped.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_close_shipped",
-      "suffix": "_close_shipped.sh",
-      "source": "core/skills/task/scripts/_close_shipped.sh",
-      "executable": true,
-      "backend": "gitlab"
+      "backend": "cloud"
     },
     {
       "category": "backlog-script",
@@ -931,173 +459,13 @@
       "suffix": "read-items.sh",
       "source": "core/skills/task/scripts/read-items.sh",
       "executable": true,
-      "backend": "gitlab"
+      "backend": "cloud"
     },
     {
       "category": "backlog-script",
       "name": "_issue_text",
       "suffix": "_issue_text.sh",
       "source": "core/skills/task/scripts/_issue_text.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "apply-plan",
-      "suffix": "apply-plan.sh",
-      "source": "core/skills/task/scripts/gitlab/apply-plan.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "edit",
-      "suffix": "edit.sh",
-      "source": "core/skills/task/scripts/gitlab/edit.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "close",
-      "suffix": "close.sh",
-      "source": "core/skills/task/scripts/gitlab/close.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "label",
-      "suffix": "label.sh",
-      "source": "core/skills/task/scripts/gitlab/label.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "set-field",
-      "suffix": "set-field.sh",
-      "source": "core/skills/task/scripts/gitlab/set-field.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "link",
-      "suffix": "link.sh",
-      "source": "core/skills/task/scripts/gitlab/link.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_plan",
-      "suffix": "_backlog_plan.sh",
-      "source": "core/skills/task/scripts/_backlog_plan.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_args",
-      "suffix": "_backlog_args.sh",
-      "source": "core/skills/task/scripts/_backlog_args.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "kanban",
-      "suffix": "kanban.sh",
-      "source": "core/skills/task/scripts/kanban.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_board",
-      "suffix": "_board.sh",
-      "source": "core/skills/task/scripts/gitlab/_board.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_open_url",
-      "suffix": "_open_url.sh",
-      "source": "core/skills/task/scripts/_open_url.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_clean_text",
-      "suffix": "_clean_text.sh",
-      "source": "core/skills/task/scripts/_clean_text.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_scope",
-      "suffix": "_backlog_scope.sh",
-      "source": "core/skills/task/scripts/_backlog_scope.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_apply_plan",
-      "suffix": "_apply_plan.sh",
-      "source": "core/skills/task/scripts/_apply_plan.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "cascade-check",
-      "suffix": "parent-of.sh",
-      "source": "core/skills/task/scripts/gitlab/parent-of.sh",
-      "executable": true,
-      "backend": "gitlab"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_config",
-      "suffix": "_config.sh",
-      "source": "core/skills/task/scripts/cloud/_config.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_cloud_send",
-      "suffix": "_cloud_send.sh",
-      "source": "core/skills/task/scripts/cloud/_cloud_send.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "list",
-      "suffix": "list.sh",
-      "source": "core/skills/task/scripts/cloud/list.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "view",
-      "suffix": "view.sh",
-      "source": "core/skills/task/scripts/cloud/view.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "groom-verify",
-      "suffix": "groom-verify.sh",
-      "source": "core/skills/task/scripts/cloud/groom-verify.sh",
       "executable": true,
       "backend": "cloud"
     },
@@ -1111,161 +479,9 @@
     },
     {
       "category": "backlog-script",
-      "name": "add",
-      "suffix": "add.sh",
-      "source": "core/skills/task/scripts/cloud/add.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "move",
-      "suffix": "move.sh",
-      "source": "core/skills/task/scripts/cloud/move.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "move",
-      "suffix": "cascade-check.sh",
-      "source": "core/skills/task/scripts/cloud/cascade-check.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "close-shipped",
-      "suffix": "close-shipped.sh",
-      "source": "core/skills/task/scripts/cloud/close-shipped.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_close_shipped",
-      "suffix": "_close_shipped.sh",
-      "source": "core/skills/task/scripts/_close_shipped.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "read-items",
-      "suffix": "read-items.sh",
-      "source": "core/skills/task/scripts/read-items.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_issue_text",
-      "suffix": "_issue_text.sh",
-      "source": "core/skills/task/scripts/_issue_text.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "apply-plan",
-      "suffix": "apply-plan.sh",
-      "source": "core/skills/task/scripts/cloud/apply-plan.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_plan",
-      "suffix": "_backlog_plan.sh",
-      "source": "core/skills/task/scripts/_backlog_plan.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_args",
-      "suffix": "_backlog_args.sh",
-      "source": "core/skills/task/scripts/_backlog_args.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "kanban",
-      "suffix": "kanban.sh",
-      "source": "core/skills/task/scripts/kanban.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_board",
-      "suffix": "_board.sh",
-      "source": "core/skills/task/scripts/cloud/_board.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_open_url",
-      "suffix": "_open_url.sh",
-      "source": "core/skills/task/scripts/_open_url.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_clean_text",
-      "suffix": "_clean_text.sh",
-      "source": "core/skills/task/scripts/_clean_text.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_backlog_scope",
-      "suffix": "_backlog_scope.sh",
-      "source": "core/skills/task/scripts/_backlog_scope.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "_apply_plan",
-      "suffix": "_apply_plan.sh",
-      "source": "core/skills/task/scripts/_apply_plan.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "move",
-      "suffix": "parent-of.sh",
-      "source": "core/skills/task/scripts/cloud/parent-of.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "clarify-comment",
-      "suffix": "clarify-comment.sh",
-      "source": "core/skills/task/scripts/cloud/clarify-comment.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "columns",
-      "suffix": "columns.sh",
-      "source": "core/skills/task/scripts/cloud/columns.sh",
-      "executable": true,
-      "backend": "cloud"
-    },
-    {
-      "category": "backlog-script",
-      "name": "reconcile",
-      "suffix": "reconcile.sh",
-      "source": "core/skills/task/scripts/cloud/reconcile.sh",
+      "name": "request",
+      "suffix": "request.sh",
+      "source": "core/skills/task/scripts/cloud/request.sh",
       "executable": true,
       "backend": "cloud"
     },
@@ -2407,13 +1623,6 @@
       "name": "specify",
       "suffix": "scripts/bash/boundary-check.sh",
       "source": "core/specnaut/scripts/bash/boundary-check.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/groom-rules.sh",
-      "source": "core/specnaut/scripts/bash/groom-rules.sh",
       "executable": true
     },
     {

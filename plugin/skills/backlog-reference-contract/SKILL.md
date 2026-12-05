@@ -50,14 +50,9 @@ Examples:
 
 ## Resolving the URL
 
-The backlog backend is whatever the project configured.
-`.specnaut/scripts/backlog/_config.sh` exports the coordinates and an
-`item_url <number>` helper — **use that helper**; do not assemble URLs by hand
-and do not re-derive them per surface.
-
-That path is the same under every harness and every backend. Only the selected
-backend's scripts are installed, and they are installed flat — there is no
-per-backend subdirectory to substitute into, and nothing to look up.
+The backlog backend is whatever the project configured: the backend recorded in
+`.specnaut/installed.lock`, its coordinates in `.specnaut/backlog-config.yml`.
+Build the URL from those, by this table and nothing else.
 
 | Backend | Resolves to | From |
 |---|---|---|
