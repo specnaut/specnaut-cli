@@ -1,0 +1,57 @@
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { CORE_BUNDLE } from "../../src/templates_bundle.ts";
+import { flat } from "./task_docs.ts";
+
+/**
+ * A `BACKLOG PLAN` line is written by the product owner, which read issue text: every value it
+ * carries is untrusted until checked. `task/backlog.md` "Applying a plan" therefore holds each
+ * non-text value to an allowed set before it reaches a command, and passes it single-quoted. These
+ * tests pin that rule and that no command row interpolates a plan value inside double quotes,
+ * where a shell would still expand it.
+ */
+
+const entry = CORE_BUNDLE.find((e) =>
+  e.category === "backlog-doc" && e.name === "task" && e.suffix === "backlog.md"
+);
+const DOC = entry?.content.replace(/\r\n/g, "\n") ?? "";
+
+function applying(): string {
+  const start = DOC.indexOf("## Applying a plan");
+  assert(start >= 0, "backlog.md lost its 'Applying a plan' section");
+  const end = DOC.indexOf("\n## ", start + 1);
+  return flat(DOC.slice(start, end < 0 ? undefined : end));
+}
+
+Deno.test("applying a plan allowlists every value before it reaches a command", () => {
+  const s = applying();
+  for (
+    const rule of [
+      "**Values.**",
+      "`status` is a column of the board, never the done one",
+      "`axis` and `value` are from the sets in the plan's table",
+      "`reason` is `completed` or `not_planned`",
+      "each label is one the repository's **labels** command lists and matches `^[A-Za-z0-9 :._-]+$`",
+      "Each value is passed single-quoted",
+      "A value outside its set: skip the line and say so",
+    ]
+  ) assertStringIncludes(s, rule);
+});
+
+Deno.test("no command row puts a plan value inside double quotes", () => {
+  const rows = DOC.split("\n").filter((l) => l.startsWith("| **"));
+  assert(rows.length >= 20, "the sweep found too few command rows");
+  const doubled = rows.filter((l) => /"<(column|value|a|axis|reason)>"/.test(l));
+  assertEquals(doubled, []);
+});
+
+Deno.test("each tracker backend names how its labels are listed", () => {
+  for (const backend of ["github", "gitlab"]) {
+    const start = DOC.indexOf(`<!-- BEGIN: backend=${backend} -->`);
+    const end = DOC.indexOf(`<!-- END: backend=${backend} -->`);
+    assert(start >= 0 && end > start, `missing backend section: ${backend}`);
+    assert(
+      DOC.slice(start, end).split("\n").some((l) => l.startsWith("| **labels** |")),
+      `${backend} has no labels row`,
+    );
+  }
+});
