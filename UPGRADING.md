@@ -13,6 +13,13 @@ Run `specnaut upgrade`. The PowerShell copies of the bundled scripts under
 Git Bash or WSL on Windows. `upgrade` deletes the copies you never edited and lists the ones you
 did, so you can delete them yourself.
 
+The gate runner is gone: `run-gate.sh`, `gate-impact.sh` and its `_gate_*.sh` modules, the
+`wip-audit.sh --gate` intake check and `phases/quality-gates.md`, `review-gates.md` and
+`remote-gates.md`. `.specnaut/gates.yml` stays: the agent reads its `fast_gate` and `full_gate`
+lists and runs each command itself (`phases/review.md` § Run the gates). `.specnaut/impact.json` is
+no longer read, and the `toolchain:` key of `gates.yml` means nothing: delete both. The size ratchet
+and the boundary check stay.
+
 ## 9.1.0 → 9.2.0
 
 Run `specnaut upgrade`. The default size limits become file 200 / 500 lines, function 20 / 50 and

@@ -46,7 +46,7 @@ and an older cache reused: do not review against an empty or stale spec.
    briefed. Phase 0 and Seat selection read the CATEGORY SIGNALS the scope script printed.
 2. Measure (Phase 0), then fan the review seats out from this session (Phase 1) and aggregate
    their reports per `phases/review-seats.md`.
-3. Detect the project's toolchain and run its quality gates.
+3. Run the gates (§ Run the gates).
 4. If CRITICAL or HIGH findings exist, route fixes to the implementer and re-run. A HIGH size
    finding (`.specnaut/memory/size-limits.md`) is routed the same way — no special case, and
    its severity is fixed there, not re-judged.
@@ -98,9 +98,40 @@ of the files, and the seat counts once per instance in `SEATS_EXPECTED`.
 Each seat returns findings at severity CRITICAL / HIGH / MEDIUM / LOW with file:line references
 and a suggested fix, then one `REVIEW SUMMARY` block. Aggregate them per `phases/review-seats.md`.
 
-## Phase 2 — Quality gates (auto-detected)
+## Phase 2 — Run the gates
 
-Read `phases/review-gates.md`: which commands run, and when the test command does not.
+`.specnaut/gates.yml` is the project's list, and the only one: `fast_gate` and `full_gate`, each a
+top-level key followed by `  - ` items, one shell command per line. The commands are the project's,
+run verbatim; Specnaut names no tool. Read the file yourself: no script parses it.
+
+| Moment | What runs |
+| :--- | :--- |
+| after each epic child's commit (`phases/epic-loop.md`) | `fast_gate`: static checks only |
+| this review, on the frozen tree | `fast_gate`, then the test command, **once per item** |
+| the merge, once, never per child (`phases/merge.md` step 1) | `full_gate` |
+
+Each command runs from the repository root, in order, in its own shell, with no stdin. A non-zero
+exit fails the tier and stops it. An empty or missing list is not a failure and never a pass:
+report it as `not declared`. A fix never edits `.specnaut/gates.yml`.
+
+With no `fast_gate` declared, detect the toolchain by its marker file and run its commands, format
+to test, stopping at the first failure; with no marker, report the gates `SKIPPED`:
+
+| Marker file | Format | Lint | Type-check | Test |
+| :--- | :--- | :--- | :--- | :--- |
+| `deno.json(c)` | `deno fmt --check` | `deno lint` | `deno check **/*.ts` | `deno test` |
+| `package.json` | `npm run format:check` if defined | `npm run lint` if defined | `npm run typecheck` if defined | `npm test` if defined |
+| `Cargo.toml` | `cargo fmt -- --check` | `cargo clippy -- -D warnings` | `cargo check` | `cargo test` |
+| `go.mod` | `gofmt -l .` | `go vet ./...` | (the compile) | `go test ./...` |
+| `pyproject.toml` | `ruff format --check .` if declared | `ruff check .` if declared | `mypy .` if declared | `pytest` if declared |
+
+**The test command runs once per item, not once per child.** On an epic child that is not the last,
+report it `SKIPPED (epic child — runs at the last review)`, never PASS.
+
+Two checks are scripts, because a ratchet and an exact import rule cannot be prose:
+`size-ratchet.sh` and `boundary-check.sh`, run and briefed as `phases/review-seats.md` § Review —
+Phase 0 says. A project's own commit hook runs at the fast tier's rate, so it should carry only its
+static checks: Specnaut installs no git hook.
 
 ## Phase 3 — Fix loop
 

@@ -28,16 +28,10 @@ Deno.test("review-seats.md is the one home of what the session runs for the seat
   );
 });
 
-Deno.test("review's Phase 0 runs the fast gate for code-reviewer, unless the diff changes it", async () => {
+Deno.test("review's Phase 0 runs the fast gate for code-reviewer", async () => {
   const s = flat(await read(SEATS));
-  assert(s.includes("step 1 printed has `TEST_COUNT > 0`, run"), "the fast gate is run here");
-  assert(s.includes("the fast tier declared on the branch under review"), "not the committed one");
-  assert(
-    s.includes(
-      "Do not run it when the verdict is not trusted, when its `gates` line is not `VERDICT gates trusted`, or when `NAMES_FILE` lists `.specnaut/gates.yml` or anything under `.specnaut/scripts/`",
-    ),
-    "a diff that rewrites the gate must not get it executed for the seat reviewing it",
-  );
+  assert(s.includes("step 1 printed has `TEST_COUNT > 0`, run the `fast_gate`"), "run here");
+  assert(s.includes("put their output and exits in `code-reviewer`'s brief"), "briefed");
 });
 
 Deno.test("review's Phase 0 hands the manifests' patch over as a path no file name composed", async () => {

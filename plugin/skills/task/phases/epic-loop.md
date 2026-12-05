@@ -20,8 +20,8 @@ dependency order:
 2. **Implement it**, from the brief's rows that concern it.
 3. **Commit it** — one commit, per `phases/epic-commits.md`, its scope carrying `T<NN>`, the
    child's ordinal in dependency order.
-4. **Run the fast gate** — `.specnaut/scripts/bash/run-gate.sh fast`
-   (`phases/quality-gates.md`). A child that fails it is **fixed in place** and the gate re-run; it
+4. **Run the fast gate** — the `fast_gate` commands of `.specnaut/gates.yml`
+   (`phases/review.md` § Run the gates). A child that fails it is **fixed in place** and the gate re-run; it
    is not an escalation.
 5. **Move its card to In review.** Its commit is written; it is not Done, and its issue stays open
    until the epic merges.

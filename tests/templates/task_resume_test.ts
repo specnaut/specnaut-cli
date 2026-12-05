@@ -22,13 +22,12 @@ const rows = RESUME.split("\n")
 Deno.test("the re-entry table has its rows, in order, first match wins", () => {
   const evidence = rows.slice(1).map((r) => r.split(" | ")[0].slice(2));
   assertEquals(evidence, [
-    "the id is malformed, `wip-audit.sh` exits anything but `0`, or the gate anything but `0` or `4`",
-    "a `PENDING push` line",
-    "`OWN closeout <id> <dir> <sha>` (or `PENDING closeout <id> …`)",
-    "`FENCED closeout <id> …`",
-    "`OWN partial <id> …` (or `PARTIAL closeout <id> …`), the item closed",
-    "`INVALID closeout …`",
-    "a gate line other than its last, the verdict",
+    "the id is malformed, `wip-audit.sh` exits anything but `0`, or a gate read fails for another reason",
+    "the unpushed read prints a sha",
+    'the published `.specnaut/feature.json` links `<id>` with `"delivery": "partial"`, the item closed',
+    "the published `.specnaut/feature.json` links `<id>`",
+    "the published `.specnaut/feature.json` holds a `linked_issue` neither a number nor `null`",
+    "the published `.specnaut/feature.json` links another item",
     "the item is closed",
     "`LANDED`, the item open",
     "`IDLE`, and the working tree's `.specnaut/feature.json` links the item",

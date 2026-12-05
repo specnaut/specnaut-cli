@@ -35,7 +35,7 @@ uploads from a pre-push hook, so the LFS objects are pushed explicitly first: in
 and in step 2 before the `--pr` push (the closeout's commit only deletes).
 
 **The intake gate** (`phases/auto-chain.md`) runs before step 2, before every run of step 3, and,
-under `--no-close`, once more after the push: there the item's line must read `OWN partial`.
+under `--no-close`, once more after the push: there the item must read `"delivery": "partial"`.
 
 0. **Check the helper scripts — before any script under `.specnaut/scripts/` runs**, again right
    after every `git rebase` this phase runs (before the gates and before `epic-status.sh`), before
@@ -50,7 +50,7 @@ under `--no-close`, once more after the push: there the item's line must read `O
    The first case of `phases/script-gate.md` § Merge's step 0 outcomes that matches decides, on
    every run. After the scripts' yes, run this step again at once with `--approved-scripts
    <SCRIPTS_DIGEST>`, before any script of the tree runs, on the local path and on `--pr` alike:
-   `epic-status.sh`, `run-gate.sh` and `lfs-push.sh` run on what that run decides, never on the
+   `epic-status.sh` and `lfs-push.sh` run on what that run decides, never on the
    run the question was asked from.
 
    A config line whose reason is `behind base: rebase` is handled as that reason is for a script:
@@ -91,27 +91,16 @@ under `--no-close`, once more after the push: there the item's line must read `O
    - **Exit 0 — an epic**: do **not** squash: run the full tier (**The full tier**, below), then
      load `phases/epic-fixups.md` and fold. Do not merge past a failed fold.
 
-   **The full tier** — exits 0 and 14 only, before the landing. Run the full gate tier once, but
-   first: if `git diff --quiet "$(git merge-base HEAD <base>)" HEAD -- .specnaut/gates.yml` exits
-   non-zero, or step 0's last run printed a `gates` line other than `VERDICT gates trusted`, the
-   branch edited the list that judges it, handled as step 0 handles a changed helper script: this run's merge mode is `manual`; show that diff (the same call without `--quiet`) and
-   ask once: *"This branch changes `.specnaut/gates.yml`. Yes runs the branch's list as the full
-   tier."* A `size-limits` or `boundaries` line other than `VERDICT size-limits trusted` or
-   `VERDICT boundaries trusted` is asked the same way, in the same question, naming its file: *"Yes
-   runs the size ratchet / the boundary check with the branch's copy."* A no stops on the branch, nothing landed. The yes covers that diff, and a later one asks
-   again; under it the report names that run as the branch's list, never the base's. Then run
-   `.specnaut/scripts/bash/run-gate.sh full --base "$(git merge-base HEAD <base>)"`. A failure is
-   fixed on the branch (on an epic, as a `--fixup` of the child at fault; on a standalone item, as
-   a commit on the branch, which the squash groups by scope),
-   then the tier re-run — never escalated, and nothing lands past a failure. A fix never edits
-   `.specnaut/gates.yml`. Its other exits: **3**, the candidate is refused: stop and say why, on
-   the branch. **4**, nothing was checked. With a `removed:` line other than `none`, the branch
-   emptied the tier: stop and say which commands left it, because a bare run of an empty tier
-   passes. With `removed: none`, everything was omitted: run it bare,
-   `.specnaut/scripts/bash/run-gate.sh full`, and read that result instead. A project that
-   declares `.specnaut/impact.json` may run less than the whole tier, so a pass whose `scope:`
-   line is not `full` is reported as that scope, and a pass with a `removed:` line names those
-   commands: neither is ever reported as the full gate.
+   **The full tier** — exits 0 and 14 only, before the landing. Run the full gate tier once:
+   the `full_gate` commands, per `phases/review.md` § Run the gates. First, if `git diff --quiet
+   "$(git merge-base HEAD <base>)" HEAD -- .specnaut/gates.yml .specnaut/size-limits.yml
+   .specnaut/boundaries.yml` exits non-zero, the branch edited what judges it: this run's merge
+   mode is `manual`; show that diff (the same call without `--quiet`) and ask once: *"This branch
+   changes the gates. Yes runs the branch's copy."* A no stops on the branch, nothing landed. A
+   failure is fixed on the branch (on an epic, as a `--fixup` of the child at fault; on a
+   standalone item, as a commit on the branch, which the squash groups by scope), then the tier
+   re-run — never escalated, and nothing lands past a failure. A `full_gate` that is not declared
+   runs nothing: say so, and that the last review's test run is the latest the suite ran.
 2. **`--pr` only** — once step 0 ran again after any yes, push the branch
    (`bash .specnaut/scripts/bash/lfs-push.sh && git -c core.hooksPath=/dev/null push -u origin <branch>`).
    A non-zero exit of `lfs-push.sh` stops before the push: 17 is step 4's row, any other is quoted

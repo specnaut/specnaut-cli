@@ -81,7 +81,6 @@ export const SKILL_DOC_RENAMES: ReadonlyArray<SkillDocRename> = [
     "epic-commits.md",
     "epic-fixups.md",
     "epic-loop.md",
-    "quality-gates.md",
     "review.md",
     "merge.md",
     "merge-squash.md",

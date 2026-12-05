@@ -86,17 +86,9 @@ Deno.test("a contract doc is listed and points at the phase(s) that load it", ()
     problem: { kind: "contract-doc", parents: [task("merge")] },
     suggestion: null,
   });
-  assertEquals(auditAddendum("task/remote-gates.md")?.problem, {
-    kind: "contract-doc",
-    parents: [task("plan"), task("review")],
-  });
   assertEquals(auditAddendum("task/orphan-specs.md")?.problem, {
     kind: "contract-doc",
     parents: [task("groom")],
-  });
-  assertEquals(auditAddendum("task/quality-gates.md")?.problem, {
-    kind: "contract-doc",
-    parents: [task("implement"), task("review"), task("merge")],
   });
 });
 

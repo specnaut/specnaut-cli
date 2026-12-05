@@ -39,7 +39,6 @@
 # classified then, so no IDLE is ever reported for an item that went unchecked.
 #
 # Usage: wip-audit.sh [--limit <N>] <num>[@<epoch>]…   (--limit default 20)
-#        wip-audit.sh --gate …                       (the intake gate, below)
 set -euo pipefail
 export GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1
 # Git Bash on Windows rewrites an argument shaped like a path list, which
@@ -72,14 +71,6 @@ first_naming() {
 # unread, present and the base's refs: their one home, beside this script.
 # shellcheck source=./_base_refs.sh
 . "$here/_base_refs.sh"
-# --gate is the intake gate (cli#760): its rule, lines and exits are the
-# header of _intake_gate.sh. This script only hands it the arguments.
-if [ "${1:-}" = --gate ]; then
-  shift
-  # shellcheck source=./_intake_gate.sh
-  . "$here/_intake_gate.sh"
-  intake_gate "$@"
-fi
 limit=20 items=()
 while [ $# -gt 0 ]; do
   case $1 in

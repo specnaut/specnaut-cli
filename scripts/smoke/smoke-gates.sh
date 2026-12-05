@@ -5,8 +5,7 @@
 # import-boundary gate reads .specnaut/boundaries.yml. Each gate is run, not
 # grepped: a skip, a violation and a clean pass each have their own exit code,
 # and each is asserted. Split out of smoke-features.sh, which was over its size
-# ceiling when spec 038 had to add to it. The impact-aware gates (#725) are
-# smoke-impact-gates.sh's.
+# ceiling when spec 038 had to add to it.
 #
 # Usage: smoke-gates.sh <name>
 set -euo pipefail
@@ -29,8 +28,8 @@ check "size limits: the one rule and the defaults are scaffolded (#645)" \
 echo
 echo "═══ #651 + spec 038  size-ratchet.sh reads .specnaut/size-limits.yml (_config.sh) ═══"
 RATCHET=.specnaut/scripts/bash/size-ratchet.sh
-check "size-ratchet.sh scaffolded + executable, run by the quality gates (#651)" \
-  '[ -x $RATCHET ] && grep -qF "size-ratchet.sh --since" .claude/skills/task/phases/quality-gates.md'
+check "size-ratchet.sh scaffolded + executable, run by the review (#651)" \
+  '[ -x $RATCHET ] && grep -qF "size-ratchet.sh --since" .claude/skills/task/phases/review-seats.md'
 check "_config.sh, the one reader of the gate configs, _c_quoted.sh, _size_ratchet_args.sh and _size_exempt.sh installed beside it" \
   '[ -f .specnaut/scripts/bash/_config.sh ] && [ -f .specnaut/scripts/bash/_c_quoted.sh ] && [ -f .specnaut/scripts/bash/_size_ratchet_args.sh ] && [ -f .specnaut/scripts/bash/_size_exempt.sh ]'
 echo "- one more principle" >>docs/constitution.md

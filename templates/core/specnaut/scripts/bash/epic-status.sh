@@ -37,8 +37,8 @@
 # trailer names it and whose subject is a child's, ignoring commits older than
 # <epoch> (none given: 0). No sequence check: ordinals carry across the
 # deliveries of one epic. Exits 0, 2 (<E> not ^[1-9][0-9]{0,9}$, an epoch not
-# ^[0-9]{1,12}$), 3 and 15 as above. phases/merge-close.md § Re-entry and
-# _intake_gate.sh read it.
+# ^[0-9]{1,12}$), 3 and 15 as above. phases/merge-close.md § Re-entry
+# reads it.
 #
 # Usage: epic-status.sh | epic-status.sh --landed <E>[@<epoch>]
 set -euo pipefail

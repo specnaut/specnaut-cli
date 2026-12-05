@@ -107,7 +107,6 @@ Deno.test("upgrade removes every phase and template #455/#457 deleted, leaving n
         ".claude/skills/task/phases/implement.md",
         ".claude/skills/task/phases/review.md",
         ".claude/skills/task/phases/merge.md",
-        ".claude/skills/task/phases/remote-gates.md",
         ".claude/skills/task/phases/orphan-specs.md",
         ".specnaut/templates/plan-template.md",
       ]

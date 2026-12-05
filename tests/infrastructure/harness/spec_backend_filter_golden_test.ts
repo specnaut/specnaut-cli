@@ -37,6 +37,7 @@ import { skillDocName } from "../../../src/domain/core_bundle.ts";
 // Re-captured when step 0 wrote the PR's commit out (`<sha>`, no shell variable) and stopped a
 // PR review short of the fix loop and the merge.
 // Re-captured when step 1 began resolving the verifier first and calling it as "$sn".
+// cli#844 re-captured plan's and review's: the gate docs folded into review's Phase 2.
 
 function abs(rel: string): string {
   return fromFileUrl(new URL(`../../${rel}`, import.meta.url));

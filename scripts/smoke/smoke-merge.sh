@@ -230,58 +230,41 @@ check "merge.md says an epic branch is NOT squashed (#557)" \
 check "one merge decision for the whole epic, not one per child (#557)" \
   'grep -qF "one commit per child, one merge" .claude/skills/task/phases/epic-loop.md &&
    grep -qF "The last child'"'"'s review is the one checkpoint" .claude/skills/task/phases/epic-loop.md'
-# Instruction only: what the agent does with a red tier; run-gate.sh only reports it.
+# Instruction only: what the agent does with a red tier.
 check "merge.md says a failing full tier is repaired, not escalated (#557)" \
   'grep -qF "then the tier re-run — never escalated" .claude/skills/task/phases/merge.md'
 # Instruction only: a sentence's scope, read by the agent and by nothing else.
 check "merge-squash.md no longer reads as an absolute over both paths (#557)" \
   'grep -qF "not \"either kind of branch\"" .claude/skills/task/phases/merge-squash.md'
-check "companion doc quality-gates.md scaffolded (#555)" \
-  '[ -f .claude/skills/task/phases/quality-gates.md ]'
 check "gates.yml scaffolded with both tiers declared empty (#555)" \
   '[ -f .specnaut/gates.yml ] &&
    grep -qE "^fast_gate:" .specnaut/gates.yml &&
    grep -qE "^full_gate:" .specnaut/gates.yml'
+check "gates.yml no longer documents a toolchain: list" \
+  '! grep -qF "toolchain:" .specnaut/gates.yml'
 check "workflow.yml scaffolded with merge: auto as the default" \
   '[ -f .specnaut/workflow.yml ] && grep -qE "^merge: auto$" .specnaut/workflow.yml'
-check "run-gate.sh scaffolded + executable (#555)" \
-  '[ -x .specnaut/scripts/bash/run-gate.sh ]'
 check "merge-mode.sh, base-branch.sh, groom-rules.sh scaffolded; merge-mode reads the default as auto (spec 036)" \
   '[ -x .specnaut/scripts/bash/base-branch.sh ] && [ -x .specnaut/scripts/bash/groom-rules.sh ] &&
    [ "$(bash .specnaut/scripts/bash/merge-mode.sh 2>/dev/null)" = auto ]'
+check "the gate runner is retired: the gates are run from review.md's prose" \
+  '[ ! -e .specnaut/scripts/bash/run-gate.sh ] && [ ! -e .specnaut/scripts/bash/gate-impact.sh ] &&
+   [ ! -e .claude/skills/task/phases/quality-gates.md ] &&
+   grep -qF "## Phase 2 — Run the gates" .claude/skills/task/phases/review.md'
 # Instruction only: which doc the agent reads next; no script chains them.
-check "an epic reaches the fast tier: implement -> epic-loop -> run-gate (#555)" \
+check "an epic reaches the fast tier: implement -> epic-loop -> review's gates (#555)" \
   'P=.claude/skills/task/phases;
    grep -qF "phases/epic-loop.md" "$P/implement.md" &&
-   grep -qF "run-gate.sh fast" "$P/epic-loop.md" &&
-   grep -qF "phases/quality-gates.md" "$P/epic-loop.md"'
-# Instruction only: how often the agent runs a tier; run-gate.sh runs once per call.
+   grep -qF "fast_gate" "$P/epic-loop.md" &&
+   grep -qF "Run the gates" "$P/epic-loop.md"'
+# Instruction only: how often the agent runs a tier.
 check "merge.md runs the full tier once, never per child (#555)" \
   'grep -qF "Run the full gate tier once" .claude/skills/task/phases/merge.md &&
-   grep -qF "run-gate.sh full" .claude/skills/task/phases/merge.md'
-# Instruction only: the same rule, in the doc the epic loop loads.
-check "quality-gates.md states the full tier runs once, before the merge (#555)" \
-  'grep -qF "never per child" .claude/skills/task/phases/quality-gates.md'
-check "an undeclared tier degrades rather than failing: exit 0, and it says nothing ran (#555)" \
-  'out=$(bash .specnaut/scripts/bash/run-gate.sh full 2>&1) && grep -qF "full_gate in gates.yml is empty, so nothing ran" <<<"$out" &&
-   out=$(bash .specnaut/scripts/bash/run-gate.sh fast 2>&1) && grep -qF "fast_gate in gates.yml is empty, so nothing ran" <<<"$out"'
-# AC 2, asserted as a sweep over the whole mechanism rather than one file.
-# Specnaut is stack-agnostic; a tool name in ANY of these surfaces ends that,
-# and a check on one file would pass while the name sat in another.
-# NEVER `exit` inside a check expression. `check` runs `eval "$2"` in the
-# CURRENT shell, so an `exit` terminates the whole smoke script — and the
-# first draft of this very assertion ended with `exit 0`, which left the run
-# finishing silently at code 0 with every later check unrun and no closing
-# banner. A fail-open guard, written inside the ticket about guards.
-# grep takes several files, so no loop is needed here at all.
-# The globs reach every script of the mechanism (#725), so a file added to it is swept
-# without anyone remembering to list it here. Build tools count as much as test tools.
-check "no surface of the gate mechanism names a test or build tool (#555 AC2, #725)" \
-  '[ -f .specnaut/scripts/bash/run-gate.sh ] && [ -f .specnaut/scripts/bash/gate-impact.sh ] &&
-   [ -f .claude/skills/task/phases/quality-gates.md ] &&
-   ! grep -qiE "jest|vitest|playwright|cypress|pytest|rspec|junit|mocha|karma|nightwatch|testcafe|phpunit|xunit|nunit|\b(nx|turbo|turborepo|bazel|buck2?|pantsbuild|gradle|maven|lerna|moonrepo|pnpm|yarn|npm|cargo)\b" \
-       .specnaut/gates.yml \
-       .specnaut/scripts/bash/*gate* \
-       .claude/skills/task/phases/quality-gates.md'
+   grep -qF "full_gate" .claude/skills/task/phases/merge.md &&
+   grep -qF "never per child" .claude/skills/task/phases/review.md'
+# AC 2: Specnaut is stack-agnostic; a tool name in the shipped gate list ends that.
+check "the shipped gate list names no test or build tool (#555 AC2, #725)" \
+  '! grep -qiE "jest|vitest|playwright|cypress|pytest|rspec|junit|mocha|karma|nightwatch|testcafe|phpunit|xunit|nunit|\b(nx|turbo|turborepo|bazel|buck2?|pantsbuild|gradle|maven|lerna|moonrepo|pnpm|yarn|npm|cargo)\b" \
+       .specnaut/gates.yml'
 
 finish "MERGE"

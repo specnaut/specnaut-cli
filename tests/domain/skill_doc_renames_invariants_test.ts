@@ -73,7 +73,6 @@ const TASK_PHASE_DOCS = [
   "epic-commits",
   "epic-fixups",
   "epic-loop",
-  "quality-gates",
   "review",
   "merge",
   "merge-squash",
@@ -82,7 +81,7 @@ const TASK_PHASE_DOCS = [
   "constitution",
 ];
 
-Deno.test("addendumRenames() yields the 12 phase moves to /task, the /ship moves, the folds, nothing from /board", () => {
+Deno.test("addendumRenames() yields the 11 phase moves to /task, the /ship moves, the folds, nothing from /board", () => {
   const moves = addendumRenames().map((m) =>
     `${m.from.skill}/${m.from.phase}→${m.to.skill}/${m.to.phase}`
   );

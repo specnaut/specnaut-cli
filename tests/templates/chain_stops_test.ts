@@ -62,9 +62,6 @@ Deno.test("auto-chain.md carries the same rule for the phase that is already run
   // D5: the per-run override comes first.
   assertStringIncludes(content, "`--manual-merge`");
   assertStringIncludes(content, "Ready to merge?");
-  // D2: remote mode keeps its merge gate whatever the mode — and the check stays here (spec 041).
-  assertStringIncludes(content, "remote mode keeps its gate under either mode");
-  assertStringIncludes(content, "`specnaut gate status` exits 0), read `phases/remote-gates.md`");
   // D1: autopilot is not a licence to press on through a blocker.
   for (const halt of ["a FAIL verdict", "a missing review seat", "a refused push"]) {
     assertStringIncludes(content, halt);
@@ -75,19 +72,6 @@ Deno.test("auto-chain.md carries the same rule for the phase that is already run
   // The triage rule that terminates the review loop.
   assertStringIncludes(content, "does not terminate");
   assertStringIncludes(content, "would hurt a user");
-});
-
-Deno.test("remote-gates.md raises both approvals and never proceeds without one", () => {
-  const content = flat(phase("remote-gates").content);
-  assertStringIncludes(content, "Remote mode keeps its gate under either mode");
-  assertStringIncludes(content, "--type plan_approval");
-  assertStringIncludes(content, "--type merge_approval");
-  assertStringIncludes(content, "Never proceed to `implement` without an explicit approval.");
-  assertStringIncludes(content, "Never merge without an explicit approval.");
-  // cli#709: exit 5 raised no gate. Under `merge: auto` there is no local prompt to fall back
-  // to, so falling through to auto-chain would land with nothing approved.
-  assert(!content.includes("fall back to the local prompt"), "exit 5 still falls back to a prompt");
-  assertStringIncludes(content, "under `merge: auto` there is no local prompt: halt on the branch");
 });
 
 Deno.test("every chaining phase ends by invoking the next one itself", () => {

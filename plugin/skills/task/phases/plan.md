@@ -85,7 +85,7 @@ disagree, the code wins and the document is corrected in the same change.
    `Visual Prototyping with Claude Artifacts` subsection; with none, the plan must not mention
    artifacts at all.
 3. **Done, as runnable checks** — the commands and tests that prove it: the project's gates
-   (`.specnaut/scripts/bash/run-gate.sh`), the test each requirement maps to, and the size ratchet
+   (`.specnaut/gates.yml`, `phases/review.md` § Run the gates), the test each requirement maps to, and the size ratchet
    (`.specnaut/memory/size-limits.md`).
 4. **Audit findings** — architecture and security, kept separate (step 6).
 5. **Open questions**, and the answers once given (step 7).

@@ -45,15 +45,11 @@ finding is then a `Suspicion —` with its counts, never rated.
 
 Then run `bash .specnaut/scripts/bash/boundary-check.sh` when it is present, and put its output in
 every brief too: exit 1 (a forbidden import in the domain) and exit 2 (the check could not run)
-are HIGH findings; exit 4 is briefed as *skipped: <reason>*, never as clean
-(`phases/quality-gates.md`).
+are HIGH findings; exit 4 is briefed as *skipped: <reason>*, never as clean.
 
-When the scope block `review.md` step 1 printed has `TEST_COUNT > 0`, run
-`bash .specnaut/scripts/bash/run-gate.sh fast` — the fast tier declared on the branch under
-review — and put its output and exit in `code-reviewer`'s brief. Do not run it when the verdict is
-not trusted, when its `gates` line is not `VERDICT gates trusted`, or when `NAMES_FILE` lists
-`.specnaut/gates.yml` or anything under `.specnaut/scripts/`: the diff would choose what runs. Brief it as *skipped: the diff changes the
-gate*, never as a pass.
+When the scope block `review.md` step 1 printed has `TEST_COUNT > 0`, run the `fast_gate`
+commands (`phases/review.md` § Run the gates) and put their output and exits in
+`code-reviewer`'s brief.
 
 When it has `DEP_COUNT > 0`, run `bash .specnaut/scripts/bash/git-read.sh manifests "$base" HEAD`
 and give `dependency-expert` the path it prints as `MANIFESTS_FILE:`, a temp file outside the

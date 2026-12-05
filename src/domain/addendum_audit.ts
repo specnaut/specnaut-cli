@@ -60,19 +60,14 @@ const tk = (phase: string): PhaseAddress => ({ skill: "task", phase });
 export const CONTRACT_DOCS: ReadonlyArray<ContractDoc> = [
   { skill: "task", doc: "merge-squash", parents: [tk("merge")] },
   { skill: "task", doc: "epic-commits", parents: [tk("implement")] },
-  // `review` runs its middle row — the unit suite, once, on the frozen tree.
-  { skill: "task", doc: "quality-gates", parents: [tk("implement"), tk("review"), tk("merge")] },
   { skill: "task", doc: "epic-fixups", parents: [tk("merge")] },
   { skill: "task", doc: "merge-close", parents: [tk("merge")] },
   { skill: "task", doc: "epic-loop", parents: [tk("implement")] },
   { skill: "task", doc: "auto-chain", parents: [tk("plan"), tk("implement"), tk("review")] },
-  // Loaded by auto-chain in remote mode, at the plan stop and at the review verdict.
-  { skill: "task", doc: "remote-gates", parents: [tk("plan"), tk("review")] },
   { skill: "task", doc: "orphan-specs", parents: [tk("groom")] }, // groom's orphan-spec step
   // The review aggregation, loaded by review before its first seat brief (#678).
   { skill: "task", doc: "review-seats", parents: [tk("review")] },
-  // Review Phase 2's gate table, and the mode review follows for a PR or a remote branch.
-  { skill: "task", doc: "review-gates", parents: [tk("review")] },
+  // The mode review follows for a PR or a remote branch.
   { skill: "task", doc: "review-untrusted", parents: [tk("review")] },
   { skill: "task", doc: "plan-reentry", parents: [tk("plan")] },
   // The helper-script gate: of the verbs that load it, groom and audit read an addendum.

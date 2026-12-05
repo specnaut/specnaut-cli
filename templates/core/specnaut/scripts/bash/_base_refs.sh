@@ -1,6 +1,6 @@
 # shellcheck shell=bash disable=SC2154 # here: set by the sourcing script
-# The base and its refs, resolved once for wip-audit.sh, its intake gate
-# (cli#760) and epic-status.sh - the one home of `unread`, `present` and the
+# The base and its refs, resolved once for wip-audit.sh and
+# epic-status.sh - the one home of `unread`, `present` and the
 # published ref. Sourced, never run, by a script that sets `here` (this
 # directory) and `set -euo pipefail`. base-branch.sh beside it names the base.
 # A script whose exit table gives a failed read another code redefines

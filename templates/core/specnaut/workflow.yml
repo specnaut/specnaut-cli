@@ -24,8 +24,7 @@
 # it" in the request means auto.
 # Typing `/task merge` yourself is always the instruction to merge and
 # push. `/task merge --pr` delivers through a pull request instead of
-# a local merge, whichever mode is set here. Remote mode (`specnaut gate`)
-# raises its merge-approval gate in both modes.
+# a local merge, whichever mode is set here.
 #
 # The format is deliberately narrow: one top-level key, one bare value. No
 # file, or no `merge:` key, means `auto`. Any other value is read as `manual`

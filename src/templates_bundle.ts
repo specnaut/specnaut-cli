@@ -196,7 +196,7 @@ disagree, the code wins and the document is corrected in the same change.
    \`Visual Prototyping with Claude Artifacts\` subsection; with none, the plan must not mention
    artifacts at all.
 3. **Done, as runnable checks** — the commands and tests that prove it: the project's gates
-   (\`.specnaut/scripts/bash/run-gate.sh\`), the test each requirement maps to, and the size ratchet
+   (\`.specnaut/gates.yml\`, \`phases/review.md\` § Run the gates), the test each requirement maps to, and the size ratchet
    (\`.specnaut/memory/size-limits.md\`).
 4. **Audit findings** — architecture and security, kept separate (step 6).
 5. **Open questions**, and the answers once given (step 7).
@@ -523,285 +523,8 @@ epic merge path, not here.
 has two commits, and fails when the history does not read back to the board. Never parse the log a
 second way; its exits are mapped in two places: \`phases/merge.md\` step 1 for the branch, and
 \`phases/merge-close.md\` § Re-entry for \`--landed\`, which reads what the published base shipped
-across every delivery; the intake gate's reading of it is its own exit table, the header of
-\`.specnaut/scripts/bash/_intake_gate.sh\`. A history that does not read back was rewritten by something that did not follow this file: stop and say so rather than picking
+across every delivery. A history that does not read back was rewritten by something that did not follow this file: stop and say so rather than picking
 one reading.
-`,
-    executable: false,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "phase",
-    name: "task",
-    suffix: "quality-gates.md",
-    content: `# Quality gates — two tiers, declared by the project
-
-Loaded by \`phases/implement.md\` after each child commit on an epic branch, by \`phases/review.md\`
-for the unit suite on the frozen tree, and by \`phases/merge.md\` once before the merge to the
-default branch. Under \`review\` and \`merge\`, \`.specnaut/gates.yml\` is read only under \`VERDICT gates
-trusted\`, and the two checks below under their own lines (\`phases/script-gate.md\`).
-
-Looping over an epic's children is only affordable if the per-child check is
-cheap. Running a project's whole suite once per child would cost more than the
-N-merges problem the loop removes. So there are two tiers, and the difference
-between them is **how often they run**, not how thorough they are.
-
-## Three moments, and what runs at each
-
-The workflow commits often — one commit per task, split by scope, and one per
-child on an epic. What is checked has to follow how often it runs:
-
-| Moment | What runs | How often |
-|--------|-----------|-----------|
-| **Every commit**, every epic child | Static checks only: format, lint, type check. The \`fast\` tier. **No unit suite.** | Once per commit |
-| **Work done** — \`implement\` freezes the tree and invokes \`review\` | The unit suite, on the frozen tree — \`review\`'s test command | **Once** per item; on an epic, at the last child's review |
-| **Merge** to the default branch | Unit plus functional / end-to-end. The \`full\` tier. | **Once** |
-
-The middle row needs no declaration: \`phases/review.md\` detects the project's test command and runs
-it there. On an epic it skips it for every child but the last, and reports the skip as its own
-state — a skipped suite never reads as a pass. If \`full\` is not declared, the merge runs nothing,
-and that last review's run is the latest the suite ran.
-
-**A commit hook is the first row.** Specnaut installs no git hook and edits
-none, and nothing here asks an agent to get past one. But if the project has a
-hook of its own, it runs at the first row's rate, so it should carry the
-static checks only. A hook that runs the whole suite runs it once per agent
-commit — the cost this table exists to remove.
-
-## Where they are declared, and by whom
-
-\`.specnaut/gates.yml\`, two keys:
-
-\`\`\`yaml
-fast_gate:
-  - <a command>
-  - <another command>
-full_gate:
-  - <a command>
-\`\`\`
-
-Each key is a flat list of shell command strings. **They are the project's
-commands, run verbatim.** Specnaut does not know what a test is, what your
-runner is called, or what any of these do, and the gate mechanism names no test
-tool, runner or framework. That is a constitutional constraint, not a style
-preference: this tool is stack-agnostic, and a tool name written into the
-mechanism would end that.
-
-The constraint holds **structurally** rather than by review. There is nowhere
-in the mechanism for a tool name to be written: the declaration is yours, the
-runner executes what it reads, and neither this document nor the script has a
-default to fall back to. The one sanctioned place where runners are named is
-\`phases/review-gates.md\`'s auto-detect table, which recognises common toolchains by
-their marker files; it is detection, not a default to fall back to.
-
-## Running one
-
-\`\`\`
-.specnaut/scripts/bash/run-gate.sh <fast|full>
-\`\`\`
-
-or its PowerShell twin. **That script is the only parser.** The loop and the
-pre-merge step both call it; neither reads \`gates.yml\` itself. A second parser
-is a second definition of what a gate is, and two definitions drift.
-
-- Commands run in order, from the repository root, each in its own subshell —
-  a command that changes directory does not relocate the next one. Each runs with
-  no stdin: a command that reads it finds it empty.
-- **A non-zero exit from any command fails the tier.**
-- **A tier that is not declared is not a failure.** No \`gates.yml\`, or an empty
-  list, and the run reports that the tier is not declared and continues. A
-  project that declares neither keeps exactly today's behaviour.
-- "No gate ran" and "the gate passed" are printed as different sentences,
-  because they are different facts and a caller that cannot tell them apart
-  will report the wrong one.
-
-## Running only what a change can affect
-
-A repository holding several workspaces may not want a one-line change to validate
-every one of them. It can opt in, and **nothing changes for a project that does
-not**. Specnaut ships no graph and no adapter: only the project knows its own
-graph, and a shipped one would name a tool.
-
-\`\`\`
-.specnaut/scripts/bash/run-gate.sh <fast|full> --base <rev>
-.specnaut/scripts/bash/run-gate.sh <fast|full> --refs-stdin
-\`\`\`
-
-Bare \`run-gate.sh <tier>\` never reads any of this: it stays the manual full
-override. Behind a flag with no \`.specnaut/impact.json\`, here or on a base, the run
-is the bare run, to the byte. \`--refs-stdin\` reads a pre-push hook's lines.
-
-\`.specnaut/impact.json\` is the project's own, and Specnaut ships no copy of it:
-
-\`\`\`json
-{
-  "schema": 1,
-  "adapter": { "command": "<a command>", "files": ["tools/graph-adapter"] },
-  "scoped_tiers": ["fast"],
-  "full_on": ["<a lockfile>", "<a directory>/"],
-  "inert": [".specnaut/specs/", ".specnaut/feature.json"],
-  "checks": [
-    { "gate": "<a command in gates.yml>", "scoped": "<its narrowed form>" },
-    { "gate": "<another>", "scoped": "<its narrowed form>", "owners": ["<an owner id>"] }
-  ]
-}
-\`\`\`
-
-- **\`adapter.command\`** reports the graph. **\`adapter.files\`** names what it is built from.
-- **\`scoped_tiers\`**: a tier outside the list runs full.
-- **\`full_on\`**: a changed path here runs full. **\`inert\`**: a changed path here, in its exact
-  case, affects nothing, such as what every branch commits. \`full_on\` beats \`inert\`.
-- **\`checks\`** maps a gate command, by its exact string, to the command that narrows
-  it. The scoped command reads the owners from \`SPECNAUT_AFFECTED_OWNERS\`,
-  space-separated; they are never spliced into the string. A check with **\`owners\`** is
-  omitted when none of them is affected, and given only those that are. **A gate
-  command with no check always runs.**
-- A path in \`adapter.files\`, \`full_on\`, \`inert\` and an owner's \`roots\` is a directory prefix ending
-  in \`/\`, or an exact path: relative, printable ASCII, with no \`..\`, \`//\`, \`:\`, backslash, glob, \`~\`
-  before a digit or name ending in \`.\` or a space. An owner id matches
-  \`[A-Za-z0-9][A-Za-z0-9._-]{0,63}\`.
-
-**The adapter.** It is the base's copy, run from a temporary worktree of the base, once
-for each base and once for the candidate. It gets no stdin and no \`GIT_*\` variable, runs
-in the shell of the twin that started it, and is told \`SPECNAUT_IMPACT_TREE\` (the
-absolute path of the tree to describe), \`SPECNAUT_IMPACT_COMMIT\`, \`SPECNAUT_IMPACT_OUT\`
-(where to write), \`SPECNAUT_IMPACT_SCHEMA\` and \`SPECNAUT_IMPACT_REPO\` (the candidate
-root, should it need an installed toolchain). It writes:
-
-\`\`\`json
-{ "schema": 1, "commit": "<SPECNAUT_IMPACT_COMMIT>", "complete": true,
-  "owners": [{ "id": "<id>", "roots": ["<path>"], "depends_on": ["<id>"] }] }
-\`\`\`
-
-**What runs.** A changed path under a root in either snapshot affects that owner in any ASCII case,
-and is owned only in its own. An owner whose record differs, or that exists on one side only, is
-affected. So is every owner that depends on an affected one, over the edges of every snapshot.
-
-**Uncertainty widens.** Each of these runs the candidate's whole tier and names itself on
-\`fallback:\`: a path not UTF-8 or holding a newline, \`:\` or a code point above U+007F, a name holding
-\`~\` and a digit or ending in \`.\` or a space (\`path-unreadable:\`); the root \`.gitattributes\`,
-\`.lfsconfig\` or \`.gitmodules\` in any ASCII case, even \`inert\` (\`checkout-config:\`); an unowned path,
-a \`full_on\` match, a gitlink, a symlink or a type change; a declaration, an \`adapter.files\` entry,
-\`gates.yml\` or \`.specnaut/scripts/\` that differs from a given base, or from the merge-base with the
-default branch; any of those not a tracked regular file; an adapter that fails or answers anything
-invalid; a malformed declaration; a base unresolved or never fetched; \`jq\` absent, older than 1.6,
-or failing where its answer decides the run.
-
-**Exit codes**, the last two only behind a flag:
-
-| Exit | Meaning |
-|------|---------|
-| 0 | The selection passed |
-| 1 | A command failed. It stops there, whatever else is true |
-| 2 | Usage |
-| 3 | **The candidate is refused**: a dirty tree, an untracked file, a tree that moved during the run, or a push of several trees. Nothing presents one tree's pass as another's. A gate that leaves an unignored file is refused too, by design |
-| 4 | **Nothing was checked**: every command was omitted, or the tier was emptied on the branch. A skip is never a pass. With a \`removed:\` line other than \`none\`, stop and name what left the tier: a bare run of an empty tier passes. With \`removed: none\`, the bare run is the check |
-
-**What it prints.** Every run behind a flag prints \`candidate:\`, \`scope:\`, \`fallback:\`,
-\`removed:\`, \`omitted:\`, \`ran:\` and \`evidence:\` lines, in ASCII. \`removed:\` names what is in
-a base's tier and gone from the candidate's, because "full" means the candidate's own list.
-A pass whose \`scope:\` is not \`full\` **is not the full gate**, and its last line names the
-scope. Nor is a pass with a \`removed:\` line other than \`none\`: it names those commands. Evidence
-goes to \`git rev-parse --git-path specnaut/gate-evidence/<tier>-<tree>.json\`.
-Nothing reads it to decide anything, and failing to write it changes no result.
-
-**Limits to know.** A hung adapter hangs the run, as a gate command does today. Ignored
-files are not part of the candidate. Each run costs a checkout of the base. A wrong adapter
-under-selects, and only the project can know its graph; that \`scoped\` truly narrows its
-gate is the project's claim too, and the evidence records what was trusted. It stops
-mistakes, not a hostile branch, which already controls \`gates.yml\`. Behind a flag the PowerShell
-twin needs pwsh 7.4 or later, and a SIGTERM during its adapter leaves the temporary worktree and
-its registration behind: remove the directory and \`git worktree prune\` clears the entry.
-
-## \`fast\` — after every child commit
-
-Its intended content is a **static pass**: format, lint, type check. Not the
-unit suite — that runs once when the work is done, and again at the merge.
-Short enough that running it N times over an epic's children is not what makes
-the loop expensive. The content is yours to declare; the intent is what this
-document is for.
-
-**A child that fails its fast gate is fixed in place.** The lead fixes it, the
-gate re-runs for that child, and the loop continues to the next. It is not an
-escalation and it does not hand back to the user.
-
-**The child's review never stops the loop either** (\`phases/review.md\`, which
-skips the test command on every child but the last). Findings go to the lead,
-who triages, fixes, commits the child and moves on in the same turn. Only the
-last child's review is a stop.
-
-## \`full\` — once, before the merge
-
-Its intended content is the **unit suite plus whatever long-running functional
-or end-to-end suite** the project has: the kind that drives a real browser,
-boots real services, or takes tens of minutes.
-
-**It runs once, before the merge to the default branch, and never per child.**
-That is the whole reason the tiers exist, and it is stated here plainly rather
-than left to be inferred from the word "full".
-
-A failing full gate, on an epic or on a standalone item, is fixed as
-\`phases/merge.md\`'s **The full tier** says.
-
-## The size ratchet — with every tier
-
-When \`.specnaut/scripts/bash/size-ratchet.sh\` is present, run it after each tier, on what the
-branch has committed; under \`review\` or \`merge\`, only under \`VERDICT size-limits trusted\`:
-
-\`\`\`
-bash .specnaut/scripts/bash/size-ratchet.sh --since "\$(git merge-base HEAD <default branch>)"
-\`\`\`
-
-It holds every changed file to the project's file limits (\`.specnaut/memory/size-limits.md\`,
-overridden by \`.specnaut/size-limits.yml\`): exit 1 is a failure of the tier it follows, fixed the
-same way; exit 2 means \`.specnaut/size-limits.yml\` cannot be read — fix the file, never skip the
-check. Any other exit (126, 127: a lost executable bit, no bash) means the check did not run, which
-is a failure of the tier, never a pass. Without \`--since\` it checks the staged changes against the
-branch's merge base, which is the form a pre-commit runner calls: an extraction commit followed by
-an addition passes, as long as the file ends no larger than where the branch began. Every review
-runs it too, through the review phase's Phase 0, so a standalone item is held as well. Specnaut
-installs no git hook: wiring it into one is the project's choice.
-
-## The import boundary — with every tier
-
-When \`.specnaut/scripts/bash/boundary-check.sh\` is present, run it after each tier, beside the
-ratchet; under \`review\` or \`merge\`, only under \`VERDICT boundaries trusted\`:
-
-\`\`\`
-bash .specnaut/scripts/bash/boundary-check.sh
-\`\`\`
-
-It holds the tracked files under the \`domain:\` paths of \`.specnaut/boundaries.yml\` free of the
-\`forbid:\` patterns (extended regular expressions), minus the \`exempt:\` globs. Leave a pattern
-unanchored: grep ends a line only at a newline, where a language may also end one at a lone CR or
-a U+2028, so an import after one is not where \`^\` or \`\$\` look. Which paths are the domain and which
-imports break it are the project's to write: Specnaut ships no copy of that file and no default
-pattern, because a guessed one would report a pass that checked nothing.
-
-- **Exit 0** — every file was checked and none matches. Each is read byte for
-  byte, one holding a NUL included: no file passes unread. Report it as a pass.
-- **Exit 1** — a forbidden import, printed as \`path:line: pattern\`. A failure
-  of the tier it follows, fixed the same way.
-- **Exit 2** — the check could not run: an unreadable config, a pattern that
-  does not compile, a \`domain:\` path outside the repository, or a file it
-  cannot read. Fix the cause; never skip the check.
-- **Exit 4** — **skipped**, with the reason on stdout: no
-  \`.specnaut/boundaries.yml\`, no \`forbid:\` patterns, no \`domain:\` paths, or no
-  file left to check under them. Report it as *skipped: <reason>* — **never as
-  a pass**. A project without the file has declared no boundary, and the gate
-  says so instead of passing it.
-
-Any other exit (126, 127) means the check did not run: a failure of the tier,
-never a pass. Every review runs it too, in its Phase 0.
-
-## A standalone item
-
-Only the per-child \`fast\` loop is an epic mechanism. A standalone task has one
-commit and one merge, so there is no per-child tier to run; the work-done row —
-the unit suite, the size ratchet and the boundary check — still runs on it,
-through \`phases/review.md\`, and so does the merge row: the \`full\` tier, once,
-through \`phases/merge.md\`.
 `,
     executable: false,
     backend: null,
@@ -1019,8 +742,8 @@ dependency order:
 2. **Implement it**, from the brief's rows that concern it.
 3. **Commit it** — one commit, per \`phases/epic-commits.md\`, its scope carrying \`T<NN>\`, the
    child's ordinal in dependency order.
-4. **Run the fast gate** — \`.specnaut/scripts/bash/run-gate.sh fast\`
-   (\`phases/quality-gates.md\`). A child that fails it is **fixed in place** and the gate re-run; it
+4. **Run the fast gate** — the \`fast_gate\` commands of \`.specnaut/gates.yml\`
+   (\`phases/review.md\` § Run the gates). A child that fails it is **fixed in place** and the gate re-run; it
    is not an escalation.
 5. **Move its card to In review.** Its commit is written; it is not Done, and its issue stays open
    until the epic merges.
@@ -1105,7 +828,7 @@ and an older cache reused: do not review against an empty or stale spec.
    briefed. Phase 0 and Seat selection read the CATEGORY SIGNALS the scope script printed.
 2. Measure (Phase 0), then fan the review seats out from this session (Phase 1) and aggregate
    their reports per \`phases/review-seats.md\`.
-3. Detect the project's toolchain and run its quality gates.
+3. Run the gates (§ Run the gates).
 4. If CRITICAL or HIGH findings exist, route fixes to the implementer and re-run. A HIGH size
    finding (\`.specnaut/memory/size-limits.md\`) is routed the same way — no special case, and
    its severity is fixed there, not re-judged.
@@ -1157,9 +880,40 @@ of the files, and the seat counts once per instance in \`SEATS_EXPECTED\`.
 Each seat returns findings at severity CRITICAL / HIGH / MEDIUM / LOW with file:line references
 and a suggested fix, then one \`REVIEW SUMMARY\` block. Aggregate them per \`phases/review-seats.md\`.
 
-## Phase 2 — Quality gates (auto-detected)
+## Phase 2 — Run the gates
 
-Read \`phases/review-gates.md\`: which commands run, and when the test command does not.
+\`.specnaut/gates.yml\` is the project's list, and the only one: \`fast_gate\` and \`full_gate\`, each a
+top-level key followed by \`  - \` items, one shell command per line. The commands are the project's,
+run verbatim; Specnaut names no tool. Read the file yourself: no script parses it.
+
+| Moment | What runs |
+| :--- | :--- |
+| after each epic child's commit (\`phases/epic-loop.md\`) | \`fast_gate\`: static checks only |
+| this review, on the frozen tree | \`fast_gate\`, then the test command, **once per item** |
+| the merge, once, never per child (\`phases/merge.md\` step 1) | \`full_gate\` |
+
+Each command runs from the repository root, in order, in its own shell, with no stdin. A non-zero
+exit fails the tier and stops it. An empty or missing list is not a failure and never a pass:
+report it as \`not declared\`. A fix never edits \`.specnaut/gates.yml\`.
+
+With no \`fast_gate\` declared, detect the toolchain by its marker file and run its commands, format
+to test, stopping at the first failure; with no marker, report the gates \`SKIPPED\`:
+
+| Marker file | Format | Lint | Type-check | Test |
+| :--- | :--- | :--- | :--- | :--- |
+| \`deno.json(c)\` | \`deno fmt --check\` | \`deno lint\` | \`deno check **/*.ts\` | \`deno test\` |
+| \`package.json\` | \`npm run format:check\` if defined | \`npm run lint\` if defined | \`npm run typecheck\` if defined | \`npm test\` if defined |
+| \`Cargo.toml\` | \`cargo fmt -- --check\` | \`cargo clippy -- -D warnings\` | \`cargo check\` | \`cargo test\` |
+| \`go.mod\` | \`gofmt -l .\` | \`go vet ./...\` | (the compile) | \`go test ./...\` |
+| \`pyproject.toml\` | \`ruff format --check .\` if declared | \`ruff check .\` if declared | \`mypy .\` if declared | \`pytest\` if declared |
+
+**The test command runs once per item, not once per child.** On an epic child that is not the last,
+report it \`SKIPPED (epic child — runs at the last review)\`, never PASS.
+
+Two checks are scripts, because a ratchet and an exact import rule cannot be prose:
+\`size-ratchet.sh\` and \`boundary-check.sh\`, run and briefed as \`phases/review-seats.md\` § Review —
+Phase 0 says. A project's own commit hook runs at the fast tier's rate, so it should carry only its
+static checks: Specnaut installs no git hook.
 
 ## Phase 3 — Fix loop
 
@@ -1312,15 +1066,11 @@ finding is then a \`Suspicion —\` with its counts, never rated.
 
 Then run \`bash .specnaut/scripts/bash/boundary-check.sh\` when it is present, and put its output in
 every brief too: exit 1 (a forbidden import in the domain) and exit 2 (the check could not run)
-are HIGH findings; exit 4 is briefed as *skipped: <reason>*, never as clean
-(\`phases/quality-gates.md\`).
+are HIGH findings; exit 4 is briefed as *skipped: <reason>*, never as clean.
 
-When the scope block \`review.md\` step 1 printed has \`TEST_COUNT > 0\`, run
-\`bash .specnaut/scripts/bash/run-gate.sh fast\` — the fast tier declared on the branch under
-review — and put its output and exit in \`code-reviewer\`'s brief. Do not run it when the verdict is
-not trusted, when its \`gates\` line is not \`VERDICT gates trusted\`, or when \`NAMES_FILE\` lists
-\`.specnaut/gates.yml\` or anything under \`.specnaut/scripts/\`: the diff would choose what runs. Brief it as *skipped: the diff changes the
-gate*, never as a pass.
+When the scope block \`review.md\` step 1 printed has \`TEST_COUNT > 0\`, run the \`fast_gate\`
+commands (\`phases/review.md\` § Run the gates) and put their output and exits in
+\`code-reviewer\`'s brief.
 
 When it has \`DEP_COUNT > 0\`, run \`bash .specnaut/scripts/bash/git-read.sh manifests "\$base" HEAD\`
 and give \`dependency-expert\` the path it prints as \`MANIFESTS_FILE:\`, a temp file outside the
@@ -1465,44 +1215,6 @@ tests are \`NOT RUN\`** — no sandbox, a static-only review, a gate that did no
 would be \`pass\` is \`needs_followup\` then, never \`pass\`. The third trigger
 is named here on purpose: without it this restatement leaves an all-zero run with a missing seat
 carrying no verdict at all, and a reader following only this paragraph has to invent one.
-`,
-    executable: false,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "phase",
-    name: "task",
-    suffix: "review-gates.md",
-    content: `# Review — Phase 2, the quality gates
-
-Loaded by \`phases/review.md\` at Phase 2. It is the single home of which commands the review
-detects and runs, and of when the test command runs.
-
-## Phase 2 — Quality gates (auto-detected)
-
-In an untrusted review every command below runs in a sandbox, or is \`NOT RUN\`, as
-\`phases/review-untrusted.md\` § Phase 2 says.
-
-Detect the project's toolchain by looking for marker files and run the
-corresponding commands. Stop at the first failure.
-
-**The test command runs once per item, not once per child.** On an epic child
-that is not the last, run the format, lint and type-check commands and **do not
-run the test command** — report it as \`SKIPPED (epic child — runs at the last
-review)\`, never as PASS. On a standalone item's review and on the last child's
-review, run it. That last run is the "work done" moment in
-\`phases/quality-gates.md\`: the unit suite, once, on the frozen tree.
-
-| Marker file       | Format command        | Lint command       | Type-check command | Test command        |
-|-------------------|-----------------------|--------------------|--------------------|---------------------|
-| \`deno.json(c)\`    | \`deno fmt --check\`    | \`deno lint\`        | \`deno check **/*.ts\` | \`deno test\`      |
-| \`package.json\`    | \`npm run format:check\` if defined, else \`npx prettier --check .\` | \`npm run lint\` if defined, else \`npx eslint .\` | \`npm run typecheck\` if defined, else skip | \`npm test\` if defined, else skip |
-| \`Cargo.toml\`      | \`cargo fmt -- --check\`| \`cargo clippy -- -D warnings\` | \`cargo check\` | \`cargo test\`          |
-| \`go.mod\`          | \`gofmt -l .\`          | \`go vet ./...\`     | (built into compile) | \`go test ./...\`   |
-| \`pyproject.toml\`  | \`ruff format --check .\` or \`black --check .\` if declared | \`ruff check .\` if declared | \`mypy .\` if declared | \`pytest\` if declared |
-
-If none of the markers match, skip Phase 2 and note it in the report.
 `,
     executable: false,
     backend: null,
@@ -1691,7 +1403,7 @@ uploads from a pre-push hook, so the LFS objects are pushed explicitly first: in
 and in step 2 before the \`--pr\` push (the closeout's commit only deletes).
 
 **The intake gate** (\`phases/auto-chain.md\`) runs before step 2, before every run of step 3, and,
-under \`--no-close\`, once more after the push: there the item's line must read \`OWN partial\`.
+under \`--no-close\`, once more after the push: there the item must read \`"delivery": "partial"\`.
 
 0. **Check the helper scripts — before any script under \`.specnaut/scripts/\` runs**, again right
    after every \`git rebase\` this phase runs (before the gates and before \`epic-status.sh\`), before
@@ -1706,7 +1418,7 @@ under \`--no-close\`, once more after the push: there the item's line must read 
    The first case of \`phases/script-gate.md\` § Merge's step 0 outcomes that matches decides, on
    every run. After the scripts' yes, run this step again at once with \`--approved-scripts
    <SCRIPTS_DIGEST>\`, before any script of the tree runs, on the local path and on \`--pr\` alike:
-   \`epic-status.sh\`, \`run-gate.sh\` and \`lfs-push.sh\` run on what that run decides, never on the
+   \`epic-status.sh\` and \`lfs-push.sh\` run on what that run decides, never on the
    run the question was asked from.
 
    A config line whose reason is \`behind base: rebase\` is handled as that reason is for a script:
@@ -1747,27 +1459,16 @@ under \`--no-close\`, once more after the push: there the item's line must read 
    - **Exit 0 — an epic**: do **not** squash: run the full tier (**The full tier**, below), then
      load \`phases/epic-fixups.md\` and fold. Do not merge past a failed fold.
 
-   **The full tier** — exits 0 and 14 only, before the landing. Run the full gate tier once, but
-   first: if \`git diff --quiet "\$(git merge-base HEAD <base>)" HEAD -- .specnaut/gates.yml\` exits
-   non-zero, or step 0's last run printed a \`gates\` line other than \`VERDICT gates trusted\`, the
-   branch edited the list that judges it, handled as step 0 handles a changed helper script: this run's merge mode is \`manual\`; show that diff (the same call without \`--quiet\`) and
-   ask once: *"This branch changes \`.specnaut/gates.yml\`. Yes runs the branch's list as the full
-   tier."* A \`size-limits\` or \`boundaries\` line other than \`VERDICT size-limits trusted\` or
-   \`VERDICT boundaries trusted\` is asked the same way, in the same question, naming its file: *"Yes
-   runs the size ratchet / the boundary check with the branch's copy."* A no stops on the branch, nothing landed. The yes covers that diff, and a later one asks
-   again; under it the report names that run as the branch's list, never the base's. Then run
-   \`.specnaut/scripts/bash/run-gate.sh full --base "\$(git merge-base HEAD <base>)"\`. A failure is
-   fixed on the branch (on an epic, as a \`--fixup\` of the child at fault; on a standalone item, as
-   a commit on the branch, which the squash groups by scope),
-   then the tier re-run — never escalated, and nothing lands past a failure. A fix never edits
-   \`.specnaut/gates.yml\`. Its other exits: **3**, the candidate is refused: stop and say why, on
-   the branch. **4**, nothing was checked. With a \`removed:\` line other than \`none\`, the branch
-   emptied the tier: stop and say which commands left it, because a bare run of an empty tier
-   passes. With \`removed: none\`, everything was omitted: run it bare,
-   \`.specnaut/scripts/bash/run-gate.sh full\`, and read that result instead. A project that
-   declares \`.specnaut/impact.json\` may run less than the whole tier, so a pass whose \`scope:\`
-   line is not \`full\` is reported as that scope, and a pass with a \`removed:\` line names those
-   commands: neither is ever reported as the full gate.
+   **The full tier** — exits 0 and 14 only, before the landing. Run the full gate tier once:
+   the \`full_gate\` commands, per \`phases/review.md\` § Run the gates. First, if \`git diff --quiet
+   "\$(git merge-base HEAD <base>)" HEAD -- .specnaut/gates.yml .specnaut/size-limits.yml
+   .specnaut/boundaries.yml\` exits non-zero, the branch edited what judges it: this run's merge
+   mode is \`manual\`; show that diff (the same call without \`--quiet\`) and ask once: *"This branch
+   changes the gates. Yes runs the branch's copy."* A no stops on the branch, nothing landed. A
+   failure is fixed on the branch (on an epic, as a \`--fixup\` of the child at fault; on a
+   standalone item, as a commit on the branch, which the squash groups by scope), then the tier
+   re-run — never escalated, and nothing lands past a failure. A \`full_gate\` that is not declared
+   runs nothing: say so, and that the last review's test run is the latest the suite ran.
 2. **\`--pr\` only** — once step 0 ran again after any yes, push the branch
    (\`bash .specnaut/scripts/bash/lfs-push.sh && git -c core.hooksPath=/dev/null push -u origin <branch>\`).
    A non-zero exit of \`lfs-push.sh\` stops before the push: 17 is step 4's row, any other is quoted
@@ -3181,8 +2882,8 @@ normal routing, addendum included.
 
    This is the same call groom makes, and the header of \`wip-audit.sh\` defines its lines. It
    prints one sha per item, so a second branch with a different tip is not seen. The brief names
-   the branch it took. Then the intake gate, as \`phases/auto-chain.md\` runs it, for this id: its
-   lines are the evidence for the rows that name them.
+   the branch it took. Then the intake gate's two reads, as \`phases/auto-chain.md\` runs them, for this
+   id: what they find is the evidence for the rows that name them.
 4. **For \`ACTIVE\`, the candidate branch:**
    \`git for-each-ref --points-at <sha> --format='%(refname)' refs/heads\`.
 5. **The working tree:** \`git status --porcelain\`; and, for the \`IDLE\` rows only, the item its
@@ -3196,13 +2897,12 @@ normal routing, addendum included.
 
 | Evidence | Re-enter at |
 | :--- | :--- |
-| the id is malformed, \`wip-audit.sh\` exits anything but \`0\`, or the gate anything but \`0\` or \`4\` | nothing: report it and stop |
-| a \`PENDING push\` line | exactly one, whose diff only deletes the \`<dir>\` and \`.specnaut/feature.json\` of the base's marker: \`phases/merge-close.md\` step 4's exit-7 row. Otherwise nothing: name each sha and whether it names the item, and stop; they are someone's work |
-| \`OWN closeout <id> <dir> <sha>\` (or \`PENDING closeout <id> …\`) | \`phases/merge-close.md\` § Re-entry, from that line |
-| \`FENCED closeout <id> …\` | the question \`phases/auto-chain.md\` asks; a yes, the row its rerun's line matches |
-| \`OWN partial <id> …\` (or \`PARTIAL closeout <id> …\`), the item closed | \`phases/merge-close.md\` § Re-entry, its partial line: the marker goes, nothing closes |
-| \`INVALID closeout …\` | nothing: name its fix in \`phases/auto-chain.md\`, with the question it asks first when the line ends \`fenced\`, and stop |
-| a gate line other than its last, the verdict | nothing: quote it and point where \`phases/auto-chain.md\` points, then stop |
+| the id is malformed, \`wip-audit.sh\` exits anything but \`0\`, or a gate read fails for another reason | nothing: report it and stop |
+| the unpushed read prints a sha | exactly one, whose diff only deletes the \`<dir>\` and \`.specnaut/feature.json\` of the base's marker: \`phases/merge-close.md\` step 4's exit-7 row. Otherwise nothing: name each sha and whether it names the item, and stop; they are someone's work |
+| the published \`.specnaut/feature.json\` links \`<id>\` with \`"delivery": "partial"\`, the item closed | \`phases/merge-close.md\` § Re-entry, its partial case: the marker goes, nothing closes |
+| the published \`.specnaut/feature.json\` links \`<id>\` | \`phases/merge-close.md\` § Re-entry, from that file |
+| the published \`.specnaut/feature.json\` holds a \`linked_issue\` neither a number nor \`null\` | nothing: name its fix in \`phases/auto-chain.md\`, and stop |
+| the published \`.specnaut/feature.json\` links another item | nothing: point where \`phases/auto-chain.md\` points, then stop |
 | the item is closed | nothing: name the line \`wip-audit.sh\` printed, with its sha (or "closed without a landing commit"), and stop |
 | \`LANDED\`, the item open | nothing: name the sha and stop. It may be a delivery across several branches, so settling it is \`/task close <id>\` or the next branch's \`merge\` |
 | \`IDLE\`, and the working tree's \`.specnaut/feature.json\` links the item | \`plan\`, at its section "The plan stop", as an adopted plan (\`phases/plan-reentry.md\`) |
@@ -3744,13 +3444,6 @@ plan → implement → review → merge → push
    - **\`manual\`** — ask once: "Ready to merge?" A yes lands it, merge and push; anything else stays
      on the branch.
 
-When the project is in remote mode (\`specnaut gate status\` exits 0), read \`phases/remote-gates.md\`:
-it raises the plan and merge approvals as gates, and remote mode keeps its gate under either mode.
-Remote mode is on, whatever the verdict, when the tree or the base tip's copy turns it on (\`git
-show <BASE_TIP>:.specnaut/backlog-config.yml\`); a copy that does not parse never turns it off, so a
-branch never turns it off. On, and the gate did not print \`VERDICT backlog-config trusted\`: stop on
-the branch, nothing lands. \`specnaut gate\` reads the tree's address, which the branch chose.
-
 Autopilot still halts, and says why: an unresolved CRITICAL/HIGH, a FAIL verdict, a missing review
 seat, a merge that cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
 (a refused Skill call) is a clean stop: report it, never route around it.
@@ -3806,33 +3499,23 @@ verb is invoked without this table.
 ## The intake gate — no new work over an unsettled landing
 
 \`plan\` (with or without an id), \`implement\` where it creates the branch, \`merge\` before its step 2
-and before every run of its step 3, and every re-entry \`resume.md\` makes run, before anything else:
+and before every run of its step 3, and every re-entry \`resume.md\` makes check, before anything
+else, that no earlier landing is unsettled. Two offline reads, \`<base>\` being \`base-branch.sh\`'s:
 
-\`\`\`bash
-bash .specnaut/scripts/bash/wip-audit.sh --gate --own <id> --own <its parent epic> --since <id>@<epoch>
-\`\`\`
+1. **Unpushed.** \`git -c core.hooksPath=/dev/null log --format=%H
+   refs/remotes/origin/<base>..refs/heads/<base>\` prints nothing. A sha it prints is a landing
+   that never pushed: stop, and \`/task resume <id>\` for the item that landed — its push row is the
+   refused-push recovery.
+2. **Closeout pending.** \`git -c core.hooksPath=/dev/null show
+   refs/remotes/origin/<base>:.specnaut/feature.json\` fails, or its \`linked_issue\` is \`null\`, the
+   item this run is about, or its parent epic. Any other number \`<n>\` is a closeout that has not
+   finished (the closeout's last step removes the file): stop, and \`/task resume <n>\`; when the
+   file reads \`"delivery": "partial"\`, \`/task plan <n>\` — the delivery continues. A value that is
+   neither a number nor \`null\`: remove \`.specnaut/feature.json\` by hand in its own commit, and push.
 
-\`--own\` and \`--since\` for the item the run is about, and \`--own\` for its parent epic when it has
-one; with no item yet, no flag. What each line means is the header of \`_intake_gate.sh\`.
-**Proceed only on exit 0 whose last line is \`gate clear\`; any other exit or last line stops,
-quoting the gate's lines.** Where each stop points:
-
-| Line | The way out |
-| :--- | :--- |
-| \`PENDING closeout <n> …\` | \`/task resume <n>\` |
-| \`PARTIAL closeout <n> …\` | \`/task plan <n>\`: the delivery continues |
-| \`PENDING push <sha>\` | \`/task resume <id>\` for the item that landed: its push row is the refused-push recovery |
-| \`FENCED closeout <n> …\` | the question below, for the run's own \`<n>\`; another item's, \`/task resume <n>\` |
-| \`INVALID closeout …\` | by hand: remove \`.specnaut/feature.json\` in its own commit, and push; a line ending \`fenced\` asks the question below first |
-
-**\`FENCED\`, for the run's own \`<n>\`.** Ask once, as \`phases/merge.md\` step 0 asks: *"The landing
-changed \`.specnaut/backlog-config.yml\`. Yes runs against the board it now names."* A yes reruns the
-gate with \`--fence-ack <n>\` added, for that run only, and goes on from the line it prints. Anything
-else runs no backlog script and stops.
-
-**An \`INVALID\` line ending \`fenced\`** gets the same question before its hand fix, whose run it is
-or not: that landing moved the config too, and the fix clears the gate for the board it names. A
-yes is the hand fix, and its removal commit is the next anchor; anything else leaves the marker.
+Proceed only when both hold; a read that fails for another reason stops too, quoting git's exit.
+Under \`merge --no-close\`, the run after the push must find the run's own item with \`"delivery":
+"partial"\`.
 
 ## Failure
 
@@ -3840,47 +3523,6 @@ A hard failure in \`implement\` or \`review\`: stop, surface it, ask how to proc
 silently. **Genuinely blocked is not stopped**: say in a sentence or two what is blocked, build
 everything that is not, and name the rest. If context runs out mid-chain, say so; re-entry resumes
 from what is on disk.
-`,
-    executable: false,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "phase",
-    name: "task",
-    suffix: "remote-gates.md",
-    content: `# Remote-mode gates — plan and merge approval
-
-Loaded by \`phases/auto-chain.md\` when \`specnaut gate status\` exits 0: the project is in remote
-mode, and approvals are raised as gates instead of asked in the terminal. **Remote mode keeps its
-gate under either mode** — \`merge: auto\` does not lift it.
-
-## Plan approval checkpoint (remote mode only)
-
-After \`plan\` completes and **before** chaining into \`implement\`, check remote mode
-(\`specnaut gate status\`):
-
-- **Exit 0** (remote on) — raise a plan-approval gate and suspend:
-  \`specnaut gate raise --type plan_approval --title "Approve the plan for <feature>" --payload '{"summary":"<plan summary>","planRef":"<plan.md path>","context":"<short>"}'\`.
-  exit 0 + \`{"approved":true}\` → resume into \`implement\`; exit 0 + \`{"approved":false}\` → halt and
-  report the rejection + any \`note\`; exit 3/4/1 → halt cleanly with the reason; exit 5 → no gate
-  was raised (the Cloud login is missing or lapsed): report \`specnaut cloud login\` is needed and halt
-  before \`implement\` — nothing approved the plan. **Never proceed to \`implement\` without an explicit
-  approval.**
-- **Non-zero** (remote off / not Cloud-linked — the default) — STOP 1 is the local approval and the
-  chain continues straight into \`implement\`.
-
-## Merge approval
-
-After \`review\`, in remote mode, raise a \`merge_approval\` gate instead of a terminal prompt:
-\`specnaut gate raise --type merge_approval --title "Approve merge of <feature>" --payload '{"summary":"<change summary>","prUrl":"<pr/diff ref>","context":"<short>"}'\`.
-exit 0 + \`{"approved":true}\` → invoke \`merge\`; exit 0 + \`{"approved":false}\` → halt on the branch
-and report the rejection + any \`note\`; exit 3/4 (timeout/cancelled) or 1 → halt cleanly with the
-reason; exit 5 → no gate was raised (the Cloud login is missing or lapsed), so nothing approved the
-merge: report \`specnaut cloud login\` is needed, then under \`merge: manual\` ask the one question in
-\`phases/auto-chain.md\`; under \`merge: auto\` there is no local prompt: halt on the branch, as on
-exit 3/4 — the merge waits for a login and a re-run, or the user's own \`merge\`.
-**Never merge without an explicit approval.**
 `,
     executable: false,
     backend: null,
@@ -5372,7 +5014,6 @@ Enhanced fork of [\`specify\` CLI](https://github.com/github/spec-kit), distribu
 - \`specnaut reconcile <path> --accept-current\` — keep local version (re-stamps lock SHA only).
 - \`specnaut check [--project]\` — verify scaffold integrity.
 - \`specnaut scan [--path <dir>] [--format text|json|mermaid] [--top <n|all>]\` — map file, function and class sizes against the size limits, read-only, offline, no agent: where to look, never a verdict. Function and class sizes are estimated. Exit 0 no file over its ceiling, 1 one is, 2 usage or a \`--path\` matching nothing, 3 could not run.
-- \`specnaut gate <status|raise|cancel>\` — the non-interactive bridge a skill phase uses to raise a remote-control gate (Specnaut Cloud).
 - \`specnaut self-update\` — replace binary with latest release, verifying SHA256.
 - \`specnaut --version\` — print binary + bundled templates version.
 
@@ -5387,7 +5028,7 @@ Earlier releases kept the pipeline, the backlog and the audits at other addresse
 
 ### Quality gates
 
-\`.specnaut/gates.yml\` declares the \`fast\` and \`full\` tiers, and \`run-gate.sh <tier>\` runs them. A project may opt in to running only what a change can affect: \`.specnaut/impact.json\` and an adapter of its own, used behind \`--base <rev>\` or \`--refs-stdin\`. Specnaut ships no graph and names no build tool; what cannot be shown safe runs the whole tier and names why. Behind those flags exit 3 refuses a candidate and exit 4 means nothing was checked. \`phases/quality-gates.md\` is the contract.
+\`.specnaut/gates.yml\` declares the \`fast\` and \`full\` tiers: lists of the project's own commands, which the agent runs in order from the repository root. Specnaut names no build or test tool. \`size-ratchet.sh\` and \`boundary-check.sh\` are the two checks it ships. \`phases/review.md\` § Run the gates is the contract.
 
 ### Backlog conventions (GitHub backend)
 
@@ -6995,15 +6636,12 @@ These are **contract docs, not verbs** — naming one prints the verb table and 
 | \`phases/plan-reentry.md\` | \`plan <id>\`, before its step 2 |
 | \`phases/merge-squash.md\` | \`merge\`, on Exit 14 — standalone |
 | \`phases/epic-commits.md\` | \`implement\`, on an epic |
-| \`phases/quality-gates.md\` | \`implement\`, \`review\` and \`merge\` |
 | \`phases/epic-fixups.md\` | \`merge\`, before an epic merge |
 | \`phases/merge-close.md\` | \`merge\`, after any push |
 | \`phases/epic-loop.md\` | \`implement\`, on an epic |
 | \`phases/auto-chain.md\` | this router, when it chains |
-| \`phases/remote-gates.md\` | \`auto-chain\`, in remote mode |
 | \`phases/orphan-specs.md\` | \`groom\`, when specs are kept locally |
 | \`phases/review-seats.md\` | \`review\`, before its first seat brief |
-| \`phases/review-gates.md\` | \`review\`, at its quality gates |
 | \`phases/review-untrusted.md\` | \`review\`, of a remote branch or a PR not trusted |
 | \`phases/script-gate.md\` | \`resume\`, \`groom\`, \`audit\` and the backlog verbs, before their first script; its config verdicts by every verb that runs a gate |
 | \`phases/skill-approvals.md\` | \`script-gate\`'s instructions verdict, on a shipped-skill or lock-digest line |
@@ -30747,1439 +30385,6 @@ generate_branch_name() {
   {
     category: "spec-root",
     name: "specify",
-    suffix: "scripts/bash/run-gate.sh",
-    content: `#!/usr/bin/env bash
-# Run one declared quality-gate tier.
-#
-#   run-gate.sh <fast|full> [--base <rev> | --refs-stdin]
-#               [--head <sha> [--objects <dir>] --evidence <dir> --sandbox]
-#
-# Reads \`.specnaut/gates.yml\` and runs the commands under \`fast_gate:\` or
-# \`full_gate:\`, in order, from the repository root.
-#
-# This script, through _gate_list.sh, is the ONE place the declaration is parsed.
-# The per-child loop and the pre-merge step both call it; neither reads the file
-# itself. A second parser is a second definition of what a gate is, and the two drift.
-#
-# It names no test tool, runner or framework, and it never will: the commands
-# come from the project's file and are executed verbatim. There is nowhere in
-# here for a tool name to be written.
-#
-# Exit codes:
-#   0   every command succeeded, OR the tier is not declared (see below)
-#   1   a command exited non-zero — the tier failed
-#   2   usage error
-#   3   behind a flag: the candidate is refused, before or after the commands
-#   4   behind a flag: every command was omitted, or the tier was emptied on the
-#       branch. A skip is never a pass
-#   125 behind --sandbox: the sandbox ran nothing, a command was not on its PATH (127),
-#       or the tier is not declared, so the tier is NOT RUN, never a pass
-#
-# --sandbox runs each command on the exported copy of the head commit <sha> through
-# \`specnaut sandbox exec\` (_gate_sandbox.sh), its output to a new file under the
-# --evidence folder, judged by its exit code alone. It needs --base, and reads the tier
-# from that commit's gates.yml, never from the work tree, and the folders its
-# \`toolchain:\` list declares, passed as \`--toolchain\`. \`--parse-toolchain <file>\`
-# prints those folders, one a line, as the run passes them. --head and --objects are only for it,
-# and reach gate-impact.sh as given; the evidence goes to that folder.
-#
-# Bare, it never reads \`.specnaut/impact.json\` and is the manual full override.
-# Behind a flag it asks gate-impact.sh which commands this candidate needs, runs
-# that selection with its own loop and reports what it ran and what it did not. With
-# no declaration on either side the flag changes nothing, to the byte. Which
-# command runs and why is the resolver's to say; what the outcome exits is this
-# file's. \`--parse-gates <file>\` prints a tier's commands from <file>: it is how the
-# resolver reads a base's list without a second parser.
-#
-# A tier that is not declared is NOT a failure. A project with no gates.yml,
-# or with an empty list, behaves exactly as it did before this file existed.
-# The script says so on stdout rather than passing in silence, because "no
-# gate ran" and "the gate passed" are different facts and a caller that cannot
-# tell them apart will report the wrong one.
-set -uo pipefail
-
-TIER="\${1:-}"
-case "\$TIER" in
-  fast|full) ;;
-  *) echo "usage: run-gate.sh <fast|full>" >&2; exit 2 ;;
-esac
-
-SCRIPT_DIR="\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
-# .specnaut/scripts/bash/run-gate.sh -> the .specnaut directory
-SPECNAUT_DIR="\$(cd -- "\$SCRIPT_DIR/../.." && pwd)"
-GATES="\$SPECNAUT_DIR/gates.yml"
-REPO_ROOT="\$(cd -- "\$SPECNAUT_DIR/.." && pwd)"
-
-# The tier's commands; how a list is read is _gate_list.sh's alone.
-parse_tier() { parse_list "\${TIER}_gate:" "\$1"; }
-# shellcheck source=SCRIPTDIR/_gate_list.sh
-. "\$SCRIPT_DIR/_gate_list.sh" || { echo "run-gate: _gate_list.sh is missing" >&2; exit 3; }
-
-FLAG="" BASE_VALUE=""
-# shellcheck source=SCRIPTDIR/_gate_sandbox.sh
-. "\$SCRIPT_DIR/_gate_sandbox.sh" || { echo "run-gate: _gate_sandbox.sh is missing" >&2; exit 3; }
-flag_usage() {
-  [ -z "\${1:-}" ] || echo "run-gate: \$1" >&2
-  echo "usage: run-gate.sh <fast|full> [--base <rev> | --refs-stdin] [--head <sha> [--objects <dir>] --evidence <dir> --sandbox]" >&2
-  exit 2
-}
-parse_flags() {
-  while [ "\$#" -gt 0 ]; do
-    case "\$1" in
-      --base)
-        if [ -n "\$FLAG" ] || [ "\$#" -lt 2 ]; then flag_usage; fi
-        case "\$2" in -*) flag_usage ;; esac
-        FLAG=--base BASE_VALUE="\$2"
-        shift 2
-        ;;
-      --refs-stdin)
-        [ -z "\$FLAG" ] || flag_usage
-        FLAG=--refs-stdin
-        shift
-        ;;
-      --parse-gates)
-        [ "\$#" -eq 2 ] || flag_usage
-        parse_tier "\$2"
-        exit 0
-        ;;
-      --parse-toolchain)
-        [ "\$#" -eq 2 ] || flag_usage
-        gate_toolchain_of "\$2"
-        exit 0
-        ;;
-      *) gate_sandbox_option "\$@" && shift "\$GATE_WORDS" ;;
-    esac
-  done
-}
-parse_flags "\${@:2}"
-gate_sandbox_options_hold
-
-# gate_run_one <owners or -> <command> - the one place a command of the tier is run:
-# from the repository root, stdin from /dev/null, and the owners in the one variable
-# named for them, never spliced into the command string; \`-\` means no owners, and that
-# none is inherited either.
-gate_run_one() {
-  local owners="\$1" cmd="\$2"
-  shift 2
-  [ "\$SANDBOX" = 0 ] || { gate_run_sandboxed "\$cmd"; return; }
-  (
-    cd "\$REPO_ROOT" || exit 125
-    if [ "\$owners" = "-" ]; then unset SPECNAUT_AFFECTED_OWNERS; else export SPECNAUT_AFFECTED_OWNERS="\$owners"; fi
-    eval "\$cmd"
-  ) </dev/null
-}
-
-# Behind a flag, the selected run (_gate_selected.sh) exits with its own report, or
-# returns when gate-impact.sh answers \`inactive\`, for the bare path below.
-if [ -n "\$FLAG" ] || [ "\$SANDBOX" = 1 ]; then
-  # shellcheck source=SCRIPTDIR/_gate_selected.sh
-  . "\$SCRIPT_DIR/_gate_selected.sh" || { echo "run-gate: _gate_selected.sh is missing" >&2; exit 3; }
-fi
-[ "\$SANDBOX" = 0 ] || gate_sandbox_start
-[ -z "\$FLAG" ] || run_selected
-
-if [ ! -r "\$GATES" ]; then
-  echo "no \$TIER gate declared — \$GATES is absent, so nothing ran"
-  gate_none_declared
-fi
-
-COMMANDS="\$(parse_tier "\$GATES")"
-
-if [ -z "\$COMMANDS" ]; then
-  echo "no \$TIER gate declared — \${TIER}_gate in \$(basename "\$GATES") is empty, so nothing ran"
-  gate_none_declared
-fi
-
-count="\$(printf '%s\\n' "\$COMMANDS" | wc -l | tr -d ' ')"
-echo "running the \$TIER gate — \$count command(s) from \$(basename "\$GATES")"
-
-# A command is echoed through gate_ascii: a control character in gates.yml must not
-# steer the terminal or forge a line of this report.
-declare -F gate_ascii >/dev/null || . "\$SCRIPT_DIR/_gate_candidate.sh" ||
-  { echo "run-gate: _gate_candidate.sh is missing" >&2; exit 3; }
-i=0
-while IFS= read -r cmd; do
-  [ -n "\$cmd" ] || continue
-  i=\$((i + 1))
-  echo "  [\$i/\$count] \$(gate_ascii "\$cmd")"
-  # \`cd\` per command: a command that changes directory must not silently
-  # relocate the next one. Stdin from /dev/null: this loop reads its list from
-  # stdin, so a command inheriting it would consume the commands after it, and
-  # the tier would report them as passed without running them.
-  if [ "\$SANDBOX" = 1 ]; then gate_run_sandboxed "\$cmd"; else ( cd "\$REPO_ROOT" && eval "\$cmd" ) </dev/null; fi
-  rc=\$?
-  [ "\$SANDBOX" = 0 ] || ! gate_sandbox_not_run "\$rc" || gate_not_run "\$i/\$count" "\$rc" "\$cmd"
-  if [ "\$rc" -ne 0 ]; then
-    echo "  x the \$TIER gate failed at command \$i/\$count (exit \$rc): \$(gate_ascii "\$cmd")" >&2
-    exit 1
-  fi
-done <<EOF
-\$COMMANDS
-EOF
-
-echo "✓ the \$TIER gate passed — \$count of \$count command(s)"
-exit 0
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/gate-impact.sh",
-    content: `#!/usr/bin/env bash
-# Decide which of a tier's commands this candidate needs. Called by run-gate.sh, and
-# by nothing else:
-#
-#   gate-impact.sh <tier> <commands-file> <records-file> <--base <rev> | --refs-stdin> <rev or "">
-#                  [--head <sha> [--objects <dir>]]   the candidate is that commit (_gate_candidate.sh)
-#
-# It takes data and returns data. <commands-file> holds the tier's parsed commands,
-# one per line; <records-file> receives tab-separated records and a final \`end\`:
-#
-#   inactive                 no declaration, here or on a base: run as if bare
-#   refused   <cause>        the candidate cannot be vouched for
-#   candidate <tree> <commit>
-#   base      <commit>       once per base
-#   scope     <full|owners|none> <owners or ->
-#   fallback  <cause>        why the run widened to full
-#   adapter   <command>      the adapter this selection took on trust
-#   removed   <command>      in a base's tier, gone from the candidate's
-#   run       <owners or -> <command>
-#   omit      <reason> <command>
-#   end
-#
-# This file holds every fallback cause and the rule behind them: uncertainty widens.
-# What is not shown safe to narrow runs the full tier and names why. It runs nothing
-# of the tier itself; a missing \`end\` is how run-gate.sh knows there is no answer.
-# The threat model is mistakes: this runs from the candidate's own scripts, so it
-# cannot stop a hostile branch, which already controls gates.yml.
-set -uo pipefail
-
-SCRIPT_DIR="\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="\$(cd -- "\$SCRIPT_DIR/../../.." && pwd)"
-# shellcheck source=SCRIPTDIR/common.sh
-. "\$SCRIPT_DIR/common.sh" || exit 70
-# shellcheck source=SCRIPTDIR/_gate_candidate.sh
-. "\$SCRIPT_DIR/_gate_candidate.sh" || exit 70
-# shellcheck source=SCRIPTDIR/_gate_impact_read.sh
-. "\$SCRIPT_DIR/_gate_impact_read.sh" || exit 70
-# shellcheck source=SCRIPTDIR/_gate_impact_adapter.sh
-. "\$SCRIPT_DIR/_gate_impact_adapter.sh" || exit 70
-# shellcheck source=SCRIPTDIR/_gate_impact_graph.sh
-. "\$SCRIPT_DIR/_gate_impact_graph.sh" || exit 70
-
-explicit_head_clear_env || exit 70
-
-TIER="\${1:?}" COMMANDS="\${2:?}" RECORDS="\${3:?}" MODE="\${4:?}" BASE_ARG="\${5:-}"
-: >"\$RECORDS" || exit 70
-
-DECLARATION=.specnaut/impact.json
-CAUSE=""
-BASES=()       # the commits the change set is computed against
-COMPARE=()     # those, and the merge-base with the default branch (FR-006)
-LOCAL_SHAS=()  # what a push offers as the candidate
-CANDIDATE_TREE="" CANDIDATE_COMMIT="" AFFECTED="" SELECT=0
-
-WORK="\$(mktemp -d)" || exit 70
-cleanup() { gate_adapter_cleanup; rm -rf "\$WORK"; }
-trap cleanup EXIT
-trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
-
-record() { local IFS=\$'\\t'; printf '%s\\n' "\$*" >>"\$RECORDS"; }
-widen() { [ -n "\$CAUSE" ] || CAUSE="\$(gate_ascii "\$1")"; }
-inactive() { record inactive; record end; exit 0; }
-refuse() {
-  [ -z "\$CANDIDATE_COMMIT" ] || record candidate "\$CANDIDATE_TREE" "\$CANDIDATE_COMMIT"
-  record refused "\$(gate_ascii "\$1")"
-  record end
-  exit 0
-}
-
-add_base() { case " \${BASES[*]-} " in *" \$1 "*) return 0 ;; esac; BASES+=("\$1"); COMPARE+=("\$1"); }
-
-# FR-005: what a push's lines say is the candidate's reader's; what they mean is here.
-read_refs() {
-  local fact value
-  while read -r fact value; do
-    case "\$fact" in
-      local) LOCAL_SHAS+=("\$value") ;;
-      base) add_base "\$value" ;;
-      malformed) widen "refs-malformed: \$value" ;;
-      zero) widen "remote-zero: \$value" ;;
-      unfetched) widen "remote-unfetched: \$value" ;;
-    esac
-  done < <(gate_candidate_read_refs)
-  [ "\${#BASES[@]}" -gt 0 ] || widen "no-base-in-refs"
-}
-
-read_base_flag() {
-  local commit
-  [ -n "\$BASE_ARG" ] || { widen "base-empty"; return 0; }
-  if commit="\$(gate_candidate_base_commit "\$BASE_ARG")"; then
-    add_base "\$commit"
-  else
-    widen "base-unresolved: \$BASE_ARG"
-  fi
-}
-
-# FR-006: a narrow base must not launder an earlier change, so the protected paths
-# are also compared with where the branch left the default branch.
-read_merge_base() {
-  local name commit
-  name="\$(cd -- "\$REPO_ROOT" && bash "\$SCRIPT_DIR/base-branch.sh" 2>/dev/null)" ||
-    { widen "default-branch-unresolved"; return 0; }
-  if commit="\$(gate_candidate_merge_base "\$name")"; then COMPARE+=("\$commit"); else widen "merge-base-unresolved: \$name"; fi
-}
-
-# FR-006, for one path: tracked and regular on every side, and the same on every side.
-check_protected() {
-  local path="\$1" mine theirs commit mine_rc theirs_rc
-  mine="\$(gate_graph_protected_entries "\$CANDIDATE_COMMIT" "\$path")"
-  mine_rc=\$?
-  [ "\$mine_rc" -ne 2 ] || { widen "protected-not-regular: \$path"; return 1; }
-  for commit in "\${COMPARE[@]}"; do
-    theirs="\$(gate_graph_protected_entries "\$commit" "\$path")"
-    theirs_rc=\$?
-    [ "\$theirs_rc" -ne 2 ] || { widen "protected-not-regular: \$path"; return 1; }
-    [ "\$mine" = "\$theirs" ] || { widen "protected-changed: \$path"; return 1; }
-  done
-  [ "\$mine_rc" -eq 0 ] || { widen "protected-not-regular: \$path"; return 1; }
-}
-
-load_declaration() {
-  local problem
-  gate_git cat-file blob "\$CANDIDATE_COMMIT:\$DECLARATION" >"\$WORK/impact.json" 2>/dev/null ||
-    { widen "declaration-malformed: unreadable"; return 1; }
-  problem="\$(gate_read_declaration "\$WORK/impact.json" "\$WORK/declared.json")" ||
-    { widen "declaration-malformed: \$problem"; return 1; }
-  ADAPTER_COMMAND="\$(gate_read_adapter_command "\$WORK/declared.json")" || { widen "declaration-unreadable: adapter.command"; return 1; }
-  gate_read_adapter_files "\$WORK/declared.json" >"\$WORK/adapter-files" || { widen "declaration-unreadable: adapter.files"; return 1; }
-  gate_read_checks "\$WORK/declared.json" >"\$WORK/checks" || { widen "declaration-unreadable: checks"; return 1; }
-}
-
-check_every_protected() {
-  local path
-  check_protected .specnaut/gates.yml || return 1
-  check_protected .specnaut/scripts/ || return 1
-  while IFS= read -r path; do
-    check_protected "\$path" || return 1
-  done <"\$WORK/adapter-files"
-}
-
-# One adapter run: its exit and its output are all a cause needs, and each is one.
-snapshot_side() {
-  local side="\$1" worktree="\$2" tree="\$3" commit="\$4" n="\$5" rc problem
-  gate_adapter_run "\$ADAPTER_COMMAND" "\$worktree" "\$tree" "\$commit" "\$WORK/adapter.\$n.out"
-  rc=\$?
-  [ "\$rc" -eq 0 ] || { widen "adapter-failed: \$side exit \$rc"; return 1; }
-  [ -s "\$WORK/adapter.\$n.out" ] || { widen "adapter-no-output: \$side"; return 1; }
-  problem="\$(gate_read_snapshot "\$WORK/adapter.\$n.out" "\$commit" "\$WORK/snapshot.\$n.json")" ||
-    { widen "adapter-\$problem: \$side"; return 1; }
-}
-
-# One snapshot per distinct base, plus the candidate's, described by the first base's
-# adapter. FR-006 has shown every copy of the adapter to be the same bytes.
-take_snapshots() {
-  local i=0 commit first=""
-  mkdir -p "\$WORK/nohooks"
-  for commit in "\${BASES[@]}"; do
-    i=\$((i + 1))
-    gate_adapter_worktree "\$commit" "\$WORK/wt.\$i" "\$WORK/nohooks" ||
-      { widen "worktree-failed: \$commit"; return 1; }
-    [ -n "\$first" ] || first="\$WORK/wt.\$i"
-    snapshot_side base "\$WORK/wt.\$i" "\$WORK/wt.\$i" "\$commit" "\$i" || return 1
-  done
-  snapshot_side candidate "\$first" "\$REPO_ROOT" "\$CANDIDATE_COMMIT" candidate
-}
-
-compute_affected() {
-  local i=0 commit problem answer unknown
-  : >"\$WORK/pairs"
-  for commit in "\${BASES[@]}"; do
-    i=\$((i + 1))
-    problem="\$(gate_graph_changes "\$commit" "\$CANDIDATE_COMMIT" "\$WORK/paths.\$i")" ||
-      { widen "\$problem"; return 1; }
-    gate_graph_pair "\$WORK/paths.\$i" "\$WORK/snapshot.\$i.json" >>"\$WORK/pairs" ||
-      { widen "graph-failed: pair"; return 1; }
-  done
-  unknown="\$(gate_read_unknown_owner "\$WORK/declared.json" "\$WORK"/snapshot.*.json)" ||
-    { widen "graph-failed: owners"; return 1; }
-  [ -z "\$unknown" ] || { widen "declaration-malformed: unknown owner \$unknown"; return 1; }
-  answer="\$(gate_graph_affected "\$WORK/pairs" "\$WORK/snapshot.candidate.json" "\$WORK/declared.json")" ||
-    { widen "graph-failed: closure"; return 1; }
-  case "\$answer" in
-    full\$'\\t'*) widen "\${answer#full\$'\\t'}"; return 1 ;;
-    owners\$'\\t'*) AFFECTED="\${answer#owners\$'\\t'}" ;;
-    *) widen "graph-failed: answer"; return 1 ;;
-  esac
-}
-
-# The chain that can narrow a run: the first stage unable to show narrowing safe
-# widens and ends it, and only reaching the end sets SELECT.
-decide() {
-  local drift
-  [ -z "\$CAUSE" ] || return 0
-  command -v jq >/dev/null 2>&1 || { widen "jq-absent"; return 0; }
-  gate_read_jq_usable "\$COMMANDS" || { widen "jq-unusable"; return 0; }
-  check_protected "\$DECLARATION" || return 0
-  load_declaration || return 0
-  case " \$(gate_read_scoped_tiers "\$WORK/declared.json") " in
-    *" \$TIER "*) ;;
-    *) widen "tier-not-scoped: \$TIER"; return 0 ;;
-  esac
-  check_every_protected || return 0
-  [ -z "\$EXPLICIT_HEAD" ] || { widen "head-not-checked-out: the adapter describes a work tree"; return 0; }
-  take_snapshots || { drift="\$(gate_candidate_check "\$CANDIDATE_TREE")" || refuse "\$drift"; return 0; }
-  drift="\$(gate_candidate_check "\$CANDIDATE_TREE")" || refuse "\$drift"
-  compute_affected || return 0
-  SELECT=1
-}
-
-# One command's record. A check naming owners gets those it covers that are affected;
-# one naming none covers any. A command with no check always runs, as declared.
-select_one() {
-  local cmd="\$1" gate scoped owners hit o
-  while IFS=\$'\\t' read -r gate scoped owners; do
-    [ "\$gate" = "\$cmd" ] || continue
-    hit=""
-    for o in \$AFFECTED; do
-      case " \$owners " in " - "|*" \$o "*) hit="\$hit \$o" ;; esac
-    done
-    if [ -n "\$hit" ]; then
-      record run "\${hit# }" "\$scoped"
-    elif [ "\$owners" = "-" ]; then
-      record omit "no-affected-owner" "\$cmd"
-    else
-      record omit "owners-not-affected: \$owners" "\$cmd"
-    fi
-    return 0
-  done <"\$WORK/checks"
-  record run - "\$cmd"
-}
-
-# Commands in a base's tier that the candidate's no longer has. "Full" means the
-# candidate's own list, so a branch that drops a command would otherwise pass without
-# it. Read through run-gate's parser: a second one would be a second definition.
-report_removed() {
-  local commit cmd seen=\$'\\n'
-  for commit in \${COMPARE[@]+"\${COMPARE[@]}"}; do
-    gate_git cat-file blob "\$commit:.specnaut/gates.yml" >"\$WORK/gates.base" 2>/dev/null || continue
-    while IFS= read -r cmd; do
-      grep -qxF -- "\$cmd" "\$COMMANDS" && continue
-      case "\$seen" in *\$'\\n'"\$cmd"\$'\\n'*) continue ;; esac
-      seen="\$seen\$cmd"\$'\\n'
-      record removed "\$cmd"
-    done < <(bash "\$SCRIPT_DIR/run-gate.sh" "\$TIER" --parse-gates "\$WORK/gates.base")
-  done
-}
-
-write_selection() {
-  local commit cmd scope
-  record candidate "\$CANDIDATE_TREE" "\$CANDIDATE_COMMIT"
-  for commit in \${BASES[@]+"\${BASES[@]}"}; do record base "\$commit"; done
-  if [ "\$SELECT" -eq 1 ]; then
-    scope=none
-    [ -z "\$AFFECTED" ] || scope=owners
-    record scope "\$scope" "\${AFFECTED:--}"
-    record adapter "\$ADAPTER_COMMAND"
-  else
-    record scope full -
-    record fallback "\$CAUSE"
-  fi
-  report_removed
-  while IFS= read -r cmd; do
-    if [ "\$SELECT" -eq 1 ]; then select_one "\$cmd"; else record run - "\$cmd"; fi
-  done <"\$COMMANDS"
-  record end
-}
-
-main() {
-  local refusal in_repo=0
-  gate_candidate_head "\$@" || refuse "head-refused: \$EXPLICIT_REFUSAL"
-  gate_candidate_in_repo && in_repo=1
-  if [ "\$in_repo" -eq 1 ]; then
-    case "\$MODE" in
-      --base) read_base_flag ;;
-      --refs-stdin) read_refs ;;
-    esac
-    read_merge_base
-  fi
-  gate_candidate_declares "\$DECLARATION" \${COMPARE[@]+"\${COMPARE[@]}"} || inactive
-  [ "\$in_repo" -eq 1 ] || refuse "not-a-repository: a declaration needs a work tree to vouch for"
-  gate_candidate_capture || refuse "no-commit"
-  refusal="\$(gate_candidate_check "\$CANDIDATE_TREE")" || refuse "\$refusal"
-  refusal="\$(gate_candidate_same_tree \${LOCAL_SHAS[@]+"\${LOCAL_SHAS[@]}"})" || refuse "\$refusal"
-  decide
-  write_selection
-}
-
-main "\${@:6}"
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/_gate_candidate.sh",
-    content: `# shellcheck shell=bash
-# Sourced by run-gate.sh and gate-impact.sh, and the one home of what a candidate
-# is: a tree and the commit that holds it. A pass is a statement about one exact
-# tree, so a tree that is dirty, or that moved during the run, is refused rather
-# than presented as tested.
-#
-# Requires REPO_ROOT. Every git call goes through gate_git: this runs inside hooks,
-# where git has exported GIT_DIR and friends pointing at someone else's view of
-# the repository. Every GIT_* variable is dropped, through explicit_head_clear_env,
-# not only those \`git rev-parse --local-env-vars\` lists: others still change
-# what git answers, such as how a pathspec matches.
-#
-# Given a head (gate_candidate_head, _explicit_head.sh), the candidate is that
-# commit, read from git's objects by its id: never HEAD, the index or a work tree,
-# so it cannot dirty or move, and nothing on disk is taken for it.
-
-# shellcheck source=SCRIPTDIR/_explicit_head.sh disable=SC1091
-. "\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)/_explicit_head.sh" || return 70
-
-# gate_git <git args...> - git on this repository, with every inherited GIT_*
-# variable gone, no filesystem monitor to start and no replace ref obeyed: a ref
-# under refs/replace/ would have a base, a candidate or a tree read as other
-# objects than its id names. One that cannot be dropped fails the call as git's
-# own fatal error does.
-gate_git() {
-  (
-    explicit_head_clear_env || exit 128
-    explicit_head_env
-    explicit_head_git -C "\$REPO_ROOT" --no-replace-objects -c core.fsmonitor=false "\$@"
-  )
-}
-
-# gate_ascii <text> - the text with anything but printable ASCII replaced, byte by
-# byte. Causes and commands reach a line a legacy console prints, and a path may
-# hold a newline, which would forge a record or a report line.
-gate_ascii() {
-  printf '%s' "\$1" | LC_ALL=C tr -c ' -~' '?'
-}
-
-# gate_candidate_in_repo - true only at a work tree's top level. Inside another
-# repository's tree, every path this mechanism reads would mean something else.
-gate_candidate_in_repo() {
-  local prefix
-  prefix="\$(gate_git rev-parse --is-inside-work-tree --show-prefix 2>/dev/null)" || return 1
-  [ "\$prefix" = "true" ]
-}
-
-# gate_candidate_head [--head <sha> [--objects <dir>]] - takes the head; with no
-# argument, nothing changes. A refusal leaves its cause in EXPLICIT_REFUSAL and
-# returns 1.
-gate_candidate_head() {
-  explicit_head_options "\$@" && explicit_head_from_options gate_git || return 1
-}
-
-# gate_candidate_check <tree> - is the work tree still exactly <tree>? Prints the
-# refusal and returns 1 when it is not. Status is read with the submodule flag
-# the change set uses, so neither can see a change the other cannot. Given a head,
-# the commit is asked instead: an id names one tree, whatever the disk holds.
-gate_candidate_check() {
-  local status head
-  [ -z "\$EXPLICIT_HEAD" ] || { gate_candidate_check_head "\$1"; return; }
-  status="\$(gate_git status --porcelain --untracked-files=all --ignore-submodules=none 2>/dev/null)" ||
-    { echo "status-failed"; return 1; }
-  if [ -n "\$status" ]; then
-    echo "dirty-tree: \$(printf '%s\\n' "\$status" | wc -l | tr -d ' ') path(s) differ from the commit"
-    return 1
-  fi
-  head="\$(gate_git rev-parse --verify --quiet 'HEAD^{tree}' 2>/dev/null)" ||
-    { echo "no-commit"; return 1; }
-  if [ "\$head" != "\$1" ]; then
-    echo "tree-moved: HEAD holds \$head"
-    return 1
-  fi
-  return 0
-}
-
-# gate_candidate_check_head <tree> - does the head hold <tree>? Prints the refusal and
-# returns 1 when it does not.
-gate_candidate_check_head() {
-  local head
-  head="\$(gate_git rev-parse --verify --quiet "\$EXPLICIT_HEAD^{tree}" 2>/dev/null)" ||
-    { echo "no-commit"; return 1; }
-  [ "\$head" = "\$1" ] || { echo "tree-moved: \$EXPLICIT_HEAD holds \$head"; return 1; }
-}
-
-# gate_candidate_base_commit <rev> - <rev> as a commit id, from this repository's own objects:
-# a base is where the branch will land, so the objects folder a head was read from, which
-# holds the branch's commits, never supplies one.
-gate_candidate_base_commit() {
-  EXPLICIT_OBJECTS="" gate_git rev-parse --verify --quiet --end-of-options "\$1^{commit}" 2>/dev/null
-}
-
-# gate_candidate_merge_base <name> - the merge-base of HEAD, or the head, and the default branch <name>,
-# from the remote's copy when there is one, as that is where the branch will land.
-gate_candidate_merge_base() {
-  local ref
-  for ref in "refs/remotes/origin/\$1" "refs/heads/\$1"; do
-    gate_git rev-parse --verify --quiet "\$ref" >/dev/null 2>&1 || continue
-    gate_git merge-base "\${EXPLICIT_HEAD:-HEAD}" "\$ref" 2>/dev/null
-    return \$?
-  done
-  return 1
-}
-
-# gate_candidate_declares <path> <commit...> - does the work tree hold <path>, a link
-# included, or does HEAD or a given commit? One deleted on the branch is a change,
-# not a project that never opted in. Outside a repository only the tree is asked;
-# given a head, the work tree is not, and the head stands for HEAD.
-gate_candidate_declares() {
-  local commit
-  if [ -z "\$EXPLICIT_HEAD" ]; then [ -e "\$REPO_ROOT/\$1" ] || [ -L "\$REPO_ROOT/\$1" ] && return 0; fi
-  gate_candidate_in_repo || return 1
-  for commit in "\${EXPLICIT_HEAD:-HEAD}" "\${@:2}"; do
-    gate_git cat-file -e "\$commit:\$1" 2>/dev/null && return 0
-  done
-  return 1
-}
-
-# gate_candidate_capture - sets CANDIDATE_TREE and CANDIDATE_COMMIT from HEAD or the head. Called
-# in the caller's own shell, so they stay set; returns 1 when HEAD holds no commit.
-# shellcheck disable=SC2034  # read by the scripts that source this one
-gate_candidate_capture() {
-  local rev="\${EXPLICIT_HEAD:-HEAD}"
-  CANDIDATE_COMMIT="\$(gate_git rev-parse --verify --quiet "\$rev^{commit}" 2>/dev/null)" || return 1
-  CANDIDATE_TREE="\$(gate_git rev-parse --verify --quiet "\$rev^{tree}" 2>/dev/null)" || return 1
-}
-
-# gate_candidate_same_tree <local sha...> - does every pushed sha hold CANDIDATE_TREE? Prints the refusal, naming each tree that is not, and returns 1 otherwise:
-# one pass cannot speak for several trees.
-gate_candidate_same_tree() {
-  local sha tree others=""
-  for sha in "\$@"; do
-    tree="\$(gate_git rev-parse --verify --quiet "\$sha^{tree}" 2>/dev/null)" ||
-      { echo "local-sha-unknown: \$sha"; return 1; }
-    [ "\$tree" = "\$CANDIDATE_TREE" ] || others="\$others \$sha=\$tree"
-  done
-  [ -z "\$others" ] && return 0
-  echo "several-trees: candidate \$CANDIDATE_TREE, pushed\$others"
-  return 1
-}
-
-# gate_candidate_read_refs - reads pre-push lines (\`<local ref> <local sha> <remote
-# ref> <remote sha>\`) from stdin and prints one fact per ref: \`local <sha>\` and then
-# \`base <commit>\`, \`zero <remote ref>\` or \`unfetched <sha>\`; \`malformed <ref>\` for a
-# line that is not that. A deleted ref offers no tree, so it prints nothing.
-gate_candidate_read_refs() {
-  local ref local_sha remote_ref remote_sha commit
-  while IFS=' ' read -r ref local_sha remote_ref remote_sha || [ -n "\$ref" ]; do
-    remote_sha="\${remote_sha%\$'\\r'}"
-    if ! explicit_head_is_id "\$local_sha" || ! explicit_head_is_id "\$remote_sha"; then
-      echo "malformed \$ref"
-    elif ! [[ \$local_sha =~ ^0+\$ ]]; then
-      echo "local \$local_sha"
-      if [[ \$remote_sha =~ ^0+\$ ]]; then
-        echo "zero \$remote_ref"
-      elif commit="\$(gate_candidate_base_commit "\$remote_sha")"; then
-        echo "base \$commit"
-      else
-        echo "unfetched \$remote_sha"
-      fi
-    fi
-  done
-}
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/_gate_impact_read.sh",
-    content: `# shellcheck shell=bash
-# shellcheck disable=SC2016  # the \$ in these strings belongs to jq
-# Sourced by gate-impact.sh, and the one reader of \`.specnaut/impact.json\` and of
-# an adapter's output. Each file is validated once and written back out normalized;
-# everything downstream reads the normalized copy, never the original.
-#
-# A function here reports what is wrong and returns 1. Whether that widens the run
-# is gate-impact.sh's call, not this file's. Requires jq_lf.
-#
-# Anchored with \\A and \\z, because \$ also matches before a final newline, and an id
-# or a path ending in one must not pass. A path holding a code point outside printable
-# ASCII, \`~\` and a digit, or \`:\`, or a name ending in a dot or a space, is refused: the graph
-# never compares a changed path holding one (unreadable), so a root holding one could only
-# ever match a path by another reading.
-#
-# A file holding a lone surrogate escape is not JSON: jq would refuse a high one at parse
-# and turn a low one into U+FFFD, and the PowerShell twin reads both. So each validation
-# run reads the raw text once and scans it before parsing it: every escaped backslash becomes a
-# \`_\`, never deleted, which would join the escapes on either side; then every high escape
-# followed by a low one goes; any surrogate escape left is lone.
-GATE_READ_DEFS='
-def owner_id: type == "string" and test("\\\\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\\\z");
-def clean: type == "string" and length > 0 and (test("[\\\\x00-\\\\x1f\\\\x7f]") | not);
-def path_ok: type == "string" and length > 0
-  and (test("\\\\A/|\\\\\\\\|[*?\\\\[\\\\]{}]|[^\\\\x20-\\\\x7e]|~[0-9]|\\\\.\\\\.|//|[. ](/|\\\\z)|:") | not);
-def paths_ok: type == "array" and all(path_ok);
-def ids_ok: type == "array" and all(owner_id);
-def lone_surrogate: gsub("\\\\\\\\\\\\\\\\"; "_")
-  | gsub("\\\\\\\\u[dD][89abAB][0-9a-fA-F]{2}\\\\\\\\u[dD][c-fC-F][0-9a-fA-F]{2}"; "")
-  | test("\\\\\\\\u[dD][89a-fA-F][0-9a-fA-F]{2}");
-'
-
-# gate_read_declaration <file> <normalized-out> - prints the first problem and
-# returns 1, or writes the normalized declaration.
-gate_read_declaration() {
-  local problem
-  problem="\$(jq_lf -r -n --rawfile raw "\$1" "\$GATE_READ_DEFS"'
-    def check_ok: type == "object" and (.gate | clean) and (.scoped | clean)
-      and (.owners == null or ((.owners | ids_ok) and (.owners | length) > 0));
-    if \$raw | lone_surrogate then "not-json"
-    else \$raw | fromjson | if type != "object" then "not-an-object" else
-      if .schema != 1 then "schema"
-      elif (.adapter | type) != "object" or (.adapter.command | clean | not) then "adapter.command"
-      elif (.adapter.files | paths_ok | not) or (.adapter.files | length) == 0 then "adapter.files"
-      elif (.scoped_tiers | type) != "array"
-        or (.scoped_tiers | all(. == "fast" or . == "full") | not) then "scoped_tiers"
-      elif (.full_on | paths_ok | not) then "full_on"
-      elif (.inert | paths_ok | not) then "inert"
-      elif (.checks | type) != "array" or (.checks | all(check_ok) | not) then "checks"
-      elif ([.checks[].gate] | length) != ([.checks[].gate] | unique | length) then "checks.gate-duplicated"
-      else "" end end
-    end' 2>/dev/null)" || { echo "not-json"; return 1; }
-  if [ -n "\$problem" ]; then echo "\$problem"; return 1; fi
-  jq_lf --slurp '.[0] | {adapter, scoped_tiers, full_on, inert, checks}' "\$1" >"\$2"
-}
-
-# gate_read_jq_usable - can this jq do what the graph needs? --rawfile came with jq 1.6,
-# and a jq without it would fail at a stage no one would think to look at.
-gate_read_jq_usable() { jq_lf -n --rawfile gate_probe "\$1" 1 >/dev/null 2>&1; }
-
-gate_read_adapter_command() { jq_lf -r '.adapter.command' "\$1"; }
-gate_read_adapter_files() { jq_lf -r '.adapter.files[]' "\$1"; }
-gate_read_scoped_tiers() { jq_lf -r '.scoped_tiers | join(" ")' "\$1"; }
-
-# gate_read_checks <normalized> - one \`gate<TAB>scoped<TAB>owners\` line per check,
-# \`-\` for no owners. Nothing here can hold a tab or a newline: \`clean\` refused it.
-gate_read_checks() {
-  jq_lf -r '.checks[] | [.gate, .scoped, ((.owners // ["-"]) | join(" "))] | join("\\t")' "\$1"
-}
-
-# gate_read_unknown_owner <normalized> <snapshot...> - prints an owner a check names
-# that no snapshot holds. A check that can never match is a declaration out of date
-# with the graph, and would omit its gate on every change.
-gate_read_unknown_owner() {
-  local normalized="\$1"
-  shift
-  jq_lf -r --slurp --slurpfile declared "\$normalized" '
-    (map(.owners | keys) | add // []) as \$known
-    | [\$declared[0].checks[] | (.owners // [])[] | select(. as \$o | \$known | all(. != \$o))]
-    | .[0] // empty
-  ' "\$@"
-}
-
-# gate_read_snapshot <adapter-output> <expected-commit> <normalized-out> - prints the
-# first problem and returns 1, or writes \`{owners: {id: {roots, depends_on}}}\`.
-gate_read_snapshot() {
-  local problem
-  problem="\$(jq_lf -r -n --rawfile raw "\$1" --arg commit "\$2" "\$GATE_READ_DEFS"'
-    if \$raw | lone_surrogate then "invalid-json"
-    else \$raw | fromjson | if type != "object" then "invalid-json" else
-      if .schema != 1 then "schema-mismatch"
-      elif .complete != true then "incomplete"
-      elif .commit != \$commit then "commit-mismatch"
-      elif (.owners | type) != "array"
-        or (.owners | all(type == "object" and (.id | owner_id)) | not)
-        or ([.owners[].id] | length) != ([.owners[].id] | unique | length) then "invalid-owner"
-      elif (.owners | all(.roots | paths_ok) | not) then "invalid-root"
-      elif (.owners | all(.depends_on | ids_ok) | not) then "invalid-owner"
-      elif ([.owners[].id] as \$ids | .owners | all(.depends_on | all(. as \$d | \$ids | any(. == \$d))) | not)
-        then "dangling-depends-on"
-      else "" end end
-    end' 2>/dev/null)" || { echo "invalid-json"; return 1; }
-  if [ -n "\$problem" ]; then echo "\$problem"; return 1; fi
-  jq_lf --slurp '.[0] | {owners: (.owners | map({key: .id,
-    value: {roots: (.roots | unique), depends_on: (.depends_on | unique)}}) | from_entries)}' "\$1" >"\$3"
-}
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/_gate_impact_adapter.sh",
-    content: `# shellcheck shell=bash
-# Sourced by gate-impact.sh, and the one place an adapter runs and the base worktree
-# is made. The adapter is always the base's copy: a branch must not choose the code
-# that tells this mechanism how little to check. Requires gate_git.
-
-GATE_WORKTREES=()
-
-# gate_adapter_worktree <commit> <path> <empty-hooks-dir> - a detached worktree of
-# <commit> at <path>, outside the repository. The hooks directory is empty so the
-# checkout runs none of the repository's hooks.
-gate_adapter_worktree() {
-  GATE_WORKTREES+=("\$2")
-  gate_git -c "core.hooksPath=\$3" worktree add --quiet --detach "\$2" "\$1" >/dev/null 2>&1
-}
-
-# gate_adapter_cleanup - safe to call on any exit path, and more than once.
-gate_adapter_cleanup() {
-  local path failed=0
-  for path in \${GATE_WORKTREES[@]+"\${GATE_WORKTREES[@]}"}; do
-    gate_git worktree remove --force "\$path" >/dev/null 2>&1 && continue
-    rm -rf "\$path"
-    failed=1
-  done
-  # Only this run's own failure prunes. A bare prune would drop the user's stale entries too.
-  if [ "\$failed" -eq 1 ]; then gate_git worktree prune >/dev/null 2>&1 || true; fi
-  GATE_WORKTREES=()
-}
-
-# gate_adapter_run <command> <worktree> <tree> <commit> <out> - runs the adapter from
-# <worktree> to describe <tree>, returns its exit. No GIT_* variable and no stdin
-# reach it, and its stdout goes to stderr: only the file it writes is its answer.
-gate_adapter_run() {
-  (
-    explicit_head_clear_env || exit 125
-    cd "\$2" || exit 125
-    export SPECNAUT_IMPACT_TREE="\$3" SPECNAUT_IMPACT_COMMIT="\$4" SPECNAUT_IMPACT_OUT="\$5"
-    export SPECNAUT_IMPACT_SCHEMA=1 SPECNAUT_IMPACT_REPO="\$REPO_ROOT"
-    exec bash -c "\$1"
-  ) </dev/null >&2
-}
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/_gate_impact_graph.sh",
-    content: `# shellcheck shell=bash
-# shellcheck disable=SC2016  # the \$ in these strings belongs to jq
-# Sourced by gate-impact.sh: the one home of the change set and of the affected set
-# with its reverse closure. Reports facts; whether one widens the run is
-# gate-impact.sh's call. Requires gate_git and jq_lf.
-#
-# Every path is top-relative: gate-impact refuses a project not at its work tree's top
-# (gate_candidate_in_repo), so a declared path already is one; trees are listed whole
-# (--full-tree). A path is compared as the text jq decodes it to, U+FFFD for bytes that
-# are not UTF-8, as the PowerShell twin decodes it. A path holding U+FFFD or a newline is
-# never compared: a changed one widens as \`path-unreadable\`, a protected one reads as not
-# regular. The same rule in both twins, so they never answer apart on such a name.
-
-# gate_graph_changes <base> <commit> <paths-out> - writes the changed paths,
-# NUL-separated. --no-renames makes a rename its delete plus its add, so both of
-# its owners are seen. Prints the first path whose kind no adapter can vouch for,
-# as \`gitlink: <path>\`, \`symlink: <path>\` or \`type-change: <path>\`, and returns 1.
-gate_graph_changes() {
-  local meta path old new status raw="\$3.raw"
-  : >"\$3"
-  gate_git diff-tree -r -z --raw --no-renames --ignore-submodules=none "\$1" "\$2" >"\$raw" 2>/dev/null ||
-    { echo "diff-failed"; return 1; }
-  while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
-    old="\${meta%% *}"; old="\${old#:}"
-    new="\${meta#* }"; new="\${new%% *}"
-    status="\${meta##* }"
-    case "\$status" in T*) echo "type-change: \$path"; return 1 ;; esac
-    case "\$old \$new" in
-      160000\\ *|*\\ 160000) echo "gitlink: \$path"; return 1 ;;
-      120000\\ *|*\\ 120000) echo "symlink: \$path"; return 1 ;;
-    esac
-    printf '%s\\0' "\$path" >>"\$3"
-  done <"\$raw"
-  return 0
-}
-
-# gate_graph_protected_entries <commit> <path> - the path's tracked entries as text,
-# for comparing sides. Returns 1 when it has none, 2 when one is not a regular file
-# or its name holds a newline or U+FFFD: the text is newline-joined, so a newline could
-# read as two entries and match a side that holds them, and two names that are not
-# UTF-8 can decode alike. ls-tree finds nothing through a symlink component, so that
-# reads as untracked.
-gate_graph_protected_entries() {
-  local entry text="" found=1
-  while IFS= read -r -d '' entry; do
-    found=0
-    case "\$entry" in *\$'\\n'*) return 2 ;; esac
-    case "\$entry" in 100644\\ *|100755\\ *) ;; *) return 2 ;; esac
-    text+="\$entry"\$'\\n'
-  done < <(gate_git ls-tree -r -z --full-tree "\$1" -- "\$2" 2>/dev/null)
-  [ "\$found" -eq 0 ] || return 1
-  printf '%s' "\$text" | jq_lf -Rse 'contains("\\ufffd") | not' >/dev/null || return 2
-  printf '%s' "\$text"
-}
-
-# gate_graph_pair <paths> <snapshot> >>pairs - one line of the input to
-# gate_graph_affected: a base's snapshot with the paths that differ from it.
-gate_graph_pair() {
-  jq_lf -c -n --rawfile paths "\$1" --slurpfile snapshot "\$2" \\
-    '{snapshot: \$snapshot[0], changes: (\$paths | split("\\u0000") | map(select(length > 0)))}'
-}
-
-# The jq both steps below read a path with: which roots hold it, and who owns it.
-# Folding only ever widens the run. A path meets a root in any ASCII case where that adds an
-# owner (holds, affected_by), both sides folded: a case-insensitive file system hands git
-# \`apps/WEB/.gitattributes\` for a file in \`apps/web/\`. Where a match narrows it, clearing
-# \`unowned\`, skipping \`inert\` or sparing a nested .gitattributes as spanned, it is exact (meets).
-# checkout_config: a root file that changes how every other path is checked out or fetched,
-# whatever the declaration calls it, in any ASCII case. The PowerShell twin's
-# Test-GateCheckoutConfig holds the same list. Only ASCII folds, in both twins; a path another
-# fold, a normalisation or HFS+ could read as one the graph matches is not compared but widens
-# as \`path-unreadable\` (unreadable): one holding a code point above U+007F anywhere (U+017F
-# folds to s, HFS+ ignores U+200C, NFD spells é in two), a name holding \`~\` and a digit, as
-# an 8.3 short name (\`GITATT~1\`) does, or one Win32 reads as another (win32_alias): ending in
-# a dot or a space, which it strips, or holding \`:\`, a stream separator, whatever
-# core.protectNTFS lets git hold. A declared root holding any of them is refused when read.
-# A nested .gitattributes in folder D changes how every path below D is checked out, so it
-# affects, past the owners holding it, every owner with a root below D/ (affected_by), roots
-# being free to nest. Only a folder root that holds it holds every path below D; held by
-# file roots alone, those paths are no owner's whole, and it widens as checkout config
-# (spanned). The PowerShell twin's Get-GateAffectedBy and Test-GateSpanned read it alike.
-GATE_GRAPH_DEFS='
-    def meets(\$q): . as \$r | if \$r | endswith("/") then \$q | startswith(\$r) else \$q == \$r end;
-    def holds(\$p): ascii_downcase | meets(\$p | ascii_downcase);
-    def listed(\$list; \$p): \$list | any(holds(\$p));
-    def owners_of(\$p): .owners | to_entries | map(select(.value.roots | any(holds(\$p))) | .key);
-    def owned(\$p): [.owners[].roots[] | meets(\$p)] | any;
-    def checkout_config(\$p): (\$p | ascii_downcase) as \$l
-      | [".gitattributes", ".lfsconfig", ".gitmodules"] | any(. == \$l);
-    def nested_attributes(\$p): \$p | ascii_downcase | endswith("/.gitattributes");
-    def spanned(\$p): [.owners[].roots[] | select(endswith("/"))] | any(. as \$r | \$p | startswith(\$r));
-    def affected_by(\$p): owners_of(\$p) + if nested_attributes(\$p)
-      then (\$p[0:(\$p | length) - 14] | ascii_downcase) as \$d
-        | .owners | to_entries | map(select(.value.roots | any(ascii_downcase | startswith(\$d))) | .key)
-      else [] end;
-    def short_name: . as \$c | any(range(0; length - 1); \$c[.] == 126 and \$c[. + 1] >= 48 and \$c[. + 1] <= 57);
-    def wide: any(. > 127);
-    def win32_alias: test("[. ](/|\\\\z)|:");
-    def unreadable(\$p): (\$p | contains("\\n") or win32_alias) or (\$p | explode | wide or short_name);'
-
-# gate_graph_cause <pairs> <candidate-snapshot> <normalized> - prints the first changed
-# path's reason to widen, or nothing; a nested .gitattributes no folder root holds is one.
-# Every base is walked against its own snapshot: a path must be owned on its own pair's
-# sides, or an owner that only another base knows would stop it being unowned. One that
-# cannot be compared as text is never looked up.
-gate_graph_cause() {
-  jq_lf -r --slurp --slurpfile cand "\$2" --slurpfile declared "\$3" "\$GATE_GRAPH_DEFS"'
-    . as \$pairs | \$cand[0] as \$c | \$declared[0] as \$d
-    | [\$pairs[] as \$b | \$b.changes[] as \$p
-        | if unreadable(\$p) then "path-unreadable: \\(\$p)"
-          elif checkout_config(\$p) then "checkout-config: \\(\$p)"
-          elif listed(\$d.full_on; \$p) then "full-on: \\(\$p)"
-          elif \$d.inert | any(meets(\$p)) then empty
-          elif [\$c, \$b.snapshot | owned(\$p)] | any | not then "unowned: \\(\$p)"
-          elif nested_attributes(\$p) and ([\$c, \$b.snapshot | spanned(\$p)] | any | not)
-            then "checkout-config: \\(\$p)"
-          else empty end] | first // empty' "\$1"
-}
-
-# gate_graph_affected <pairs> <candidate-snapshot> <normalized> - prints \`full<TAB>
-# <cause>\` (gate_graph_cause) or \`owners<TAB><space-separated ids>\`. Once owned, a path
-# affects whoever holds it in any snapshot, and the closure runs over every edge any
-# snapshot holds, because a dependency removed on the branch still explains why the
-# dependent broke.
-gate_graph_affected() {
-  local cause
-  cause="\$(gate_graph_cause "\$@")" || return 1
-  [ -z "\$cause" ] || { printf 'full\\t%s\\n' "\$cause"; return 0; }
-  jq_lf -r --slurp --slurpfile cand "\$2" --slurpfile declared "\$3" "\$GATE_GRAPH_DEFS"'
-    def close(\$edges): . as \$s
-      | (\$s + [\$edges[] | select(.[1] as \$d | \$s | any(. == \$d)) | .[0]] | unique) as \$n
-      | if \$n == \$s then \$s else \$n | close(\$edges) end;
-    . as \$pairs | \$cand[0] as \$c | \$declared[0] as \$d
-    | ([\$c] + [\$pairs[].snapshot]) as \$snaps
-    | ([\$pairs[].changes[] | select(. as \$p | \$d.inert | any(meets(\$p)) | not)
-        | . as \$p | \$snaps[] | affected_by(\$p)[]]) as \$by_path
-    | ([\$pairs[].snapshot as \$b | ((\$b.owners | keys) + (\$c.owners | keys) | unique)[]
-        | select(\$b.owners[.] != \$c.owners[.])]) as \$by_record
-    | ([\$snaps[].owners | to_entries[] | .key as \$o | .value.depends_on[] | [\$o, .]]) as \$edges
-    | "owners\\t" + ((\$by_path + \$by_record | unique | close(\$edges)) | join(" "))' "\$1"
-}
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/_gate_evidence.sh",
-    content: `# shellcheck shell=bash
-# shellcheck disable=SC2016  # the \$ in these strings belongs to jq
-# Sourced by run-gate.sh, and the one writer of gate evidence: what ran on which tree,
-# what was omitted and why, and what was taken on trust. It is write-only. Nothing
-# reads it to decide anything: a stale file must never be able to skip a check, and
-# a pass is only ever what this run saw. Requires gate_git, jq_lf and the head state
-# _gate_candidate.sh holds.
-
-# gate_evidence_write <tier> <tree> <records> <ran> <result> <valid> [<folder>] - writes
-# the file atomically and prints its path, or prints \`unwritten (<cause>)\`. Always
-# returns 0: failing to record a result does not change the result.
-#
-# The file goes under <folder> when one is given, else inside the repository's git
-# directory. Given a head (_explicit_head.sh) a folder is required: absolute, already
-# there, and outside the folder that holds the head's repository. The evidence of a
-# commit read by id is the caller's own, never written beside the commit it speaks for.
-gate_evidence_write() {
-  local path dir tmp
-  command -v jq >/dev/null 2>&1 || { echo "unwritten (jq-absent)"; return 0; }
-  path="\$(gate_evidence_path "\$1" "\$2" "\${7:-}")" || { echo "\$path"; return 0; }
-  dir="\$(dirname -- "\$path")"
-  mkdir -p -- "\$dir" 2>/dev/null || { echo "unwritten (cannot-create-directory)"; return 0; }
-  tmp="\$(mktemp "\$dir/.evidence.XXXXXX" 2>/dev/null)" || { echo "unwritten (cannot-create-file)"; return 0; }
-  # mv into a directory standing at the path would succeed, and report a file not there.
-  if [ -d "\$path" ] || ! gate_evidence_json "\$1" "\$2" "\$3" "\$4" "\$5" "\$6" >"\$tmp" 2>/dev/null ||
-    ! mv -f -- "\$tmp" "\$path" 2>/dev/null; then
-    rm -f -- "\$tmp"
-    echo "unwritten (cannot-write-file)"
-    return 0
-  fi
-  echo "\$path"
-}
-
-# gate_evidence_path <tier> <tree> <folder or ""> - prints where the file goes, or prints
-# \`unwritten (<cause>)\` and returns 1.
-gate_evidence_path() {
-  local path name="specnaut/gate-evidence/\$1-\$2.json"
-  if [ -n "\$3" ]; then
-    case "\$3" in /* | [A-Za-z]:[/\\\\]*) ;; *) echo "unwritten (evidence-folder-relative)"; return 1 ;; esac
-    if [ -n "\$EXPLICIT_HEAD" ]; then
-      [ -d "\$3" ] || { echo "unwritten (evidence-folder-missing)"; return 1; }
-      gate_evidence_apart "\$3" || { echo "unwritten (evidence-beside-the-head)"; return 1; }
-    fi
-    echo "\$3/\$name"
-  elif [ -n "\$EXPLICIT_HEAD" ]; then
-    echo "unwritten (no-evidence-folder)"
-    return 1
-  else
-    path="\$(gate_git rev-parse --git-path "\$name" 2>/dev/null)" || { echo "unwritten (no-git-path)"; return 1; }
-    case "\$path" in /*|[A-Za-z]:*) ;; *) path="\$REPO_ROOT/\$path" ;; esac
-    echo "\$path"
-  fi
-}
-
-# gate_evidence_apart <dir> - false when <dir> lies inside the folder holding the head's
-# repository (two levels above its objects folder). <dir> and each folder above it are
-# compared with that folder by identity (\`-ef\`), never by spelling: a file system that
-# folds case, or a short 8.3 name, gives one folder several spellings.
-gate_evidence_apart() {
-  local dir theirs
-  [ -n "\$EXPLICIT_OBJECTS" ] || return 0
-  theirs="\$EXPLICIT_OBJECTS/../.."
-  [ -d "\$theirs" ] && dir="\$(cd -P -- "\$1" && pwd)" || return 1
-  while ! [ "\$dir" -ef "\$theirs" ]; do
-    [ "\$dir" != "\$(dirname -- "\$dir")" ] || return 0
-    dir="\$(dirname -- "\$dir")"
-  done
-  return 1
-}
-
-gate_evidence_json() {
-  jq_lf -n --arg tier "\$1" --arg tree "\$2" --rawfile records "\$3" --rawfile ran "\$4" \\
-    --arg result "\$5" --argjson valid "\$6" '
-    def rows(\$text): \$text | split("\\n") | map(select(length > 0) | split("\\t"));
-    def rest: .[2:] | join("\\t");
-    rows(\$records) as \$r
-    | def kind(\$k): \$r | map(select(.[0] == \$k));
-    {schema: 1, tier: \$tier, tree: \$tree, commit: (kind("candidate")[0][2] // null),
-     result: \$result, valid: \$valid,
-     bases: (kind("base") | map(.[1])),
-     scope: (kind("scope")[0][1] // null),
-     owners: ((kind("scope")[0][2] // "-") | if . == "-" then [] else split(" ") end),
-     fallback: (kind("fallback") | map(.[1:] | join("\\t"))),
-     removed: (kind("removed") | map(.[1:] | join("\\t"))),
-     ran: (rows(\$ran) | map({exit: (.[0] | tonumber),
-       owners: (.[1] | if . == "-" then [] else split(" ") end), command: rest})),
-     omitted: (kind("omit") | map({reason: .[1], command: rest})),
-     trusted: {adapter: (kind("adapter")[0][1] // null),
-       scoped: (kind("run") | map(select(.[1] != "-") | rest))}}'
-}
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/_gate_selected.sh",
-    content: `# shellcheck shell=bash
-# Sourced by run-gate.sh behind a flag or --sandbox: the selected run. It asks
-# gate-impact.sh which commands this candidate needs, runs that selection through
-# run-gate.sh's gate_run_one, and reports what it ran and what it did not. The exit codes
-# are run-gate.sh's; which command runs and why is the resolver's to say. Requires TIER,
-# FLAG, BASE_VALUE, HEAD_ARGS, EVIDENCE, SANDBOX, GATES, SCRIPT_DIR, REPO_ROOT, parse_tier
-# and gate_run_one. A given head and evidence folder reach gate-impact.sh and
-# _gate_evidence.sh as given: the one parse of a head is _explicit_head.sh's.
-
-# gate_helpers - sources what a selected or sandboxed run reads, once: sourced again,
-# _explicit_head.sh would forget the head it took.
-GATE_HELPERS=0
-gate_helpers() {
-  [ "\$GATE_HELPERS" = 0 ] || return 0
-  GATE_HELPERS=1
-  # shellcheck source=SCRIPTDIR/_gate_candidate.sh
-  . "\$SCRIPT_DIR/_gate_candidate.sh" || { echo "run-gate: _gate_candidate.sh is missing" >&2; exit 3; }
-  # shellcheck source=SCRIPTDIR/common.sh
-  . "\$SCRIPT_DIR/common.sh" || { echo "run-gate: common.sh is missing" >&2; exit 3; }
-  # shellcheck source=SCRIPTDIR/_gate_evidence.sh
-  . "\$SCRIPT_DIR/_gate_evidence.sh" || { echo "run-gate: _gate_evidence.sh is missing" >&2; exit 3; }
-}
-
-# The answer gate-impact.sh wrote, one array per kind of record.
-TREE="" COMMIT="" SCOPE="" SCOPE_OWNERS="" REFUSED="" CAUSE=""
-RUN_OWNERS=() RUN_COMMANDS=() OMITTED=() REMOVED=()
-read_records() {
-  local kind rest
-  while IFS=\$'\\t' read -r kind rest; do
-    case "\$kind" in
-      candidate) TREE="\${rest%%\$'\\t'*}" COMMIT="\${rest#*\$'\\t'}" ;;
-      scope) SCOPE="\${rest%%\$'\\t'*}" SCOPE_OWNERS="\${rest#*\$'\\t'}" ;;
-      refused) REFUSED="\$rest" ;;
-      fallback) CAUSE="\$rest" ;;
-      removed) REMOVED+=("\$rest") ;;
-      omit) OMITTED+=("\${rest#*\$'\\t'} (\${rest%%\$'\\t'*})") ;;
-      run) RUN_OWNERS+=("\${rest%%\$'\\t'*}") RUN_COMMANDS+=("\${rest#*\$'\\t'}") ;;
-    esac
-  done <"\$1"
-}
-
-# Every activated run prints every label, \`none\` where there is nothing to say: a
-# line missing from a report cannot be told from a report that was cut short.
-report_label() {
-  local label="\$1" item
-  shift
-  [ "\$#" -gt 0 ] || { echo "\$label: none"; return 0; }
-  for item in "\$@"; do echo "\$label: \$(gate_ascii "\$item")"; done
-}
-
-print_report_head() {
-  if [ -n "\$TREE" ]; then echo "candidate: tree=\$TREE commit=\$COMMIT"; else echo "candidate: unknown"; fi
-  case "\$SCOPE" in
-    owners) echo "scope: owners \$SCOPE_OWNERS" ;;
-    "") echo "scope: none" ;;
-    *) echo "scope: \$SCOPE" ;;
-  esac
-  if [ -n "\$CAUSE" ]; then echo "fallback: \$CAUSE"; else echo "fallback: none"; fi
-  report_label removed \${REMOVED[@]+"\${REMOVED[@]}"}
-  report_label omitted \${OMITTED[@]+"\${OMITTED[@]}"}
-}
-
-# Exit 3 before anything ran. A refusal still prints the whole report, so a caller
-# reads one shape; there is no result to record, so no evidence is written.
-refuse_candidate() {
-  local label
-  echo "candidate: refused (\$1)"
-  for label in scope fallback removed omitted ran; do echo "\$label: none"; done
-  echo "evidence: unwritten (candidate refused)"
-  echo "the \$TIER gate refused the candidate: \$1" >&2
-  exit 3
-}
-
-# Runs the selection in order and stops at the first failure. Sets FAILED_AT and
-# FAILED_RC. The owners go to gate_run_one, which puts them in the one variable named
-# for them, never in a command string.
-FAILED_AT=0 FAILED_RC=0 RESULT="" CODE=0 OUTCOME=""
-run_selection() {
-  local i=0 count="\${#RUN_COMMANDS[@]}" cmd owners rc shown
-  [ "\$count" -gt 0 ] || { echo "ran: none"; return 0; }
-  while [ "\$i" -lt "\$count" ]; do
-    cmd="\${RUN_COMMANDS[\$i]}" owners="\${RUN_OWNERS[\$i]}" shown="\$(gate_ascii "\${RUN_COMMANDS[\$i]}")"
-    i=\$((i + 1))
-    echo "  [\$i/\$count] \$shown"
-    gate_run_one "\$owners" "\$cmd"
-    rc=\$?
-    printf '%s\\t%s\\t%s\\n' "\$rc" "\$owners" "\$cmd" >>"\$WORK/ran"
-    if [ "\$owners" = "-" ]; then echo "ran: \$shown (exit \$rc)"; else echo "ran: \$shown (owners \$owners; exit \$rc)"; fi
-    if [ "\$rc" -ne 0 ]; then
-      FAILED_AT="\$i" FAILED_RC="\$rc"
-      return 0
-    fi
-  done
-}
-
-# FR-013: a failed command stops at 1, whatever else is true; in a sandbox, its 125 or
-# 127 is 125, NOT RUN. Omitted commands with nothing run, or a tier emptied on the branch, is 4:
-# nothing was checked. Sets RESULT, CODE and OUTCOME.
-selected_outcome() {
-  local count="\${#RUN_COMMANDS[@]}"
-  RESULT=passed CODE=0
-  if [ "\$FAILED_AT" -ne 0 ] && gate_sandbox_not_run "\$FAILED_RC"; then
-    RESULT=not_run CODE=125
-    OUTCOME="\$(gate_not_run_line "\$FAILED_AT/\$count" "\$FAILED_RC" "\${RUN_COMMANDS[\$((FAILED_AT - 1))]}")"
-  elif [ "\$FAILED_AT" -ne 0 ]; then
-    RESULT=failed CODE=1
-    OUTCOME="the \$TIER gate failed at command \$FAILED_AT/\$count (exit \$FAILED_RC)"
-  elif [ "\$count" -eq 0 ] && [ "\$((\${#OMITTED[@]} + \${#REMOVED[@]}))" -gt 0 ]; then
-    RESULT=skipped CODE=4
-    OUTCOME="the \$TIER gate ran nothing: every command was omitted or removed, and a skip is not a pass"
-  elif [ "\$count" -eq 0 ]; then
-    RESULT=undeclared OUTCOME="no \$TIER gate declared, so nothing ran"
-    [ "\$SANDBOX" = 0 ] || CODE=125 OUTCOME="\$OUTCOME: NOT RUN, never a pass"
-  else
-    OUTCOME="the \$TIER gate passed (scope: \$SCOPE) - \$count command(s) ran, \${#OMITTED[@]} omitted"
-    [ "\$SCOPE" != owners ] || OUTCOME="the \$TIER gate passed (scope: owners \$SCOPE_OWNERS) - \$count command(s) ran, \${#OMITTED[@]} omitted"
-  fi
-}
-
-# Drift after commands that passed is 3, and drift of any kind invalidates the evidence.
-conclude_selected() {
-  local valid=true drift="" where
-  selected_outcome
-  if ! drift="\$(gate_candidate_check "\$TREE")"; then
-    valid=false
-    if [ "\$CODE" -eq 0 ]; then
-      RESULT=invalid CODE=3
-      OUTCOME="the \$TIER gate refused the candidate after running: \$drift"
-    fi
-  fi
-  where="\$(gate_evidence_write "\$TIER" "\$TREE" "\$WORK/records" "\$WORK/ran" "\$RESULT" "\$valid" "\$EVIDENCE")"
-  echo "evidence: \$(gate_ascii "\$where")"
-  if [ "\$CODE" -eq 0 ]; then echo "\$OUTCOME"; else echo "\$OUTCOME" >&2; fi
-  exit "\$CODE"
-}
-
-# Returns only when the answer is \`inactive\`, for the bare path to run with nothing
-# printed. An answer with no final \`end\` is no answer: it never reads as a pass, and
-# whether to widen is not this file's to decide.
-run_selected() {
-  local rc=0
-  WORK="\$(mktemp -d)" || { echo "run-gate: no temporary directory" >&2; exit 3; }
-  trap 'rm -rf "\$WORK"' EXIT
-  : >"\$WORK/commands"
-  : >"\$WORK/ran"
-  if [ -r "\$GATES" ]; then parse_tier "\$GATES" >"\$WORK/commands"; fi
-  bash "\$SCRIPT_DIR/gate-impact.sh" "\$TIER" "\$WORK/commands" "\$WORK/records" "\$FLAG" "\$BASE_VALUE" \\
-    \${HEAD_ARGS[@]+"\${HEAD_ARGS[@]}"} || rc=\$?
-  [ "\$(head -n 1 "\$WORK/records" 2>/dev/null)" != inactive ] || return 0
-  gate_helpers
-  [ "\$(tail -n 1 "\$WORK/records" 2>/dev/null)" = end ] || refuse_candidate "no-selection: gate-impact exit \$rc"
-  read_records "\$WORK/records"
-  [ -z "\$REFUSED" ] || refuse_candidate "\$REFUSED"
-  print_report_head
-  run_selection
-  conclude_selected
-}
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/_gate_sandbox.sh",
-    content: `# shellcheck shell=bash
-# Sourced by run-gate.sh behind --sandbox: the tier's commands, read from the --base
-# commit's gates.yml (never the work tree's, which the branch under review can edit), run
-# on the exported copy of a head commit through \`specnaut sandbox exec\`, never in this shell,
-# with the folders that file's \`toolchain:\` list declares as its \`--toolchain\`. Sourced before the options are read; gate_sandbox_start requires
-# TIER and _gate_selected.sh.
-#
-# A command's output goes to a new file in a folder made under the evidence folder, and
-# its result is its exit code alone, never read from that output. 125 is the sandbox
-# saying nothing ran (no backend, no export, a refused layout), 127 a command not found
-# on the sandbox's PATH: nothing of the branch ran either way, so the tier stops there
-# and exits 125, NOT RUN, which is never a pass. No owners reach a sandboxed command: a head
-# is always run in full (gate-impact.sh runs no adapter on a head).
-
-# shellcheck source=SCRIPTDIR/_gate_list.sh disable=SC1091
-. "\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)/_gate_list.sh" || return 70
-
-# shellcheck disable=SC2034 # GATE_WORDS is read by run-gate.sh's option loop
-GATE_LOGS="" GATE_RUNS=0 GATE_WORDS=0 EVIDENCE="" SANDBOX=0 HEAD_ARGS=() GATE_TOOLCHAIN=""
-
-# gate_sandbox_option <option> [<value>...] - takes --head, --objects, --evidence or
-# --sandbox, any other option being a usage error, and sets GATE_WORDS to how many words
-# it used. A value is never empty and never starts with \`-\`, as --base's. The head is
-# parsed once, later, by _explicit_head.sh.
-# shellcheck disable=SC2034 # GATE_WORDS is read by run-gate.sh's option loop
-gate_sandbox_option() {
-  case "\$1" in --head | --objects | --evidence | --sandbox) ;; *) flag_usage ;; esac
-  GATE_WORDS=1
-  [ "\$1" != --sandbox ] || { SANDBOX=1 && return 0; }
-  [ "\$#" -ge 2 ] && [ -n "\$2" ] || flag_usage "\$1 takes a value"
-  case "\$2" in -*) flag_usage "\$1 takes a value, not \$2" ;; esac
-  GATE_WORDS=2
-  if [ "\$1" = --evidence ]; then EVIDENCE="\$2"; else HEAD_ARGS+=("\$1" "\$2"); fi
-}
-
-# gate_sandbox_options_hold - the head and the evidence folder are only for a sandboxed
-# run: a pass on the work tree must never speak for a commit it did not run.
-gate_sandbox_options_hold() {
-  [ "\$SANDBOX" = 1 ] || { [ "\${#HEAD_ARGS[@]}" -eq 0 ] && [ -z "\$EVIDENCE" ]; } ||
-    flag_usage "--head, --objects and --evidence need --sandbox"
-}
-
-# gate_none_declared - after "no gate declared": bare, that is exit 0; in a sandbox nothing
-# of the branch ran, which is NOT RUN, never a pass.
-gate_none_declared() {
-  [ "\$SANDBOX" = 1 ] || exit 0
-  echo "the \$TIER gate did not run: none is declared, and a gate that did not run is NOT RUN, never a pass" >&2
-  exit 125
-}
-
-# gate_sandbox_start - takes the head and makes the log folder, or stops: exit 2 for a
-# --base, an evidence folder or an option missing or misplaced, 3 for a head or a base
-# refused. --base is checked first: nothing is read or made for a run that has none.
-gate_sandbox_start() {
-  [ "\$FLAG" = --base ] || flag_usage "--sandbox needs --base <rev>: its gates are that commit's"
-  [ -n "\$EVIDENCE" ] || flag_usage "--sandbox needs --evidence <dir>"
-  case "\$EVIDENCE" in /* | [A-Za-z]:[/\\\\]*) ;; *) flag_usage "--evidence takes an absolute folder" ;; esac
-  [ "\${#HEAD_ARGS[@]}" -gt 0 ] || flag_usage "--sandbox needs --head <sha>"
-  gate_helpers
-  gate_candidate_head "\${HEAD_ARGS[@]}" || refuse_candidate "head-refused: \$EXPLICIT_REFUSAL"
-  gate_evidence_apart "\$EVIDENCE" || flag_usage "--evidence lies inside the head's repository"
-  GATE_LOGS="\$(mktemp -d "\$EVIDENCE/gate-\$TIER.XXXXXX" 2>/dev/null)" ||
-    flag_usage "--evidence names no folder a log can be made in"
-  gate_sandbox_gates
-}
-
-# gate_sandbox_gates - points GATES at a copy of the --base commit's gates.yml, kept beside
-# the logs. The base is read from this repository's own objects, never the export's, so a
-# commit only the branch carries cannot be named as the base; under the review lock,
-# \`--base\` is also pinned to the base tip \`review start\` recorded. A base with no regular
-# gates.yml leaves GATES naming no file: no tier is declared, which is NOT RUN. Exit 3 for
-# a base this repository does not hold as a commit, or one git cannot list, with its reason.
-gate_sandbox_gates() {
-  local commit entry path=.specnaut/gates.yml
-  commit="\$(gate_base_git rev-parse --verify --quiet --end-of-options "\$BASE_VALUE^{commit}")" ||
-    refuse_candidate "base-refused: \$(gate_ascii "\$BASE_VALUE") names no commit of this repository"
-  GATES="\$GATE_LOGS/base-gates.yml"
-  entry="\$(gate_base_git ls-tree "\$commit" -- "\$path" 2>&1)" ||
-    refuse_candidate "base-refused: git ls-tree \$commit failed: \$(gate_ascii "\$entry")"
-  case "\$entry" in
-    "100644 blob "* | "100755 blob "*) ;;
-    *) return 0 ;;
-  esac
-  gate_base_git cat-file blob "\$commit:./\$path" >"\$GATES" ||
-    refuse_candidate "base-refused: \$path at \$commit cannot be read"
-  GATE_TOOLCHAIN="\$(gate_toolchain_of "\$GATES" | tr '\\n' ':')"
-  GATE_TOOLCHAIN="\${GATE_TOOLCHAIN%:}"
-}
-
-# gate_toolchain_of <gates file> - the folders its \`toolchain:\` list declares, one a
-# line: \`~/\` expanded against HOME, and an item that is not then an absolute folder free
-# of \`:\` dropped. The rule of declaredToolchain (src/domain/gates_toolchain.ts), which
-# \`review start\` records in the review lock: the lock lets \`sandbox exec\` read these
-# folders and no other.
-gate_toolchain_of() {
-  local item folder
-  while IFS= read -r item; do
-    item="\${item%\$'\\r'}"
-    # shellcheck disable=SC2088 # "~/" is matched as text, never expanded
-    case "\$item" in
-      "~/"*) [ -n "\${HOME:-}" ] || continue; folder="\$HOME\${item#\\~}" ;;
-      *) folder="\$item" ;;
-    esac
-    case "\$folder" in /*) ;; *) continue ;; esac
-    case "\$folder" in *:*) continue ;; "") continue ;; esac
-    printf '%s\\n' "\$folder"
-  done < <(parse_list toolchain: "\$1")
-}
-
-# gate_base_git <git...> - git in the project's repository, with no GIT_* variable, so with
-# its own objects only, and no replacement object.
-gate_base_git() {
-  (
-    explicit_head_clear_env || exit 128
-    command git -C "\$REPO_ROOT" --no-replace-objects -c core.fsmonitor=false "\$@"
-  )
-}
-
-# gate_run_sandboxed <command> - runs it on the head in the sandbox, its output to the
-# next log file, and returns its exit code. Prints where the log is.
-gate_run_sandboxed() {
-  local log toolchain=()
-  GATE_RUNS=\$((GATE_RUNS + 1))
-  log="\$GATE_LOGS/\$GATE_RUNS.log"
-  echo "log: \$(gate_ascii "\$log")"
-  [ -z "\$GATE_TOOLCHAIN" ] || toolchain=(--toolchain "\$GATE_TOOLCHAIN")
-  (
-    cd "\$REPO_ROOT" || exit 125
-    exec specnaut sandbox exec "\$EXPLICIT_HEAD" \${toolchain[@]+"\${toolchain[@]}"} --log "\$log" -- sh -c "\$1"
-  ) </dev/null
-}
-
-# gate_sandbox_not_run <rc> - true when, in a sandbox, <rc> says nothing of the branch ran.
-gate_sandbox_not_run() { [ "\$SANDBOX" = 1 ] && { [ "\$1" -eq 125 ] || [ "\$1" -eq 127 ]; }; }
-
-# gate_not_run_line <i/count> <rc> <command> - the line that says so, naming the command.
-gate_not_run_line() {
-  local why="the sandbox ran nothing"
-  [ "\$2" -ne 127 ] || why="it was not found on the sandbox's PATH"
-  echo "the \$TIER gate did not run at command \$1 (exit \$2): \$(gate_ascii "\$3") - \$why, and a gate that did not run is NOT RUN, never a pass"
-}
-
-# gate_not_run <i/count> <rc> <command> - stop the bare run there, NOT RUN.
-gate_not_run() {
-  gate_not_run_line "\$@" >&2
-  exit 125
-}
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/_gate_list.sh",
-    content: `# shellcheck shell=bash
-# Sourced by run-gate.sh and _gate_sandbox.sh: the one home of how a list of
-# \`.specnaut/gates.yml\` is read. run-gate.sh is still the only way in from outside
-# (\`--parse-gates\`, \`--parse-toolchain\`): a second parser is a second definition of
-# what a gate is, and the two drift.
-#
-# The format is narrow on purpose (see gates.yml): a top-level key (\`<tier>_gate:\`,
-# \`toolchain:\`), then \`  - \` items until the next top-level key. Quotes around an item
-# are optional and are stripped as a matched pair only, so a command containing a
-# quote is not silently mangled. src/domain/gates_toolchain.ts reads \`toolchain:\` the
-# same way; a test runs both.
-
-# parse_list <key> <file> - the items under the top-level <key>, one a line.
-parse_list() {
-  awk -v key="\$1" '
-    # A file saved with Windows line ends is read as if it had none: every
-    # carriage return goes first, or a blank line would read as a key.
-    { gsub(/\\r/, "") }
-    # A top-level key is a line starting in column 1 with a non-space,
-    # non-comment character. Reaching one ends the section we are in.
-    /^[^ \\t#]/ {
-      if (index(\$0, key) == 1) { inside = 1; next }
-      inside = 0
-    }
-    !inside { next }
-    /^[ \\t]*#/ { next }
-    /^[ \\t]*\$/ { next }
-    /^[ \\t]*-[ \\t]*/ {
-      line = \$0
-      sub(/^[ \\t]*-[ \\t]*/, "", line)
-      sub(/[ \\t]+\$/, "", line)
-      if (line == "") next
-      first = substr(line, 1, 1); last = substr(line, length(line), 1)
-      if ((first == "\\"" && last == "\\"") || (first == "'\\''" && last == "'\\''")) {
-        if (length(line) >= 2) line = substr(line, 2, length(line) - 2)
-      }
-      print line
-    }
-  ' < "\$2"
-}
-`,
-    executable: true,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
     suffix: "scripts/bash/merge-mode.sh",
     content: `#!/usr/bin/env bash
 # The merge mode of this project — its one reader (spec 036, plan § 5, FR-002).
@@ -32406,8 +30611,8 @@ exit 0
 # trailer names it and whose subject is a child's, ignoring commits older than
 # <epoch> (none given: 0). No sequence check: ordinals carry across the
 # deliveries of one epic. Exits 0, 2 (<E> not ^[1-9][0-9]{0,9}\$, an epoch not
-# ^[0-9]{1,12}\$), 3 and 15 as above. phases/merge-close.md § Re-entry and
-# _intake_gate.sh read it.
+# ^[0-9]{1,12}\$), 3 and 15 as above. phases/merge-close.md § Re-entry
+# reads it.
 #
 # Usage: epic-status.sh | epic-status.sh --landed <E>[@<epoch>]
 set -euo pipefail
@@ -32524,8 +30729,8 @@ exit 0
     name: "specify",
     suffix: "scripts/bash/_base_refs.sh",
     content: `# shellcheck shell=bash disable=SC2154 # here: set by the sourcing script
-# The base and its refs, resolved once for wip-audit.sh, its intake gate
-# (cli#760) and epic-status.sh - the one home of \`unread\`, \`present\` and the
+# The base and its refs, resolved once for wip-audit.sh and
+# epic-status.sh - the one home of \`unread\`, \`present\` and the
 # published ref. Sourced, never run, by a script that sets \`here\` (this
 # directory) and \`set -euo pipefail\`. base-branch.sh beside it names the base.
 # A script whose exit table gives a failed read another code redefines
@@ -32562,216 +30767,6 @@ resolve_base_refs() {
   [ -n "\$published" ] || { echo "\${0##*/}: the base '\$base' does not resolve to a commit" >&2; exit 3; }
   top=\$(git --no-pager rev-parse --show-toplevel 2>/dev/null) || unread "the repository's top"
   cd "\$top" || unread "the repository's top"
-}
-`,
-    executable: false,
-    backend: null,
-    skipIfExists: false,
-  },
-  {
-    category: "spec-root",
-    name: "specify",
-    suffix: "scripts/bash/_intake_gate.sh",
-    content:
-      `# shellcheck shell=bash disable=SC2154 # here, base and the refs: set by the sourcing script
-# The intake gate (cli#760): is an earlier landing still unsettled? The one
-# home of that rule. Sourced, never run, by \`wip-audit.sh --gate\`, which has
-# set \`here\`, NUM, first_naming and \`set -euo pipefail\`, and sourced
-# _base_refs.sh. phases/auto-chain.md says what a caller does with its lines.
-#
-# A landing is unsettled while either holds:
-#   (P) the local base holds commits refs/remotes/origin/<base> lacks;
-#   (C) the published base tracks .specnaut/feature.json with a numeric
-#       linked_issue. The last step of a closeout removes that file, on every
-#       backend (phases/merge-close.md step 4), so while it is there the
-#       closeout has not finished. A linked_issue of null never blocks.
-#
-# Output - fixed tokens, digits, 40-hex shas and one validated path, never
-# text read from a commit or from the file. First every commit of (P), oldest
-# first, then for the marker the first of these that matches:
-#   PENDING push <sha>
-#   INVALID closeout <n|-> <fence>  linked_issue neither digits nor null; a
-#                                   feature_directory not one tracked directory,
-#                                   not a link, directly under .specnaut/specs/;
-#                                   no landed commit for <n>; or, under --since
-#                                   <n>@<epoch>, a directory older than it.
-#                                   <fence>: \`fenced\` or \`unfenced\`, the FENCED
-#                                   test below, --fence-ack aside
-#   FENCED closeout <n> <dir> <sha> .specnaut/backlog-config.yml differs
-#                                   between the anchor (below) and the tip
-#   PARTIAL closeout <n> <dir> <sha> "delivery": "partial", a --no-close slice
-#   PENDING closeout <n> <dir> <sha> the closeout has not finished
-#   gate clear | gate blocked       always the last line
-# <dir> is \`-\` when the file names no feature_directory. <sha> is the newest
-# published commit that landed <n>: for an epic, whose subjects never name it
-# (phases/epic-commits.md), the last CHILD of \`epic-status.sh --landed\`, asked
-# first; otherwise the newest whose subject names #<n> (first_naming).
-#
-# --own <n> prints PENDING as \`OWN closeout ...\` and PARTIAL as \`OWN partial ...\`,
-# so a reader still tells a partial delivery from a pending closeout.
-# --fence-ack <n>, given for one run after the user's yes, reads a FENCED <n>
-# as unfenced. PENDING push and INVALID are never OWN. The anchor is the
-# newest --first-parent commit that deleted .specnaut/feature.json and did
-# nothing but delete paths under .specnaut/ (what remove-spec.sh commits),
-# else the parent of the oldest one that added it; no anchor, or a parent a
-# shallow clone lacks, reads FENCED - the user's yes is the way out, never 3.
-#
-# Exit: 0 every line printed is OWN (\`gate clear\`) - 4 any other line
-# (\`gate blocked\`) - 2 usage - 3 the base or a read could not be resolved,
-# origin/<base> missing while origin exists included - nothing printed then.
-
-gate_usage() { echo "usage: wip-audit.sh --gate [--own <n>]... [--since <n>@<epoch>] [--fence-ack <n>]" >&2; exit 2; }
-GATE_FJ=.specnaut/feature.json GATE_CFG=.specnaut/backlog-config.yml
-GATE_DIR_RE='^\\.specnaut/specs/[A-Za-z0-9][A-Za-z0-9._-]*\$'
-
-# gate_removal_anchor - ANCHOR, the newest --first-parent commit that deleted
-# the marker and did nothing but delete paths under .specnaut/, or "".
-gate_removal_anchor() {
-  local c dels names p
-  ANCHOR=""
-  dels=\$(git --no-pager log --first-parent --no-renames --diff-filter=D --format=%H "\$published" -- "\$GATE_FJ" 2>/dev/null) ||
-    unread "the history of \$GATE_FJ"
-  while IFS= read -r c; do
-    [[ \$c =~ ^[0-9a-f]{40}\$ ]] || continue
-    # A parent a shallow clone lacks is no anchor; the next one may be.
-    names=\$(git --no-pager diff --no-renames --name-status "\$c^" "\$c" -- 2>/dev/null) || continue
-    ANCHOR=\$c
-    # Deletions only, all under .specnaut/: a commit that also edits the config
-    # would hide that edit. A quoted name (core.quotePath) fails the prefix too.
-    while IFS= read -r p; do [[ \$p == D\$'\\t'.specnaut/* ]] || ANCHOR=""; done <<<"\$names"
-    [ -z "\$ANCHOR" ] || return 0
-  done <<<"\$dels"
-}
-
-# gate_anchor_fenced - 0 when the config moved since the last settled
-# closeout, or there is no anchor to compare against; 1 when it did not.
-gate_anchor_fenced() {
-  local adds c s=0
-  gate_removal_anchor
-  if [ -z "\$ANCHOR" ]; then
-    adds=\$(git --no-pager log --first-parent --no-renames --diff-filter=A --format=%H "\$published" -- "\$GATE_FJ" 2>/dev/null) ||
-      unread "the history of \$GATE_FJ"
-    c=\$(printf '%s\\n' "\$adds" | sed -n '\$p')
-    [[ \$c =~ ^[0-9a-f]{40}\$ ]] || return 0
-    ANCHOR=\$(git --no-pager rev-parse --verify --quiet "\$c^1^{commit}" 2>/dev/null) || return 0
-  fi
-  git --no-pager diff --quiet --no-ext-diff "\$ANCHOR" "\$published" -- "\$GATE_CFG" 2>/dev/null || s=\$?
-  [ "\$s" -le 1 ] || unread "\$GATE_CFG"
-  [ "\$s" -eq 1 ]
-}
-
-# gate_invalid <n|-> - MARKER, the INVALID line; its fence asks before a hand fix.
-gate_invalid() { MARKER="INVALID closeout \$1 unfenced"; ! gate_anchor_fenced || MARKER="INVALID closeout \$1 fenced"; }
-
-# gate_read_marker - GATE_JSON, GATE_N and GATE_FROM (its --since epoch) from the
-# published marker; 1 when there is none, its link is null, or MARKER is INVALID.
-gate_read_marker() {
-  local entry
-  entry=\$(GIT_LITERAL_PATHSPECS=1 git --no-pager ls-tree "\$published" -- "\$GATE_FJ" 2>/dev/null) || unread "\$GATE_FJ"
-  [ -n "\$entry" ] || return 1
-  [[ \$entry =~ ^100(644|755)\\ blob\\ ([0-9a-f]{40}) ]] || { gate_invalid -; return 1; }
-  GATE_JSON=\$(git --no-pager cat-file blob "\${BASH_REMATCH[2]}" 2>/dev/null) || unread "\$GATE_FJ"
-  GATE_N=\$(printf '%s\\n' "\$GATE_JSON" |
-    sed -n 's/.*"linked_issue"[[:space:]]*:[[:space:]]*\\([^,}[:space:]]*\\).*/\\1/p' | sed -n 1p)
-  [ "\$GATE_N" != null ] || return 1
-  [[ \$GATE_N =~ \$NUM ]] || { gate_invalid -; return 1; }
-  [[ \$GATE_SINCE == *" \$GATE_N@"* ]] || return 0
-  GATE_FROM=\${GATE_SINCE##*" \$GATE_N@"} && GATE_FROM=\${GATE_FROM%% *}
-}
-
-# gate_check_dir - GATE_DIR, the marker's feature_directory when it names one;
-# 1, MARKER INVALID, when it is not one per the header, or is older than --since.
-gate_check_dir() {
-  local entry first
-  [[ \$GATE_JSON == *'"feature_directory"'* ]] || return 0
-  GATE_DIR=\$(printf '%s\\n' "\$GATE_JSON" |
-    sed -n 's/.*"feature_directory"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' | sed -n 1p)
-  GATE_DIR=\${GATE_DIR%/}
-  [[ \$GATE_DIR =~ \$GATE_DIR_RE ]] || { gate_invalid "\$GATE_N"; return 1; }
-  entry=\$(GIT_LITERAL_PATHSPECS=1 git --no-pager ls-tree "\$published" -- "\$GATE_DIR" 2>/dev/null) || unread "\$GATE_DIR"
-  [ "\$entry" = "040000 tree \${entry:12:40}"\$'\\t'"\$GATE_DIR" ] && [[ \${entry:12:40} =~ ^[0-9a-f]{40}\$ ]] ||
-    { gate_invalid "\$GATE_N"; return 1; }
-  [ "\$GATE_FROM" != 0 ] || return 0
-  first=\$(GIT_LITERAL_PATHSPECS=1 git --no-pager log --reverse --format=%ct "\$published" -- "\$GATE_DIR" 2>/dev/null) ||
-    unread "\$GATE_DIR"
-  first=\$(printf '%s\\n' "\$first" | sed -n 1p)
-  [[ \$first =~ ^[0-9]+\$ ]] && [ "\$first" -ge "\$GATE_FROM" ] || { gate_invalid "\$GATE_N"; return 1; }
-}
-
-# gate_landed_sha - GATE_SHA, the header's <sha>; 1, MARKER INVALID, when none. Its
-# grep runs in git, so an epic never pays first_naming's walk of the whole history.
-gate_landed_sha() {
-  local rec
-  rec=\$(bash "\$here/epic-status.sh" --landed "\$GATE_N@\$GATE_FROM" 2>/dev/null) || unread "the epic's landed children"
-  GATE_SHA=\$(printf '%s\\n' "\$rec" | sed -n '\$s/^CHILD T[0-9][0-9]* #[1-9][0-9]* \\([0-9a-f]\\{40\\}\\)\$/\\1/p')
-  if [ -z "\$GATE_SHA" ]; then
-    rec=\$(git --no-pager log --format='%H%x1f%ct%x1f%s' "\$published" -- 2>/dev/null) || unread "\$published"
-    GATE_SHA=\$(first_naming "\$GATE_N" "\$GATE_FROM" "\$rec") || GATE_SHA=""
-  fi
-  [[ \$GATE_SHA =~ ^[0-9a-f]{40}\$ ]] || { gate_invalid "\$GATE_N"; return 1; }
-}
-
-# gate_marker - MARKER, the line for the published marker, or "".
-gate_marker() {
-  MARKER="" GATE_DIR="-" GATE_FROM=0
-  gate_read_marker && gate_check_dir && gate_landed_sha || return 0
-  local tail="\$GATE_N \$GATE_DIR \$GATE_SHA"
-  if [[ \$GATE_ACK != *" \$GATE_N "* ]] && gate_anchor_fenced; then
-    MARKER="FENCED closeout \$tail"
-  elif [[ \$GATE_JSON =~ \\"delivery\\"[[:space:]]*:[[:space:]]*\\"partial\\" ]]; then
-    MARKER="PARTIAL closeout \$tail"
-    [[ \$GATE_OWN != *" \$GATE_N "* ]] || MARKER="OWN partial \$tail"
-  else
-    MARKER="PENDING closeout \$tail"
-    [[ \$GATE_OWN != *" \$GATE_N "* ]] || MARKER="OWN closeout \$tail"
-  fi
-}
-
-# gate_args - the gate's flags into GATE_OWN, GATE_SINCE and GATE_ACK, else usage.
-gate_args() {
-  GATE_OWN=" " GATE_SINCE=" " GATE_ACK=" "
-  while [ \$# -gt 0 ]; do
-    [ \$# -ge 2 ] || gate_usage
-    case \$1 in
-      --own) [[ \$2 =~ \$NUM ]] || gate_usage; GATE_OWN+="\$2 " ;;
-      --fence-ack) [[ \$2 =~ \$NUM ]] || gate_usage; GATE_ACK+="\$2 " ;;
-      --since) [[ \$2 =~ ^([1-9][0-9]{0,9})@([0-9]{1,12})\$ ]] || gate_usage; GATE_SINCE+="\$2 " ;;
-      *) gate_usage ;;
-    esac
-    shift 2
-  done
-}
-
-# gate_pushes - GATE_OUT gains a PENDING push line per commit of (P), oldest first.
-gate_pushes() {
-  local s=0 pushes="" c
-  if [ -z "\$remote" ]; then
-    git --no-pager config --get remote.origin.url >/dev/null 2>&1 || s=\$?
-    [ "\$s" -le 1 ] || unread "the origin remote"
-    [ "\$s" -ne 0 ] || { echo "wip-audit: origin has no \$base branch - publish it first: git -c core.hooksPath=/dev/null push -u origin \$base" >&2; exit 3; }
-  elif [ -n "\$local" ]; then
-    pushes=\$(git --no-pager rev-list --reverse "\$local" --not "\$remote" -- 2>/dev/null) || unread "\$local"
-  fi
-  while IFS= read -r c; do
-    [ -z "\$c" ] || { [[ \$c =~ ^[0-9a-f]{40}\$ ]] || unread "\$local"; GATE_OUT+=("PENDING push \$c"); }
-  done <<<"\$pushes"
-}
-
-intake_gate() {
-  local c blocked=0
-  gate_args "\$@"
-  resolve_base_refs
-  GATE_OUT=()
-  gate_pushes
-  gate_marker
-  [ -z "\$MARKER" ] || GATE_OUT+=("\$MARKER")
-  for c in \${GATE_OUT[@]+"\${GATE_OUT[@]}"}; do
-    printf '%s\\n' "\$c"
-    [[ \$c == "OWN "* ]] || blocked=1
-  done
-  if [ "\$blocked" -eq 0 ]; then echo "gate clear"; exit 0; fi
-  echo "gate blocked"
-  exit 4
 }
 `,
     executable: false,
@@ -32823,7 +30818,6 @@ intake_gate() {
 # classified then, so no IDLE is ever reported for an item that went unchecked.
 #
 # Usage: wip-audit.sh [--limit <N>] <num>[@<epoch>]…   (--limit default 20)
-#        wip-audit.sh --gate …                       (the intake gate, below)
 set -euo pipefail
 export GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1
 # Git Bash on Windows rewrites an argument shaped like a path list, which
@@ -32856,14 +30850,6 @@ first_naming() {
 # unread, present and the base's refs: their one home, beside this script.
 # shellcheck source=./_base_refs.sh
 . "\$here/_base_refs.sh"
-# --gate is the intake gate (cli#760): its rule, lines and exits are the
-# header of _intake_gate.sh. This script only hands it the arguments.
-if [ "\${1:-}" = --gate ]; then
-  shift
-  # shellcheck source=./_intake_gate.sh
-  . "\$here/_intake_gate.sh"
-  intake_gate "\$@"
-fi
 limit=20 items=()
 while [ \$# -gt 0 ]; do
   case \$1 in
@@ -36301,18 +34287,6 @@ fi
 # YAML library: a top-level key, then \`  - \` items, one command per line. No
 # nesting, no anchors, no multi-line scalars.
 #
-# An optional \`toolchain:\` list names the folders a gate run in a sandbox (a
-# review of a branch this session cannot trust) reads its tools from: each an
-# absolute folder, or \`~/\` and a folder under your home. They are read from
-# the base branch, not the branch under review, put on the sandbox's PATH
-# read-only. In your home only the folders a language toolchain or a per-user
-# tool installer puts its commands in are read, as the CLI lists them; any
-# other folder there is refused.
-#
-#   toolchain:
-#     - ~/.deno/bin
-#     - /usr/local/go/bin
-#
 # Leaving a list empty is a valid choice, not a broken configuration —
 # Specnaut reports that the tier is not declared and carries on exactly as it
 # did before this file existed.
@@ -36365,8 +34339,7 @@ full_gate: []
 # it" in the request means auto.
 # Typing \`/task merge\` yourself is always the instruction to merge and
 # push. \`/task merge --pr\` delivers through a pull request instead of
-# a local merge, whichever mode is set here. Remote mode (\`specnaut gate\`)
-# raises its merge-approval gate in both modes.
+# a local merge, whichever mode is set here.
 #
 # The format is deliberately narrow: one top-level key, one bare value. No
 # file, or no \`merge:\` key, means \`auto\`. Any other value is read as \`manual\`

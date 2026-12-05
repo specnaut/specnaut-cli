@@ -82,12 +82,8 @@ Deno.test("the ratchet is invoked through bash, and a run that did not happen is
   // which no caller would read as "clean" unless the docs say what it means.
   // Review's Phase 0 lives in review-seats.md, beside the brief rules it feeds.
   const c = await read("templates/core/skills/task/phases/review-seats.md");
-  const g = await read("templates/core/skills/task/phases/quality-gates.md");
-  for (const doc of [c, g]) {
-    assert(doc.includes("bash .specnaut/scripts/bash/size-ratchet.sh --since"));
-  }
+  assert(c.includes("bash .specnaut/scripts/bash/size-ratchet.sh --since"));
   assert(c.includes('never brief "no size data" as clean'), "review phase");
-  assert(g.includes("never a pass"), "quality gates");
 });
 
 Deno.test("constitution: no report inside the file, and the file is held to its own unit (#663, spec 038)", async () => {

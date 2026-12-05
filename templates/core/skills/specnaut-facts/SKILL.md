@@ -36,7 +36,6 @@ Enhanced fork of [`specify` CLI](https://github.com/github/spec-kit), distribute
 - `specnaut reconcile <path> --accept-current` — keep local version (re-stamps lock SHA only).
 - `specnaut check [--project]` — verify scaffold integrity.
 - `specnaut scan [--path <dir>] [--format text|json|mermaid] [--top <n|all>]` — map file, function and class sizes against the size limits, read-only, offline, no agent: where to look, never a verdict. Function and class sizes are estimated. Exit 0 no file over its ceiling, 1 one is, 2 usage or a `--path` matching nothing, 3 could not run.
-- `specnaut gate <status|raise|cancel>` — the non-interactive bridge a skill phase uses to raise a remote-control gate (Specnaut Cloud).
 - `specnaut self-update` — replace binary with latest release, verifying SHA256.
 - `specnaut --version` — print binary + bundled templates version.
 
@@ -51,7 +50,7 @@ Earlier releases kept the pipeline, the backlog and the audits at other addresse
 
 ### Quality gates
 
-`.specnaut/gates.yml` declares the `fast` and `full` tiers, and `run-gate.sh <tier>` runs them. A project may opt in to running only what a change can affect: `.specnaut/impact.json` and an adapter of its own, used behind `--base <rev>` or `--refs-stdin`. Specnaut ships no graph and names no build tool; what cannot be shown safe runs the whole tier and names why. Behind those flags exit 3 refuses a candidate and exit 4 means nothing was checked. `phases/quality-gates.md` is the contract.
+`.specnaut/gates.yml` declares the `fast` and `full` tiers: lists of the project's own commands, which the agent runs in order from the repository root. Specnaut names no build or test tool. `size-ratchet.sh` and `boundary-check.sh` are the two checks it ships. `phases/review.md` § Run the gates is the contract.
 
 ### Backlog conventions (GitHub backend)
 

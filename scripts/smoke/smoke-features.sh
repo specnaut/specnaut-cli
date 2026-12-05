@@ -81,9 +81,6 @@ check "merge.md routes to it rather than carrying the rules (#558)" \
 check "merge-squash.md kept the rule that makes a squash safe (#558)" \
   'grep -qF "byte-identical" .claude/skills/task/phases/merge-squash.md'
 # Spec 041: the remote-gate contract is loaded on demand by the chain.
-check "companion doc remote-gates.md scaffolded, and loaded by auto-chain.md (spec 041)" \
-  '[ -f .claude/skills/task/phases/remote-gates.md ] &&
-   grep -qF "phases/remote-gates.md" .claude/skills/task/phases/auto-chain.md'
 check "companion doc epic-commits.md scaffolded (#556)" \
   '[ -f .claude/skills/task/phases/epic-commits.md ]'
 # #554 consolidated implement.md's two epic pointers into one, so the route
@@ -230,9 +227,9 @@ check "groom ships beside the /task router, not as a phase" \
 check "/task resume ships beside the router, which routes it (cli#727)" \
   '[ -f .claude/skills/task/resume.md ] &&
    grep -qF "| \`resume <id>\` _(or \`continue <id>\`)_ | \`resume.md\` |" .claude/skills/task/SKILL.md'
-check "groom's WIP audit ships its script and calls it (cli#673); the gate's _base_refs.sh and _intake_gate.sh beside it (cli#760)" \
-  '[ -x .specnaut/scripts/bash/wip-audit.sh ] && [ -f .specnaut/scripts/bash/_base_refs.sh ] && [ -f .specnaut/scripts/bash/_intake_gate.sh ] &&
-   grep -qF "bash .specnaut/scripts/bash/wip-audit.sh" .claude/skills/task/groom.md && grep -qF "wip-audit.sh --gate" .claude/skills/task/phases/auto-chain.md'
+check "groom's WIP audit ships its script and calls it (cli#673), _base_refs.sh beside it; the intake gate is prose (cli#760)" \
+  '[ -x .specnaut/scripts/bash/wip-audit.sh ] && [ -f .specnaut/scripts/bash/_base_refs.sh ] &&
+   grep -qF "bash .specnaut/scripts/bash/wip-audit.sh" .claude/skills/task/groom.md && grep -qF "## The intake gate" .claude/skills/task/phases/auto-chain.md'
 
 echo
 echo "═══ #78 + #92  dispatch-agent.sh + depth-aware splitter ═══"

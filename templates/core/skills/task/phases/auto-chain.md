@@ -39,13 +39,6 @@ plan → implement → review → merge → push
    - **`manual`** — ask once: "Ready to merge?" A yes lands it, merge and push; anything else stays
      on the branch.
 
-When the project is in remote mode (`specnaut gate status` exits 0), read `phases/remote-gates.md`:
-it raises the plan and merge approvals as gates, and remote mode keeps its gate under either mode.
-Remote mode is on, whatever the verdict, when the tree or the base tip's copy turns it on (`git
-show <BASE_TIP>:.specnaut/backlog-config.yml`); a copy that does not parse never turns it off, so a
-branch never turns it off. On, and the gate did not print `VERDICT backlog-config trusted`: stop on
-the branch, nothing lands. `specnaut gate` reads the tree's address, which the branch chose.
-
 Autopilot still halts, and says why: an unresolved CRITICAL/HIGH, a FAIL verdict, a missing review
 seat, a merge that cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
 (a refused Skill call) is a clean stop: report it, never route around it.
@@ -101,33 +94,23 @@ verb is invoked without this table.
 ## The intake gate — no new work over an unsettled landing
 
 `plan` (with or without an id), `implement` where it creates the branch, `merge` before its step 2
-and before every run of its step 3, and every re-entry `resume.md` makes run, before anything else:
+and before every run of its step 3, and every re-entry `resume.md` makes check, before anything
+else, that no earlier landing is unsettled. Two offline reads, `<base>` being `base-branch.sh`'s:
 
-```bash
-bash .specnaut/scripts/bash/wip-audit.sh --gate --own <id> --own <its parent epic> --since <id>@<epoch>
-```
+1. **Unpushed.** `git -c core.hooksPath=/dev/null log --format=%H
+   refs/remotes/origin/<base>..refs/heads/<base>` prints nothing. A sha it prints is a landing
+   that never pushed: stop, and `/task resume <id>` for the item that landed — its push row is the
+   refused-push recovery.
+2. **Closeout pending.** `git -c core.hooksPath=/dev/null show
+   refs/remotes/origin/<base>:.specnaut/feature.json` fails, or its `linked_issue` is `null`, the
+   item this run is about, or its parent epic. Any other number `<n>` is a closeout that has not
+   finished (the closeout's last step removes the file): stop, and `/task resume <n>`; when the
+   file reads `"delivery": "partial"`, `/task plan <n>` — the delivery continues. A value that is
+   neither a number nor `null`: remove `.specnaut/feature.json` by hand in its own commit, and push.
 
-`--own` and `--since` for the item the run is about, and `--own` for its parent epic when it has
-one; with no item yet, no flag. What each line means is the header of `_intake_gate.sh`.
-**Proceed only on exit 0 whose last line is `gate clear`; any other exit or last line stops,
-quoting the gate's lines.** Where each stop points:
-
-| Line | The way out |
-| :--- | :--- |
-| `PENDING closeout <n> …` | `/task resume <n>` |
-| `PARTIAL closeout <n> …` | `/task plan <n>`: the delivery continues |
-| `PENDING push <sha>` | `/task resume <id>` for the item that landed: its push row is the refused-push recovery |
-| `FENCED closeout <n> …` | the question below, for the run's own `<n>`; another item's, `/task resume <n>` |
-| `INVALID closeout …` | by hand: remove `.specnaut/feature.json` in its own commit, and push; a line ending `fenced` asks the question below first |
-
-**`FENCED`, for the run's own `<n>`.** Ask once, as `phases/merge.md` step 0 asks: *"The landing
-changed `.specnaut/backlog-config.yml`. Yes runs against the board it now names."* A yes reruns the
-gate with `--fence-ack <n>` added, for that run only, and goes on from the line it prints. Anything
-else runs no backlog script and stops.
-
-**An `INVALID` line ending `fenced`** gets the same question before its hand fix, whose run it is
-or not: that landing moved the config too, and the fix clears the gate for the board it names. A
-yes is the hand fix, and its removal commit is the next anchor; anything else leaves the marker.
+Proceed only when both hold; a read that fails for another reason stops too, quoting git's exit.
+Under `merge --no-close`, the run after the push must find the run's own item with `"delivery":
+"partial"`.
 
 ## Failure
 

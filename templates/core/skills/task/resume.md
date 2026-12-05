@@ -30,8 +30,8 @@ normal routing, addendum included.
 
    This is the same call groom makes, and the header of `wip-audit.sh` defines its lines. It
    prints one sha per item, so a second branch with a different tip is not seen. The brief names
-   the branch it took. Then the intake gate, as `phases/auto-chain.md` runs it, for this id: its
-   lines are the evidence for the rows that name them.
+   the branch it took. Then the intake gate's two reads, as `phases/auto-chain.md` runs them, for this
+   id: what they find is the evidence for the rows that name them.
 4. **For `ACTIVE`, the candidate branch:**
    `git for-each-ref --points-at <sha> --format='%(refname)' refs/heads`.
 5. **The working tree:** `git status --porcelain`; and, for the `IDLE` rows only, the item its
@@ -45,13 +45,12 @@ normal routing, addendum included.
 
 | Evidence | Re-enter at |
 | :--- | :--- |
-| the id is malformed, `wip-audit.sh` exits anything but `0`, or the gate anything but `0` or `4` | nothing: report it and stop |
-| a `PENDING push` line | exactly one, whose diff only deletes the `<dir>` and `.specnaut/feature.json` of the base's marker: `phases/merge-close.md` step 4's exit-7 row. Otherwise nothing: name each sha and whether it names the item, and stop; they are someone's work |
-| `OWN closeout <id> <dir> <sha>` (or `PENDING closeout <id> …`) | `phases/merge-close.md` § Re-entry, from that line |
-| `FENCED closeout <id> …` | the question `phases/auto-chain.md` asks; a yes, the row its rerun's line matches |
-| `OWN partial <id> …` (or `PARTIAL closeout <id> …`), the item closed | `phases/merge-close.md` § Re-entry, its partial line: the marker goes, nothing closes |
-| `INVALID closeout …` | nothing: name its fix in `phases/auto-chain.md`, with the question it asks first when the line ends `fenced`, and stop |
-| a gate line other than its last, the verdict | nothing: quote it and point where `phases/auto-chain.md` points, then stop |
+| the id is malformed, `wip-audit.sh` exits anything but `0`, or a gate read fails for another reason | nothing: report it and stop |
+| the unpushed read prints a sha | exactly one, whose diff only deletes the `<dir>` and `.specnaut/feature.json` of the base's marker: `phases/merge-close.md` step 4's exit-7 row. Otherwise nothing: name each sha and whether it names the item, and stop; they are someone's work |
+| the published `.specnaut/feature.json` links `<id>` with `"delivery": "partial"`, the item closed | `phases/merge-close.md` § Re-entry, its partial case: the marker goes, nothing closes |
+| the published `.specnaut/feature.json` links `<id>` | `phases/merge-close.md` § Re-entry, from that file |
+| the published `.specnaut/feature.json` holds a `linked_issue` neither a number nor `null` | nothing: name its fix in `phases/auto-chain.md`, and stop |
+| the published `.specnaut/feature.json` links another item | nothing: point where `phases/auto-chain.md` points, then stop |
 | the item is closed | nothing: name the line `wip-audit.sh` printed, with its sha (or "closed without a landing commit"), and stop |
 | `LANDED`, the item open | nothing: name the sha and stop. It may be a delivery across several branches, so settling it is `/task close <id>` or the next branch's `merge` |
 | `IDLE`, and the working tree's `.specnaut/feature.json` links the item | `plan`, at its section "The plan stop", as an adopted plan (`phases/plan-reentry.md`) |

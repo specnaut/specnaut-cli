@@ -33,12 +33,6 @@
     {
       "category": "phase",
       "name": "task",
-      "suffix": "quality-gates.md",
-      "source": "core/skills/task/phases/quality-gates.md"
-    },
-    {
-      "category": "phase",
-      "name": "task",
       "suffix": "epic-fixups.md",
       "source": "core/skills/task/phases/epic-fixups.md"
     },
@@ -65,12 +59,6 @@
       "name": "task",
       "suffix": "review-seats.md",
       "source": "core/skills/task/phases/review-seats.md"
-    },
-    {
-      "category": "phase",
-      "name": "task",
-      "suffix": "review-gates.md",
-      "source": "core/skills/task/phases/review-gates.md"
     },
     {
       "category": "phase",
@@ -178,12 +166,6 @@
       "name": "task",
       "suffix": "auto-chain.md",
       "source": "core/skills/task/phases/auto-chain.md"
-    },
-    {
-      "category": "phase",
-      "name": "task",
-      "suffix": "remote-gates.md",
-      "source": "core/skills/task/phases/remote-gates.md"
     },
     {
       "category": "phase",
@@ -2337,76 +2319,6 @@
     {
       "category": "spec-root",
       "name": "specify",
-      "suffix": "scripts/bash/run-gate.sh",
-      "source": "core/specnaut/scripts/bash/run-gate.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/gate-impact.sh",
-      "source": "core/specnaut/scripts/bash/gate-impact.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_gate_candidate.sh",
-      "source": "core/specnaut/scripts/bash/_gate_candidate.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_gate_impact_read.sh",
-      "source": "core/specnaut/scripts/bash/_gate_impact_read.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_gate_impact_adapter.sh",
-      "source": "core/specnaut/scripts/bash/_gate_impact_adapter.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_gate_impact_graph.sh",
-      "source": "core/specnaut/scripts/bash/_gate_impact_graph.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_gate_evidence.sh",
-      "source": "core/specnaut/scripts/bash/_gate_evidence.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_gate_selected.sh",
-      "source": "core/specnaut/scripts/bash/_gate_selected.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_gate_sandbox.sh",
-      "source": "core/specnaut/scripts/bash/_gate_sandbox.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_gate_list.sh",
-      "source": "core/specnaut/scripts/bash/_gate_list.sh",
-      "executable": true
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
       "suffix": "scripts/bash/merge-mode.sh",
       "source": "core/specnaut/scripts/bash/merge-mode.sh",
       "executable": true
@@ -2437,12 +2349,6 @@
       "name": "specify",
       "suffix": "scripts/bash/_base_refs.sh",
       "source": "core/specnaut/scripts/bash/_base_refs.sh"
-    },
-    {
-      "category": "spec-root",
-      "name": "specify",
-      "suffix": "scripts/bash/_intake_gate.sh",
-      "source": "core/specnaut/scripts/bash/_intake_gate.sh"
     },
     {
       "category": "spec-root",

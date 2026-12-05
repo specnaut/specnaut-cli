@@ -6,8 +6,6 @@ import { assertMatch } from "@std/assert";
 import { fromFileUrl } from "@std/path";
 
 const DOCS = [
-  "templates/core/skills/task/phases/quality-gates.md",
-  "plugin/skills/task/phases/quality-gates.md",
   "templates/core/specnaut/scripts/bash/boundary-check.sh",
 ];
 

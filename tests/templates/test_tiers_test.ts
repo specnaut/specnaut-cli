@@ -42,32 +42,16 @@ Deno.test("gates.yml: fast_gate is a static pass, the suite is in full_gate", ()
   assertStringIncludes(yml, "Specnaut installs no hook");
 });
 
-Deno.test("quality-gates.md names three moments, and fast is static", () => {
-  const doc = read("skills/task/phases/quality-gates.md");
-  const table = section(doc, "## Three moments, and what runs at each");
-  assertStringIncludes(table, "| **Every commit**");
-  assertStringIncludes(table, "**No unit suite.**");
-  assertStringIncludes(table, "| **Work done**");
-  assertStringIncludes(table, "| **Merge**");
-  assertStringIncludes(table, "should carry the\nstatic checks only");
-  const fast = section(doc, "## `fast` — after every child commit");
-  assertStringIncludes(fast, "**static pass**");
-  assert(!/unit tests,/.test(fast), "fast tier still lists unit tests");
-  assert(
-    !doc.includes("no bundled Specnaut file names"),
-    "the false claim is back: review.md's detection table names runners",
-  );
-  assertStringIncludes(doc, "`phases/review-gates.md`'s auto-detect table");
-});
-
-Deno.test("review.md runs the test command once per item and reports the skip", () => {
+Deno.test("review.md names three moments, fast is static, and the suite runs once per item", () => {
   const doc = read("skills/task/phases/review.md");
-  const phase2 = section(
-    read("skills/task/phases/review-gates.md"),
-    "## Phase 2 — Quality gates (auto-detected)",
-  );
-  assertStringIncludes(phase2, "**do not\nrun the test command**");
-  assertStringIncludes(phase2, "never as PASS");
+  const gates = section(doc, "## Phase 2 — Run the gates");
+  assertStringIncludes(gates, "| after each epic child's commit");
+  assertStringIncludes(gates, "`fast_gate`: static checks only");
+  assertStringIncludes(gates, "the test command, **once per item**");
+  assertStringIncludes(gates, "never per child");
+  assertStringIncludes(gates, "SKIPPED (epic child — runs at the last review)");
+  assertStringIncludes(gates, "never PASS");
+  assertStringIncludes(gates, "Specnaut installs no git hook");
   const report = section(doc, "## Phase 4 — Final report");
   assertStringIncludes(report, "SKIPPED (epic child — runs at the last review)");
 });
