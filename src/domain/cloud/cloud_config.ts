@@ -5,7 +5,6 @@
 // (cli#695): the domain does no I/O.
 
 import { parse as parseYaml } from "@std/yaml";
-import type { RemoteConfig } from "./remote_mode.ts";
 
 /** The canonical Specnaut Cloud API endpoint. Specnaut Cloud is a single hosted
  *  service, so the CLI defaults here — `specnaut cloud login` needs no URL and
@@ -16,9 +15,6 @@ export const DEFAULT_CLOUD_API_URL = "https://api.specnaut.com";
 export type CloudConfig = {
   apiUrl: string;
   projectKey: string;
-  // Optional remote-gate settings (#357). Absent ⇒ remote mode off (the default),
-  // fully backward compatible with configs written before gates existed.
-  remote?: RemoteConfig;
 };
 
 /**
@@ -94,14 +90,6 @@ export function renderCloudConfig(apiUrl = "", projectKey = ""): string {
     }        # Specnaut Cloud API base (optional; defaults to ${DEFAULT_CLOUD_API_URL})`,
     `project_key: ${JSON.stringify(projectKey)}    # the project's short key, e.g. CLOUD`,
     "",
-    "# Remote-control gates (#357) — opt-in. When enabled, a headless agent raises",
-    "# blocking decisions as gates you resolve from anywhere (e.g. your phone)",
-    "# instead of prompting at the terminal. Override per-run with SPECNAUT_REMOTE=1.",
-    "# remote:",
-    "#   enabled: false",
-    "#   await_timeout_s: 1800   # overall wait bound (default 1800)",
-    "#   poll_interval_s: 5      # base poll cadence (default 5)",
-    "",
   ].join("\n");
 }
 
@@ -120,13 +108,9 @@ export function parseCloudConfig(text: string): CloudConfig | null {
     throw err;
   }
   if (!parsed || typeof parsed !== "object") return null;
-  const remote = parseRemote(parsed.remote);
   return {
     apiUrl: apiUrlValue(parsed.api_url),
     projectKey: typeof parsed.project_key === "string" ? parsed.project_key : "",
-    // Only present when the config actually carries a `remote:` block, so a
-    // pre-gates config round-trips to the exact same shape (backward compatible).
-    ...(remote ? { remote } : {}),
   };
 }
 
@@ -134,17 +118,4 @@ export function parseCloudConfig(text: string): CloudConfig | null {
 function apiUrlValue(raw: unknown): string {
   if (raw === undefined || raw === null) return "";
   return typeof raw === "string" ? raw : JSON.stringify(raw);
-}
-
-/** Project the optional `remote:` YAML block into a RemoteConfig (snake → camel). */
-function parseRemote(raw: unknown): CloudConfig["remote"] {
-  if (typeof raw !== "object" || raw === null) return undefined;
-  const o = raw as Record<string, unknown>;
-  const num = (v: unknown): number | undefined =>
-    typeof v === "number" && Number.isFinite(v) ? v : undefined;
-  return {
-    enabled: o.enabled === true,
-    awaitTimeoutS: num(o.await_timeout_s),
-    pollIntervalS: num(o.poll_interval_s),
-  };
 }

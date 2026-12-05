@@ -27,7 +27,6 @@ Deno.test("on the real fetch, every client sees the redirect as one and does not
     assertEquals(JSON.parse(dec.decode(stdout)), [
       { name: "CloudApiError", status: 307 },
       { name: "CloudApiError", status: 307 },
-      { name: "GateApiError", status: 307, reason: "redirected" },
       { name: "SpecApiError", status: 307, reason: "redirected" },
     ]);
     assertEquals((await requests()).filter((r) => r.path.startsWith("/elsewhere")), []);

@@ -30,6 +30,13 @@ files the branch changed (skills, agents, hooks, harness settings, `.specnaut/`,
 longer take `--head` or `--objects`, and `collect-audit-scope.sh` no longer takes `--base`, `--head`
 or `--objects`. Review a contributor's branch with your forge and your harness.
 
+### Lane A
+
+- `specnaut gate` is gone and answers as an unknown command. Specnaut Cloud's remote-control gates
+  went with it: the `remote:` block of a Cloud `backlog-config.yml` and `SPECNAUT_REMOTE` are no
+  longer read, so delete the block if you wrote one. `specnaut cloud`, `specnaut spec` and the Cloud
+  backlog backend are unchanged. A decision the agent needs from you is asked in the session.
+
 ## 9.1.0 → 9.2.0
 
 Run `specnaut upgrade`. The default size limits become file 200 / 500 lines, function 20 / 50 and

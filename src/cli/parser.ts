@@ -39,10 +39,6 @@ const PARSE_OPTIONS = {
     "scheme",
     "spec-backend",
     "api-url",
-    "type",
-    "title",
-    "payload",
-    "task",
     "path",
     "format",
     "top",
@@ -139,28 +135,6 @@ export function parseArgs(argv: string[]): Intent {
       return { kind: "cloud", sub, apiUrl };
     }
     return { kind: "unknown", received: `cloud ${sub ?? ""}`.trim() };
-  }
-
-  if (command === "gate") {
-    const sub = rest[0];
-    if (sub !== "status" && sub !== "raise" && sub !== "cancel") {
-      return { kind: "unknown", received: `gate ${sub ?? ""}`.trim() };
-    }
-    const str = (
-      k: string,
-    ): string | null => (typeof parsed[k] === "string" ? parsed[k] as string : null);
-    const taskRaw = str("task");
-    const taskNum = taskRaw !== null && /^\d+$/.test(taskRaw) ? Number(taskRaw) : null;
-    return {
-      kind: "gate",
-      sub,
-      apiUrl: str("api-url"),
-      type: str("type"),
-      title: str("title"),
-      payload: str("payload"),
-      task: taskNum,
-      id: rest[1] ?? null, // `gate cancel <id>`
-    };
   }
 
   if (command === "spec") {

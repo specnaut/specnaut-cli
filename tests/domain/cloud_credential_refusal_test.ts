@@ -2,7 +2,6 @@ import { assertEquals, assertRejects } from "@std/assert";
 import { PATTERNS } from "./cloud_patterns_fixture.ts";
 import { CloudClient, type FetchFn } from "../../src/domain/cloud/cloud_client.ts";
 import { SpecClient } from "../../src/domain/cloud/spec_client.ts";
-import { GateClient } from "../../src/domain/cloud/gate_client.ts";
 import { CredentialRefused } from "../../src/domain/cloud/credential_check.ts";
 import { makeSpecSession } from "../../src/domain/cloud/spec_session.ts";
 
@@ -28,7 +27,6 @@ function counting(): { fetchFn: FetchFn; calls: () => number } {
     task: { number: 7 },
     project: { key: "ACME", name: "Acme" },
     spec: { taskNumber: 1, title: "t", steps: [] },
-    gate: { id: "g1", state: "open" },
   };
   const fetchFn = (() => {
     n++;
@@ -80,22 +78,7 @@ const CALLS: { field: string; send: (f: FetchFn, text: string) => Promise<unknow
         step({ body: `x\n${t}\n` }),
       ]),
   },
-  { field: "gate title", send: (f, t) => gate(f, t, {}) },
-  { field: "gate payload", send: (f, t) => gate(f, "Which auth?", { question: t }) },
-  {
-    field: "gate payload",
-    send: (f, t) => gate(f, "Which auth?", { options: [{ id: "A", label: t }] }),
-  },
 ];
-
-function gate(f: FetchFn, title: string, payload: Record<string, unknown>) {
-  return new GateClient(API, f, PATTERNS).open("tok", {
-    projectKey: "ACME",
-    type: "decision",
-    title,
-    payload,
-  });
-}
 
 for (const { field, send } of CALLS) {
   for (const { kind, value } of SAMPLES) {
@@ -115,15 +98,6 @@ for (const { field, send } of CALLS) {
     }
   });
 }
-
-Deno.test("a key and value a payload spreads over two strings is still one assignment", async () => {
-  const { fetchFn, calls } = counting();
-  const e = await assertRejects(
-    () => gate(fetchFn, "Which auth?", { [`pass${"word"}`]: "plainwords1234" }),
-    CredentialRefused,
-  );
-  assertEquals([e.field, e.kind, calls()], ["gate payload", "assignment", 0]);
-});
 
 /** A spec session over a login still valid for an hour: signing in makes no request. */
 function authoring(f: FetchFn) {

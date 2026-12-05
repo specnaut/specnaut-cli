@@ -1,5 +1,5 @@
 // HTTP client for the public spec endpoints (spec 020, consuming Lot 1's shipped
-// `/api/v1/specs*`). A sibling of GateClient / CloudClient: same `{base}/api/v1`
+// `/api/v1/specs*`). A sibling of CloudClient: same `{base}/api/v1`
 // surface, same injectable `FetchFn`, same `Authorization: Bearer` scheme.
 //
 // Constitution § I: this speaks ONLY the versioned public wire format. Errors are

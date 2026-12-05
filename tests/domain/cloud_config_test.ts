@@ -17,26 +17,21 @@ Deno.test("render → parse round-trips api_url + project_key", () => {
 });
 
 Deno.test("empty stub parses to empty coordinates (pre-login state)", () => {
-  // The rendered stub's `remote:` block is commented out, so it round-trips to
-  // exactly the prior shape — no `remote` key (backward compatible, #357).
   assertEquals(parseCloudConfig(renderCloudConfig()), { apiUrl: "", projectKey: "" });
 });
 
-Deno.test("an explicit remote: block parses into the config (#357)", () => {
+Deno.test("a remote: block a config written before 10.0 still carries is ignored", () => {
   const text = [
     "backend: cloud",
     'api_url: "https://api.example.com"',
     'project_key: "CLOUD"',
     "remote:",
     "  enabled: true",
-    "  await_timeout_s: 600",
-    "  poll_interval_s: 10",
     "",
   ].join("\n");
   assertEquals(parseCloudConfig(text), {
     apiUrl: "https://api.example.com",
     projectKey: "CLOUD",
-    remote: { enabled: true, awaitTimeoutS: 600, pollIntervalS: 10 },
   });
 });
 

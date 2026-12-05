@@ -1,7 +1,7 @@
 // The credential port the Cloud auth flow and sessions depend on (#353, cli#695).
 //
-// It lives in the domain, not beside its adapters: `auth_flow.ts`,
-// `gate_session.ts` and `spec_session.ts` need the shape, and the domain may
+// It lives in the domain, not beside its adapters: `auth_flow.ts` and
+// `spec_session.ts` need the shape, and the domain may
 // import nothing outward. The OS-keychain and `0600`-file implementations are in
 // `infrastructure/credential_store.ts` and `infrastructure/keychain/`.
 

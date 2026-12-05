@@ -2,8 +2,8 @@
 // SpecNaut Cloud. `pull` materialises a cloud spec into the gitignored cache so
 // downstream agents read plain files; `push` upserts local cache content back to
 // the cloud. Both are cloud-backend-only: under the `local` backend they exit
-// with a clear message (there is no remote spec to sync). Mirrors gate_handler.ts
-// — deps built from FsBacklogConfigStore + defaultCredentialStore(); exit codes below.
+// with a clear message (there is no remote spec to sync). Deps are built
+// from FsBacklogConfigStore + defaultCredentialStore(); exit codes below.
 //
 //   pull  exit 0 (materialised / no-spec) · 1 (usage / local backend / bad api_url) · 5 (cloud/auth)
 //         · 6 (Cloud unreachable; the existing cache was left as it was — it may be stale)

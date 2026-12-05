@@ -1,5 +1,5 @@
 // Spec session orchestration (spec 020): the compiled surface the spec push /
-// pull commands and cloud-mode `specify` drive. Mirrors gate_session.ts — all IO
+// pull commands and cloud-mode `specify` drive. All IO
 // is injected (the SpecClient, a CloudClient for task auto-creation, and a token
 // provider with transparent refresh) so the whole thing is unit-testable with a
 // fake fetch and no network / keychain.
@@ -125,12 +125,11 @@ export class SpecSession {
 /**
  * One-call factory to obtain a ready SpecSession from the project's Cloud config
  * + credentials. Reuses the same Cloud-link file (`backlog-config.yml`) and
- * credential store the gate/backlog paths use — no new credential type (FR-007).
+ * credential store the backlog path uses — no new credential type (FR-007).
  * Returns `null` when the project isn't Cloud-linked (no api_url / project_key),
  * which the caller treats as "not a cloud-backed spec project"; an api_url that is
  * set and not plain throws InvalidApiUrl. `env` is supplied
- * by the caller; `fetchFn` / `now` are injectable for tests. Mirrors
- * {@link makeGateSession}.
+ * by the caller; `fetchFn` / `now` are injectable for tests.
  */
 export function makeSpecSession(deps: {
   config: CloudConfig;

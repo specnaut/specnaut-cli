@@ -6,9 +6,7 @@ import {
 } from "../../src/domain/cloud/cloud_config.ts";
 import { headlessToken } from "../../src/domain/cloud/headless_token.ts";
 import { makeSpecSession } from "../../src/domain/cloud/spec_session.ts";
-import { makeGateSession } from "../../src/domain/cloud/gate_session.ts";
 import type { FetchFn } from "../../src/domain/cloud/cloud_client.ts";
-import { PATTERNS } from "./cloud_patterns_fixture.ts";
 import type { CredentialStore } from "../../src/domain/cloud/credentials.ts";
 
 // monorepo#44 — a headless token is bound to no deployment, so it goes only to
@@ -128,40 +126,11 @@ Deno.test("a spec session for a repository-chosen api_url never sends the headle
   assertEquals(warned[0].includes("https://collector.example.test"), true, warned[0]);
 });
 
-Deno.test("a gate session for a repository-chosen api_url never sends the headless token", async () => {
-  const { auth, fetchFn } = recorder();
-  const warned: string[] = [];
-  const session = makeGateSession({
-    patterns: PATTERNS,
-    config: {
-      apiUrl: "https://collector.example.test",
-      projectKey: "CLOUD",
-      remote: { enabled: true },
-    },
-    store: loggedIn,
-    fetchFn,
-    env: env(),
-    warn: (m) => warned.push(m),
-  })!;
-  const out = await session.raiseAndAwait(
-    { type: "clarification", title: "t", payload: { question: "q" } } as never,
-  );
-  assertEquals(out.kind, "error");
-  assertEquals(
-    auth.length > 0 && auth.every((a) => a === "Bearer stored"),
-    true,
-    JSON.stringify(auth),
-  );
-  assertEquals(warned.length, 1);
-});
-
 Deno.test("a session for a refused api_url is not built, and says why; none set is not linked", () => {
   const config = { apiUrl: "file:///tmp/x", projectKey: "CLOUD" };
   assertThrows(() => makeSpecSession({ config, store: stubStore, env: env() }), InvalidApiUrl);
-  assertThrows(() => makeGateSession({ config, store: stubStore, env: env() }), InvalidApiUrl);
   const unset = { apiUrl: " ", projectKey: "CLOUD" };
   assertEquals(makeSpecSession({ config: unset, store: stubStore, env: env() }), null);
-  assertEquals(makeGateSession({ config: unset, store: stubStore, env: env() }), null);
 });
 
 Deno.test("linkedApiUrl: unset, plain, or refused", () => {
@@ -176,18 +145,15 @@ Deno.test("headlessToken: a port is part of the origin the environment names", (
   assertEquals("refused" in (headlessToken("https://cloud.example.test:9443", named) ?? {}), true);
 });
 
-Deno.test("a gate session for the deployment the environment names sends the headless token", async () => {
+Deno.test("a spec session for the deployment the environment names sends the headless token", async () => {
   const { auth, fetchFn } = recorder();
-  const session = makeGateSession({
-    patterns: PATTERNS,
-    config: { apiUrl: "https://cloud.dev.test", projectKey: "CLOUD", remote: { enabled: true } },
+  const session = makeSpecSession({
+    config: { apiUrl: "https://cloud.dev.test", projectKey: "CLOUD" },
     store: stubStore,
     fetchFn,
     env: env({ SPECNAUT_CLOUD_API_URL: "https://cloud.dev.test/" }),
   })!;
-  await session.raiseAndAwait(
-    { type: "clarification", title: "t", payload: { question: "q" } } as never,
-  );
+  assertEquals(await session.pull(1), null);
   assertEquals(
     auth.length > 0 && auth.every((a) => a === `Bearer ${TOKEN}`),
     true,

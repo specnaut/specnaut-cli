@@ -48,9 +48,6 @@ async function inProject(apiUrl: string, args: string[]) {
 
 for (
   const args of [
-    ["gate", "status"],
-    ["gate", "cancel", "g"],
-    ["gate", "raise", "--type", "decision", "--title", "t"],
     ["spec", "pull", "1"],
     ["spec", "push", "1"],
   ]
@@ -66,7 +63,7 @@ for (
 }
 
 // One refusal text on every path (cli#787): a linked plain-http api_url names plain http.
-for (const args of [["gate", "status"], ["spec", "pull", "1"]]) {
+for (const args of [["spec", "pull", "1"], ["spec", "push", "1"]]) {
   Deno.test(`\`${args.join(" ")}\`: a plain-http api_url is refused naming plain http`, async () => {
     const { code, err } = await inProject("http://collector.invalid", args);
     assertEquals(code, 1, err);
@@ -75,8 +72,8 @@ for (const args of [["gate", "status"], ["spec", "pull", "1"]]) {
   });
 }
 
-Deno.test("`gate status`: no api_url at all still reads as not Cloud-linked", async () => {
-  const { code, err } = await inProject("", ["gate", "status"]);
+Deno.test("`spec pull`: no api_url at all still reads as not Cloud-linked", async () => {
+  const { code, err } = await inProject("", ["spec", "pull", "1"]);
   assertEquals(code, 5, err);
   assertStringIncludes(err, "not Cloud-linked");
 });

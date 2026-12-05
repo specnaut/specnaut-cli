@@ -150,26 +150,6 @@ export function refuseCredentials(
   }
 }
 
-/**
- * A JSON value's text, as fields: its compact JSON, where a key and its value sit
- * together as `"key":"value"`, and every string it holds, keys included, unescaped.
- */
-export function jsonFields(field: string, value: unknown): [string, string][] {
-  const strings: string[] = [];
-  const walk = (v: unknown): void => {
-    if (typeof v === "string") strings.push(v);
-    else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === "object") {
-      for (const [k, inner] of Object.entries(v)) {
-        strings.push(k);
-        walk(inner);
-      }
-    }
-  };
-  walk(value);
-  return [JSON.stringify(value) ?? "", ...strings].map((t) => [field, t]);
-}
-
 /** One character per UTF-8 byte: what grep sees in the C locale. */
 function bytesOf(text: string): string {
   const bytes = new TextEncoder().encode(text);

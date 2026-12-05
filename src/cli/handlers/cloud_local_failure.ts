@@ -1,4 +1,4 @@
-// What `spec` and `gate` explain in one line and exit 1 on: a failure found on this
+// What `spec` explains in one line and exit 1 on: a failure found on this
 // machine, before any request, whose message is the whole explanation.
 
 import { CloudConfigUnreadable } from "../../infrastructure/fs_backlog_config_store.ts";

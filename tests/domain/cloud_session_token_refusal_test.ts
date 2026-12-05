@@ -1,12 +1,10 @@
 import { assertEquals, assertRejects } from "@std/assert";
 import { CloudClient } from "../../src/domain/cloud/cloud_client.ts";
 import { SpecClient } from "../../src/domain/cloud/spec_client.ts";
-import { GateClient } from "../../src/domain/cloud/gate_client.ts";
 import { CredentialRefused } from "../../src/domain/cloud/credential_check.ts";
 import { type CloudCredentials, watchedStore } from "../../src/domain/cloud/credentials.ts";
 import { type FetchFn, PATTERNS } from "./cloud_patterns_fixture.ts";
 import { makeSpecSession } from "../../src/domain/cloud/spec_session.ts";
-import { makeGateSession } from "../../src/domain/cloud/gate_session.ts";
 
 /**
  * A field that carries the session's own token is refused before any request, whatever
@@ -37,13 +35,6 @@ const WRITES: Record<
     new SpecClient(API, f, PATTERNS, () => held).putSteps(token, "ACME", 1, [
       { key: "plan", name: "Plan", order: 1, body: text },
     ]),
-  "gate title": (f, held, token, text) =>
-    new GateClient(API, f, PATTERNS, () => held).open(token, {
-      projectKey: "ACME",
-      type: "decision",
-      title: text,
-      payload: {},
-    }),
 };
 
 for (const [field, write] of Object.entries(WRITES)) {
@@ -116,7 +107,7 @@ const LOGIN = {
   save: () => Promise.resolve(),
   delete: () => Promise.resolve(),
 };
-const CONFIG = { apiUrl: API, projectKey: "ACME", remote: { enabled: true } };
+const CONFIG = { apiUrl: API, projectKey: "ACME" };
 
 Deno.test("a spec session refuses a step carrying its stored refresh token, unsent", async () => {
   const { fetchFn, calls } = counting();
@@ -130,23 +121,4 @@ Deno.test("a spec session refuses a step carrying its stored refresh token, unse
   const step = { key: "plan", name: "Plan", order: 1, body: `use ${REFRESH}` };
   const e = await assertRejects(() => s.push(1, [step]), CredentialRefused);
   assertEquals([e.field, e.kind, calls()], ["step 1 body", "session", 0]);
-});
-
-Deno.test("a gate session refuses a title carrying its stored refresh token, unsent", async () => {
-  const { fetchFn, calls } = counting();
-  const s = makeGateSession({
-    config: CONFIG,
-    store: LOGIN,
-    patterns: PATTERNS,
-    fetchFn,
-    env: () => undefined,
-  })!;
-  const req = {
-    projectKey: "ACME",
-    type: "clarification" as const,
-    title: `use ${REFRESH}`,
-    payload: { question: "q" },
-  };
-  const e = await assertRejects(() => s.raiseAndAwait(req), CredentialRefused);
-  assertEquals([e.field, e.kind, calls()], ["gate title", "session", 0]);
 });

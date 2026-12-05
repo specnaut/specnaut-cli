@@ -4,13 +4,12 @@ import {
   CloudConfigUnreadable,
   FsBacklogConfigStore,
 } from "../../../src/infrastructure/fs_backlog_config_store.ts";
-import { runGate } from "../../../src/cli/handlers/gate_handler.ts";
 import { runSpec, type SpecDeps } from "../../../src/cli/handlers/spec_handler.ts";
 
 /**
  * cli#695 made an unreadable `backlog-config.yml` an error instead of "not
- * Cloud-linked". The gate and spec commands report it and exit 1 — never an
- * uncaught exception past their 0/1/5 exit codes.
+ * Cloud-linked". The spec command reports it and exits 1 — never an
+ * uncaught exception past its 0/1/5 exit codes.
  */
 
 const MSG = "cannot read .specnaut/backlog-config.yml";
@@ -30,25 +29,6 @@ Deno.test("the store reports a config it cannot read as CloudConfigUnreadable", 
 });
 
 const unreadable = () => Promise.reject(new CloudConfigUnreadable(`${MSG}: Is a directory`));
-
-Deno.test("gate exits 1 with the reason when the config cannot be read", async () => {
-  const errs: string[] = [];
-  const code = await runGate(
-    {
-      kind: "gate",
-      sub: "status",
-      apiUrl: null,
-      type: null,
-      title: null,
-      payload: null,
-      task: null,
-      id: null,
-    },
-    { out: () => {}, err: (s) => errs.push(s), buildSession: unreadable },
-  );
-  assertEquals(code, 1);
-  assertStringIncludes(errs.join("\n"), MSG);
-});
 
 Deno.test("spec exits 1 with the reason when the config cannot be read", async () => {
   const errs: string[] = [];

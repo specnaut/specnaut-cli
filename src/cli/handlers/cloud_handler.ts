@@ -53,7 +53,7 @@ function refuseNoTerminal(): number {
   console.error(red("error: `specnaut cloud login` needs an interactive terminal."));
   console.error(
     dim(
-      "  For CI / headless use, set SPECNAUT_CLOUD_TOKEN: `cloud token`, `spec` and `gate` read it; " +
+      "  For CI / headless use, set SPECNAUT_CLOUD_TOKEN: `cloud token` and `spec` read it; " +
         "`cloud orgs` and `cloud board` need this login.",
     ),
   );

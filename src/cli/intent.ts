@@ -162,18 +162,6 @@ export type Intent =
     apiUrl: string | null;
   }
   | {
-    /** `specnaut gate <status|raise|cancel>` (#358) — the non-interactive bridge
-     *  a skill phase uses to raise a remote-control gate. See gate_handler.ts. */
-    kind: "gate";
-    sub: "status" | "raise" | "cancel";
-    apiUrl: string | null;
-    type: string | null;
-    title: string | null;
-    payload: string | null;
-    task: number | null;
-    id: string | null;
-  }
-  | {
     /** `specnaut spec <push|pull> <task>` (spec 020) — sync a task's spec with
      *  SpecNaut Cloud. Cloud-backend only; see spec_handler.ts. */
     kind: "spec";

@@ -8,9 +8,8 @@ import {
   isUnavailable,
 } from "../../src/domain/cloud/cloud_client.ts";
 import { accessToken } from "../../src/domain/cloud/auth_flow.ts";
-import { GateApiError, GateClient } from "../../src/domain/cloud/gate_client.ts";
 import { SpecApiError, SpecClient } from "../../src/domain/cloud/spec_client.ts";
-import { Backend, PATTERNS, session } from "./gate_fixture.ts";
+import { PATTERNS } from "./cloud_patterns_fixture.ts";
 
 // cli#736 — the rule: no Cloud request follows a redirect, and a 3xx is its own
 // failure, never an outage worth retrying.
@@ -27,13 +26,6 @@ function redirecting() {
   }) as FetchFn;
   return { fn, modes };
 }
-
-const REQUEST = {
-  projectKey: "CLOUD",
-  type: "clarification",
-  title: "t",
-  payload: { question: "q" },
-} as const;
 
 /** The calls, once they are shown to cover every method the client has: a new one fails here. */
 function covering(
@@ -57,7 +49,7 @@ Deno.test("no client reaches fetch except through cloudFetch", async () => {
     assertEquals(/\b(fetch|fetchFn)\(/.test(text), false, f.name);
   }
   // A client this file does not exercise fails here, until it does.
-  assertEquals(clients.sort(), ["CloudClient", "GateClient", "SpecClient"]);
+  assertEquals(clients.sort(), ["CloudClient", "SpecClient"]);
 });
 
 Deno.test("every CloudClient request refuses a redirect, as a redirect and not as an outage", async () => {
@@ -95,35 +87,6 @@ Deno.test("every SpecClient request refuses a redirect, and reads it as redirect
     assertEquals(e.reason, "redirected");
   }
   assertEquals(modes, calls.map(() => "manual"));
-});
-
-Deno.test("every GateClient request refuses a redirect, and reads it as redirected", async () => {
-  const { fn, modes } = redirecting();
-  const c = new GateClient(API, fn, PATTERNS);
-  const calls = covering(GateClient, ["send"], {
-    open: () => c.open("t", REQUEST),
-    get: () => c.get("t", "K", "g"),
-    apply: () => c.apply("t", "K", "g"),
-    cancel: () => c.cancel("t", "g"),
-  });
-  for (const call of calls) {
-    const e = await assertRejects(call as () => Promise<unknown>, GateApiError);
-    assertEquals(e.reason, "redirected");
-  }
-  assertEquals(modes, calls.map(() => "manual"));
-});
-
-Deno.test("a redirect ends a gate await at once: it is not a flap to retry", async () => {
-  const be = new Backend();
-  const orig = be.fetch;
-  be.fetch = ((input: string | URL | Request, init?: RequestInit) => {
-    if ((init?.method ?? "GET").toUpperCase() !== "GET") return orig(input, init);
-    be.getCalls++;
-    return Promise.resolve(new Response("{}", { status: 302 }));
-  }) as FetchFn;
-  const out = await session(be, () => Promise.resolve("tok")).raiseAndAwait(REQUEST);
-  assertEquals(out, { kind: "error", reason: "redirected" });
-  assertEquals(be.getCalls, 1);
 });
 
 Deno.test("a refresh meeting a redirect keeps the login", async () => {
