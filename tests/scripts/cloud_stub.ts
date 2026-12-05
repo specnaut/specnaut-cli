@@ -1,6 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { fromFileUrl, join } from "@std/path";
-import { NOGLOB } from "./backlog_tracker_fixture.ts";
+import { bashFile } from "./bash_file.ts";
 
 const SERVER = fromFileUrl(new URL("./cloud_stub_server.ts", import.meta.url));
 export const CLOUD = fromFileUrl(
@@ -107,20 +107,12 @@ export async function run(
   const dir = await Deno.makeTempDir({ prefix: "cloud-curl-" });
   try {
     await layOut(dir, apiUrl, opts);
-    const { code, stdout, stderr } = await new Deno.Command("bash", {
-      args: [
-        "-c",
-        'export REAL_CURL=$(command -v curl) REAL_JQ=$(command -v jq) HOME="$PWD" PATH="$PWD/.bin:$PATH"; ' +
+    const { code, stdout, stderr } = await bashFile(
+      'export REAL_CURL=$(command -v curl) REAL_JQ=$(command -v jq) HOME="$PWD" PATH="$PWD/.bin:$PATH"; ' +
         'chmod +x .bin/*; s=$1; shift; exec bash ".specnaut/scripts/backlog/$s" "$@" <.body',
-        "driver",
-        script,
-        ...args,
-      ],
-      cwd: dir,
-      env: { ...NOGLOB, ...opts.env },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+      [script, ...args],
+      { cwd: dir, env: opts.env },
+    );
     const dec = new TextDecoder();
     return {
       code,

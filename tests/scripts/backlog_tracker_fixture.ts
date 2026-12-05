@@ -1,4 +1,5 @@
 import { fromFileUrl, join } from "@std/path";
+import { bashFile } from "./bash_file.ts";
 
 /**
  * One backend's backlog scripts installed the way `init` lays them out —
@@ -133,12 +134,6 @@ printf '%s\\n200' "$ans"`,
   specnaut: "echo tok-fixture",
 };
 
-/**
- * On Windows the MSYS runtime expands a glob or a brace in the arguments a native process hands
- * bash (`{project}` arrives as `project`); `noglob` passes them through as an agent's shell would.
- */
-export const NOGLOB: Record<string, string> = Deno.build.os === "windows" ? { MSYS: "noglob" } : {};
-
 export interface Result {
   code: number;
   stdout: string;
@@ -210,14 +205,12 @@ export async function project(backend: Backend): Promise<Project> {
   const read = (rel: string) => Deno.readTextFile(join(dir, rel));
   const PRELUDE = 'export FAKE_ROOT="$PWD" HOME="$PWD" PATH="$PWD/bin:$PATH"; chmod +x bin/*; ' +
     ": > calls.log; : > calls.raw; : > calls.body; ";
-  const exec = async (args: string[], env?: Record<string, string>): Promise<Result> => {
-    const out = await new Deno.Command("bash", {
-      args,
-      cwd: dir,
-      env: { ...NOGLOB, ...env },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+  const exec = async (
+    script: string,
+    args: string[],
+    env?: Record<string, string>,
+  ): Promise<Result> => {
+    const out = await bashFile(PRELUDE + script, args, { cwd: dir, env });
     const dec = new TextDecoder();
     return {
       code: out.code,
@@ -231,14 +224,8 @@ export async function project(backend: Backend): Promise<Project> {
   return {
     dir,
     run: (script, args, env) =>
-      exec([
-        "-c",
-        PRELUDE + 's=$1; shift; exec bash ".specnaut/scripts/backlog/$s" "$@"',
-        "driver",
-        script,
-        ...args,
-      ], env),
-    sh: (command, env) => exec(["-c", PRELUDE + command], env),
+      exec('s=$1; shift; exec bash ".specnaut/scripts/backlog/$s" "$@"', [script, ...args], env),
+    sh: (command, env) => exec(command, [], env),
     read,
     write: (rel, text) => Deno.writeTextFile(join(dir, rel), text),
     cleanup: () => Deno.remove(dir, { recursive: true }),
