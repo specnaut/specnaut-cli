@@ -57,3 +57,10 @@ case $X in tool) zzfmt ;& other) lint ;; esac
 case $X in tool) zzfmt ;;& tool) lint ;; esac
 case ")" in ")") lint ;; esac
 case ")" in \)) lint ;; esac
+2>&1 lint
+>/dev/null lint
+2>/dev/null lint
+>|out lint
+case $X in *.ts|tool) lint ;; esac
+( "case" x in a | lint ) ; "esac"
+( "case" x in ; lint ) ; "esac"

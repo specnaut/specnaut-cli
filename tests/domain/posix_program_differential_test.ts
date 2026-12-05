@@ -14,7 +14,8 @@ import { nestedSegments } from "../../src/domain/nested_commands.ts";
  * a word at a place the reading reads as a program's (`programsAt`, in the code each command
  * hands on too), each project folder one ran from is on its PATH, and so is each project folder
  * of bash's PATH at its end. `X` and `T` name a stub no line spells. A line reads no input and
- * stops within its time.
+ * stops within its time. A line this bash cannot parse (`;&` before bash 4) is skipped, and named
+ * with its reason; on bash 4 or later, a line skipped so fails the test.
  */
 
 const CORPUS = fromFileUrl(new URL("../fixtures/posix_program/corpus.sh", import.meta.url));
@@ -40,12 +41,21 @@ const exists = (path: string) => {
 };
 const real = (name: string) => BASE_PATH.some((dir) => exists(join(dir, name)));
 
-/** The builtins and keywords bash runs itself, which no stub stands for. */
-async function bashOwn(): Promise<Set<string>> {
-  const args = ["--noprofile", "--norc", "-c", "compgen -b; compgen -k"];
-  const out = await new Deno.Command("bash", { args, stdout: "piped" }).output();
-  return new Set(new TextDecoder().decode(out.stdout).split("\n").filter(Boolean));
+/** What bash, run without its profile, prints for `args`, and whether it succeeded. */
+async function bash(...args: string[]): Promise<[string, boolean]> {
+  const how = { stdin: "null", stdout: "piped", stderr: "null" } as const;
+  const out = await new Deno.Command("bash", { args: ["--noprofile", "--norc", ...args], ...how })
+    .output();
+  return [new TextDecoder().decode(out.stdout), out.success];
 }
+
+/** The major version of the bash on the test's PATH. */
+const bashMajor = async () => Number((await bash("-c", "echo ${BASH_VERSINFO[0]}"))[0].trim());
+/** Whether bash parses `line`: one it cannot runs nothing, and tests nothing. */
+const parses = async (line: string) => (await bash("-n", "-c", line))[1];
+/** The builtins and keywords bash runs itself, which no stub stands for. */
+const bashOwn = async () =>
+  new Set((await bash("-c", "compgen -b; compgen -k"))[0].split("\n").filter(Boolean));
 
 /** The words of `line` a stub stands for: each name of no real program, and `tool`. */
 function stubNames(line: string, own: Set<string>): string[] {
@@ -140,14 +150,24 @@ function missed(line: string, did: Ran & { project: string }): string[] {
   return [...unnamed, ...folders.map((f) => `on PATH ${f || "."}`)];
 }
 
-/** The corpus lines whose tools are all here, each absent one named in a warning. */
-function runnable(): string[] {
+/**
+ * The corpus lines whose tools are all here and which this bash parses, each skipped one named in
+ * a warning with its reason. A bash of version 4 or later parses every line.
+ */
+async function runnable(): Promise<string[]> {
   const lines = Deno.readTextFileSync(CORPUS).split("\n").filter((l) => l.trim() !== "");
   const absent = TOOLS.filter((t) => !real(t));
   assert(!REQUIRED || absent.length === 0, `required here: ${absent.join(", ")}`);
-  const skipped = lines.filter((l) => absent.some((t) => l.split(/\s+/).includes(t)));
-  for (const l of skipped) console.warn(`WARN posix_program_differential_test: SKIPPED: ${l}`);
-  return lines.filter((l) => !skipped.includes(l));
+  const [major, kept] = [await bashMajor(), [] as string[]];
+  for (const l of lines) {
+    const tool = absent.find((t) => l.split(/\s+/).includes(t));
+    const parsed = tool !== undefined || await parses(l);
+    const reason = tool ? `${tool} is absent` : parsed ? "" : `bash ${major} cannot parse it`;
+    if (reason === "") kept.push(l);
+    else console.warn(`WARN posix_program_differential_test: SKIPPED (${reason}): ${l}`);
+    assert(tool !== undefined || reason === "" || major < 4, `bash ${major} skipped: ${l}`);
+  }
+  return kept;
 }
 
 Deno.test({
@@ -156,7 +176,7 @@ Deno.test({
   async fn() {
     const own = await bashOwn();
     const [failures, ran]: [string[], number[]] = [[], []];
-    for (const line of runnable()) {
+    for (const line of await runnable()) {
       const did = await run(line, own);
       ran.push(did.ran.length);
       const misses = missed(line, did);

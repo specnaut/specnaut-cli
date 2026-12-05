@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { commandPaths } from "../../src/domain/command_targets.ts";
+import { shellSegments } from "../../src/domain/shell_words.ts";
 
 /**
  * An array assigned to `path` adds its folders to PATH: zsh ties the array to PATH, and a reading
@@ -76,4 +77,23 @@ Deno.test("an array written over several lines is one assignment", () => {
 Deno.test("a quoted value that starts with a parenthesis is a folder, not an array", () => {
   assertEquals(block('PATH="(tools" lint').onPath.includes("(tools"), true);
   assertEquals(block("PATH=\\(tools lint").onPath.includes("(tools"), true);
+});
+
+Deno.test("a value that is a quoted or escaped lone parenthesis is a folder, never an array", () => {
+  // Split again as a command line, `PATH=./(` puts the project's folder on PATH too.
+  const lone = ['PATH="(" lint ")"', "PATH=\\( lint", 'PATH=""\\( lint', "PATH=''\"(\" lint"];
+  const declared = ["export", "declare", "local", "typeset", "readonly"]
+    .map((word) => `${word} PATH="("; lint`);
+  for (const command of [...lone, 'export PATH="("; lint', ...declared]) {
+    assertEquals(read(command), [["", "("], true], command);
+  }
+  assertEquals(block('BASH_ENV="(" x').sourced, ["("]);
+});
+
+Deno.test("an unquoted array, and a quoted parenthesis that is not a whole value, read as written", () => {
+  assertEquals(shellSegments('find . "(" -name x ")"'), [["find", ".", "(", "-name", "x", ")"]]);
+  assertEquals(shellSegments('PATH="("x lint'), [["PATH=(x", "lint"]]);
+  assertEquals(block('PATH="("x lint').whole, false);
+  assertEquals(read("path=(tools); lint"), [["tools"], true]);
+  assertEquals(block("PATH=$'(' lint").whole, false);
 });

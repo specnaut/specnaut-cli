@@ -7,21 +7,24 @@
 /** What a backslash escapes outside quotes; else it is kept, as in a Windows path. */
 const ESCAPED = /[\s"'\\$`;&|<>()]/;
 
-/** The part of a word that starts at `i`, unquoted, and where the next part starts. */
-export function wordPart(text: string, i: number): [string, number] {
+/**
+ * The part of a word that starts at `i`, unquoted, where the next part starts, and whether the
+ * part was quoted or escaped: a quoted `2` is no file descriptor, a quoted `(` opens no array.
+ */
+export function wordPart(text: string, i: number): [string, number, boolean] {
   const c = text[i];
-  if (c === "'") return quoted(text, i, "'");
+  if (c === "'") return [...quoted(text, i, "'"), true];
+  if (c === '"') return [...doubleQuoted(text, i), true];
+  if (c === "\\" && ESCAPED.test(text[i + 1] ?? "")) return [text[i + 1], i + 2, true];
   if (c === "`") {
     const end = backquoteEnd(text, i);
-    return [text.slice(i, end + 1), end + 1];
+    return [text.slice(i, end + 1), end + 1, false];
   }
-  if (c === '"') return doubleQuoted(text, i);
   if (c === "$" && (text[i + 1] === "(" || text[i + 1] === "{")) {
     const end = closing(text, i + 1);
-    return [text.slice(i, end + 1), end + 1];
+    return [text.slice(i, end + 1), end + 1, false];
   }
-  if (c === "\\" && ESCAPED.test(text[i + 1] ?? "")) return [text[i + 1], i + 2];
-  return [c, i + 1];
+  return [c, i + 1, false];
 }
 
 /** A quoted part up to its closing `quote` (or the text's end): its inside. */
