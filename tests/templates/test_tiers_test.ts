@@ -61,3 +61,13 @@ Deno.test("workflow-contract's VALIDATION example names no runner", () => {
   const hit = doc.match(RUNNERS);
   assert(hit === null, `workflow-contract hard-codes a runner: ${hit?.[0]}`);
 });
+
+Deno.test("the review's test command, with fast_gate declared, is full_gate's first command", () => {
+  const review = read("skills/task/phases/review.md").replace(/\s+/g, " ");
+  assertStringIncludes(
+    review,
+    "With `fast_gate` declared, the test command is `full_gate`'s first command",
+  );
+  const yml = read("specnaut/gates.yml").replace(/\s+#\s*/g, " ");
+  assertStringIncludes(yml, "Its FIRST command is the unit suite");
+});

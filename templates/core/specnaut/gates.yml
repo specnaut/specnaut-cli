@@ -17,7 +17,9 @@
 #               per child. The unit suite plus whatever long-running
 #               functional or end-to-end suite the project has — the kind
 #               that drives a real browser, boots real services, or takes
-#               tens of minutes.
+#               tens of minutes. Its FIRST command is the unit suite: the
+#               review runs that one alone, once per item, on the frozen
+#               tree, and the merge runs the whole list.
 #
 # Your own commit hook, if you have one, is the same moment as fast_gate and
 # should carry the same static checks. Specnaut installs no hook and edits

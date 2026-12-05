@@ -873,6 +873,9 @@ Each command runs from the repository root, in order, in its own shell, with no 
 exit fails the tier and stops it. An empty or missing list is not a failure and never a pass:
 report it as \`not declared\`. A fix never edits \`.specnaut/gates.yml\`.
 
+With \`fast_gate\` declared, the test command is \`full_gate\`'s first command, the unit suite by the
+file's own convention; no \`full_gate\`: report the test \`not declared\`.
+
 With no \`fast_gate\` declared, detect the toolchain by its marker file and run its commands, format
 to test, stopping at the first failure; with no marker, report the gates \`SKIPPED\`:
 
@@ -23289,7 +23292,9 @@ fi
 #               per child. The unit suite plus whatever long-running
 #               functional or end-to-end suite the project has — the kind
 #               that drives a real browser, boots real services, or takes
-#               tens of minutes.
+#               tens of minutes. Its FIRST command is the unit suite: the
+#               review runs that one alone, once per item, on the frozen
+#               tree, and the merge runs the whole list.
 #
 # Your own commit hook, if you have one, is the same moment as fast_gate and
 # should carry the same static checks. Specnaut installs no hook and edits
