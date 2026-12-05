@@ -2,13 +2,6 @@ import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { CORE_BUNDLE, HARNESS_STATIC } from "../../src/templates_bundle.ts";
 import { skillDocName } from "../../src/domain/core_bundle.ts";
 import { linkTargetPath } from "../../src/domain/context_link.ts";
-import {
-  backendHarness,
-  type Run,
-  runSourced,
-  scriptSource,
-  stub,
-} from "../scripts/backend_scripts_fixture.ts";
 
 /**
  * Locks the backlog-reference rule to a single canonical home.
@@ -150,102 +143,12 @@ Deno.test("merge.md's confirmation prompt no longer names a bare number", () => 
 });
 
 // ---------------------------------------------------------------------------
-// Behaviour of the per-backend `item_url` helpers.
+// The URL is built from the configuration by the contract's table (cli#846).
 // ---------------------------------------------------------------------------
 
-async function itemUrl(tmp: string, backend: string, num: string): Promise<string> {
-  const { out } = await runSourced(tmp, backend, `item_url ${num}`);
-  return out;
-}
-
-Deno.test("github item_url builds the issue URL from `repo`", async () => {
-  const tmp = await backendHarness("github", 'repo: "acme/my-app"\nproject_number: 7\n');
-  assertEquals(await itemUrl(tmp, "github", "42"), "https://github.com/acme/my-app/issues/42");
-});
-
-Deno.test("cloud item_url emits nothing — the documented no-link fallback", async () => {
-  // Cloud carries an API base, not a web origin. Deriving one would send the
-  // user somewhere that does not exist, so the contract says: no link.
-  const src = await Deno.readTextFile(scriptSource("cloud/_config.sh"));
-  assertStringIncludes(src, "item_url()");
-  assert(
-    !/item_url\(\)[\s\S]{0,400}\$API_URL[^\n]*echo/.test(src),
-    "cloud item_url must never build a URL from the API host",
-  );
-});
-
-/**
- * GitLab is the only backend whose helper does real work: `project_id` is
- * dual-form, and the numeric form has no browser path, so it must be resolved
- * through the API. These stub `glab` to exercise all three paths offline.
- */
-async function gitlabHarness(projectId: string, glabBody: string): Promise<string> {
-  const tmp = await backendHarness(
-    "gitlab",
-    `host: "https://gitlab.example.com"\nproject_id: "${projectId}"\n`,
-  );
-  await stub(tmp, "glab", glabBody);
-  return tmp;
-}
-
-function gitlabItemUrl(tmp: string, num: string): Promise<Run> {
-  return runSourced(tmp, "gitlab", `item_url ${num}`);
-}
-
-Deno.test("gitlab item_url links directly when project_id is a path", async () => {
-  // The path form needs no lookup, so the stub refuses to be called at all.
-  const tmp = await gitlabHarness("acme/my-app", 'echo "glab must not be called" >&2; exit 1');
-  const { code, out } = await gitlabItemUrl(tmp, "42");
-  assertEquals(code, 0);
-  assertEquals(out, "https://gitlab.example.com/acme/my-app/-/issues/42");
-});
-
-Deno.test("gitlab item_url resolves a numeric project_id through the API", async () => {
-  const tmp = await gitlabHarness(
-    "1234",
-    `echo '{"id":1234,"path_with_namespace":"acme/my-app"}'`,
-  );
-  const { code, out } = await gitlabItemUrl(tmp, "42");
-  assertEquals(code, 0);
-  assertEquals(out, "https://gitlab.example.com/acme/my-app/-/issues/42");
-});
-
-Deno.test("gitlab item_url degrades when the numeric lookup fails", async () => {
-  // No honest URL exists here, so the contract says emit none — and, above all,
-  // do not guess a path from the id.
-  const tmp = await gitlabHarness(
-    "1234",
-    'echo "ran" > "$(dirname "$0")/../called"; echo "401 unauthorized" >&2; exit 1',
-  );
-  const { code, out } = await gitlabItemUrl(tmp, "42");
-  assertEquals(out, "", "a failed lookup must yield no link, not a guessed one");
-  assertEquals(code, 0, "degradation must never fail the caller");
-  // Guard against a false pass: an unfindable stub also yields empty output.
-  await Deno.stat(`${tmp}/called`);
-});
-
-Deno.test("local item_url resolves the task file, and stays quiet when absent", async () => {
-  const tmp = await backendHarness("local", null);
-  await Deno.mkdir(`${tmp}/.specnaut/backlog`, { recursive: true });
-  await Deno.writeTextFile(`${tmp}/.specnaut/backlog/007-add-pagination.md`, "# task\n");
-
-  assertEquals(
-    await itemUrl(tmp, "local", "7"),
-    ".specnaut/backlog/007-add-pagination.md",
-    "a Markdown backlog has no browser URL, but it does have a file",
-  );
-  assertEquals(await itemUrl(tmp, "local", "999"), "", "no task file ⇒ no link, no error");
-});
-
-Deno.test("item_url never fails, whatever the state", async () => {
-  // Degradation must never block a workflow: every helper exits 0 even with a
-  // missing argument or an unresolvable item.
-  for (const backend of ["github", "local"]) {
-    const tmp = await backendHarness(
-      backend,
-      backend === "github" ? 'repo: "acme/my-app"\nproject_number: 7\n' : null,
-    );
-    const { code } = await runSourced(tmp, backend, 'item_url\nitem_url ""');
-    assertEquals(code, 0, `${backend} item_url must not fail on a missing argument`);
-  }
+Deno.test("the contract builds the URL from the configuration, and never from the API host", () => {
+  const e = entry("skill", CONTRACT)!;
+  assert(!e.content.includes("item_url"), "no script helper builds the URL any more");
+  assertStringIncludes(e.content, "| `github` | `https://github.com/<repo>/issues/<n>` | `repo` |");
+  assertStringIncludes(e.content, "Never construct a browser URL from the API host.");
 });

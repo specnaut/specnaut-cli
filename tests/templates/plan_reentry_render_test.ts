@@ -53,7 +53,7 @@ function planText(files: { content?: string }[]): string {
 const CLOUD_PLAN = [
   // cli#735: one rule per question — the epic's class picks the branch, the child's state the run.
   "for a child, `<task>` below is its parent epic, and the epic's class picks the branch. Only one thing is the child's own: open chains, closed runs alone (`phases/auto-chain.md`).",
-  "Read the epic's creation time from its own `view.sh` and run `wip-audit.sh <task>@<epoch>`",
+  "Read the epic's creation time from its own items file's `created:` line and run `wip-audit.sh <task>@<epoch>`",
   // cli#732: an IDLE child of an ACTIVE epic continues on the epic's branch, never a stop at implement.
   "So an `IDLE` child of an `ACTIVE` epic continues on the epic's branch.",
   // cli#732: the stale-cache fallback is read by its exit code, never by its warning text.

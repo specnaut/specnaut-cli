@@ -37,7 +37,7 @@ Deno.test("groom's table has one row per script line, and the epic gate comes fi
   for (const line of ["ACTIVE", "UNPUSHED", "LANDED", "IDLE`, blocked", "DEFERRED"]) {
     assert(WIP.includes(`| \`${line}`), `no row for ${line}`);
   }
-  const gate = WIP.indexOf("cascade-check.sh <n>");
+  const gate = WIP.indexOf("**open children** command");
   const table = WIP.indexOf("| Line |");
   assert(gate > 0 && gate < table, "the epic gate must run before the table");
 });
@@ -57,7 +57,7 @@ Deno.test("the WIP audit is an allowlist and never closes", () => {
 
 Deno.test("an idle card goes back only on a second run, to the resolved ready column", () => {
   assertStringIncludes(WIP, "the next groom moves it back to the ready column");
-  assertStringIncludes(WIP, "that comment already there | move to `$READY`");
+  assertStringIncludes(WIP, "that comment already there | move to the ready column");
 });
 
 Deno.test("the cap and the evidence are not restated outside the script", () => {
@@ -66,8 +66,8 @@ Deno.test("the cap and the evidence are not restated outside the script", () => 
   }
 });
 
-Deno.test("WIP items are kept out of groom-verify's scope", () => {
-  assertStringIncludes(GROOM, "Items the WIP audit handled are\nnot passed to it");
+Deno.test("WIP items are kept out of the groom's final check", () => {
+  assertStringIncludes(GROOM, "items the WIP audit handled are not passed");
 });
 
 Deno.test("next counts work in progress before recommending, with one home for its limit", () => {
@@ -160,22 +160,21 @@ Deno.test("comments count only by who wrote them: a team member's block, groom's
   assertStringIncludes(FLAT, "no idle warning of groom's own");
 });
 
-Deno.test("the epic gate maps every exit, and only 0 lets the table decide", () => {
+Deno.test("the epic check leaves an epic, a failed check and a closed item alone", () => {
   for (
-    const exit of [
-      "Exit `11`",
-      "Exit `3` (the gate could not answer)",
-      "Exit `12`",
-      "Only exit `0` lets the table decide",
+    const rule of [
+      "Any number printed means leave the item, whatever its line says.",
+      "A command that fails means leave it, and report the failure.",
+      "An item already closed: leave it, check 3 reports it.",
     ]
   ) {
-    assertStringIncludes(FLAT, exit);
+    assertStringIncludes(FLAT, rule);
   }
   assertStringIncludes(FLAT, "Any other exit: act on nothing, and report it verbatim.");
 });
 
 Deno.test("the audited ready column is the resolved one, and local runs the check", () => {
-  assertStringIncludes(WIP, "the ready column (`$READY`, from check 1");
+  assertStringIncludes(WIP, "the ready column (from check 1;");
   assertStringIncludes(WIP, "Every backend with columns runs this check, the local one included.");
 });
 

@@ -19,7 +19,7 @@ Deno.test("ClaudeHarness.mapBundle emits the Claude tree", () => {
   });
   // Router skill + 11 phase docs +
   // backlog skill + 1 backlog cmd + 9 agents + 5 agent-memory stubs +
-  // 16 spec-root entries + AGENTS.md + .gitignore + 5 backlog scripts +
+  // 16 spec-root entries + AGENTS.md + .gitignore + the backlog scripts +
   // .claude/CLAUDE.md + dispatch-agent.sh + loop.md + settings.json + 3 hooks.
   const keys = Object.keys(mapped);
   assert(keys.length > 50, `expected ~58 entries, got ${keys.length}`);
@@ -46,7 +46,12 @@ Deno.test("ClaudeHarness.mapBundle emits the Claude tree", () => {
   // Deprecated specnaut-auto alias was removed (#409) — must no longer scaffold
   assert(!(".claude/skills/specnaut-auto/SKILL.md" in mapped));
   assert(".claude/skills/task/SKILL.md" in mapped);
-  assert(".specnaut/scripts/backlog/list.sh" in mapped);
+  assert(".specnaut/scripts/backlog/read-items.sh" in mapped);
+  assert(".specnaut/scripts/backlog/secret-scan.sh" in mapped);
+  assert(
+    !(".specnaut/scripts/backlog/list.sh" in mapped),
+    "cli#846: list is a command in backlog.md",
+  );
   assert("docs/constitution.md" in mapped);
   assert("AGENTS.md" in mapped);
   assert(".claude/CLAUDE.md" in mapped);

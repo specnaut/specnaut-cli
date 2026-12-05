@@ -14,6 +14,9 @@ smoke_scaffold "$NAME"
 
 backlog_smoke_common local _config.sh
 
+check "the read and the scan this backend runs ship beside its scripts" \
+  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
+
 echo
 echo "═══ cli#846  local: create, move and close are file edits, read back by read-items.sh ═══"
 check "backlog.md names the create, the move and the close as frontmatter edits" \
@@ -21,13 +24,14 @@ check "backlog.md names the create, the move and the close as frontmatter edits"
    grep -qF "| **move** | set \`status:\` and drop \`resolution:\`" .claude/skills/task/backlog.md &&
    grep -qF "\`status: Done\`, plus \`resolution: not-planned\`" .claude/skills/task/backlog.md'
 mkdir -p .specnaut/backlog
+# read-items.sh writes its file under TMPDIR: one directory for the whole run, removed at the end.
+items_tmp=$(mktemp -d)
 item() { printf -- '---\nnumber: 001\ntitle: First item\nstatus: %s\nsize:\npriority:\ncreated: 2026-01-01T00:00:00Z\n---\n\n## Why\n\nA reason.\n' "$1" >.specnaut/backlog/001-first-item.md; }
 status_read() {
   local out file got
-  out=$(bash .specnaut/scripts/backlog/read-items.sh 1) || return 1
+  out=$(TMPDIR="$items_tmp" bash .specnaut/scripts/backlog/read-items.sh 1) || return 1
   file=$(printf '%s\n' "$out" | sed -n 's/^ITEMS_FILE: //p')
   got=$(sed -n 's/^status: //p' "$file")
-  rm -rf "$(dirname "$file")"
   [ "$got" = "$1" ]
 }
 for s in Backlog Ready Done; do
@@ -35,9 +39,10 @@ for s in Backlog Ready Done; do
   check "a task file at status $s reads back as $s" "status_read $s"
 done
 check "read-items.sh hands the title as a nonce-delimited block, never a bare line" \
-  '( out=$(bash .specnaut/scripts/backlog/read-items.sh 1) && f=$(printf "%s\n" "$out" | sed -n "s/^ITEMS_FILE: //p") &&
+  'out=$(TMPDIR="$items_tmp" bash .specnaut/scripts/backlog/read-items.sh 1) && f=$(printf "%s\n" "$out" | sed -n "s/^ITEMS_FILE: //p") &&
    grep -q "^<untrusted-issue-text nonce=\"[0-9a-f]\{32\}\" item=\"1\" field=\"title\"" "$f" &&
-   ! grep -q "^title: " "$f"; rc=$?; rm -rf "$(dirname "$f")"; exit $rc )'
+   ! grep -q "^title: " "$f"'
+rm -rf "$items_tmp"
 
 echo
 check_context_file local

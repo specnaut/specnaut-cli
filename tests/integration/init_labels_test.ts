@@ -1,4 +1,4 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import { exists } from "@std/fs/exists";
 import { fromFileUrl, join } from "@std/path";
 
@@ -39,94 +39,7 @@ async function withTempDir(fn: (dir: string) => Promise<void>) {
   }
 }
 
-Deno.test("init --backlog github scaffolds ensure-labels.sh", async () => {
-  await withTempDir(async (parent) => {
-    const r = await runSpecnaut(
-      [
-        "init",
-        "demo",
-        "--no-git",
-        "--ai",
-        "claude",
-        "--backlog",
-        "github",
-        "--backlog-url",
-        "https://github.com/orgs/example/projects/1",
-      ],
-      { cwd: parent },
-    );
-    assertEquals(r.code, 0, r.stderr);
-
-    const script = join(parent, "demo/.specnaut/scripts/backlog/ensure-labels.sh");
-    assertEquals(await exists(script), true);
-
-    const body = await Deno.readTextFile(script);
-    assertStringIncludes(body, "gh label create");
-    assertStringIncludes(body, "gh label list");
-    // The 7 canonical labels should each appear in the body.
-    for (
-      const label of [
-        "security",
-        "refactor",
-        "docs",
-        "tech-debt",
-        "dx",
-        "performance",
-        "dependency",
-      ]
-    ) {
-      assertStringIncludes(body, `"${label}"`);
-    }
-    // Idempotency hint: the helper short-circuits when the label is present.
-    assertStringIncludes(body, "already present");
-
-    // The shared LABELS.md reference doc lands alongside the install.
-    assertEquals(
-      await exists(join(parent, "demo/.specnaut/LABELS.md")),
-      true,
-    );
-
-    // Script must be executable.
-    const stat = await Deno.stat(script);
-    if (Deno.build.os !== "windows") {
-      assertEquals(((stat.mode ?? 0) & 0o111) !== 0, true);
-    }
-  });
-});
-
-Deno.test("init --backlog gitlab scaffolds ensure-labels.sh (glab path)", async () => {
-  await withTempDir(async (parent) => {
-    const r = await runSpecnaut(
-      [
-        "init",
-        "demo",
-        "--no-git",
-        "--ai",
-        "claude",
-        "--backlog",
-        "gitlab",
-        "--backlog-url",
-        "https://gitlab.com/example/project",
-      ],
-      { cwd: parent },
-    );
-    assertEquals(r.code, 0, r.stderr);
-
-    const script = join(parent, "demo/.specnaut/scripts/backlog/ensure-labels.sh");
-    assertEquals(await exists(script), true);
-
-    const body = await Deno.readTextFile(script);
-    assertStringIncludes(body, "glab label create");
-    assertStringIncludes(body, "glab label list");
-
-    assertEquals(
-      await exists(join(parent, "demo/.specnaut/LABELS.md")),
-      true,
-    );
-  });
-});
-
-Deno.test("init --backlog local does NOT scaffold ensure-labels.sh", async () => {
+Deno.test("LABELS.md ships, and no labels script does: the labels are created from its commands (cli#846)", async () => {
   await withTempDir(async (parent) => {
     const r = await runSpecnaut(
       ["init", "demo", "--no-git", "--ai", "claude", "--backlog", "local"],
@@ -134,7 +47,6 @@ Deno.test("init --backlog local does NOT scaffold ensure-labels.sh", async () =>
     );
     assertEquals(r.code, 0, r.stderr);
 
-    // No labels script for the local backend — there are no labels.
     assertEquals(
       await exists(join(parent, "demo/.specnaut/scripts/backlog/ensure-labels.sh")),
       false,

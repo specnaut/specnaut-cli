@@ -137,8 +137,6 @@ check "create-new-feature.sh takes the epic the caller read from the board (#553
 # assertion is inverted to hold that: it must be gone.
 check "the cannot-enumerate branch is gone, not unreachable (#563 AC4)" \
   '! grep -qF "ships no sub-issue enumerator" .specnaut/scripts/bash/create-new-feature.sh'
-check "a missing install is reported separately (#553 AC12)" \
-  'grep -qF "epic detection did NOT run" .specnaut/scripts/bash/create-new-feature.sh'
 # The lookup lives in epic-branch.sh (cli#731).
 check "the epic branch is found via feature.json, not by parsing a name (#553 AC6/D2)" \
   'grep -qF "feature.json" .specnaut/scripts/bash/epic-branch.sh &&
@@ -147,10 +145,6 @@ check "the epic branch is found via feature.json, not by parsing a name (#553 AC
 check "the epic branch lookup skips the base and its merged branches (cli#731)" \
   'grep -qF "merge-base --is-ancestor" .specnaut/scripts/bash/epic-branch.sh &&
    [ -x .specnaut/scripts/bash/epic-branch.sh ]'
-check "the EPIC card moves, never the child's (#553 AC9/AC10)" \
-  'grep -qF "was NOT moved" .specnaut/scripts/bash/create-new-feature.sh'
-check "no new flag was introduced (#553 AC7/D1)" \
-  '! grep -qE -- "--epic" .specnaut/scripts/bash/create-new-feature.sh'
 
 check "phase doc constitution.md scaffolded" \
   '[ -f .claude/skills/task/phases/constitution.md ]'
@@ -306,12 +300,10 @@ check "setup-plan.sh resolves the template by name, not a hardcoded path" \
 check "setup-plan.sh parses --json as an argument, not only in its help text" \
   'grep -qE "^[[:space:]]*--json\)" .specnaut/scripts/bash/setup-plan.sh'
 
-check "create-new-feature.sh moves the linked item to In progress" \
-  'grep -q "In progress" .specnaut/scripts/bash/create-new-feature.sh'
-check "create-new-feature.sh reports when nothing was moved" \
-  'grep -q "no backlog item was moved" .specnaut/scripts/bash/create-new-feature.sh'
-check "create-new-feature.sh never fails the run over a board write" \
-  'grep -q "the board was NOT updated" .specnaut/scripts/bash/create-new-feature.sh'
+# cli#846: the phase that creates the branch moves the card, with backlog.md's move.
+check "the phase that creates the branch moves the linked item to In progress" \
+  'cat .claude/skills/task/phases/plan.md .claude/skills/task/phases/implement.md | tr "\n" " " |
+   grep -qF "card to \`In progress\`"'
 check "create-new-feature.sh exposes --issue flag" \
   'grep -q -- "--issue" .specnaut/scripts/bash/create-new-feature.sh'
 # The phase that cuts the branch persists the link: plan on the local spec

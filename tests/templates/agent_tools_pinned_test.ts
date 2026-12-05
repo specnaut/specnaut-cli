@@ -30,7 +30,7 @@ const PINNED = new Map<string, string>([
   ["developer", "Read, Write, Edit, Grep, Glob, Bash"],
   ["performance-expert", "Read, Grep, Glob"],
   // The product owner receives issue text as data, so it holds no shell and
-  // writes nothing: it proposes a plan, which `apply-plan.sh` checks and applies.
+  // writes nothing: it proposes a plan, which the session applies line by line.
   ["product-owner", "Read, Grep, Glob"],
   // #678: its Bash existed for the alert-triage mode's `gh api` calls; that
   // mode is gone, and every remaining mode reads.

@@ -23,6 +23,9 @@ check "backlog-config.yml carries host and project_id" \
   'grep -q "^host:" .specnaut/backlog-config.yml && grep -q "^project_id:" .specnaut/backlog-config.yml'
 backlog_smoke_common gitlab _config.sh
 
+check "the read and the scan this backend runs ship beside its scripts" \
+  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
+
 echo
 echo "═══ cli#846  gitlab: backlog.md names the commands ═══"
 check "the create sends its JSON on stdin, built from the scanned files" \

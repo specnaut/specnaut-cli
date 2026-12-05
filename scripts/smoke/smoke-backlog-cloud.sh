@@ -22,6 +22,9 @@ check "credentials are NOT written into the config" \
   '! grep -qiE "token|secret|password|api_key" .specnaut/backlog-config.yml'
 backlog_smoke_common cloud request.sh
 
+check "the read and the scan this backend runs ship beside its scripts" \
+  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
+
 echo
 echo "═══ cli#846  cloud: request.sh is the one door, and it guards the token ═══"
 check "backlog.md sends every call through request.sh" \

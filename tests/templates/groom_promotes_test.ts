@@ -32,10 +32,10 @@ for (const h of HARNESSES) {
 
 Deno.test("groom.md resolves the columns, asks once, and promotes to the resolved column", async () => {
   const groom = await Deno.readTextFile(`${ROOT}templates/core/skills/task/groom.md`);
-  assertStringIncludes(groom, "groom-columns.sh");
+  assertStringIncludes(groom, "`intake_column` and `ready_column`");
   assertStringIncludes(groom, "ask the user **once**");
-  assertStringIncludes(groom, "groom-columns.sh --set ready_column <column|none>");
-  assertStringIncludes(groom, "a `move` line to `$READY`");
+  assertStringIncludes(groom, "write the answer to that key as one\ndouble-quoted value");
+  assertStringIncludes(groom, "a `move` line to the ready column");
   // The column is the board's, not a hard-coded `Ready`.
   assert(!groom.includes("**Promote to `Ready`**"), "groom.md still hard-codes the ready column");
 });
@@ -46,18 +46,9 @@ Deno.test("the groom report carries the columns and every failed promotion", asy
   assertStringIncludes(report, "⚠ promotion failed — groomed but still in <intake>:");
 });
 
-// The executor sends a script's output to /dev/null and prints its own line: a report that asks
-// for move.sh's error asks for text no run of the groom ever sees.
-Deno.test("the groom report quotes the executor's FAILED line for a failed move, as the executor defines it", async () => {
+// The session applies the move itself, so the report quotes the error it saw.
+Deno.test("the groom report quotes the failed move's error, for the promotion and the WIP move", async () => {
   const report = await Deno.readTextFile(`${ROOT}templates/core/skills/task/groom-report.md`);
-  const executor = await Deno.readTextFile(
-    `${ROOT}templates/core/skills/task/scripts/_apply_plan.sh`,
-  );
-  assertStringIncludes(
-    executor,
-    "#   APPLIED <op> <n>              FAILED <op> <n|@ref> <exit|skipped>",
-  );
-  const quoted = report.match(/<the executor's `FAILED move <n> <exit>` line>/g) ?? [];
-  assertEquals(quoted.length, 2, "the promotion and the WIP move each quote the executor's line");
-  assert(!/move\.sh's error/.test(report), "groom-report.md asks for move.sh's own error");
+  const quoted = report.match(/<the failed move's error>/g) ?? [];
+  assertEquals(quoted.length, 2, "the promotion and the WIP move each quote the error");
 });

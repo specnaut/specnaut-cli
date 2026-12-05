@@ -2,11 +2,11 @@ import { assert, assertMatch } from "@std/assert";
 import { CORE_BUNDLE } from "../../src/templates_bundle.ts";
 
 /**
- * The session protocol (`task/backlog.md`) carries the product owner's plan
+ * The session protocol (`task/backlog.md`) applies the product owner's plan
  * across several Bash calls, and a shell variable does not outlive the call
- * that set it. So the plan directory's path is printed once and written out
- * literally in the Write and the apply call, never as `$d`; and the run ends by
- * removing the plan directory and the items file's directory.
+ * that set it. So the work directory's path is printed once and written out
+ * literally in each Write and command, never as `$d`; and the run ends by
+ * removing the work directories and the items file's directory.
  */
 
 const protocol = () => {
@@ -16,16 +16,16 @@ const protocol = () => {
   return text.slice(text.indexOf("## The session protocol"), text.indexOf("<!-- BEGIN"));
 };
 
-Deno.test("the plan directory's path is printed, then used literally", () => {
+Deno.test("the work directory's path is printed, then used literally", () => {
   const steps = protocol();
-  assertMatch(steps, /mktemp -d\)[^`]*&& echo "\$d"/);
-  assertMatch(steps, /keep the absolute path it prints/);
-  assert(!/\$d\/plan\.jsonl/.test(steps), "a later step still reads the shell variable");
+  assertMatch(steps, /mktemp -d\) && chmod 700 "\$d" && echo "\$d"`/);
+  assertMatch(steps, /use the literal path it prints/);
+  assert(!/\$d\//.test(steps), "a later step still reads the shell variable");
 });
 
-Deno.test("the run ends by removing the plan and items directories", () => {
+Deno.test("the run ends by removing the work and items directories", () => {
   assertMatch(
     protocol(),
-    /Clean up\*?\*? [^.]*`rm -rf <each plan directory> <the ITEMS_FILE's directory>`/,
+    /Clean up\*?\*? [^.]*`rm -rf <the ITEMS_FILE's directory> <each work directory>`/,
   );
 });

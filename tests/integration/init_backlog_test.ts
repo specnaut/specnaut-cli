@@ -58,15 +58,15 @@ Deno.test("init --backlog local renders the local backlog skill", async () => {
     // The Markdown index indexes `.specnaut/backlog/`, local only (#525).
     assertEquals(await exists(join(parent, "demo/.specnaut/backlog.md")), true);
 
-    // Local backend scripts present
-    assertEquals(
-      await exists(join(parent, "demo/.specnaut/scripts/backlog/list.sh")),
-      true,
-    );
-    assertEquals(
-      await exists(join(parent, "demo/.specnaut/scripts/backlog/add.sh")),
-      true,
-    );
+    // Local backend: the read and the scan, the writes are file edits (cli#846)
+    for (const kept of ["read-items.sh", "item-record.sh", "secret-scan.sh"]) {
+      assertEquals(
+        await exists(join(parent, `demo/.specnaut/scripts/backlog/${kept}`)),
+        true,
+        kept,
+      );
+    }
+    assertEquals(await exists(join(parent, "demo/.specnaut/scripts/backlog/add.sh")), false);
     // No backlog-config.yml for the local backend
     assertEquals(
       await exists(join(parent, "demo/.specnaut/backlog-config.yml")),
@@ -111,20 +111,20 @@ Deno.test("init --backlog github renders the github skill + writes config stub",
     );
     assertStringIncludes(skill, "Backend: GitHub Issues + Project");
     assertEquals(skill.includes("Backend: local Markdown"), false);
-    assertStringIncludes(skill, "## The session protocol"); // no MCP or raw `gh` write path
+    assertStringIncludes(skill, "## The session protocol");
     assertEquals(skill.includes("mcp__github__"), false);
-    assertEquals(skill.includes("gh issue close"), false);
+    assertStringIncludes(skill, "gh issue create --repo <repo>"); // the commands live in the doc (cli#846)
     assertEquals(skill.includes("@modelcontextprotocol/server-github"), false);
 
-    // GitHub-flavored scripts present, local ones filtered out
-    assertEquals(
-      await exists(join(parent, "demo/.specnaut/scripts/backlog/_config.sh")),
-      true,
-    );
-    const addScript = await Deno.readTextFile(
-      join(parent, "demo/.specnaut/scripts/backlog/add.sh"),
-    );
-    assertStringIncludes(addScript, "gh issue create");
+    // GitHub's kept scripts present, no per-operation script
+    for (const kept of ["_config.sh", "set-status.sh", "read-items.sh", "secret-scan.sh"]) {
+      assertEquals(
+        await exists(join(parent, `demo/.specnaut/scripts/backlog/${kept}`)),
+        true,
+        kept,
+      );
+    }
+    assertEquals(await exists(join(parent, "demo/.specnaut/scripts/backlog/add.sh")), false);
 
     // Config stub written + populated from --backlog-url + --backlog-repo
     const config = await Deno.readTextFile(
@@ -157,29 +157,16 @@ Deno.test("init --backlog cloud renders the cloud skill + writes config stub (no
     assertEquals(skill.includes("Backend: local Markdown"), false);
     assertEquals(skill.includes("Backend: GitHub"), false);
 
-    // Cloud-flavored scripts present; add.sh hits the HTTP API, not gh/glab
-    assertEquals(
-      await exists(join(parent, "demo/.specnaut/scripts/backlog/_config.sh")),
-      true,
+    // Cloud reaches the API through request.sh alone, which takes a fresh token from
+    // `specnaut cloud token` (credentials live in the keychain, not the yml).
+    assertEquals(await exists(join(parent, "demo/.specnaut/scripts/backlog/add.sh")), false);
+    assertStringIncludes(skill, "$R POST /tasks");
+    const request = await Deno.readTextFile(
+      join(parent, "demo/.specnaut/scripts/backlog/request.sh"),
     );
-    const addScript = await Deno.readTextFile(
-      join(parent, "demo/.specnaut/scripts/backlog/add.sh"),
-    );
-    assertStringIncludes(addScript, "cloud_send POST");
-    assertEquals(
-      await exists(join(parent, "demo/.specnaut/scripts/backlog/_cloud_send.sh")),
-      true,
-    );
-    assertStringIncludes(addScript, "$API_BASE/tasks");
-    assertEquals(addScript.includes("gh issue create"), false);
-    // The /api/v1 base lives in _config.sh, which now sources a fresh token
-    // from `specnaut cloud token` (credentials live in the keychain, not the yml).
-    const configScript = await Deno.readTextFile(
-      join(parent, "demo/.specnaut/scripts/backlog/_config.sh"),
-    );
-    assertStringIncludes(configScript, "/api/v1");
-    assertStringIncludes(configScript, "specnaut cloud token");
-    assertEquals(configScript.includes("extract api_token"), false);
+    assertStringIncludes(request, "/api/v1");
+    assertStringIncludes(request, "specnaut cloud token");
+    assertEquals(request.includes("extract api_token"), false);
 
     // Config stub: backend + non-secret coordinates only. No api_token field —
     // the secret is obtained via `specnaut cloud login` and stored securely.
@@ -228,18 +215,17 @@ Deno.test("init --backlog gitlab renders the gitlab skill + writes config stub",
     assertStringIncludes(skill, "Backend: GitLab Issues + scoped Status labels");
     assertEquals(skill.includes("Backend: local Markdown"), false);
     assertEquals(skill.includes("Backend: GitHub"), false);
-    assertEquals(skill.includes("glab issue close"), false); // closes go through the executor
+    assertStringIncludes(skill, "glab issue close <n> --repo <p>"); // the commands live in the doc (cli#846)
 
-    // GitLab-flavored scripts present
-    assertEquals(
-      await exists(join(parent, "demo/.specnaut/scripts/backlog/_config.sh")),
-      true,
-    );
-    const addScript = await Deno.readTextFile(
-      join(parent, "demo/.specnaut/scripts/backlog/add.sh"),
-    );
-    assertStringIncludes(addScript, "glab_send POST issues");
-    assertStringIncludes(addScript, "Status::Backlog");
+    // GitLab's kept scripts present, no per-operation script
+    for (const kept of ["_config.sh", "item-record.sh", "read-items.sh", "secret-scan.sh"]) {
+      assertEquals(
+        await exists(join(parent, `demo/.specnaut/scripts/backlog/${kept}`)),
+        true,
+        kept,
+      );
+    }
+    assertEquals(await exists(join(parent, "demo/.specnaut/scripts/backlog/add.sh")), false);
 
     // Config stub populated from --backlog-url
     const config = await Deno.readTextFile(

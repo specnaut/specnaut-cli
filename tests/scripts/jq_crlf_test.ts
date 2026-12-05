@@ -9,7 +9,7 @@
 // end holds every jq call of both families to the helper, so a call added
 // later without it fails here rather than on a Windows user's machine.
 
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import { basename, fromFileUrl, join } from "@std/path";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
 
@@ -19,9 +19,10 @@ const SPEC_FILES = ["common.sh", "_git_probe.sh", "_feature_json.sh", "template-
 const BOARD = join(TEMPLATES, "skills/task/scripts");
 const BACKENDS = ["cloud", "github", "gitlab", "local"] as const;
 
-/** What each backend's `_config.sh` needs before it will source. */
+/** What each sourced backend `_config.sh` needs before it will source. Cloud has none:
+ * its `request.sh` runs, and its `item-record.sh` reads jq through the spec family's. */
+const SOURCED = ["github", "gitlab", "local"] as const;
 const CONFIG: Record<string, string | undefined> = {
-  cloud: 'api_url: "https://api.example.com"\nproject_key: "ACME"\n',
   github: 'repo: "acme/my-app"\nproject_number: 7\n',
   gitlab: 'host: "https://gitlab.example.com"\nproject_id: "acme/my-app"\n',
   local: undefined,
@@ -110,7 +111,7 @@ const VALUES = Deno.build.os === "windows"
   ? "<ACME-7><a\nb><3><keep\r\nit><1>"
   : "<ACME-7><a\nb><3><keep\r\nit\r><1>";
 
-for (const family of ["spec", ...BACKENDS]) {
+for (const family of ["spec", ...SOURCED]) {
   Deno.test(`jq_lf (${family}): values read under a CRLF jq carry no \\r`, async () => {
     const { root, env } = await crlfRoot();
     const r = await bash([await install(root, family)], env);
@@ -153,50 +154,6 @@ Deno.test("spec scripts: the feature directory from feature.json carries no \\r"
   assert(line.endsWith("/.specnaut/specs/001-alpha"), line);
 });
 
-Deno.test("spec scripts: groom-rules.sh prints its verdict without a \\r", async () => {
-  const { env } = await crlfRoot();
-  const record = { item: "42", body: "", sizes: [], priorities: ["P1"], status: "Ready" };
-  const r = await bash(
-    [bashPath(join(SPEC, "groom-rules.sh"))],
-    env,
-    JSON.stringify({ ...record, comments: [], state: "open", closed_reason: "" }) + "\n",
-  );
-  assertEquals(r.code, 1, r.stderr);
-  assertStringIncludes(r.stdout, "#42: missing ## Why");
-  assert(!r.stdout.includes("\r"), JSON.stringify(r.stdout));
-});
-
-Deno.test("github: detect-fields.sh emits ids without a \\r", async () => {
-  const { root, env } = await crlfRoot();
-  await install(root, "github");
-  const scripts = join(root, ".specnaut/scripts/backlog");
-  await Deno.copyFile(join(BOARD, "github/detect-fields.sh"), join(scripts, "detect-fields.sh"));
-  const fields = JSON.stringify({
-    fields: [{
-      id: "F_status",
-      name: "Status",
-      type: "ProjectV2SingleSelectField",
-      options: [{ id: "opt_backlog", name: "Backlog" }],
-    }],
-  });
-  await Deno.writeTextFile(
-    join(root, "bin", "gh"),
-    `#!/usr/bin/env bash
-case "$1 $2" in
-  "project field-list") echo '${fields}' ;;
-  "project view") echo '{"id":"PVT_stub"}' ;;
-  *) exit 1 ;;
-esac
-`,
-  );
-  await Deno.chmod(join(root, "bin", "gh"), 0o755);
-  const r = await bash([bashPath(join(scripts, "detect-fields.sh"))], env);
-  assertEquals(r.code, 0, r.stderr);
-  assertStringIncludes(r.stdout, "STATUS_FIELD_ID=F_status\n");
-  assertStringIncludes(r.stdout, "STATUS_OPT_BACKLOG=opt_backlog\n");
-  assert(!r.stdout.includes("\r"), JSON.stringify(r.stdout));
-});
-
 // --- the sweep -----------------------------------------------------------------
 
 async function familyScripts(): Promise<string[]> {
@@ -230,7 +187,11 @@ Deno.test("every jq call in both families goes through jq_lf", async () => {
 });
 
 Deno.test("every copy of jq_lf is the same text", async () => {
-  const copies = [join(SPEC, "common.sh"), ...BACKENDS.map((b) => join(BOARD, b, "_config.sh"))];
+  const copies = [
+    join(SPEC, "common.sh"),
+    ...SOURCED.map((b) => join(BOARD, b, "_config.sh")),
+    join(BOARD, "cloud", "request.sh"),
+  ];
   const bodies = await Promise.all(copies.map(async (f) => {
     // A Windows checkout may carry CRLF (core.autocrlf); compare the text, not its line ends.
     const text = (await Deno.readTextFile(f)).replaceAll("\r\n", "\n");

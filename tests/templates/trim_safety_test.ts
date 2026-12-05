@@ -71,8 +71,8 @@ const MUST_SURVIVE: ReadonlyArray<
       "Never delete task files",
       // Silent-failure rule: a skipped classification must be visible.
       "classification incomplete",
-      // The pre-close gate and its exit-code semantics.
-      "The executor runs the cascade check before every close",
+      // The pre-close gate.
+      "The session checks for open children before every close",
     ],
   },
   {

@@ -4,7 +4,7 @@ import { type Backend, type Project, project } from "./backlog_tracker_fixture.t
 
 /**
  * `read-items.sh` writes the items the product owner works on to one file and
- * prints three lines. This reads that output back the way a reader of the file
+ * prints two lines. This reads that output back the way a reader of the file
  * would: the header, the lines outside every block, and each block whose
  * opening tag, one JSON line and matching closing tag hold together.
  */
@@ -30,7 +30,6 @@ export interface Block {
 export interface Read {
   path: string;
   items: string;
-  fingerprint: string;
   text: string;
   header: Record<string, string>;
   /** Every line outside a block, the header's included. */
@@ -40,7 +39,7 @@ export interface Read {
 }
 
 /** Parses a block-structured items file; any tag that does not close is a failure. */
-export function parse(text: string): Omit<Read, "path" | "items" | "fingerprint"> {
+export function parse(text: string): Omit<Read, "path" | "items"> {
   const lines = text.split("\n");
   const outside: string[] = [];
   const blocks: Block[] = [];
@@ -70,16 +69,13 @@ export function parse(text: string): Omit<Read, "path" | "items" | "fingerprint"
   return { text, header, outside, blocks, nonce: header.nonce };
 }
 
-/** Runs read-items.sh; on success asserts stdout is exactly its three lines, and reads the file. */
+/** Runs read-items.sh; on success asserts stdout is exactly its two lines, and reads the file. */
 export async function readItems(p: Project, args: string[], env?: Record<string, string>) {
   const r = await p.run("read-items.sh", args, env);
   if (r.code !== 0) return { r, read: undefined };
-  assertMatch(r.stdout, /^ITEMS_FILE: [^\n]+\nITEMS: [^\n]+\nFINGERPRINT: [0-9a-f]{40}\n$/);
-  const [path, items, fingerprint] = r.stdout.trimEnd().split("\n").map((l) =>
-    l.slice(l.indexOf(": ") + 2)
-  );
-  const read: Read = { path, items, fingerprint, ...parse(await Deno.readTextFile(path)) };
-  assertEquals(read.header.fingerprint, fingerprint);
+  assertMatch(r.stdout, /^ITEMS_FILE: [^\n]+\nITEMS: [^\n]+\n$/);
+  const [path, items] = r.stdout.trimEnd().split("\n").map((l) => l.slice(l.indexOf(": ") + 2));
+  const read: Read = { path, items, ...parse(await Deno.readTextFile(path)) };
   assertEquals(read.header.items, items);
   return { r, read };
 }

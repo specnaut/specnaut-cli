@@ -43,15 +43,12 @@ const COMMENTS = [
 Deno.test("read-items: a stored closing tag and a status line stay inside the body's block", async () => {
   const p = await gitProject("github");
   await answer(p, 7, ghIssue({ body: `${HIDDEN}${STORED_TAGS}${HIDDEN}`, comments: COMMENTS }));
-  const { r, read } = await readItems(p, ["groom", "--id", "007"]);
+  const { r, read } = await readItems(p, ["007"]);
   try {
     assertEquals(r.code, 0, r.stderr);
     assert(read);
     assertEquals(read.items, "7");
-    assertEquals(
-      [read.header["specnaut-items"], read.header.verb, read.header.id],
-      ["1", "groom", "7"],
-    );
+    assertEquals(read.header["specnaut-items"], "1");
     assert(/^[0-9a-f]{32}$/.test(read.nonce), read.nonce);
     // Nothing outside a block is text another person wrote.
     const outside = read.outside.join("\n");
@@ -93,7 +90,7 @@ Deno.test("read-items: the nonce is new on every run", async () => {
   const reads = [];
   try {
     await answer(p, 7, ghIssue({ body: "Plain." }));
-    for (let i = 0; i < 3; i++) reads.push((await readItems(p, ["edit", "--id", "7"])).read);
+    for (let i = 0; i < 3; i++) reads.push((await readItems(p, ["7"])).read);
     const nonces = reads.map((r) => r?.nonce);
     assertEquals(new Set(nonces).size, 3, nonces.join(" "));
     assertEquals(new Set(reads.map((r) => r?.path)).size, 3);
@@ -106,7 +103,7 @@ Deno.test("read-items: the nonce is new on every run", async () => {
 Deno.test("read-items: the file sits alone in a directory only the user can open, outside the repository", async () => {
   const p = await gitProject("github");
   await answer(p, 7, ghIssue({ body: "Plain." }));
-  const { r, read } = await readItems(p, ["edit", "--id", "7"]);
+  const { r, read } = await readItems(p, ["7"]);
   try {
     assertEquals(r.code, 0, r.stderr);
     assert(read);
@@ -118,7 +115,7 @@ Deno.test("read-items: the file sits alone in a directory only the user can open
     }
     // A temporary directory inside the repository is refused, and nothing is left there.
     await Deno.mkdir(join(p.dir, "tmp"));
-    const inside = await p.run("read-items.sh", ["edit", "--id", "7"], {
+    const inside = await p.run("read-items.sh", ["7"], {
       TMPDIR: join(p.dir, "tmp"),
     });
     assertEquals([inside.code, inside.stdout], [2, ""], inside.stderr);

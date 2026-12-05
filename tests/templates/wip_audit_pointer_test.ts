@@ -8,7 +8,7 @@ import { sandbox } from "../scripts/git_sandbox.ts";
 import { flat, phase } from "./task_docs.ts";
 
 /**
- * cli#742 — an item with no creation time (`view.sh` printed `—`) is passed to
+ * cli#742 — an item with no creation time (its `created:` line reads `-`) is passed to
  * wip-audit.sh as `<n>` alone. That rule has one home, the script's header; every
  * path an agent can take to `12@—` must lead it there without restating it. The
  * usage line reaches every render, including a Cloud backlog with local specs,
@@ -65,7 +65,10 @@ Deno.test("implement on Cloud specs is pointed at the header before it calls the
   const call = cloud.indexOf("`bash .specnaut/scripts/bash/wip-audit.sh <task>@<epoch>`");
   assert(pointer >= 0, "implement's Cloud block lost the pointer");
   assert(call > pointer, "the pointer must come before the call, which stops on a non-zero exit");
-  assertStringIncludes(cloud, "If `view.sh` printed `—` for it, the header of `wip-audit.sh`");
+  assertStringIncludes(
+    cloud,
+    "If its items file's `created:` line reads `-`, the header of `wip-audit.sh`",
+  );
 });
 
 Deno.test("every harness and option set ships the pointer, Cloud backlog with local specs included", () => {

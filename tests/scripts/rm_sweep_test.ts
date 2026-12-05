@@ -128,10 +128,7 @@ Deno.test("the suite's own scripts pass, the shared helpers and this sweep's fil
   const r = await sweep(SMOKE);
   assertEquals(r.code, 0, r.out);
   assertStringIncludes(r.out, CLEAN);
-  // The helpers _common.sh sources are read too: the close-shipped probe's
-  // one delete is vetted, by name.
-  assertStringIncludes(
-    r.out,
-    "✓ _close_shipped_probe.sh builds $tmp through scenario_dir or mktemp -d\n",
-  );
+  // The helpers _common.sh sources are read too: the backlog smokes' shared
+  // delete is vetted, by name.
+  assertStringIncludes(r.out, "✓ _backlog_smoke.sh builds $d through scenario_dir or mktemp -d\n");
 });

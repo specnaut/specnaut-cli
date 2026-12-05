@@ -376,9 +376,10 @@ Deno.test("every skill and agent the manifest installs is mirrored, or excused w
   // shape of guard this ticket exists to remove, arriving inside its own fix.
   assertGreaterOrEqual(
     sources.length,
-    100,
-    `the manifest yielded ${sources.length} mirrorable sources; it yielded 129 when this ` +
-      `landed, so a much smaller number means the parse broke, not that the product shrank`,
+    60,
+    `the manifest yielded ${sources.length} mirrorable sources; it yielded 77 once cli#846 ` +
+      `moved the backlog operations into Markdown, so a much smaller number means the parse ` +
+      `broke, not that the product shrank`,
   );
 
   // A row in SYNC_PAIRS is a CLAIM; the file on disk is the fact. Checking

@@ -24,6 +24,11 @@ check "backlog-config.yml carries repo and project_number" \
   'grep -q "^repo: \"example/app\"" .specnaut/backlog-config.yml && grep -q "^project_number: \"1\"" .specnaut/backlog-config.yml'
 backlog_smoke_common github _config.sh set-status.sh
 
+check "the read and the scan this backend runs ship beside its scripts" \
+  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
+check "groom-report.md reports the columns and every failed move" \
+  'grep -qF "Columns:    intake=" .claude/skills/task/groom-report.md && grep -qF "<the failed move'"'"'s error>" .claude/skills/task/groom-report.md'
+
 echo
 echo "═══ cli#846  github: backlog.md names the commands, set-status.sh the option ids ═══"
 check "backlog.md creates with --body-file and closes before it moves" \

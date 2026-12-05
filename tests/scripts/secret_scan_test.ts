@@ -1,0 +1,144 @@
+import { assertEquals } from "@std/assert";
+import { join } from "@std/path";
+import { type Project, project } from "./backlog_tracker_fixture.ts";
+import {
+  AUTH_PROSE,
+  CLEAN_BODY,
+  CLEAN_TITLE,
+  ENV_VALUE,
+  HIDDEN_SAMPLES,
+  SECRET_NAMES,
+  SECRET_SAMPLES,
+  SURVIVORS,
+  TOKEN_VALUED,
+} from "./secret_samples.ts";
+
+/**
+ * `secret-scan.sh <file>`, the check every backlog write runs on the file it
+ * then sends, from a real install: every sample judged by its exit and its
+ * `REFUSED <class>` line, which never carries the text.
+ */
+
+const CASES: [string, string][] = [
+  ...[...SECRET_SAMPLES, ...AUTH_PROSE, ...TOKEN_VALUED].map((
+    t,
+  ): [string, string] => [t, "1 secret"]),
+  ...HIDDEN_SAMPLES.map((t): [string, string] => [t, "1 hidden"]),
+  ...[...SURVIVORS, CLEAN_BODY, CLEAN_TITLE].map((t): [string, string] => [t, "0 "]),
+];
+
+/** Each file judged in one bash process: `<label> <exit> <class>`. */
+async function verdicts(p: Project, script: string, env: Record<string, string> = {}) {
+  const out = await new Deno.Command("bash", {
+    args: [
+      "-c",
+      `scan() { c=$(bash .specnaut/scripts/backlog/secret-scan.sh "$1" 2>&1 >/dev/null); r=$?; ` +
+      `echo "$r \${c#REFUSED }"; }\n${script}`,
+    ],
+    cwd: p.dir,
+    env,
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+  const dec = new TextDecoder();
+  return {
+    lines: dec.decode(out.stdout).split("\n").filter((l) => l),
+    stderr: dec.decode(out.stderr),
+  };
+}
+
+Deno.test("secret-scan.sh names the class of every refused sample, and passes clean text", async () => {
+  const p = await project("github");
+  try {
+    await Deno.mkdir(join(p.dir, "samples"));
+    for (const [i, [t]] of CASES.entries()) await p.write(`samples/${i}`, t);
+    await p.write("env-sample", `see ${ENV_VALUE} here`);
+    const out = await verdicts(
+      p,
+      `for i in $(seq 0 ${CASES.length - 1}); do printf '%s ' "$i"; scan "samples/$i"; done
+      for n in ${
+        SECRET_NAMES.join(" ")
+      }; do printf '%s ' "$n"; (export "$n=${ENV_VALUE}"; scan env-sample); done`,
+    );
+    assertEquals(out.lines, [
+      ...CASES.map(([, v], i) => `${i} ${v}`),
+      ...SECRET_NAMES.map((n) => `${n} 1 secret`),
+    ], out.stderr);
+  } finally {
+    await p.cleanup();
+  }
+});
+
+Deno.test("secret-scan.sh refuses a quick action on GitLab, or when the backend cannot be read, and nowhere else", async () => {
+  const texts = [
+    "Done.\n/close\n",
+    "\t/move Status::Done",
+    "a\n  /label ~x",
+    "/task implement 42\n",
+  ];
+  const verdict = async (p: Project) => {
+    for (const [i, t] of texts.entries()) await p.write(`q${i}`, t);
+    return (await verdicts(p, texts.map((_, i) => `scan q${i}`).join("\n"))).lines;
+  };
+  for (
+    const [backend, want] of [["gitlab", "1 quick-action"], ["github", "0 "], ["local", "0 "], [
+      "cloud",
+      "0 ",
+    ]] as const
+  ) {
+    const p = await project(backend);
+    try {
+      assertEquals(await verdict(p), texts.map(() => want), backend);
+      if (backend === "github") {
+        await Deno.remove(join(p.dir, ".specnaut/installed.lock"));
+        assertEquals(await verdict(p), texts.map(() => "1 quick-action"), "no lock: fails closed");
+      }
+    } finally {
+      await p.cleanup();
+    }
+  }
+});
+
+Deno.test("secret-scan.sh gives no verdict when it has no file, or no scan to run", async () => {
+  const p = await project("local");
+  try {
+    await p.write("plain", "plain words\n");
+    const usage = await verdicts(p, "scan missing-file\nscan");
+    assertEquals(usage.lines, ["2 usage: secret-scan.sh <file>", "2 usage: secret-scan.sh <file>"]);
+    await Deno.mkdir(join(p.dir, "broken"));
+    await p.write("broken/grep", "#!/usr/bin/env bash\nexit 2\n");
+    const grep = await verdicts(p, 'chmod +x broken/grep; PATH="$PWD/broken:$PATH" scan plain');
+    assertEquals(grep.lines, ["2 secret-scan.sh: the scan could not run"]);
+    await Deno.remove(join(p.dir, ".specnaut/scripts/bash/_secret_patterns.txt"));
+    const gone = await verdicts(p, "scan plain");
+    assertEquals(gone.lines, ["2 secret-scan.sh: the secret scan is missing"]);
+  } finally {
+    await p.cleanup();
+  }
+});
+
+Deno.test("secret-scan.sh judges the same in a UTF-8 locale", async () => {
+  const p = await project("local");
+  try {
+    const clean = [...SURVIVORS, CLEAN_BODY, CLEAN_TITLE];
+    await Deno.mkdir(join(p.dir, "samples"));
+    for (const [i, t] of clean.entries()) await p.write(`samples/${i}`, t);
+    await p.write("hidden", HIDDEN_SAMPLES.find((t) => t.includes("​"))!);
+    const script = `for i in $(seq 0 ${clean.length - 1}); do scan "samples/$i"; done\nscan hidden`;
+    const locales: Record<string, string>[] = [{ LC_ALL: "en_US.UTF-8" }, {
+      LC_ALL: "",
+      LC_CTYPE: "",
+      LANG: "C.UTF-8",
+    }];
+    for (const env of locales) {
+      const out = await verdicts(p, script, env);
+      assertEquals(
+        out.lines,
+        [...clean.map(() => "0 "), "1 hidden"],
+        `${JSON.stringify(env)}\n${out.stderr}`,
+      );
+    }
+  } finally {
+    await p.cleanup();
+  }
+});

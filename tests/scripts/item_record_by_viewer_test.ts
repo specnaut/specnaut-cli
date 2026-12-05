@@ -1,15 +1,44 @@
 import { assertEquals } from "@std/assert";
 import { project } from "./backlog_tracker_fixture.ts";
-import { ghIssue, ghProject } from "./apply_plan_fixture.ts";
 
 /**
  * A remote `item-record.sh` never writes `author: null` beside
- * `by_viewer: null`. That pair is the local backend's own text, the one
- * exception groom-rules.sh grants the groom marker; a remote comment whose
+ * `by_viewer: null`. That pair is the local backend's own text; a remote comment whose
  * author is gone (a deleted account) reads `by_viewer: false` instead.
  */
 
 const who = (r: { author: unknown; by_viewer: unknown }) => [r.author, r.by_viewer];
+
+/** The GraphQL answer item-record.sh reads for one issue. */
+function ghIssue(title: string) {
+  return {
+    data: {
+      repository: {
+        issue: {
+          title,
+          body: "Plain.",
+          createdAt: "2026-03-04T05:06:07Z",
+          state: "OPEN",
+          stateReason: null,
+          author: { login: "another-author" },
+          authorAssociation: "NONE",
+          viewerDidAuthor: false,
+          labels: { nodes: [] },
+          comments: { nodes: [] },
+          projectItems: { nodes: [] },
+        },
+      },
+    },
+  };
+}
+
+/** A GitHub project whose `gh api graphql` answers `issue`. */
+async function ghProject(issue: unknown) {
+  const p = await project("github");
+  await p.write("issue.json", JSON.stringify(issue));
+  await p.write("bin/gh", '#!/usr/bin/env bash\ncat "$FAKE_ROOT/issue.json"\n');
+  return p;
+}
 
 Deno.test("github: an issue or comment with no author is not the viewer's", async () => {
   const issue = ghIssue("T");
@@ -24,7 +53,7 @@ Deno.test("github: an issue or comment with no author is not the viewer's", asyn
       ],
     },
   });
-  const p = await ghProject({ 7: issue });
+  const p = await ghProject(issue);
   try {
     const out = await p.run("item-record.sh", ["7"]);
     assertEquals(out.code, 0, out.stderr);

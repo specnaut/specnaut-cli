@@ -195,8 +195,8 @@ Deno.test("isPluginCoveredPath: the task skill's SCRIPTS are never covered", () 
   // would break — and they are not `.claude/skills/` destinations anyway.
   for (
     const dest of [
-      ".specnaut/scripts/backlog/add.sh",
-      ".specnaut/scripts/backlog/detect-fields.sh",
+      ".specnaut/scripts/backlog/read-items.sh",
+      ".specnaut/scripts/backlog/set-status.sh",
       ".specnaut/scripts/audit/collect-audit-scope.sh",
       ".specnaut/scripts/status/status-audit.sh",
       ".claude/skills/task/scripts/add.sh",

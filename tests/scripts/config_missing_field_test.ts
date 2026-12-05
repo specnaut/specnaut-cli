@@ -2,7 +2,7 @@ import { assertEquals, assertMatch } from "@std/assert";
 import { scriptSource } from "./backend_scripts_fixture.ts";
 
 /**
- * The github, gitlab and cloud `_config.sh` each refuse an unfilled field with
+ * The github and gitlab `_config.sh` and cloud's `request.sh` each refuse an unfilled field with
  * the same four-line loop (cli#804). It stays a copy in each file, as
  * `jq_lf` and `require_issue_number` do: a shared sourced helper would be one
  * more installed file per backend for four lines. So this test holds the
@@ -12,14 +12,18 @@ import { scriptSource } from "./backend_scripts_fixture.ts";
 
 const BACKENDS = ["github", "gitlab", "cloud"];
 
-/** The loop's four lines in `backend`'s `_config.sh`, from its `for _f in` line. */
+/** The script that reads `backend`'s config. */
+const reader = (backend: string) =>
+  backend === "cloud" ? "cloud/request.sh" : `${backend}/_config.sh`;
+
+/** The loop's four lines in `backend`'s config reader, from its `for _f in` line. */
 async function loop(backend: string): Promise<string[]> {
-  const lines = (await Deno.readTextFile(scriptSource(`${backend}/_config.sh`))).split(/\r?\n/);
+  const lines = (await Deno.readTextFile(scriptSource(reader(backend)))).split(/\r?\n/);
   const at = lines.findIndex((l) => l.startsWith("for _f in "));
   return at === -1 ? [] : lines.slice(at, at + 4);
 }
 
-Deno.test("every backend's _config.sh refuses an unfilled field with the same loop", async () => {
+Deno.test("every backend's config reader refuses an unfilled field with the same loop", async () => {
   const [first, ...others] = await Promise.all(BACKENDS.map(loop));
   assertEquals(first.length, 4, "github/_config.sh has no `for _f in` loop");
   for (const [i, copy] of others.entries()) {

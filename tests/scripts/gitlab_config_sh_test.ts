@@ -116,19 +116,6 @@ Deno.test("gitlab _config.sh refuses any other host, and glab is never given it"
   }
 });
 
-Deno.test("gitlab item_url links a bare host over https, the scheme glab reaches it with", async () => {
-  for (
-    const [host, base] of [
-      ["gitlab.example.com", "https://gitlab.example.com"],
-      ["https://gitlab.example.com/", "https://gitlab.example.com"],
-      ["http://localhost:8080", "http://localhost:8080"],
-    ]
-  ) {
-    const r = await source(withHost(host), "item_url 42");
-    assertEquals([r.code, r.out], [0, `${base}/acme/my-app/-/issues/42\n`]);
-  }
-});
-
 const withProject = (id: string) => `host: gitlab.example.com\nproject_id: ${id}\n`;
 const LIST = 'glab issue list --repo "$PROJECT_ID"';
 

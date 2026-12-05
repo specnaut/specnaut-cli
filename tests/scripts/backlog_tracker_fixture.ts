@@ -48,6 +48,9 @@ const FAKES: Record<string, string> = {
   gh: `${LOG}
 case "$1 \${2:-}" in
   "issue create") echo "https://github.com/acme/my-app/issues/5" ;;
+  "project view") echo '{"id":"PVT_1","url":"https://github.com/orgs/acme/projects/7"}' ;;
+  "project field-list") echo '{"fields":[{"id":"F_STATUS","name":"Status","options":[{"id":"O_BACKLOG","name":"Backlog"},{"id":"O_READY","name":"Ready"},{"id":"O_DONE","name":"Done"}]},{"id":"F_PRIO","name":"Priority","options":[{"id":"O_P1","name":"P1"}]},{"id":"F_TITLE","name":"Title"}]}' ;;
+  "project item-add") echo '{"id":"PVTI_5"}' ;;
 esac
 exit 0`,
   glab: `${LOG}
@@ -81,6 +84,8 @@ export interface Project {
   dir: string;
   /** `env` is added to the inherited environment (`TMPDIR`, say). */
   run(script: string, args: string[], env?: Record<string, string>): Promise<Result>;
+  /** One command line, run by bash at the project root with the stand-ins first on PATH. */
+  sh(command: string, env?: Record<string, string>): Promise<Result>;
   read(rel: string): Promise<string>;
   write(rel: string, text: string): Promise<void>;
   cleanup(): Promise<void>;
@@ -116,6 +121,13 @@ export async function project(backend: Backend): Promise<Project> {
       await Deno.copyFile(join(SCRIPTS, f.name), join(scripts, f.name));
     }
   }
+  // secret-scan.sh reads the backend here: the quick-action check is GitLab's.
+  await Deno.writeTextFile(
+    join(dir, ".specnaut", "installed.lock"),
+    // A lock as long as a real one: a check that reads it through a pipe would
+    // see grep stop early, and pipefail call the match a failure.
+    `version: 1\nbacklog_backend: ${backend}\nfiles:\n${"  - x\n".repeat(5000)}`,
+  );
   const config = CONFIG[backend];
   if (config) await Deno.writeTextFile(join(dir, ".specnaut", "backlog-config.yml"), config);
   for (const [name, body] of Object.entries(FAKES)) {
@@ -125,58 +137,44 @@ export async function project(backend: Backend): Promise<Project> {
   await Deno.writeTextFile(join(dir, "calls.raw"), "");
   await Deno.writeTextFile(join(dir, "calls.body"), "");
   const read = (rel: string) => Deno.readTextFile(join(dir, rel));
+  const PRELUDE = 'export FAKE_ROOT="$PWD" HOME="$PWD" PATH="$PWD/bin:$PATH"; chmod +x bin/*; ' +
+    ": > calls.log; : > calls.raw; : > calls.body; ";
+  const exec = async (args: string[], env?: Record<string, string>): Promise<Result> => {
+    const out = await new Deno.Command("bash", {
+      args,
+      cwd: dir,
+      env,
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    const dec = new TextDecoder();
+    return {
+      code: out.code,
+      stdout: dec.decode(out.stdout),
+      stderr: dec.decode(out.stderr),
+      calls: await read("calls.log"),
+      raw: await read("calls.raw"),
+      bodies: (await read("calls.body")).split("\0").slice(0, -1),
+    };
+  };
   return {
     dir,
-    async run(script, args, env) {
-      const out = await new Deno.Command("bash", {
-        args: [
-          "-c",
-          'export FAKE_ROOT="$PWD" HOME="$PWD" PATH="$PWD/bin:$PATH"; chmod +x bin/*; ' +
-          ': > calls.log; : > calls.raw; : > calls.body; s=$1; shift; exec bash ".specnaut/scripts/backlog/$s" "$@"',
-          "driver",
-          script,
-          ...args,
-        ],
-        cwd: dir,
-        env,
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
-      const dec = new TextDecoder();
-      return {
-        code: out.code,
-        stdout: dec.decode(out.stdout),
-        stderr: dec.decode(out.stderr),
-        calls: await read("calls.log"),
-        raw: await read("calls.raw"),
-        bodies: (await read("calls.body")).split("\0").slice(0, -1),
-      };
-    },
+    run: (script, args, env) =>
+      exec([
+        "-c",
+        PRELUDE + 's=$1; shift; exec bash ".specnaut/scripts/backlog/$s" "$@"',
+        "driver",
+        script,
+        ...args,
+      ], env),
+    sh: (command, env) => exec(["-c", PRELUDE + command], env),
     read,
     write: (rel, text) => Deno.writeTextFile(join(dir, rel), text),
     cleanup: () => Deno.remove(dir, { recursive: true }),
   };
 }
 
-/**
- * Installs what every backlog writer needs beside its own scripts: the shared
- * write rules (`_backlog_plan.sh`, and the `_issue_text.sh` and
- * `_clean_text.sh` it sources) and the argument parser (`_backlog_args.sh`) in `scriptsDir`, and the secret scan they run,
- * `_report_text.sh` and its patterns, in the `../bash` directory where
- * `_clean_text.sh` looks for them.
- */
-export async function installWriterDeps(scriptsDir: string): Promise<void> {
-  for (const name of ["_backlog_args.sh", "_backlog_plan.sh", "_issue_text.sh", "_clean_text.sh"]) {
-    await Deno.copyFile(join(SCRIPTS, name), join(scriptsDir, name));
-  }
-  const bash = join(scriptsDir, "..", "bash");
-  await Deno.mkdir(bash, { recursive: true });
-  for (const name of ["_report_text.sh", "_secret_patterns.txt"]) {
-    await Deno.copyFile(join(BASH, name), join(bash, name));
-  }
-}
-
-/** A local backlog item file, as `add.sh` writes it. */
+/** A local backlog item file, in the shape `backlog.md`'s local **create** writes. */
 export function localItem(num: string, title: string, body = "Body.\n"): string {
   return `---\nnumber: ${num}\ntitle: ${title}\nstatus: Ready\nsize:\npriority:\ncreated: 2026-01-01T00:00:00Z\n---\n\n${body}`;
 }

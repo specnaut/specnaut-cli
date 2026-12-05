@@ -1,10 +1,9 @@
 // Pure helpers for inspecting and emitting the parent/child link
 // convention used by the local Markdown backlog backend.
 //
-// The local scripts (`add.sh --parent <num>`, `cascade-check`-style
-// queries, future tooling) write `parent: "#NNN"` into the frontmatter
-// of a child task. These helpers mirror that convention so unit tests
-// can verify shell-script output without re-implementing parsing.
+// A child created per the `/task` skill's backlog.md carries
+// `parent: "#NNN"` in its frontmatter. These helpers mirror that
+// convention so unit tests can check it without re-implementing parsing.
 //
 // Convention:
 //   parent: "#NNN"   — child of issue NNN

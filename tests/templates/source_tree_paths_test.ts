@@ -102,22 +102,10 @@ Deno.test("the allow-list has no dead entries", () => {
   );
 });
 
-Deno.test("the contract names the destination the code actually computes", () => {
-  // The one path this whole file exists for. Pinned against the string the
-  // harnesses build, so the doc cannot drift from `backlogScriptDestination`
-  // again without a red test.
+Deno.test("the contract names no per-backend source path", () => {
+  // Only the selected backend's scripts are installed, flat: a `<backend>`
+  // segment in a path the contract names would point at nothing.
   const contract = ENTRIES.find((e) => e.name === "backlog-reference-contract");
   assertEquals(typeof contract?.content, "string", "the contract must ship");
-  const text = contract!.content as string;
-  assertEquals(
-    text.includes(".specnaut/scripts/backlog/_config.sh"),
-    true,
-    "the contract must name the installed path",
-  );
-  assertEquals(
-    text.includes("<backend>"),
-    false,
-    "the per-backend segment does not survive installation — only the " +
-      "selected backend's scripts are emitted, and they are emitted flat",
-  );
+  assertEquals((contract!.content as string).includes("<backend>"), false);
 });

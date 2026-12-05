@@ -1,12 +1,11 @@
 import { assertEquals } from "@std/assert";
 import { fromFileUrl, join } from "@std/path";
-import { installWriterDeps } from "./backlog_tracker_fixture.ts";
 
 const SERVER = fromFileUrl(new URL("./cloud_stub_server.ts", import.meta.url));
 export const CLOUD = fromFileUrl(
   new URL("../../templates/core/skills/task/scripts/cloud", import.meta.url),
 );
-/** The shared character rule cloud's `_config.sh` sources (CLOUD_JSON), and its text. */
+/** The shared character rule `request.sh` sources (CLOUD_JSON), and its text. */
 const TEXT_RULE = join(CLOUD, "../_issue_text.sh");
 export const textRule = () => Deno.readTextFile(TEXT_RULE);
 const BASH = fromFileUrl(new URL("../../templates/core/specnaut/scripts/bash", import.meta.url));
@@ -57,6 +56,8 @@ export type RunOptions = {
   curlrc?: string;
   env?: Record<string, string>;
   jqRefusesFilter?: boolean;
+  /** A request body, handed to the script on stdin. */
+  body?: string;
 };
 
 /** A project holding the scripts, a config, and stand-ins for curl and specnaut. */
@@ -68,9 +69,8 @@ async function layOut(dir: string, apiUrl: string, opts: RunOptions) {
   for await (const f of Deno.readDir(CLOUD)) {
     await Deno.copyFile(join(CLOUD, f.name), join(scripts, f.name));
   }
-  // The shared files installed beside it: the character rule cloud's `_config.sh`
-  // sources, and the write rules its writers check a text by.
-  await installWriterDeps(scripts);
+  // The shared files installed beside it: the character rule `request.sh` sources.
+  await Deno.copyFile(TEXT_RULE, join(scripts, "_issue_text.sh"));
   for await (const f of Deno.readDir(BASH)) {
     if (f.isFile) {
       await Deno.copyFile(join(BASH, f.name), join(dir, ".specnaut", "scripts", "bash", f.name));
@@ -92,6 +92,7 @@ async function layOut(dir: string, apiUrl: string, opts: RunOptions) {
     );
   }
   await Deno.writeTextFile(join(dir, ".token"), `${opts.token ?? TOKEN}\n`);
+  await Deno.writeTextFile(join(dir, ".body"), opts.body ?? "");
   await Deno.writeTextFile(join(dir, ".bin", "specnaut"), "#!/usr/bin/env bash\ncat .token\n");
 }
 
@@ -109,7 +110,7 @@ export async function run(
       args: [
         "-c",
         'export REAL_CURL=$(command -v curl) REAL_JQ=$(command -v jq) HOME="$PWD" PATH="$PWD/.bin:$PATH"; ' +
-        'chmod +x .bin/*; s=$1; shift; exec bash ".specnaut/scripts/backlog/$s" "$@"',
+        'chmod +x .bin/*; s=$1; shift; exec bash ".specnaut/scripts/backlog/$s" "$@" <.body',
         "driver",
         script,
         ...args,
