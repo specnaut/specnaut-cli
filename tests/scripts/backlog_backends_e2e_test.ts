@@ -63,7 +63,7 @@ const BODY = "## Why\n\nUsers export by hand.\n";
 
 Deno.test("github: add, move and close an item with backlog.md's commands", async () => {
   const p = await project("github");
-  const v = { "<repo>": "acme/my-app", "<d>": "work", "$B": ".specnaut/scripts/backlog" };
+  const v = { "<repo>": "acme/my-app", "<d>": "work" };
   try {
     await scanned(p, "work", { "title.txt": TITLE, "body.md": BODY });
     const create = await ok(
@@ -85,14 +85,17 @@ Deno.test("github: add, move and close an item with backlog.md's commands", asyn
     assertStringIncludes(create.raw, BODY);
 
     const status = (column: string) =>
-      fill(documented("github", "bash $B/set-status.sh <n> '<column>'"), {
+      fill(documented("github", "bash .specnaut/scripts/backlog/set-status.sh <n> '<column>'"), {
         ...v,
         "<n>": n,
         "<column>": column,
       });
     const placed = await ok(
       p,
-      fill(documented("github", "bash $B/set-status.sh <n> Backlog"), { ...v, "<n>": n }),
+      fill(documented("github", "bash .specnaut/scripts/backlog/set-status.sh <n> Backlog"), {
+        ...v,
+        "<n>": n,
+      }),
     );
     assertStringIncludes(placed.calls, "--single-select-option-id\tO_BACKLOG");
     assertStringIncludes(placed.stdout, "SET #5 Status Backlog");
@@ -120,7 +123,10 @@ Deno.test("github: add, move and close an item with backlog.md's commands", asyn
     );
     const done = await ok(
       p,
-      fill(documented("github", "bash $B/set-status.sh <n> Done"), { ...v, "<n>": n }),
+      fill(documented("github", "bash .specnaut/scripts/backlog/set-status.sh <n> Done"), {
+        ...v,
+        "<n>": n,
+      }),
     );
     assertStringIncludes(done.calls, "--single-select-option-id\tO_DONE");
   } finally {
@@ -253,7 +259,7 @@ Deno.test("local: add, move and close an item as backlog.md writes the files, re
 
 Deno.test("cloud: add, move and close an item with backlog.md's commands, the token never on a command line", async () => {
   const p = await project("cloud");
-  const v = { "<key>": "K", "<d>": "work", "$R": "bash .specnaut/scripts/backlog/request.sh" };
+  const v = { "<key>": "K", "<d>": "work" };
   try {
     await scanned(p, "work", { "title.txt": TITLE, "body.md": BODY });
     await ok(
@@ -266,7 +272,13 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
         v,
       ),
     );
-    const create = await ok(p, fill(documented("cloud", "$R POST /tasks < <d>/req.json"), v));
+    const create = await ok(
+      p,
+      fill(
+        documented("cloud", "bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json"),
+        v,
+      ),
+    );
     assertEquals(JSON.parse(create.bodies[0]), {
       projectKey: "K",
       title: "Add the export button",
@@ -279,7 +291,7 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
       fill(
         documented(
           "cloud",
-          `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' > <d>/req.json && $R PATCH /tasks < <d>/req.json`,
+          `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json`,
         ),
         { ...v, "<n>": n, "<column>": column },
       );

@@ -55,3 +55,13 @@ Deno.test("each tracker backend names how its labels are listed", () => {
     );
   }
 });
+
+Deno.test("every command spells its script's path: no shell variable outlives the call that set it", () => {
+  const vars = DOC.split("\n").filter((l) => /`[A-Z]=|\$[A-Z]\b/.test(l));
+  assertEquals(vars, []);
+  assertStringIncludes(DOC, "bash .specnaut/scripts/backlog/set-status.sh <n> '<column>'");
+  assertStringIncludes(
+    DOC,
+    "bash .specnaut/scripts/backlog/request.sh GET '/columns?projectKey={project}'",
+  );
+});
