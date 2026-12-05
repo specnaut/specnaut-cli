@@ -24,24 +24,36 @@ const NEXT_COMMAND = /[;&|\n\r]/;
  * rule `Bash(npm test:*)`, only ends the word: what follows is not a command's first word.
  */
 export function shellSegments(text: string): string[][] {
-  const segments: string[][] = [[]];
-  let word: string | null = null;
+  const split: Split = { segments: [[]], word: null };
   let i = 0;
   while (i < text.length) {
     if (SEPARATOR.test(text[i])) {
-      const opens = NEXT_COMMAND.test(text[i]) || (text[i] === "(" && word === null);
-      if (word !== null) segments.at(-1)!.push(word);
-      word = null;
-      if (opens && segments.at(-1)!.length > 0) segments.push([]);
+      separate(split, text[i]);
       i++;
       continue;
     }
     const [part, next] = wordPart(text, i);
-    word = (word ?? "") + part;
+    split.word = (split.word ?? "") + part;
     i = next;
   }
-  if (word !== null) segments.at(-1)!.push(word);
-  return segments.filter((s) => s.length > 0);
+  endWord(split);
+  return split.segments.filter((s) => s.length > 0);
+}
+
+/** A split under way: the commands so far, the last one being read, and the word being read. */
+type Split = { readonly segments: string[][]; word: string | null };
+
+/** Ends the word at the separator `c`, and starts another command where `c` does. */
+function separate(split: Split, c: string): void {
+  const opens = NEXT_COMMAND.test(c) || (c === "(" && split.word === null);
+  endWord(split);
+  if (opens && split.segments.at(-1)!.length > 0) split.segments.push([]);
+}
+
+/** Adds the word being read, if any, to the command being read. */
+function endWord(split: Split): void {
+  if (split.word !== null) split.segments.at(-1)!.push(split.word);
+  split.word = null;
 }
 
 /** The part of a word that starts at `i`, unquoted, and where the next part starts. */
