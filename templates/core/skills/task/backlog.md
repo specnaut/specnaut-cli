@@ -89,8 +89,9 @@ Line by line, in order:
   product owner and take its corrected plan from step 3. `secret`: the credential-like value is
   removed. `hidden`: HTML comments, link-reference definitions, invisible or control characters
   and CRLF line endings are removed. `quick-action`: no line may open with `/` and a letter.
-  Never encode, split or reformat a value to get it past the scan. **Exit 2**: stop; the scan did
-  not run.
+  Never encode, split or reformat a value to get it past the scan. An append's combined body
+  refused when its new text passed: the old body is at fault — post the text as a **comment**
+  instead, and say so. **Exit 2**: stop; the scan did not run.
 - **`close`** runs the backend's **open children** command first; any number printed: do not
   close, name the open children. Children close before their epic.
 - **A failure** stops the run: report the line and the command's error. The lines before it
@@ -141,7 +142,7 @@ numbers). `gh` needs the `project` scope: on a 404 from `gh project`, `gh auth r
 | **list** | `gh issue list --repo <repo> --state open --limit 200 --json number,projectItems --jq '.[] \| select(.projectItems \| length > 0) \| "#\(.number)  \(.projectItems[0].status.name // "-")"'` |
 | **column** | `gh project item-list <N> --owner <owner> --format json --limit 1000 \| jq --arg c '<column>' '.items[] \| select(.status == $c) \| .content.number'` |
 | **create** | `gh issue create --repo <repo> --title "$(cat <d>/title.txt)" --body-file <d>/body.md [--label '<a>,<b>']` prints the issue URL, whose last segment is the number; then `bash .specnaut/scripts/backlog/set-status.sh <n> Backlog`, which puts it on the board. A `parent`: **link** next |
-| **edit** | title: `gh issue edit <n> --repo <repo> --title "$(cat <d>/title.txt)"`. Append: `gh issue view <n> --repo <repo> --json body --jq .body > <d>/old.md` (never printed), `cat <d>/old.md <d>/append.md > <d>/body.md`, `gh issue edit <n> --repo <repo> --body-file <d>/body.md` |
+| **edit** | title: `gh issue edit <n> --repo <repo> --title "$(cat <d>/title.txt)"`. Append, the old body never printed and the combined body scanned: `gh issue view <n> --repo <repo> --json body --jq .body > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && gh issue edit <n> --repo <repo> --body-file <d>/body.md` |
 | **comment** | `gh issue comment <n> --repo <repo> --body-file <d>/comment.md` |
 | **move** | `bash .specnaut/scripts/backlog/set-status.sh <n> '<column>'` — its header has the exits |
 | **classify** | `Priority`, `Size`: `bash .specnaut/scripts/backlog/set-status.sh <n> '<value>' --field '<axis>'`; exit 1 (no such field): the label `'priority:<value>'` / `'size:<value>'` instead (**label**), and say so — never both. `IssueType`: `gh api -X PATCH repos/<repo>/issues/<n> -f type='<value>' --jq .number`. `StartDate`, `TargetDate`, `Estimate`: only when `gh project field-list <N> --owner <owner> --format json` lists the field; then `gh project item-edit --id <item> --project-id <project> --field-id <field> --date '<value>'` (`--number` for `Estimate`), with `<item>` from `gh project item-add <N> --owner <owner> --url https://github.com/<repo>/issues/<n> --format json --jq .id` and `<project>` from `gh project view <N> --owner <owner> --format json --jq .id`. No field: say nothing |
@@ -185,7 +186,7 @@ jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr(
 | **list** | `glab issue list --repo <p> --per-page 100 --output json \| jq -r '.[] \| "#\(.iid)  \(([.labels[] \| select(startswith("Status::"))][0] // "Status::-") \| ltrimstr("Status::"))"'` |
 | **column** | `glab issue list --repo <p> --label 'Status::<column>' --per-page 100 --output json \| jq '.[].iid'` |
 | **create** | the command above; it prints the number. A `parent`: **link** next |
-| **edit** | the same form, `-X PUT "projects/<path>/issues/<n>"`, with `{title}` or `{description}` alone; to append, `glab api "projects/<path>/issues/<n>" \| jq -r .description > <d>/old.md` first (never printed) and send `old.md` + `append.md` |
+| **edit** | the same form, `-X PUT "projects/<path>/issues/<n>"`, with `{title}` alone. Append, the old body never printed and the combined body scanned: `glab api "projects/<path>/issues/<n>" \| jq -r '.description // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && jq -n --rawfile b <d>/body.md '{description: $b}' \| glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - \| jq .iid` |
 | **comment** | `jq -n --rawfile b <d>/comment.md '{body: $b}' \| glab api -X POST "projects/<path>/issues/<n>/notes" -H "Content-Type: application/json" --input - \| jq .id` |
 | **move** | `glab issue update <n> --repo <p> --label 'Status::<column>' >/dev/null` |
 | **classify** | `--label 'priority::<value>'`, `'size::<value>'`, `'type::<value>'`; the date and estimate axes do not exist here: say so |

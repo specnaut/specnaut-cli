@@ -95,6 +95,7 @@ ans=""
 case "$1 \${2:-}" in
   "issue create") ans="https://github.com/acme/my-app/issues/5" ;;
   "issue list") ans='${JSON.stringify(GH_ISSUES)}' ;;
+  "issue view") ans=$(jq -n --arg b "\${FAKE_OLD_BODY-}" '{body: $b}') ;;
   "project view") ans='{"id":"PVT_1","url":"https://github.com/orgs/acme/projects/7"}' ;;
   "project field-list") ans='{"fields":[{"id":"F_STATUS","name":"Status","options":[{"id":"O_BACKLOG","name":"Backlog"},{"id":"O_READY","name":"Ready"},{"id":"O_DONE","name":"Done"}]},{"id":"F_PRIO","name":"Priority","options":[{"id":"O_P1","name":"P1"}]},{"id":"F_TITLE","name":"Title"}]}' ;;
   "project item-add") ans='{"id":"PVTI_5"}' ;;
@@ -107,6 +108,7 @@ exit 0`,
 case "$1 \${2:-}" in
   "issue create") echo "https://gitlab.example.com/acme/my-app/-/issues/5" ;;
   "issue list") echo '${JSON.stringify(GL_ISSUES)}' ;;
+  "api projects/"*) jq -n --arg b "\${FAKE_OLD_BODY-}" '{iid: 5, description: (if $b == "" then null else $b end)}' ;;
   "api -X") echo '{"iid":5,"web_url":"https://gitlab.example.com/acme/my-app/-/issues/5"}' ;;
   *) echo '{}' ;;
 esac
