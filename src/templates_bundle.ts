@@ -2146,11 +2146,11 @@ numbers). \`gh\` needs the \`project\` scope: on a 404 from \`gh project\`, \`gh
 \`\`\`yaml
 # .specnaut/backlog-config.yml
 host: gitlab.com         # or your self-hosted instance
-project_id: ""           # numeric id (e.g. "12345") or path "group/project"
+project_id: ""           # the path "group/project", never the numeric id
 \`\`\`
 
 Every command runs with \`GITLAB_HOST=<host>\`; \`<p>\` is \`project_id\`, and \`<path>\` is it as one URL
-segment (\`group%2Fproject\`, or the number). \`glab auth login\` once on that host. A column is the
+segment (\`group%2Fproject\`). \`glab auth login\` once on that host. A column is the
 scoped label \`Status::<column>\` (\`Backlog\`, \`Ready\`, \`In progress\`, \`In review\`, \`Done\`): one per
 scope, so setting one replaces the other. GitLab runs a quick action found on a line of text, which
 is why \`secret-scan.sh\` refuses one here.
@@ -2174,10 +2174,10 @@ jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: (\$t | rtrimstr
 | **label** | \`glab issue update <n> --repo <p> --label '<a>,<b>' >/dev/null\` |
 | **labels** | \`glab api "projects/<path>/labels" --paginate \\| jq -r '.[].name'\` |
 | **link** | \`glab issue update <n> --repo <p> --label 'parent::#<parent>' >/dev/null\` |
-| **open children** | \`glab issue list --repo <p> --label 'parent::#<n>' --output json \\| jq '.[].iid'\` |
+| **open children** | \`glab api "projects/<path>/issues?state=opened&labels=parent::%23<n>&per_page=100" --paginate \\| jq '.[].iid'\` |
 | **parent** | \`glab issue view <n> --repo <p> --output json \\| jq -r '.labels[] \\| select(test("^parent::#[0-9]+\$")) \\| ltrimstr("parent::#")'\` |
 | **close** | \`glab issue close <n> --repo <p> >/dev/null\`, then **move** to \`Done\`. GitLab records no close reason: for \`not_planned\`, add the label \`not-planned\` and say so |
-| **board** | \`https://<host>/<group/project>/-/boards\` (a numeric id: \`glab api projects/<p> \\| jq -r .path_with_namespace\`) |
+| **board** | \`https://<host>/<p>/-/boards\` |
 
 - **Closing** — close the issue (don't just move to Done). The repo's issue history is the audit trail.
 <!-- END: backend=gitlab -->
@@ -4040,10 +4040,8 @@ Build the URL from those, by this table and nothing else.
 | \`local\` | relative path \`.specnaut/backlog/<n>-<slug>.md\` | the task file on disk |
 | \`cloud\` | *no link* — see below | — |
 
-**GitLab \`project_id\` is dual-form.** It is either a numeric id or a
-\`group/project\` path. The path form links directly. The numeric form is resolved
-to a path once via \`glab api projects/<id>\` → \`path_with_namespace\`; if that
-call fails, degrade rather than guess.
+**GitLab \`project_id\` is the \`group/project\` path**, never a numeric id, so it
+links directly.
 
 **Cloud has no browser URL today** and is deliberately deferred. Its config
 carries an API base and a project key, and the task payloads expose no web
@@ -7592,24 +7590,25 @@ case \$HOST in http://*)
   } ;;
 esac
 
-# glab is handed project_id as --repo, which also reads a URL, a Git URL or
-# HOST/GROUP/PROJECT, any of them naming a host of its own. So it is a numeric
-# id or a group/project path and nothing else, and a path of three segments or
-# more does not open with a dotted one, which glab may take for a host.
+# glab is handed project_id as --repo, which reads a group/project path and
+# never a numeric id, and also reads a URL, a Git URL or HOST/GROUP/PROJECT,
+# any of them naming a host of its own. So it is a group/project path and
+# nothing else, and a path of three segments or more does not open with a
+# dotted one, which glab may take for a host.
 if ! printf '%s\\n' "\$PROJECT_ID" | LC_ALL=C grep -Eq \\
-  '^([1-9][0-9]{0,18}|[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)+)\$' ||
+  '^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)+\$' ||
   printf '%s\\n' "\$PROJECT_ID" | LC_ALL=C grep -Eq '^[^/]*\\.[^/]*/[^/]+/'; then
-  echo "error: backlog-config.yml project_id is not a numeric id or a group/project path." >&2
+  echo "error: backlog-config.yml project_id is not a group/project path (a numeric id: write the project's path)." >&2
   exit 2
 fi
 
-# \`glab\` reads the host from the GITLAB_HOST env var; the --repo flag
-# accepts either a numeric id or a "group/project" path.
+# \`glab\` reads the host from the GITLAB_HOST env var; --repo takes the
+# "group/project" path.
 export GITLAB_HOST="\$HOST"
 export PROJECT_ID
 
-# project_path -- project_id as one API path segment: a \`group/project\` path
-# URL-encoded, a numeric id unchanged. \`-j\`, never \`-r\`: no newline is written,
+# project_path -- project_id as one API path segment: the \`group/project\` path
+# URL-encoded. \`-j\`, never \`-r\`: no newline is written,
 # so a native Windows jq.exe has none to turn into CRLF.
 project_path() { jq_lf -jn --arg p "\$PROJECT_ID" '\$p | @uri'; }
 

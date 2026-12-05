@@ -65,7 +65,7 @@ Deno.test("gitlab _config.sh reads the host `specnaut init` writes, LF or CRLF",
   };
   const populated = strategy.initConfigStub({ url });
   // The empty stub, once its project_id is filled in, keeps its commented host line.
-  const filled = strategy.initConfigStub().replace('project_id: ""', 'project_id: "7"');
+  const filled = strategy.initConfigStub().replace('project_id: ""', 'project_id: "acme/my-app"');
   for (const [config, host] of [[populated, "gitlab.example.com"], [filled, "gitlab.com"]]) {
     for (const text of [config, config.replaceAll("\n", "\r\n")]) {
       const r = await source(text);
@@ -119,8 +119,8 @@ Deno.test("gitlab _config.sh refuses any other host, and glab is never given it"
 const withProject = (id: string) => `host: gitlab.example.com\nproject_id: ${id}\n`;
 const LIST = 'glab issue list --repo "$PROJECT_ID"';
 
-Deno.test("gitlab _config.sh hands glab a numeric id or a group/project path", async () => {
-  for (const id of ["7", "1234567", "acme/my-app", "acme/sub.group/my_app", "my.group/app"]) {
+Deno.test("gitlab _config.sh hands glab a group/project path", async () => {
+  for (const id of ["acme/my-app", "acme/sub.group/my_app", "my.group/app"]) {
     const r = await source(withProject(`"${id}"`), LIST);
     assertEquals([r.code, r.calls], [0, `issue list --repo ${id}\n`], r.out);
   }
@@ -138,6 +138,9 @@ Deno.test("gitlab _config.sh refuses a project_id glab could read as another hos
       "acme//my-app",
       "my-app",
       "07",
+      // glab's --repo reads a path, never a numeric id.
+      "7",
+      "1234567",
       "acme/my-app?x=1",
     ]
   ) {

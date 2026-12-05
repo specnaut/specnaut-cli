@@ -295,7 +295,12 @@ Deno.test("github: list prints number and column, never a title", async () => {
 });
 
 Deno.test("gitlab: list and the reads print numbers and columns, never a title", async () => {
-  await reads("gitlab", { "<p>": "acme/my-app", "<n>": "2", "<column>": "Ready" }, [
+  const v = { "<p>": "acme/my-app", "<path>": "acme%2Fmy-app", "<n>": "2", "<column>": "Ready" };
+  await reads("gitlab", v, [
+    [
+      `glab api "projects/<path>/issues?state=opened&labels=parent::%23<n>&per_page=100" --paginate | jq '.[].iid'`,
+      "5\n",
+    ],
     [
       String
         .raw`glab issue list --repo <p> --per-page 100 --output json | jq -r '.[] | "#\(.iid)  \(([.labels[] | select(startswith("Status::"))][0] // "Status::-") | ltrimstr("Status::"))"'`,

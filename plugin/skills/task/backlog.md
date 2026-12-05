@@ -165,11 +165,11 @@ numbers). `gh` needs the `project` scope: on a 404 from `gh project`, `gh auth r
 ```yaml
 # .specnaut/backlog-config.yml
 host: gitlab.com         # or your self-hosted instance
-project_id: ""           # numeric id (e.g. "12345") or path "group/project"
+project_id: ""           # the path "group/project", never the numeric id
 ```
 
 Every command runs with `GITLAB_HOST=<host>`; `<p>` is `project_id`, and `<path>` is it as one URL
-segment (`group%2Fproject`, or the number). `glab auth login` once on that host. A column is the
+segment (`group%2Fproject`). `glab auth login` once on that host. A column is the
 scoped label `Status::<column>` (`Backlog`, `Ready`, `In progress`, `In review`, `Done`): one per
 scope, so setting one replaces the other. GitLab runs a quick action found on a line of text, which
 is why `secret-scan.sh` refuses one here.
@@ -193,10 +193,10 @@ jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr(
 | **label** | `glab issue update <n> --repo <p> --label '<a>,<b>' >/dev/null` |
 | **labels** | `glab api "projects/<path>/labels" --paginate \| jq -r '.[].name'` |
 | **link** | `glab issue update <n> --repo <p> --label 'parent::#<parent>' >/dev/null` |
-| **open children** | `glab issue list --repo <p> --label 'parent::#<n>' --output json \| jq '.[].iid'` |
+| **open children** | `glab api "projects/<path>/issues?state=opened&labels=parent::%23<n>&per_page=100" --paginate \| jq '.[].iid'` |
 | **parent** | `glab issue view <n> --repo <p> --output json \| jq -r '.labels[] \| select(test("^parent::#[0-9]+$")) \| ltrimstr("parent::#")'` |
 | **close** | `glab issue close <n> --repo <p> >/dev/null`, then **move** to `Done`. GitLab records no close reason: for `not_planned`, add the label `not-planned` and say so |
-| **board** | `https://<host>/<group/project>/-/boards` (a numeric id: `glab api projects/<p> \| jq -r .path_with_namespace`) |
+| **board** | `https://<host>/<p>/-/boards` |
 
 - **Closing** — close the issue (don't just move to Done). The repo's issue history is the audit trail.
 <!-- END: backend=gitlab -->

@@ -108,6 +108,7 @@ exit 0`,
 case "$1 \${2:-}" in
   "issue create") echo "https://gitlab.example.com/acme/my-app/-/issues/5" ;;
   "issue list") echo '${JSON.stringify(GL_ISSUES)}' ;;
+  "api projects/"*"/issues?"*) echo '${JSON.stringify(GL_ISSUES)}' ;;
   "api projects/"*) jq -n --arg b "\${FAKE_OLD_BODY-}" '{iid: 5, description: (if $b == "" then null else $b end)}' ;;
   "api -X") echo '{"iid":5,"web_url":"https://gitlab.example.com/acme/my-app/-/issues/5"}' ;;
   *) echo '{}' ;;

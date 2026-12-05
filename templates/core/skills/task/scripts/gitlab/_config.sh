@@ -71,24 +71,25 @@ case $HOST in http://*)
   } ;;
 esac
 
-# glab is handed project_id as --repo, which also reads a URL, a Git URL or
-# HOST/GROUP/PROJECT, any of them naming a host of its own. So it is a numeric
-# id or a group/project path and nothing else, and a path of three segments or
-# more does not open with a dotted one, which glab may take for a host.
+# glab is handed project_id as --repo, which reads a group/project path and
+# never a numeric id, and also reads a URL, a Git URL or HOST/GROUP/PROJECT,
+# any of them naming a host of its own. So it is a group/project path and
+# nothing else, and a path of three segments or more does not open with a
+# dotted one, which glab may take for a host.
 if ! printf '%s\n' "$PROJECT_ID" | LC_ALL=C grep -Eq \
-  '^([1-9][0-9]{0,18}|[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)+)$' ||
+  '^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)+$' ||
   printf '%s\n' "$PROJECT_ID" | LC_ALL=C grep -Eq '^[^/]*\.[^/]*/[^/]+/'; then
-  echo "error: backlog-config.yml project_id is not a numeric id or a group/project path." >&2
+  echo "error: backlog-config.yml project_id is not a group/project path (a numeric id: write the project's path)." >&2
   exit 2
 fi
 
-# `glab` reads the host from the GITLAB_HOST env var; the --repo flag
-# accepts either a numeric id or a "group/project" path.
+# `glab` reads the host from the GITLAB_HOST env var; --repo takes the
+# "group/project" path.
 export GITLAB_HOST="$HOST"
 export PROJECT_ID
 
-# project_path -- project_id as one API path segment: a `group/project` path
-# URL-encoded, a numeric id unchanged. `-j`, never `-r`: no newline is written,
+# project_path -- project_id as one API path segment: the `group/project` path
+# URL-encoded. `-j`, never `-r`: no newline is written,
 # so a native Windows jq.exe has none to turn into CRLF.
 project_path() { jq_lf -jn --arg p "$PROJECT_ID" '$p | @uri'; }
 

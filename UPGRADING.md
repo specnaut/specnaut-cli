@@ -85,6 +85,12 @@ line). A script of your own that called a removed one runs the command `backlog.
 `create-new-feature.sh` no longer looks the epic up or moves the card: pass `--epic <id>`, and move
 the card with the backend's **move**; the bundled `/task plan` does both.
 
+### GitLab `project_id`
+
+`project_id` in `.specnaut/backlog-config.yml` is the project's `group/project` path, never its
+numeric id: `glab --repo` reads a path. A numeric id is now refused with a message; replace it with
+the path the project's URL shows.
+
 ## 9.1.0 → 9.2.0
 
 Run `specnaut upgrade`. The default size limits become file 200 / 500 lines, function 20 / 50 and

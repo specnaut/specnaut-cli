@@ -61,10 +61,8 @@ Build the URL from those, by this table and nothing else.
 | `local` | relative path `.specnaut/backlog/<n>-<slug>.md` | the task file on disk |
 | `cloud` | *no link* — see below | — |
 
-**GitLab `project_id` is dual-form.** It is either a numeric id or a
-`group/project` path. The path form links directly. The numeric form is resolved
-to a path once via `glab api projects/<id>` → `path_with_namespace`; if that
-call fails, degrade rather than guess.
+**GitLab `project_id` is the `group/project` path**, never a numeric id, so it
+links directly.
 
 **Cloud has no browser URL today** and is deliberately deferred. Its config
 carries an API base and a project key, and the task payloads expose no web
