@@ -61,6 +61,27 @@ Deno.test("a domain free of the forbidden imports passes, and says what it check
   assertStringIncludes(r.stdout, `boundary-check: 1 file(s) under domain: ${CLEAN} 1 pattern(s)`);
 });
 
+Deno.test("_config.sh without its _config_utf8.sh beside it is exit 2, never a pass", async () => {
+  const dir = await repo(
+    { "src/domain/a.ts": "export const a = 1;\n" },
+    config(DOMAIN, ["web-framework"]),
+  );
+  const src = dirname(fromFileUrl(
+    new URL("../../templates/core/specnaut/scripts/bash/boundary-check.sh", import.meta.url),
+  ));
+  const runIn = async (helpers: string[]) => {
+    const lone = await Deno.makeTempDir();
+    for (const f of ["boundary-check.sh", ...helpers]) {
+      await Deno.copyFile(join(src, f), join(lone, f));
+    }
+    return await run("bash", [bashPath(join(lone, "boundary-check.sh"))], dir);
+  };
+  const missing = await runIn(["_config.sh", "_c_quoted.sh"]);
+  assertEquals(missing.code, 2, missing.stdout + missing.stderr);
+  assertStringIncludes(missing.stderr, "_config_utf8.sh");
+  assertEquals((await runIn(["_config.sh", "_c_quoted.sh", "_config_utf8.sh"])).code, 0);
+});
+
 Deno.test("a forbidden import fails, as file:line: pattern", async () => {
   const dir = await repo({ "src/domain/order.ts": VIOLATION }, config(DOMAIN, FORBID));
   const r = await check(dir);

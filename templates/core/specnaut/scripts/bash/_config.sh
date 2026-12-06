@@ -163,8 +163,7 @@ config_size_limits() {
   while IFS=$'\t' read -r kind n key child; do
     [ "$kind" = K ] && [ "$key" != exempt ] || continue
     lim="$(_config_unit "$key" "$n" "$records")" || { printf '%s\n' "$lim"; return 2; }
-    # $key is one of the four map keys config_parse was given: it names one of the locals above.
-    printf -v "$key" '%s' "$lim config"
+    case "$key" in file | function | class | constitution) printf -v "$key" '%s' "$lim config" ;; esac
   done <<<"$records"
   printf '%s\n' "file ${file:-$CONFIG_DEFAULT_FILE default}"
   printf '%s\n' "function ${function:-$CONFIG_DEFAULT_FUNCTION default}"

@@ -57,7 +57,7 @@ here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "$here/_config.sh" && . "$here/_c_quoted.sh" && . "$here/_size_ratchet_args.sh" &&
   . "$here/_size_exempt.sh"; } || {
-  printf '%s\n' "size-ratchet: _config.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
+  printf '%s\n' "size-ratchet: _config.sh, _config_utf8.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
   exit 3
 }
 size_ratchet_options "$@"

@@ -54,7 +54,7 @@ usage() { fail "usage: boundary-check.sh"; }
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "$here/_config.sh" && . "$here/_c_quoted.sh"; } ||
-  fail "_config.sh or _c_quoted.sh is missing beside the script"
+  fail "_config.sh, _config_utf8.sh or _c_quoted.sh is missing beside the script"
 # Every GIT_* variable a hook or a caller exported names another view of the repository
 # (GIT_DIR, GIT_INDEX_FILE, alternates): each is dropped, and one that cannot be is a refusal.
 names="$(compgen -e)" || fail "the environment cannot be listed"

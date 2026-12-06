@@ -10,7 +10,7 @@
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { exists } from "@std/fs/exists";
-import { join } from "@std/path";
+import { fromFileUrl, join } from "@std/path";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
 import {
   BASH,
@@ -205,6 +205,21 @@ Deno.test("a missing _config.sh beside the script is exit 3, never a pass", asyn
   const lone = join(await Deno.makeTempDir(), "size-ratchet.sh");
   await Deno.copyFile(SCRIPT, lone);
   assertEquals((await run(BASH, [bashPath(lone)], dir)).code, 3);
+});
+
+Deno.test("_config.sh without its _config_utf8.sh beside it is exit 3, never a pass", async () => {
+  const dir = await repo(10);
+  const src = fromFileUrl(new URL("../../templates/core/specnaut/scripts/bash/", import.meta.url));
+  const run3 = async (helpers: string[]) => {
+    const lone = await Deno.makeTempDir();
+    for (const f of ["size-ratchet.sh", ...helpers]) {
+      await Deno.copyFile(join(src, f), join(lone, f));
+    }
+    return (await run(BASH, [bashPath(join(lone, "size-ratchet.sh"))], dir)).code;
+  };
+  const rest = ["_config.sh", "_c_quoted.sh", "_size_ratchet_args.sh", "_size_exempt.sh"];
+  assertEquals(await run3(rest), 3);
+  assertEquals(await run3([...rest, "_config_utf8.sh"]), 0);
 });
 
 Deno.test("outside a git work tree it exits 3", async () => {

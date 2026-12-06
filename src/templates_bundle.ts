@@ -21881,8 +21881,7 @@ config_size_limits() {
   while IFS=\$'\\t' read -r kind n key child; do
     [ "\$kind" = K ] && [ "\$key" != exempt ] || continue
     lim="\$(_config_unit "\$key" "\$n" "\$records")" || { printf '%s\\n' "\$lim"; return 2; }
-    # \$key is one of the four map keys config_parse was given: it names one of the locals above.
-    printf -v "\$key" '%s' "\$lim config"
+    case "\$key" in file | function | class | constitution) printf -v "\$key" '%s' "\$lim config" ;; esac
   done <<<"\$records"
   printf '%s\\n' "file \${file:-\$CONFIG_DEFAULT_FILE default}"
   printf '%s\\n' "function \${function:-\$CONFIG_DEFAULT_FUNCTION default}"
@@ -22687,7 +22686,7 @@ here="\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "\$here/_config.sh" && . "\$here/_c_quoted.sh" && . "\$here/_size_ratchet_args.sh" &&
   . "\$here/_size_exempt.sh"; } || {
-  printf '%s\\n' "size-ratchet: _config.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
+  printf '%s\\n' "size-ratchet: _config.sh, _config_utf8.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
   exit 3
 }
 size_ratchet_options "\$@"
@@ -23078,7 +23077,7 @@ usage() { fail "usage: boundary-check.sh"; }
 here="\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "\$here/_config.sh" && . "\$here/_c_quoted.sh"; } ||
-  fail "_config.sh or _c_quoted.sh is missing beside the script"
+  fail "_config.sh, _config_utf8.sh or _c_quoted.sh is missing beside the script"
 # Every GIT_* variable a hook or a caller exported names another view of the repository
 # (GIT_DIR, GIT_INDEX_FILE, alternates): each is dropped, and one that cannot be is a refusal.
 names="\$(compgen -e)" || fail "the environment cannot be listed"
