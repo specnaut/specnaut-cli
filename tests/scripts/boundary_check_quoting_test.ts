@@ -138,7 +138,10 @@ Deno.test("every repository a case created is removed", {
 }, async () => {
   assert(made.length > 0, "no case ran");
   for (const dir of made) {
-    const left = await Deno.lstat(dir).then(() => true, () => false);
+    const left = await Deno.lstat(dir).then(() => true, (e) => {
+      if (e instanceof Deno.errors.NotFound) return false;
+      throw e;
+    });
     assertEquals(left, false, `${dir} was left behind`);
   }
 });

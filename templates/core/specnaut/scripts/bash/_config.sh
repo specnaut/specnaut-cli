@@ -130,11 +130,11 @@ config_parse() {
   if [ ! -f "$file" ]; then printf '%s\n' "is not a regular file"; return 2; fi
   if [ ! -r "$file" ]; then printf '%s\n' "cannot be read"; return 2; fi
   # Bytes under LC_ALL=C, so the control range is C0 and DEL; a NUL, which awk ends a line at, as 0x01.
-  if ! tr '\000' '\001' <"$file" | LC_ALL=C awk "$_CONFIG_UTF8_AWK"; then
+  if ! LC_ALL=C tr '\000' '\001' <"$file" | LC_ALL=C awk "$_CONFIG_UTF8_AWK"; then
     printf '%s\n' "is not valid UTF-8"
     return 2
   fi
-  tr '\000' '\001' <"$file" | LC_ALL=C awk -v maps="$2" -v lists="$3" "$_CONFIG_AWK" || return 2
+  LC_ALL=C tr '\000' '\001' <"$file" | LC_ALL=C awk -v maps="$2" -v lists="$3" "$_CONFIG_AWK" || return 2
 }
 
 # One unit's "<target> <ceiling>" from its M records, or the reason and 2.
