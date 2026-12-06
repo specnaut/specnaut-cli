@@ -25,7 +25,26 @@ const VIOLATION = 'export const a = 1;\nimport x from "web-framework";\n';
  */
 type How = { flags?: string[]; prepare?: (dir: string) => Promise<void>; shim?: "-q" | "-n" };
 
-/** A committed repo holding `files` and a `boundaries.yml` of single-quoted entries. */
+/** Every repository a case made, so the last test can say each was removed (cli#833). */
+const made: string[] = [];
+
+/** A committed repo in `dir` holding `files` and a `boundaries.yml` of single-quoted entries. */
+async function commitRepo(dir: string, files: Record<string, string>, lists: string) {
+  await run("git", ["init", "-q"], dir);
+  for (const [path, content] of Object.entries({ "README.md": "a project\n", ...files })) {
+    await Deno.mkdir(dirname(join(dir, path)), { recursive: true });
+    await Deno.writeTextFile(join(dir, path), content);
+  }
+  await Deno.mkdir(join(dir, ".specnaut"));
+  await Deno.writeTextFile(join(dir, BOUNDARIES_CONFIG_PATH), lists);
+  await run("git", ["add", "-A"], dir);
+  await run("git", ["commit", "-q", "-m", "init"], dir);
+}
+
+const list = (key: string, values: string[]) =>
+  `${key}:\n${values.map((v) => `  - '${v}'\n`).join("")}`;
+
+/** The check run over a committed repo holding `files`; the repo is removed whatever happens. */
 async function check(
   files: Record<string, string>,
   domain: string[],
@@ -33,26 +52,18 @@ async function check(
   how: How = {},
 ) {
   const dir = await Deno.makeTempDir({ prefix: "boundary-quoting-" });
-  await run("git", ["init", "-q"], dir);
-  for (const [path, content] of Object.entries({ "README.md": "a project\n", ...files })) {
-    await Deno.mkdir(dirname(join(dir, path)), { recursive: true });
-    await Deno.writeTextFile(join(dir, path), content);
+  made.push(dir);
+  try {
+    await commitRepo(dir, files, list("domain", domain) + list("forbid", forbid));
+    await how.prepare?.(dir);
+    const args = [...how.flags ?? [], SCRIPT];
+    const r = how.shim ? await shimmed(how.shim, args, dir) : await run("bash", args, dir);
+    const out = r.stdout + r.stderr;
+    assert(!out.includes("\x1b") && !out.includes(CSI), out);
+    return { ...r, out };
+  } finally {
+    await Deno.remove(dir, { recursive: true });
   }
-  const list = (key: string, values: string[]) =>
-    `${key}:\n${values.map((v) => `  - '${v}'\n`).join("")}`;
-  await Deno.mkdir(join(dir, ".specnaut"));
-  await Deno.writeTextFile(
-    join(dir, BOUNDARIES_CONFIG_PATH),
-    list("domain", domain) + list("forbid", forbid),
-  );
-  await run("git", ["add", "-A"], dir);
-  await run("git", ["commit", "-q", "-m", "init"], dir);
-  await how.prepare?.(dir);
-  const args = [...how.flags ?? [], SCRIPT];
-  const r = how.shim ? await shimmed(how.shim, args, dir) : await run("bash", args, dir);
-  const out = r.stdout + r.stderr;
-  assert(!out.includes("\x1b") && !out.includes(CSI), out);
-  return { ...r, out };
 }
 
 // Printed with printf: under `xpg_echo`, `echo` would turn the escaped `\033` back into ESC.
@@ -119,4 +130,15 @@ Deno.test("a file grep cannot read is named escaped, and grep's own error never 
   });
   assertEquals(r.code, 2, r.out);
   assertStringIncludes(r.stderr, '"src/domain/x\\033[2J.ts": grep could not read it');
+});
+
+// Last, so it sees every case above: a repository left behind is one per run, forever.
+Deno.test("every repository a case created is removed", {
+  ignore: Deno.build.os === "windows",
+}, async () => {
+  assert(made.length > 0, "no case ran");
+  for (const dir of made) {
+    const left = await Deno.lstat(dir).then(() => true, () => false);
+    assertEquals(left, false, `${dir} was left behind`);
+  }
 });

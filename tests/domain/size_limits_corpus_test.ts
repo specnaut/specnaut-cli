@@ -2,10 +2,10 @@ import { assertEquals } from "@std/assert";
 import { basename, fromFileUrl, join } from "@std/path";
 import {
   readSizeLimits,
-  type SizeConfig,
   sizeConfigFromEntry,
   sizeLimitsYaml,
 } from "../../src/domain/size_limits.ts";
+import { bashDump, CONTROL_BYTES, hex, tsDump } from "./size_limits_readers.ts";
 
 /**
  * Spec 038 (A-M3, A-L4, S4): `.specnaut/size-limits.yml` has two readers —
@@ -20,33 +20,8 @@ import {
  */
 
 const CORPUS = fromFileUrl(new URL("../fixtures/size_limits/", import.meta.url));
-const CONFIG_SH = fromFileUrl(
-  new URL("../../templates/core/specnaut/scripts/bash/_config.sh", import.meta.url),
-);
 const isWindows = Deno.build.os === "windows";
 const lf = (s: string) => s.replaceAll("\r\n", "\n");
-
-/** The TypeScript answer, in the bash reader's canonical form. */
-export function tsDump(config: SizeConfig): string {
-  if (config.kind === "unreadable") return `unreadable: ${config.reason}\n`;
-  const v = (n: number | null) => n === null ? "none" : String(n);
-  const { units, exempt } = config.limits;
-  return Object.entries(units).map(([u, l]) => `${u} ${v(l.target)} ${v(l.ceiling)} ${l.source}\n`)
-    .join("") + exempt.map((g) => `exempt ${g}\n`).join("");
-}
-
-/** The bash answer for the config at `path`. */
-async function bashDump(path: string): Promise<string> {
-  const script = '. "$1"; out="$(config_size_limits "$2")"; rc=$?; ' +
-    'if [ "$rc" = 2 ]; then printf "unreadable: %s\\n" "$out"; ' +
-    'elif [ "$rc" = 0 ]; then printf "%s\\n" "$out"; else echo "exit $rc"; fi';
-  const { stdout, stderr } = await new Deno.Command("bash", {
-    args: ["-c", script, "_", CONFIG_SH, path],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  return new TextDecoder().decode(stdout) + new TextDecoder().decode(stderr);
-}
 
 async function corpus(): Promise<{ name: string; yml: string; expected: string }[]> {
   const out = [];
@@ -65,24 +40,33 @@ async function corpus(): Promise<{ name: string; yml: string; expected: string }
 /** Cases a checked-out file cannot hold reliably: an autocrlf checkout rewrites line ends. */
 async function generated(): Promise<{ name: string; text: string; expected: string }[]> {
   const full = (await corpus()).find((c) => c.name === "full")!;
+  const crlf = lf(await Deno.readTextFile(full.yml)).replaceAll("\n", "\r\n");
   return [
-    {
-      name: "crlf",
-      text: lf(await Deno.readTextFile(full.yml)).replaceAll("\n", "\r\n"),
-      expected: full.expected,
-    },
+    { name: "crlf", text: crlf, expected: full.expected },
     {
       name: "bare carriage return",
       text: "file:\n  target: 300\r  ceiling: 500\n",
       expected: "unreadable: line 2: a carriage return inside a line\n",
     },
-    // cli#828: every C0 byte and DEL, not only a tab and a CR; a NUL too, which awk cannot hold.
-    ...["\x00", "\x01", "\x1b", "\x7f"].map((byte) => ({
-      name: `control byte 0x${byte.charCodeAt(0).toString(16)}`,
-      text: `file:\n  target: 300\n  ceiling: 5${byte}00\n`,
-      expected: "unreadable: line 3: a control character inside a line\n",
-    })),
+    ...controlCases(),
   ];
+}
+
+/** cli#828, cli#833: every C0 byte and DEL in a value and in an exempt entry. */
+function controlCases(): { name: string; text: string; expected: string }[] {
+  const refused = (n: number) => `unreadable: line ${n}: a control character inside a line\n`;
+  return CONTROL_BYTES.flatMap((byte) => [
+    {
+      name: `${hex(byte)} in a value`,
+      text: `file:\n  target: 300\n  ceiling: 5${byte}00\n`,
+      expected: refused(3),
+    },
+    {
+      name: `${hex(byte)} in an exempt entry`,
+      text: `exempt:\n  - "*.l${byte}ock"\n`,
+      expected: refused(2),
+    },
+  ]);
 }
 
 Deno.test("the corpus covers every reject case the plan names", async () => {
@@ -96,7 +80,9 @@ Deno.test("the TypeScript reader gives every corpus file its expected answer", a
   for (const c of await corpus()) {
     assertEquals(tsDump(readSizeLimits(await Deno.readTextFile(c.yml))), c.expected, c.name);
   }
-  for (const g of await generated()) assertEquals(tsDump(readSizeLimits(g.text)), g.expected);
+  for (const g of await generated()) {
+    assertEquals(tsDump(readSizeLimits(g.text)), g.expected, g.name);
+  }
 });
 
 Deno.test("the bash reader gives every corpus file the same answer", {

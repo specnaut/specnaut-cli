@@ -21739,6 +21739,8 @@ fi
 # and a plain entry YAML would read as something else (\`*x\`, \`a: b\`, a trailing \` #\`). A
 # trailing comment is not stripped: it fails the value check. A link at the config path is
 # refused too — the hooks guard the file by its path, and a link moves it where they do not look.
+# So is a file whose bytes are not UTF-8, before any line is read: the TypeScript reader refuses
+# it on read, and the two must give one answer (cli#833).
 #
 # Values are checked, never evaluated: a limit is \`none\` or at most nine
 # digits, so a later \`[ -gt ]\` can neither run code nor overflow.
@@ -21826,6 +21828,19 @@ END {
 }
 AWK
 
+# Exit 1 on the first line that is not UTF-8 as a decoder takes it: no overlong form, no
+# surrogate, nothing past U+10FFFF. One alternative per byte shape, run under LC_ALL=C.
+IFS= read -r -d '' _CONFIG_UTF8_AWK <<'AWK' || true
+BEGIN {
+  c = "[\\200-\\277]"
+  u = "([\\001-\\177]|[\\302-\\337]" c "|\\340[\\240-\\277]" c "|[\\341-\\354\\356\\357]" c c
+  u = u "|\\355[\\200-\\237]" c "|\\360[\\220-\\277]" c c "|[\\361-\\363]" c c c "|\\364[\\200-\\217]" c c ")"
+  re = "^" u "*\$"
+}
+\$0 !~ re { bad = 1; exit }
+END { exit bad }
+AWK
+
 config_parse() {
   local file="\$1"
   if [ -L "\$file" ]; then printf '%s\\n' "is a link — the config is read only from a regular file"; return 2; fi
@@ -21833,6 +21848,10 @@ config_parse() {
   if [ ! -f "\$file" ]; then printf '%s\\n' "is not a regular file"; return 2; fi
   if [ ! -r "\$file" ]; then printf '%s\\n' "cannot be read"; return 2; fi
   # Bytes under LC_ALL=C, so the control range is C0 and DEL; a NUL, which awk ends a line at, as 0x01.
+  if ! tr '\\000' '\\001' <"\$file" | LC_ALL=C awk "\$_CONFIG_UTF8_AWK"; then
+    printf '%s\\n' "is not valid UTF-8"
+    return 2
+  fi
   tr '\\000' '\\001' <"\$file" | LC_ALL=C awk -v maps="\$2" -v lists="\$3" "\$_CONFIG_AWK" || return 2
 }
 

@@ -34,17 +34,7 @@ export function parseNarrowYaml(
   maps: readonly string[],
   lists: readonly string[],
 ): ParsedRecord[] | string {
-  const st: ParseState = {
-    kind: new Map<string, "map" | "list">([
-      ...maps.map((k) => [k, "map"] as const),
-      ...lists.map((k) => [k, "list"] as const),
-    ]),
-    records: [],
-    seen: new Map(),
-    got: new Set(),
-    has: new Set(),
-    cur: "",
-  };
+  const st = parseState(maps, lists);
   const lines = text.split("\n");
   if (lines.at(-1) === "") lines.pop();
   for (const [i, raw] of lines.entries()) {
@@ -67,6 +57,15 @@ type ParseState = {
   readonly has: Set<string>;
   cur: string;
 };
+
+/** An empty `ParseState` taking `maps` as map keys and `lists` as list keys. */
+function parseState(maps: readonly string[], lists: readonly string[]): ParseState {
+  const kind = new Map<string, "map" | "list">([
+    ...maps.map((k) => [k, "map"] as const),
+    ...lists.map((k) => [k, "list"] as const),
+  ]);
+  return { kind, records: [], seen: new Map(), got: new Set(), has: new Set(), cur: "" };
+}
 
 /** Takes one line into `st`: `null` when taken or skipped, else why it is refused. */
 function parseLine(st: ParseState, raw: string, n: number): string | null {
