@@ -5,7 +5,7 @@ import {
   sizeConfigFromEntry,
   sizeLimitsYaml,
 } from "../../src/domain/size_limits.ts";
-import { bashDump, CONTROL_BYTES, hex, tsDump } from "./size_limits_readers.ts";
+import { bashDump, CONTROL_BYTES, hex, inTempDir, tsDump } from "./size_limits_readers.ts";
 
 /**
  * Spec 038 (A-M3, A-L4, S4): `.specnaut/size-limits.yml` has two readers —
@@ -89,28 +89,30 @@ Deno.test("the bash reader gives every corpus file the same answer", {
   ignore: isWindows,
 }, async () => {
   for (const c of await corpus()) assertEquals(await bashDump(c.yml), c.expected, c.name);
-  const dir = await Deno.makeTempDir();
-  for (const g of await generated()) {
-    const path = join(dir, "size-limits.yml");
-    await Deno.writeTextFile(path, g.text);
-    assertEquals(await bashDump(path), g.expected, g.name);
-  }
+  await inTempDir(async (dir) => {
+    for (const g of await generated()) {
+      const path = join(dir, "size-limits.yml");
+      await Deno.writeTextFile(path, g.text);
+      assertEquals(await bashDump(path), g.expected, g.name);
+    }
+  });
 });
 
 Deno.test("no file is the defaults, for both readers", { ignore: isWindows }, async () => {
   const defaults = lf(await Deno.readTextFile(join(CORPUS, "empty.expected")));
   assertEquals(tsDump(readSizeLimits(null)), defaults);
-  assertEquals(await bashDump(join(await Deno.makeTempDir(), "absent.yml")), defaults);
+  await inTempDir(async (dir) => assertEquals(await bashDump(join(dir, "absent.yml")), defaults));
 });
 
 Deno.test("a link at the config path is unreadable for both, dangling or not", {
   ignore: isWindows,
 }, async () => {
-  const dir = await Deno.makeTempDir();
-  const link = join(dir, "size-limits.yml");
-  await Deno.symlink(join(dir, "nowhere.yml"), link);
   const reason = "unreadable: is a link — the config is read only from a regular file\n";
-  assertEquals(await bashDump(link), reason);
+  await inTempDir(async (dir) => {
+    const link = join(dir, "size-limits.yml");
+    await Deno.symlink(join(dir, "nowhere.yml"), link);
+    assertEquals(await bashDump(link), reason);
+  });
   assertEquals(
     tsDump(sizeConfigFromEntry({ kind: "symlink", target: "x", resolved: null })),
     reason,
@@ -127,7 +129,8 @@ Deno.test("what the extraction writes, both readers read back as written", {
   const expected = "file 250 none config\nfunction 20 50 default\nclass 100 200 default\n" +
     "constitution 70 110 config\nexempt *.lock\nexempt docs/a b/**\nexempt x # y\n";
   assertEquals(tsDump(readSizeLimits(text)), expected);
-  const path = join(await Deno.makeTempDir(), "size-limits.yml");
-  await Deno.writeTextFile(path, text);
-  assertEquals(await bashDump(path), expected);
+  await inTempDir(async (dir) => {
+    await Deno.writeTextFile(join(dir, "size-limits.yml"), text);
+    assertEquals(await bashDump(join(dir, "size-limits.yml")), expected);
+  });
 });

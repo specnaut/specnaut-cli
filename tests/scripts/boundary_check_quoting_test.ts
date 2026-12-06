@@ -25,9 +25,6 @@ const VIOLATION = 'export const a = 1;\nimport x from "web-framework";\n';
  */
 type How = { flags?: string[]; prepare?: (dir: string) => Promise<void>; shim?: "-q" | "-n" };
 
-/** Every repository a case made, so the last test can say each was removed (cli#833). */
-const made: string[] = [];
-
 /** A committed repo in `dir` holding `files` and a `boundaries.yml` of single-quoted entries. */
 async function commitRepo(dir: string, files: Record<string, string>, lists: string) {
   await run("git", ["init", "-q"], dir);
@@ -52,7 +49,6 @@ async function check(
   how: How = {},
 ) {
   const dir = await Deno.makeTempDir({ prefix: "boundary-quoting-" });
-  made.push(dir);
   try {
     await commitRepo(dir, files, list("domain", domain) + list("forbid", forbid));
     await how.prepare?.(dir);
@@ -63,7 +59,17 @@ async function check(
     return { ...r, out };
   } finally {
     await Deno.remove(dir, { recursive: true });
+    await assertGone(dir);
   }
+}
+
+/** A repository left behind is one per run, forever (cli#833): each case says its own is gone. */
+async function assertGone(dir: string) {
+  const left = await Deno.lstat(dir).then(() => true, (e) => {
+    if (e instanceof Deno.errors.NotFound) return false;
+    throw e;
+  });
+  assertEquals(left, false, `${dir} was left behind`);
 }
 
 // Printed with printf: under `xpg_echo`, `echo` would turn the escaped `\033` back into ESC.
@@ -130,18 +136,4 @@ Deno.test("a file grep cannot read is named escaped, and grep's own error never 
   });
   assertEquals(r.code, 2, r.out);
   assertStringIncludes(r.stderr, '"src/domain/x\\033[2J.ts": grep could not read it');
-});
-
-// Last, so it sees every case above: a repository left behind is one per run, forever.
-Deno.test("every repository a case created is removed", {
-  ignore: Deno.build.os === "windows",
-}, async () => {
-  assert(made.length > 0, "no case ran");
-  for (const dir of made) {
-    const left = await Deno.lstat(dir).then(() => true, (e) => {
-      if (e instanceof Deno.errors.NotFound) return false;
-      throw e;
-    });
-    assertEquals(left, false, `${dir} was left behind`);
-  }
 });

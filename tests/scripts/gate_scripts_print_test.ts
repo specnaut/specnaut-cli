@@ -12,12 +12,14 @@ import { fromFileUrl, join } from "@std/path";
 const DIR = fromFileUrl(new URL("../../templates/core/specnaut/scripts/bash/", import.meta.url));
 const GATES = ["boundary-check.sh", "size-ratchet.sh"];
 
-/** The gates and the files each sources beside itself, by name. */
+/** The gates and every file they source beside themselves, followed through each sourced file. */
 function swept(): string[] {
   const names = new Set(GATES);
-  for (const gate of GATES) {
-    const text = Deno.readTextFileSync(join(DIR, gate));
-    for (const [, name] of text.matchAll(/\. "\$here\/([\w.-]+)"/g)) names.add(name);
+  for (const name of names) {
+    const text = Deno.readTextFileSync(join(DIR, name));
+    for (const [, next] of text.matchAll(/(?:^|[\s{;&|])\. "[^\n]*?\/([\w.-]+\.sh)"/gm)) {
+      names.add(next);
+    }
   }
   return [...names];
 }
@@ -33,7 +35,7 @@ function fault(line: string): string | undefined {
 
 Deno.test("the gates and every file they source print with printf and a literal format", () => {
   const files = swept();
-  for (const name of ["_config.sh", "_c_quoted.sh", "_size_exempt.sh"]) {
+  for (const name of ["_config.sh", "_config_utf8.sh", "_c_quoted.sh", "_size_exempt.sh"]) {
     assert(files.includes(name), `the sweep no longer reads ${name}`);
   }
   const faults: string[] = [];

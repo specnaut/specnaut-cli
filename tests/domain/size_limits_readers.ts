@@ -35,3 +35,13 @@ export async function bashDump(path: string): Promise<string> {
   }).output();
   return new TextDecoder().decode(stdout) + new TextDecoder().decode(stderr);
 }
+
+/** Runs `body` in a fresh temporary directory, removed whatever the outcome (cli#853). */
+export async function inTempDir<T>(body: (dir: string) => Promise<T>): Promise<T> {
+  const dir = await Deno.makeTempDir();
+  try {
+    return await body(dir);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+}

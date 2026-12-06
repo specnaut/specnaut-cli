@@ -21,8 +21,7 @@
 # and a plain entry YAML would read as something else (`*x`, `a: b`, a trailing ` #`). A
 # trailing comment is not stripped: it fails the value check. A link at the config path is
 # refused too — the hooks guard the file by its path, and a link moves it where they do not look.
-# So is a file whose bytes are not UTF-8, before any line is read: the TypeScript reader refuses
-# it on read, and the two must give one answer (cli#833).
+# So is a file whose bytes are not UTF-8 (`_config_utf8.sh`, sourced below), before any line.
 #
 # Values are checked, never evaluated: a limit is `none` or at most nine
 # digits, so a later `[ -gt ]` can neither run code nor overflow.
@@ -44,6 +43,9 @@
 #                               2 unreadable
 #   config_exempt <path> <glob...>  0 when a glob matches `path` or `/path` (`case`)
 #   config_lock_entries <lock>  the keys under `entries:`, one per line; none if absent
+
+# shellcheck source=SCRIPTDIR/_config_utf8.sh disable=SC1091
+. "$(dirname -- "${BASH_SOURCE[0]}")/_config_utf8.sh" || return 2
 
 # The project-owned paths the gates read. The TypeScript twin is
 # src/domain/constitution_paths.ts; paths_parity_test.ts holds them equal.
@@ -110,19 +112,6 @@ END {
 }
 AWK
 
-# Exit 1 on the first line that is not UTF-8 as a decoder takes it: no overlong form, no
-# surrogate, nothing past U+10FFFF. One alternative per byte shape, run under LC_ALL=C.
-IFS= read -r -d '' _CONFIG_UTF8_AWK <<'AWK' || true
-BEGIN {
-  c = "[\200-\277]"
-  u = "([\001-\177]|[\302-\337]" c "|\340[\240-\277]" c "|[\341-\354\356\357]" c c
-  u = u "|\355[\200-\237]" c "|\360[\220-\277]" c c "|[\361-\363]" c c c "|\364[\200-\217]" c c ")"
-  re = "^" u "*$"
-}
-$0 !~ re { bad = 1; exit }
-END { exit bad }
-AWK
-
 config_parse() {
   local file="$1"
   if [ -L "$file" ]; then printf '%s\n' "is a link — the config is read only from a regular file"; return 2; fi
@@ -130,10 +119,7 @@ config_parse() {
   if [ ! -f "$file" ]; then printf '%s\n' "is not a regular file"; return 2; fi
   if [ ! -r "$file" ]; then printf '%s\n' "cannot be read"; return 2; fi
   # Bytes under LC_ALL=C, so the control range is C0 and DEL; a NUL, which awk ends a line at, as 0x01.
-  if ! LC_ALL=C tr '\000' '\001' <"$file" | LC_ALL=C awk "$_CONFIG_UTF8_AWK"; then
-    printf '%s\n' "is not valid UTF-8"
-    return 2
-  fi
+  config_utf8 "$file" || { printf '%s\n' "is not valid UTF-8"; return 2; }
   LC_ALL=C tr '\000' '\001' <"$file" | LC_ALL=C awk -v maps="$2" -v lists="$3" "$_CONFIG_AWK" || return 2
 }
 
@@ -177,12 +163,8 @@ config_size_limits() {
   while IFS=$'\t' read -r kind n key child; do
     [ "$kind" = K ] && [ "$key" != exempt ] || continue
     lim="$(_config_unit "$key" "$n" "$records")" || { printf '%s\n' "$lim"; return 2; }
-    case "$key" in
-      file) file="$lim config" ;;
-      function) function="$lim config" ;;
-      class) class="$lim config" ;;
-      constitution) constitution="$lim config" ;;
-    esac
+    # $key is one of the four map keys config_parse was given: it names one of the locals above.
+    printf -v "$key" '%s' "$lim config"
   done <<<"$records"
   printf '%s\n' "file ${file:-$CONFIG_DEFAULT_FILE default}"
   printf '%s\n' "function ${function:-$CONFIG_DEFAULT_FUNCTION default}"

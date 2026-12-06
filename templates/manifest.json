@@ -1570,6 +1570,12 @@
     {
       "category": "spec-root",
       "name": "specify",
+      "suffix": "scripts/bash/_config_utf8.sh",
+      "source": "core/specnaut/scripts/bash/_config_utf8.sh"
+    },
+    {
+      "category": "spec-root",
+      "name": "specify",
       "suffix": "scripts/bash/report-upstream.sh",
       "source": "core/specnaut/scripts/bash/report-upstream.sh",
       "executable": true
