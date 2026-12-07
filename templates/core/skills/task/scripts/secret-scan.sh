@@ -52,7 +52,7 @@ refuse() {
 # so a part that passes holds none. Runs only once the whole text was refused.
 secret_lines() {
   local all=() line found
-  while IFS= read -r line; do all[${#all[@]}]=$line; done <<<"$text"
+  while IFS= read -r line; do all[${#all[@]}]=$line; done < <(printf '%s\n' "$text")
   found=$(halve 0 $((${#all[@]} - 1)))
   found=${found% }
   case $found in

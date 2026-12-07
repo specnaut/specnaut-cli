@@ -57,6 +57,19 @@ Deno.test({
     }, "gitlab"),
 });
 
+Deno.test({
+  name: "secret-scan.sh names the refused line when no file may be written",
+  ignore: Deno.build.os === "windows", // ulimit -f and XFSZ are POSIX
+  fn: () =>
+    within(async (p) => {
+      // The lines are split through a pipe, not a temporary file: the refusal still points.
+      await p.write("body.md", `${FILLER}${TOKEN}\n`);
+      const r = await p.sh(`${NO_FILES} --no-clean body.md`);
+      assertEquals(r.code, 1, r.stderr);
+      assertStringIncludes(r.stderr, " on line 4001");
+    }),
+});
+
 /** Each definition, as written and as the cleaning leaves it: its `[` escaped, so it shows. */
 const DEFINITIONS: [string, string][] = [
   ["> [x]: https://example.com/a", "> \\[x]: https://example.com/a"],

@@ -43,7 +43,7 @@ paths_of_edit() {
         # Trailing white space, a CRLF's \r among it.
         while [[ $p =~ $re_end ]]; do p=${p%"${BASH_REMATCH[0]}"}; done
         if [ -n "$p" ]; then EDIT_PATHS+=("$p"); fi
-      done <<<"$3"
+      done < <(printf '%s\n' "$3") # a pipe: a here-string past its buffer is a temp file
       shopt -u nocasematch ;;
     *) guard_skip "expected an edit, got tool '$P_TOOL' on $GUARD_HARNESS" ;;
   esac

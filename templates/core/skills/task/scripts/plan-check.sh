@@ -22,8 +22,8 @@
 # then `PLAN CHECKED`, last, printed only once every line was judged. A new
 # check removes the line files of the last one in <d>.
 #
-# The sets — every value is a whole string, anchored \A…\z, and no value but
-# free text (body, append) may hold a control character: a title is one line:
+# The sets — every value is a whole string, anchored \A…\z, and no value but free text (body,
+# append) may hold a control character, U+2028 or U+2029: a title is one line:
 #   op        create edit comment move classify label close link, each with its own keys:
 #             create ref? title body? labels? parent? · edit target title? append? ·
 #             comment target body · move target status · classify target axis value ·
@@ -50,7 +50,6 @@
 # Exit: 0 every line OK · 1 a line REFUSED or HELD, or an identifier refused ·
 # 2 usage, a file that cannot be read, or a check that could not run: no verdict.
 set -euo pipefail
-
 here=$(dirname "$0")
 die() { echo "plan-check.sh: $*" >&2; exit 2; }
 # jq_lf, the family's CR-safe jq.
@@ -60,7 +59,7 @@ die() { echo "plan-check.sh: $*" >&2; exit 2; }
 # shellcheck disable=SC2016  # jq programs.
 DEFS='
   def whole($re): type == "string" and test("\\A(?:" + $re + ")\\z");
-  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160)));
+  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160) or . == 8232 or . == 8233));
   def name_ok: whole("[A-Za-z0-9 :._-]+");
   def id_ok: whole("[A-Za-z0-9_-]+");
   def issue_no: whole("0*[1-9][0-9]{0,9}");
@@ -262,13 +261,13 @@ PROGRAM='
 rm -f "$d"/line-*.json # before the run: no verdict leaves no line file of the last check
 verdicts=$(jq_lf -nRr --arg backend "$backend" "${labels[@]}" "${cols[@]}" "$DEFS$PROGRAM" \
   "$d/plan.jsonl") || die "the check could not run"
-status=0
-# One record per line, @tsv: a tab, a newline or a backslash in a field arrives escaped, so a
-# record is five fields and nothing else; one of another shape is no verdict, and leaves no line.
+# One record per line, @tsv: a field's tab, newline or backslash arrives escaped, so a record is
+# five fields; one of another shape, or a run whose last line, END, never arrived, is no verdict.
 bad() { rm -f "$d"/line-*.json; die "the check could not run"; }
+status=0 ended=""
 while IFS=$'\t' read -r verdict k what ext line; do
   [ -n "$verdict" ] || continue
-  case $verdict in OK | REFUSED | HELD) ;; *) bad ;; esac
+  case $verdict in OK | REFUSED | HELD) ;; END) ended=yes && break ;; *) bad ;; esac
   [[ $k =~ ^[0-9]+$ ]] || bad
   what=${what//\\\\/\\} line=${line//\\\\/\\}
   if [ "$verdict" = OK ]; then
@@ -278,6 +277,7 @@ while IFS=$'\t' read -r verdict k what ext line; do
     status=1
   fi
   printf '%s %s %s\n' "$verdict" "$k" "$what"
-done <<<"$verdicts"
+done < <(printf '%s\nEND\n' "$verdicts")
+[ -n "$ended" ] || bad
 echo "PLAN CHECKED"
 exit "$status"

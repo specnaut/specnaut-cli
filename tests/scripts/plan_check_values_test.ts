@@ -13,7 +13,7 @@ const exists = (path: string) => Deno.stat(path).then(() => true, () => false);
 Deno.test("plan-check.sh holds a title to one line, on a create and an edit", () =>
   inProject("local", async (p) => {
     const lines: Record<string, unknown>[] = [];
-    for (const c of ["\n", "\r", "\u0007", "\t"]) {
+    for (const c of ["\n", "\r", "\u0007", "\t", "\u2028", "\u2029"]) {
       lines.push({ op: "create", title: `T${c}status: done` });
       lines.push({ op: "edit", target: 5, title: `T${c}x` });
     }
@@ -21,8 +21,8 @@ Deno.test("plan-check.sh holds a title to one line, on a create and an edit", ()
     const c = await check(p, lines);
     assertEquals(c.code, 1, c.stderr);
     const refused = lines.slice(0, -2).map((_, i) => `REFUSED ${i + 1} title: a control character`);
-    assertEquals(c.out, [...refused, "OK 9 create", "OK 10 edit", "PLAN CHECKED"], c.stderr);
-    assertEquals(Object.keys(c.lines).sort(), ["line-10.json", "line-9.json"]);
+    assertEquals(c.out, [...refused, "OK 13 create", "OK 14 edit", "PLAN CHECKED"], c.stderr);
+    assertEquals(Object.keys(c.lines).sort(), ["line-13.json", "line-14.json"]);
   }));
 
 Deno.test("plan-check.sh holds an issue number to require_issue_number's rule", () =>
@@ -51,10 +51,17 @@ Deno.test("plan-check.sh holds an issue number to require_issue_number's rule", 
     ]);
     assertEquals(words(c), ["OK 1", "OK 2", ...words(c).slice(2, 12), "OK 13"], c.out.join("\n"));
     assertEquals(c.lines["line-1.json"], { op: "move", target: 42, status: "Ready" });
-    for (const [answer, code] of [["0", 1], ["12345678901", 1], ["1e3", 1], ["https://x/7", 0]]) {
+    const answers: [string, number][] = [["0", 1], ["12345678901", 1], ["1e3", 1], [
+      "https://x/7",
+      0,
+    ]];
+    for (const [answer, code] of answers) {
       await p.write("w/line-1.json", '{"op":"create","title":"T"}\n');
       const r = await plan(p, "--number w/line-1.json", `${answer}\n`);
       assertEquals(r.code, code, `${answer}: ${r.stderr}`);
+      // Bound only when accepted: the number printed is the one written into the line.
+      const bound = JSON.parse(await p.read("w/line-1.json")).target;
+      assertEquals([r.stdout.trim(), bound], code === 0 ? ["7", 7] : ["", undefined], answer);
     }
   }));
 
@@ -82,3 +89,29 @@ Deno.test("plan-check.sh gives no verdict on a record of another shape, and leav
       assertEquals(await exists(join(p.dir, "w", "line-1.json")), false, out);
     }
   }));
+
+Deno.test({
+  name: "plan-check.sh gives every verdict when no file past one block may be written",
+  ignore: Deno.build.os === "windows", // ulimit -f and XFSZ are POSIX
+  fn: () =>
+    inProject("local", async (p) => {
+      // Past a pipe's buffer: read back through a temporary file, the verdicts would be lost.
+      const body = "x".repeat(300);
+      const lines: Record<string, unknown>[] = Array.from(
+        { length: 400 },
+        () => ({ op: "comment", target: 5, body }),
+      );
+      lines.push({ op: "move", target: 5, status: "Done" });
+      await p.write("w/plan.jsonl", lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+      // The jq on PATH as it is: the CRLF one copies a line at a time, too slow for this plan.
+      const r = await p.sh(
+        "trap '' XFSZ; ulimit -f 1; bash .specnaut/scripts/backlog/plan-check.sh w",
+      );
+      assertEquals(r.code, 1, r.stderr);
+      assertEquals(
+        r.stdout.split("\n").filter((l) => l.startsWith("REFUSED 401 status")).length,
+        1,
+      );
+      assertEquals(r.stdout.trimEnd().split("\n").at(-1), "PLAN CHECKED");
+    }),
+});

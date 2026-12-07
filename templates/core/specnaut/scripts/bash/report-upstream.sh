@@ -143,7 +143,7 @@ record_matches() {
     case $state in open | OPEN) state=open ;; closed | CLOSED) state=closed ;; *) continue ;; esac
     numbers="$numbers$num$NL"
     lines="${lines}MATCH $num $state $url${NL}TITLE $num $(sanitise_title "${title%"$CR"}")$NL"
-  done <<<"$1"
+  done < <(printf '%s\n' "$1")
   write_file "$DIR/matches" "$numbers"
   printf '%s' "$lines"
 }

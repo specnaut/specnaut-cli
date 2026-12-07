@@ -117,3 +117,38 @@ Deno.test("protect-generated reads a patch header with Unicode white space befor
     await sb.cleanup();
   }
 });
+
+Deno.test({
+  name: "protect-generated reads a long patch when no file past one block may be written",
+  ignore: Deno.build.os === "windows", // ulimit -f and XFSZ are POSIX
+  fn: async () => {
+    const sb = await sandbox();
+    try {
+      const repo = await makeRepo(sb, { mode: "auto" });
+      // The patch is past a pipe's buffer, so a here-string of it would need a temporary file.
+      const filler = "+a line of the new file\n".repeat(5000);
+      const command = `*** Begin Patch\n*** Add File: src/a.ts\n${filler}` +
+        `*** Update File: ${repo}/.specnaut/installed.lock\n*** End Patch\n`;
+      const which = await new Deno.Command("bash", {
+        args: ["-c", "command -v bash"],
+        env: sb.env,
+        clearEnv: true,
+      }).output();
+      const limit = join(sb.dir, "limit");
+      await Deno.mkdir(limit);
+      const bash = new TextDecoder().decode(which.stdout).trim();
+      const shim = `#!/bin/sh\ntrap '' XFSZ\nulimit -f 1\nexec '${bash}' "$@"\n`;
+      await Deno.writeTextFile(join(limit, "bash"), shim, { mode: 0o755 });
+      const input = await payload("codex", "pre_tool_use_apply_patch", {
+        cwd: repo,
+        tool_input: { command },
+      });
+      const env = { PATH: `${limit}:${sb.env.PATH}` };
+      const r = await runHook(sb, "protect-generated.sh", "codex", input, { env });
+      assertEquals(r.code, 2, r.stderr);
+      assertStringIncludes(r.stderr, "is .specnaut/installed.lock");
+    } finally {
+      await sb.cleanup();
+    }
+  },
+});

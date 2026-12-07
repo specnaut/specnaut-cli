@@ -181,7 +181,7 @@ collect_literals() {
   add_literal git-user "$(git config --get user.name 2>/dev/null)" "$(git config --get user.email 2>/dev/null)"
   while read -r _key url; do
     add_location remote "$url"
-  done <<<"$(git config --get-regexp '^remote\..*\.url$' 2>/dev/null)"
+  done < <(git config --get-regexp '^remote\..*\.url$' 2>/dev/null)
   add_backlog_config "$PWD/.specnaut/backlog-config.yml"
   add_backlog_config "$here/../../backlog-config.yml"
 }

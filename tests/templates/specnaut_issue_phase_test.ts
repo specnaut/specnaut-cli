@@ -87,6 +87,7 @@ Deno.test("the shipped verb names no board and makes no gh project call", () => 
     doc("spec-root", "specify", "scripts/bash/report-upstream.sh"),
     doc("spec-root", "specify", "scripts/bash/_report_text.sh"),
     doc("spec-root", "specify", "scripts/bash/_report_store.sh"),
+    doc("spec-root", "specify", "scripts/bash/_report_format.sh"),
     router("specnaut"),
   ];
   for (const f of files) {
@@ -184,7 +185,13 @@ Deno.test("every harness installs both scripts where the phase runs them, the en
     const script = bundle[dest];
     assert(script, `${harness.key} does not install ${dest}`);
     assert(script.executable, `${harness.key} installs ${dest} not executable`);
-    for (const helper of ["_report_text.sh", "_secret_patterns.txt", "_report_store.sh"]) {
+    const helpers = [
+      "_report_text.sh",
+      "_secret_patterns.txt",
+      "_report_store.sh",
+      "_report_format.sh",
+    ];
+    for (const helper of helpers) {
       assert(bundle[`.specnaut/scripts/bash/${helper}`], `${harness.key}: no ${helper}`);
     }
   }

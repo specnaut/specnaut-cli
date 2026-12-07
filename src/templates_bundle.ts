@@ -6389,7 +6389,7 @@ refuse() {
 # so a part that passes holds none. Runs only once the whole text was refused.
 secret_lines() {
   local all=() line found
-  while IFS= read -r line; do all[\${#all[@]}]=\$line; done <<<"\$text"
+  while IFS= read -r line; do all[\${#all[@]}]=\$line; done < <(printf '%s\\n' "\$text")
   found=\$(halve 0 \$((\${#all[@]} - 1)))
   found=\${found% }
   case \$found in
@@ -6538,8 +6538,8 @@ exit 0
 # then \`PLAN CHECKED\`, last, printed only once every line was judged. A new
 # check removes the line files of the last one in <d>.
 #
-# The sets — every value is a whole string, anchored \\A…\\z, and no value but
-# free text (body, append) may hold a control character: a title is one line:
+# The sets — every value is a whole string, anchored \\A…\\z, and no value but free text (body,
+# append) may hold a control character, U+2028 or U+2029: a title is one line:
 #   op        create edit comment move classify label close link, each with its own keys:
 #             create ref? title body? labels? parent? · edit target title? append? ·
 #             comment target body · move target status · classify target axis value ·
@@ -6566,7 +6566,6 @@ exit 0
 # Exit: 0 every line OK · 1 a line REFUSED or HELD, or an identifier refused ·
 # 2 usage, a file that cannot be read, or a check that could not run: no verdict.
 set -euo pipefail
-
 here=\$(dirname "\$0")
 die() { echo "plan-check.sh: \$*" >&2; exit 2; }
 # jq_lf, the family's CR-safe jq.
@@ -6576,7 +6575,7 @@ die() { echo "plan-check.sh: \$*" >&2; exit 2; }
 # shellcheck disable=SC2016  # jq programs.
 DEFS='
   def whole(\$re): type == "string" and test("\\\\A(?:" + \$re + ")\\\\z");
-  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160)));
+  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160) or . == 8232 or . == 8233));
   def name_ok: whole("[A-Za-z0-9 :._-]+");
   def id_ok: whole("[A-Za-z0-9_-]+");
   def issue_no: whole("0*[1-9][0-9]{0,9}");
@@ -6778,13 +6777,13 @@ PROGRAM='
 rm -f "\$d"/line-*.json # before the run: no verdict leaves no line file of the last check
 verdicts=\$(jq_lf -nRr --arg backend "\$backend" "\${labels[@]}" "\${cols[@]}" "\$DEFS\$PROGRAM" \\
   "\$d/plan.jsonl") || die "the check could not run"
-status=0
-# One record per line, @tsv: a tab, a newline or a backslash in a field arrives escaped, so a
-# record is five fields and nothing else; one of another shape is no verdict, and leaves no line.
+# One record per line, @tsv: a field's tab, newline or backslash arrives escaped, so a record is
+# five fields; one of another shape, or a run whose last line, END, never arrived, is no verdict.
 bad() { rm -f "\$d"/line-*.json; die "the check could not run"; }
+status=0 ended=""
 while IFS=\$'\\t' read -r verdict k what ext line; do
   [ -n "\$verdict" ] || continue
-  case \$verdict in OK | REFUSED | HELD) ;; *) bad ;; esac
+  case \$verdict in OK | REFUSED | HELD) ;; END) ended=yes && break ;; *) bad ;; esac
   [[ \$k =~ ^[0-9]+\$ ]] || bad
   what=\${what//\\\\\\\\/\\\\} line=\${line//\\\\\\\\/\\\\}
   if [ "\$verdict" = OK ]; then
@@ -6794,7 +6793,8 @@ while IFS=\$'\\t' read -r verdict k what ext line; do
     status=1
   fi
   printf '%s %s %s\\n' "\$verdict" "\$k" "\$what"
-done <<<"\$verdicts"
+done < <(printf '%s\\nEND\\n' "\$verdicts")
+[ -n "\$ended" ] || bad
 echo "PLAN CHECKED"
 exit "\$status"
 `,
@@ -7206,7 +7206,7 @@ refuse() {
 # so a part that passes holds none. Runs only once the whole text was refused.
 secret_lines() {
   local all=() line found
-  while IFS= read -r line; do all[\${#all[@]}]=\$line; done <<<"\$text"
+  while IFS= read -r line; do all[\${#all[@]}]=\$line; done < <(printf '%s\\n' "\$text")
   found=\$(halve 0 \$((\${#all[@]} - 1)))
   found=\${found% }
   case \$found in
@@ -7355,8 +7355,8 @@ exit 0
 # then \`PLAN CHECKED\`, last, printed only once every line was judged. A new
 # check removes the line files of the last one in <d>.
 #
-# The sets — every value is a whole string, anchored \\A…\\z, and no value but
-# free text (body, append) may hold a control character: a title is one line:
+# The sets — every value is a whole string, anchored \\A…\\z, and no value but free text (body,
+# append) may hold a control character, U+2028 or U+2029: a title is one line:
 #   op        create edit comment move classify label close link, each with its own keys:
 #             create ref? title body? labels? parent? · edit target title? append? ·
 #             comment target body · move target status · classify target axis value ·
@@ -7383,7 +7383,6 @@ exit 0
 # Exit: 0 every line OK · 1 a line REFUSED or HELD, or an identifier refused ·
 # 2 usage, a file that cannot be read, or a check that could not run: no verdict.
 set -euo pipefail
-
 here=\$(dirname "\$0")
 die() { echo "plan-check.sh: \$*" >&2; exit 2; }
 # jq_lf, the family's CR-safe jq.
@@ -7393,7 +7392,7 @@ die() { echo "plan-check.sh: \$*" >&2; exit 2; }
 # shellcheck disable=SC2016  # jq programs.
 DEFS='
   def whole(\$re): type == "string" and test("\\\\A(?:" + \$re + ")\\\\z");
-  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160)));
+  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160) or . == 8232 or . == 8233));
   def name_ok: whole("[A-Za-z0-9 :._-]+");
   def id_ok: whole("[A-Za-z0-9_-]+");
   def issue_no: whole("0*[1-9][0-9]{0,9}");
@@ -7595,13 +7594,13 @@ PROGRAM='
 rm -f "\$d"/line-*.json # before the run: no verdict leaves no line file of the last check
 verdicts=\$(jq_lf -nRr --arg backend "\$backend" "\${labels[@]}" "\${cols[@]}" "\$DEFS\$PROGRAM" \\
   "\$d/plan.jsonl") || die "the check could not run"
-status=0
-# One record per line, @tsv: a tab, a newline or a backslash in a field arrives escaped, so a
-# record is five fields and nothing else; one of another shape is no verdict, and leaves no line.
+# One record per line, @tsv: a field's tab, newline or backslash arrives escaped, so a record is
+# five fields; one of another shape, or a run whose last line, END, never arrived, is no verdict.
 bad() { rm -f "\$d"/line-*.json; die "the check could not run"; }
+status=0 ended=""
 while IFS=\$'\\t' read -r verdict k what ext line; do
   [ -n "\$verdict" ] || continue
-  case \$verdict in OK | REFUSED | HELD) ;; *) bad ;; esac
+  case \$verdict in OK | REFUSED | HELD) ;; END) ended=yes && break ;; *) bad ;; esac
   [[ \$k =~ ^[0-9]+\$ ]] || bad
   what=\${what//\\\\\\\\/\\\\} line=\${line//\\\\\\\\/\\\\}
   if [ "\$verdict" = OK ]; then
@@ -7611,7 +7610,8 @@ while IFS=\$'\\t' read -r verdict k what ext line; do
     status=1
   fi
   printf '%s %s %s\\n' "\$verdict" "\$k" "\$what"
-done <<<"\$verdicts"
+done < <(printf '%s\\nEND\\n' "\$verdicts")
+[ -n "\$ended" ] || bad
 echo "PLAN CHECKED"
 exit "\$status"
 `,
@@ -8151,7 +8151,7 @@ refuse() {
 # so a part that passes holds none. Runs only once the whole text was refused.
 secret_lines() {
   local all=() line found
-  while IFS= read -r line; do all[\${#all[@]}]=\$line; done <<<"\$text"
+  while IFS= read -r line; do all[\${#all[@]}]=\$line; done < <(printf '%s\\n' "\$text")
   found=\$(halve 0 \$((\${#all[@]} - 1)))
   found=\${found% }
   case \$found in
@@ -8300,8 +8300,8 @@ exit 0
 # then \`PLAN CHECKED\`, last, printed only once every line was judged. A new
 # check removes the line files of the last one in <d>.
 #
-# The sets — every value is a whole string, anchored \\A…\\z, and no value but
-# free text (body, append) may hold a control character: a title is one line:
+# The sets — every value is a whole string, anchored \\A…\\z, and no value but free text (body,
+# append) may hold a control character, U+2028 or U+2029: a title is one line:
 #   op        create edit comment move classify label close link, each with its own keys:
 #             create ref? title body? labels? parent? · edit target title? append? ·
 #             comment target body · move target status · classify target axis value ·
@@ -8328,7 +8328,6 @@ exit 0
 # Exit: 0 every line OK · 1 a line REFUSED or HELD, or an identifier refused ·
 # 2 usage, a file that cannot be read, or a check that could not run: no verdict.
 set -euo pipefail
-
 here=\$(dirname "\$0")
 die() { echo "plan-check.sh: \$*" >&2; exit 2; }
 # jq_lf, the family's CR-safe jq.
@@ -8338,7 +8337,7 @@ die() { echo "plan-check.sh: \$*" >&2; exit 2; }
 # shellcheck disable=SC2016  # jq programs.
 DEFS='
   def whole(\$re): type == "string" and test("\\\\A(?:" + \$re + ")\\\\z");
-  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160)));
+  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160) or . == 8232 or . == 8233));
   def name_ok: whole("[A-Za-z0-9 :._-]+");
   def id_ok: whole("[A-Za-z0-9_-]+");
   def issue_no: whole("0*[1-9][0-9]{0,9}");
@@ -8540,13 +8539,13 @@ PROGRAM='
 rm -f "\$d"/line-*.json # before the run: no verdict leaves no line file of the last check
 verdicts=\$(jq_lf -nRr --arg backend "\$backend" "\${labels[@]}" "\${cols[@]}" "\$DEFS\$PROGRAM" \\
   "\$d/plan.jsonl") || die "the check could not run"
-status=0
-# One record per line, @tsv: a tab, a newline or a backslash in a field arrives escaped, so a
-# record is five fields and nothing else; one of another shape is no verdict, and leaves no line.
+# One record per line, @tsv: a field's tab, newline or backslash arrives escaped, so a record is
+# five fields; one of another shape, or a run whose last line, END, never arrived, is no verdict.
 bad() { rm -f "\$d"/line-*.json; die "the check could not run"; }
+status=0 ended=""
 while IFS=\$'\\t' read -r verdict k what ext line; do
   [ -n "\$verdict" ] || continue
-  case \$verdict in OK | REFUSED | HELD) ;; *) bad ;; esac
+  case \$verdict in OK | REFUSED | HELD) ;; END) ended=yes && break ;; *) bad ;; esac
   [[ \$k =~ ^[0-9]+\$ ]] || bad
   what=\${what//\\\\\\\\/\\\\} line=\${line//\\\\\\\\/\\\\}
   if [ "\$verdict" = OK ]; then
@@ -8556,7 +8555,8 @@ while IFS=\$'\\t' read -r verdict k what ext line; do
     status=1
   fi
   printf '%s %s %s\\n' "\$verdict" "\$k" "\$what"
-done <<<"\$verdicts"
+done < <(printf '%s\\nEND\\n' "\$verdicts")
+[ -n "\$ended" ] || bad
 echo "PLAN CHECKED"
 exit "\$status"
 `,
@@ -9030,7 +9030,7 @@ refuse() {
 # so a part that passes holds none. Runs only once the whole text was refused.
 secret_lines() {
   local all=() line found
-  while IFS= read -r line; do all[\${#all[@]}]=\$line; done <<<"\$text"
+  while IFS= read -r line; do all[\${#all[@]}]=\$line; done < <(printf '%s\\n' "\$text")
   found=\$(halve 0 \$((\${#all[@]} - 1)))
   found=\${found% }
   case \$found in
@@ -9179,8 +9179,8 @@ exit 0
 # then \`PLAN CHECKED\`, last, printed only once every line was judged. A new
 # check removes the line files of the last one in <d>.
 #
-# The sets — every value is a whole string, anchored \\A…\\z, and no value but
-# free text (body, append) may hold a control character: a title is one line:
+# The sets — every value is a whole string, anchored \\A…\\z, and no value but free text (body,
+# append) may hold a control character, U+2028 or U+2029: a title is one line:
 #   op        create edit comment move classify label close link, each with its own keys:
 #             create ref? title body? labels? parent? · edit target title? append? ·
 #             comment target body · move target status · classify target axis value ·
@@ -9207,7 +9207,6 @@ exit 0
 # Exit: 0 every line OK · 1 a line REFUSED or HELD, or an identifier refused ·
 # 2 usage, a file that cannot be read, or a check that could not run: no verdict.
 set -euo pipefail
-
 here=\$(dirname "\$0")
 die() { echo "plan-check.sh: \$*" >&2; exit 2; }
 # jq_lf, the family's CR-safe jq.
@@ -9217,7 +9216,7 @@ die() { echo "plan-check.sh: \$*" >&2; exit 2; }
 # shellcheck disable=SC2016  # jq programs.
 DEFS='
   def whole(\$re): type == "string" and test("\\\\A(?:" + \$re + ")\\\\z");
-  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160)));
+  def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160) or . == 8232 or . == 8233));
   def name_ok: whole("[A-Za-z0-9 :._-]+");
   def id_ok: whole("[A-Za-z0-9_-]+");
   def issue_no: whole("0*[1-9][0-9]{0,9}");
@@ -9419,13 +9418,13 @@ PROGRAM='
 rm -f "\$d"/line-*.json # before the run: no verdict leaves no line file of the last check
 verdicts=\$(jq_lf -nRr --arg backend "\$backend" "\${labels[@]}" "\${cols[@]}" "\$DEFS\$PROGRAM" \\
   "\$d/plan.jsonl") || die "the check could not run"
-status=0
-# One record per line, @tsv: a tab, a newline or a backslash in a field arrives escaped, so a
-# record is five fields and nothing else; one of another shape is no verdict, and leaves no line.
+# One record per line, @tsv: a field's tab, newline or backslash arrives escaped, so a record is
+# five fields; one of another shape, or a run whose last line, END, never arrived, is no verdict.
 bad() { rm -f "\$d"/line-*.json; die "the check could not run"; }
+status=0 ended=""
 while IFS=\$'\\t' read -r verdict k what ext line; do
   [ -n "\$verdict" ] || continue
-  case \$verdict in OK | REFUSED | HELD) ;; *) bad ;; esac
+  case \$verdict in OK | REFUSED | HELD) ;; END) ended=yes && break ;; *) bad ;; esac
   [[ \$k =~ ^[0-9]+\$ ]] || bad
   what=\${what//\\\\\\\\/\\\\} line=\${line//\\\\\\\\/\\\\}
   if [ "\$verdict" = OK ]; then
@@ -9435,7 +9434,8 @@ while IFS=\$'\\t' read -r verdict k what ext line; do
     status=1
   fi
   printf '%s %s %s\\n' "\$verdict" "\$k" "\$what"
-done <<<"\$verdicts"
+done < <(printf '%s\\nEND\\n' "\$verdicts")
+[ -n "\$ended" ] || bad
 echo "PLAN CHECKED"
 exit "\$status"
 `,
@@ -24168,7 +24168,7 @@ record_matches() {
     case \$state in open | OPEN) state=open ;; closed | CLOSED) state=closed ;; *) continue ;; esac
     numbers="\$numbers\$num\$NL"
     lines="\${lines}MATCH \$num \$state \$url\${NL}TITLE \$num \$(sanitise_title "\${title%"\$CR"}")\$NL"
-  done <<<"\$1"
+  done < <(printf '%s\\n' "\$1")
   write_file "\$DIR/matches" "\$numbers"
   printf '%s' "\$lines"
 }
@@ -24486,7 +24486,7 @@ collect_literals() {
   add_literal git-user "\$(git config --get user.name 2>/dev/null)" "\$(git config --get user.email 2>/dev/null)"
   while read -r _key url; do
     add_location remote "\$url"
-  done <<<"\$(git config --get-regexp '^remote\\..*\\.url\$' 2>/dev/null)"
+  done < <(git config --get-regexp '^remote\\..*\\.url\$' 2>/dev/null)
   add_backlog_config "\$PWD/.specnaut/backlog-config.yml"
   add_backlog_config "\$here/../../backlog-config.yml"
 }
@@ -26345,7 +26345,7 @@ paths_of_edit() {
         # Trailing white space, a CRLF's \\r among it.
         while [[ \$p =~ \$re_end ]]; do p=\${p%"\${BASH_REMATCH[0]}"}; done
         if [ -n "\$p" ]; then EDIT_PATHS+=("\$p"); fi
-      done <<<"\$3"
+      done < <(printf '%s\\n' "\$3") # a pipe: a here-string past its buffer is a temp file
       shopt -u nocasematch ;;
     *) guard_skip "expected an edit, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
   esac
@@ -26826,7 +26826,7 @@ specnaut-guide
 7a9b8bd4ecba4a1f8bfdece11124399c2e5811d17c42f07cdd60a3c7fe3346ea  _agents.txt
 4ca26dd5723688dd9a9a443d4250e235e113b78fa0f37c7735c03d7188f8b678  _clean-path.sh
 97911f186f11984a738fe239ac5aef77fe4248a23128440aba48c820c071030a  _guard.sh
-f5769b90191bebd58a8540662e4d47009829dbb9a9249b25112c8bd17f9d13c4  _paths.sh
+a96f62c7168b02fd2d05079724e15cd6dcbecf6680ee1c4ce60a49fe2dc26520  _paths.sh
 b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch-model.sh
 d5d47b0ef6caa0cdfd70316070bf8c400021cedc7ce57830ff41b088ea1f6f94  log-subagent.sh
 551d3b35489a1fac2f4aa14eda2ae3fcc8aa667eeda36af3dfc62ffb207c4fe3  protect-generated.sh
@@ -27342,7 +27342,7 @@ paths_of_edit() {
         # Trailing white space, a CRLF's \\r among it.
         while [[ \$p =~ \$re_end ]]; do p=\${p%"\${BASH_REMATCH[0]}"}; done
         if [ -n "\$p" ]; then EDIT_PATHS+=("\$p"); fi
-      done <<<"\$3"
+      done < <(printf '%s\\n' "\$3") # a pipe: a here-string past its buffer is a temp file
       shopt -u nocasematch ;;
     *) guard_skip "expected an edit, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
   esac
@@ -27823,7 +27823,7 @@ specnaut-guide
 7a9b8bd4ecba4a1f8bfdece11124399c2e5811d17c42f07cdd60a3c7fe3346ea  _agents.txt
 4ca26dd5723688dd9a9a443d4250e235e113b78fa0f37c7735c03d7188f8b678  _clean-path.sh
 97911f186f11984a738fe239ac5aef77fe4248a23128440aba48c820c071030a  _guard.sh
-f5769b90191bebd58a8540662e4d47009829dbb9a9249b25112c8bd17f9d13c4  _paths.sh
+a96f62c7168b02fd2d05079724e15cd6dcbecf6680ee1c4ce60a49fe2dc26520  _paths.sh
 b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch-model.sh
 d5d47b0ef6caa0cdfd70316070bf8c400021cedc7ce57830ff41b088ea1f6f94  log-subagent.sh
 551d3b35489a1fac2f4aa14eda2ae3fcc8aa667eeda36af3dfc62ffb207c4fe3  protect-generated.sh
@@ -27847,7 +27847,7 @@ d5d47b0ef6caa0cdfd70316070bf8c400021cedc7ce57830ff41b088ea1f6f94  log-subagent.s
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"e15c4af613380359bd59d8dee2c1355bbdac05f93f44938cd6358f2f52abad17\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/protect-generated.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"e15c4af613380359bd59d8dee2c1355bbdac05f93f44938cd6358f2f52abad17\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"157f35c040165f019332b92a91d258a3fc72db05f5809d271b89ab71a389ba81\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/protect-generated.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"157f35c040165f019332b92a91d258a3fc72db05f5809d271b89ab71a389ba81\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -27857,7 +27857,7 @@ d5d47b0ef6caa0cdfd70316070bf8c400021cedc7ce57830ff41b088ea1f6f94  log-subagent.s
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"e15c4af613380359bd59d8dee2c1355bbdac05f93f44938cd6358f2f52abad17\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/guard-dispatch-model.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"e15c4af613380359bd59d8dee2c1355bbdac05f93f44938cd6358f2f52abad17\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"157f35c040165f019332b92a91d258a3fc72db05f5809d271b89ab71a389ba81\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/guard-dispatch-model.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"157f35c040165f019332b92a91d258a3fc72db05f5809d271b89ab71a389ba81\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -27868,7 +27868,7 @@ d5d47b0ef6caa0cdfd70316070bf8c400021cedc7ce57830ff41b088ea1f6f94  log-subagent.s
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"e15c4af613380359bd59d8dee2c1355bbdac05f93f44938cd6358f2f52abad17\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" start; f=SHA256SUMS; [ \\"\$s\\" = \\"e15c4af613380359bd59d8dee2c1355bbdac05f93f44938cd6358f2f52abad17\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"157f35c040165f019332b92a91d258a3fc72db05f5809d271b89ab71a389ba81\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" start; f=SHA256SUMS; [ \\"\$s\\" = \\"157f35c040165f019332b92a91d258a3fc72db05f5809d271b89ab71a389ba81\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -27879,7 +27879,7 @@ d5d47b0ef6caa0cdfd70316070bf8c400021cedc7ce57830ff41b088ea1f6f94  log-subagent.s
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"e15c4af613380359bd59d8dee2c1355bbdac05f93f44938cd6358f2f52abad17\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" stop; f=SHA256SUMS; [ \\"\$s\\" = \\"e15c4af613380359bd59d8dee2c1355bbdac05f93f44938cd6358f2f52abad17\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"157f35c040165f019332b92a91d258a3fc72db05f5809d271b89ab71a389ba81\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" stop; f=SHA256SUMS; [ \\"\$s\\" = \\"157f35c040165f019332b92a91d258a3fc72db05f5809d271b89ab71a389ba81\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
