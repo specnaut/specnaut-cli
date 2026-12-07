@@ -80,7 +80,7 @@ check "the contract can express that nobody looked" \
 check "and a missing seat fails by arithmetic, not by interpretation" \
   'grep -qF "SEATS_REPORTED < SEATS_EXPECTED" .claude/skills/review-findings-contract/SKILL.md'
 check "which seats are required is defined, not left to judgement" \
-  'grep -q "Required seats, so the word is not left" .claude/skills/task/phases/review-seats.md'
+  'tr -s "\n " "  " <.claude/skills/task/phases/review-seats.md | grep -q "Required seats, so the word is not left"'
 check "a skipped seat is distinguished from a missing one" \
   'grep -q "skipped seat is not a missing one" .claude/skills/task/phases/review.md'
 # A SWEEP, not a case. The contract gained two fields and six of the eight
@@ -91,15 +91,15 @@ check "a skipped seat is distinguished from a missing one" \
 check "every review seat names the seat-count fields, not just the ones fixed" \
   'n=0; for a in .claude/agents/*expert.md .claude/agents/code-reviewer.md; do grep -q "REVIEW_VERDICT" "$a" || continue; grep -q "SEATS_EXPECTED" "$a" || n=$((n+1)); done; [ "$n" -eq 0 ]'
 check "a stale seat block does not fail an honest gate" \
-  'grep -q "counts as .*one" .claude/skills/task/phases/review-seats.md'
+  'tr -s "\n " "  " <.claude/skills/task/phases/review-seats.md | grep -q "counts as .*one"'
 check "the aggregation's own restatement carries the third trigger too" \
-  'grep -qF "SEATS_REPORTED < SEATS_EXPECTED" .claude/skills/task/phases/review-seats.md'
+  'tr -s "\n " "  " <.claude/skills/task/phases/review-seats.md | grep -qF "SEATS_REPORTED < SEATS_EXPECTED"'
 check "the review may not present its own checking as a seat report" \
-  'grep -qF "Your own verification is not a seat report" .claude/skills/task/phases/review-seats.md'
+  'tr -s "\n " "  " <.claude/skills/task/phases/review-seats.md | grep -qF "Your own verification is not a seat report"'
 # AC4 — the option deliberately NOT taken. Without an assertion, deleting the
 # refusal is invisible and an automatic retry creeps back in.
 check "no automatic re-dispatch: zero findings stays a legitimate result" \
-  'grep -q "zero findings can be a" .claude/skills/task/phases/review-seats.md'
+  'tr -s "\n " "  " <.claude/skills/task/phases/review-seats.md | grep -q "zero findings can be a"'
 # #865: a lost seat is taken over, labelled and capped at needs_followup; never a stop.
 check "a seat that did not report is reviewed by the session, and the merge proceeds" \
   'f=$(tr "\n" " " <.claude/skills/task/phases/review-seats.md); (for p in "review its part yourself" "the merge proceeds on the combined findings" "a verdict that would be \`pass\` is \`needs_followup\`" "SESSION_REVIEW: <"; do printf %s "$f" | grep -qF "$p" || exit 1; done) &&
@@ -110,9 +110,9 @@ check "after one narrower re-dispatch, never a repeat of the same brief" \
 check "the review fans its seats out by name under the concurrency cap" \
   'grep -qF "in flight, and never more than the harness" .claude/skills/task/phases/review.md && grep -qF "collect-audit-scope.sh --range" .claude/skills/task/phases/review.md'
 check "a seat brief carries data, never the diff's own text" \
-  'grep -qF "never diff hunks or commit message bodies" .claude/skills/task/phases/review-seats.md'
+  'tr -s "\n " "  " <.claude/skills/task/phases/review-seats.md | grep -qF "never diff hunks or commit message bodies"'
 check "and only a seat's last REVIEW SUMMARY block counts" \
-  'grep -qF "Only the last \`REVIEW SUMMARY\` block" .claude/skills/task/phases/review-seats.md'
+  'tr -s "\n " "  " <.claude/skills/task/phases/review-seats.md | grep -qF "Only the last \`REVIEW SUMMARY\` block"'
 
 echo "═══ #547  the thirteen skills nothing asserted on ═══"
 # These shipped covered by an audit that could not fail: every skill's file
