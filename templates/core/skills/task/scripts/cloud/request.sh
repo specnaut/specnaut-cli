@@ -9,11 +9,13 @@
 #   <path>    under the API base (`<api_url>/api/v1`), starting with `/`; every
 #             `{project}` in it is replaced by the configured project key:
 #             `request.sh GET '/tasks?projectKey={project}&number=42'`
-#   stdin     the JSON body of a POST or PATCH, sent from a private file
+#   stdin     the JSON body of a POST or PATCH, sent from a private file; its
+#             `projectKey` must be the configured key
 # Output: the answer's JSON, each string kept to printable characters (a body
 # keeps its lines), per `_issue_text.sh` beside this file.
-# Exit: 0 · 2 usage, configuration, no token, no body · 22 an HTTP error, a
-# redirect (no request follows one), or an answer that is not JSON.
+# Exit: 0 · 2 usage, configuration, no token, no body or one naming another
+# project · 22 an HTTP error, a redirect (no request follows one), or an answer
+# that is not JSON.
 #
 # Configuration: `api_url` and `project_key` in `.specnaut/backlog-config.yml`.
 # No credential is stored there: `specnaut cloud login` keeps it in the OS
@@ -112,6 +114,13 @@ BODY_ARGS=()
 case $METHOD in POST | PATCH)
   cat >"$dir/body.json" || { echo "request.sh: could not read the request body" >&2; exit 2; }
   [ -s "$dir/body.json" ] || { echo "request.sh: no request body on stdin; nothing was sent" >&2; exit 2; }
+  # A read names its project through {project}, the configured key; a write names it in the
+  # body, which a row fills from the key the session typed. Held to the same key here, so no
+  # write reaches another project. The body is never echoed: it may hold issue text.
+  jq_lf -e --arg k "$PROJECT_KEY" '.projectKey == $k' <"$dir/body.json" >/dev/null 2>&1 || {
+    echo "request.sh: the request body names another project than project_key; nothing was sent" >&2
+    exit 2
+  }
   file=$dir/body.json
   # A native Windows curl opens a Windows path, not the one MSYS shows bash.
   if command -v cygpath >/dev/null 2>&1; then file=$(cygpath -m "$file"); fi
