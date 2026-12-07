@@ -7,38 +7,9 @@
  * are the shapes a secret scanner looks for. None is a real credential.
  */
 
-const fill = (n: number) => "a".repeat(n);
+import { ANCHORED_TOKENS, fill } from "./secret_escape_samples.ts";
 
-/**
- * The tokens of SECRET_RE's second group, by family: its prefixes count only at the start of a
- * word, so `risk_live` and `task-x` are words. A typed escape (`\n`, `\t` or `\r` as two
- * characters, in a JSON string or an escaped log line) ends a word as well (cli#877).
- */
-const ANCHORED_TOKENS: Readonly<Record<string, readonly string[]>> = {
-  GitLab: [`gl${"pat"}-${fill(20)}`, `glft-${fill(20)}`],
-  Anthropic: [`sk-${"ant"}-api03-${fill(93)}`, `sk-${"ant"}-short`],
-  OpenAI: [`sk-${fill(48)}`],
-  "Stripe keys": [`sk_${"live"}_${fill(24)}`, `sk_${"test"}_${fill(24)}`],
-  "Stripe restricted keys": [`rk_${"live"}_${fill(24)}`],
-  "Stripe webhooks": [`wh${"sec"}_${fill(24)}`],
-  PyPI: [`py${"pi"}-${fill(24)}`],
-  "Hugging Face": [`h${"f"}_${fill(24)}`],
-  SendGrid: [`S${"G"}.${fill(24)}`],
-  Shopify: [`sh${"pat"}_${fill(24)}`],
-  DigitalOcean: [`dop_${"v1"}_${fill(24)}`],
-  "Google OAuth": [`ya${"29"}.${fill(24)}`],
-  Slack: [`xa${"pp"}-1-${fill(24)}`, `xo${"xb"}-1234-abcd`],
-  "Docker Hub": [`dckr_${"pat"}_${fill(24)}`],
-};
-
-/** Every anchored token right after each typed escape, by family: each is refused `secret`. */
-export const AFTER_ESCAPE: readonly (readonly [family: string, text: string])[] = Object.entries(
-  ANCHORED_TOKENS,
-).flatMap(([family, tokens]) =>
-  tokens.flatMap((t) =>
-    ["\\n", "\\t", "\\r"].map((e) => [family, `"note":"done${e}${t}"`] as const)
-  )
-);
+export { AFTER_ESCAPE } from "./secret_escape_samples.ts";
 
 /** Refused as `secret`: a known token shape, a credential assignment, a scheme value. */
 export const SECRET_SAMPLES: readonly string[] = [
@@ -169,6 +140,10 @@ export const SURVIVORS: readonly string[] = [
   `my${"sk"}_live`,
   `n${"sk"}-${"ant"}-${fill(20)}`,
   `"note":"done\\n${"ri"}sk_live"`,
+  // A hex-looking run, or an escape cut short, is no escape: the prefix stays glued.
+  `deadbeef${"sk"}_live`,
+  `"note":"done\\u12${"sk"}-${fill(48)}"`,
+  `"note":"done%2${"sk"}-${fill(48)}"`,
   "A Bearer token was rejected",
   "/specnaut issue",
   "https://specnaut.com/docs",

@@ -65,7 +65,7 @@ Deno.test("a refusal names the class of the pattern that matched", () => {
 });
 
 for (const family of new Set(AFTER_ESCAPE.map(([f]) => f))) {
-  Deno.test(`${family}: a token right after a typed \\n, \\t or \\r escape is refused`, () => {
+  Deno.test(`${family}: a token right after a typed escape is refused`, () => {
     for (const [f, text] of AFTER_ESCAPE) {
       if (f === family) assertEquals(credentialKind(text, PATTERNS), "token", text);
     }
