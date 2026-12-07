@@ -23,6 +23,7 @@ Deno.test("GitHub item records read organization project fields alongside local 
                 ...card,
                 fieldValues: {
                   nodes: [
+                    { field: { name: "Status" }, issueFieldValue: { name: "Backlog" } },
                     ...card.fieldValues.nodes,
                     projected,
                     { ...projected, issueFieldValue: null },

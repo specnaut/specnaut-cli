@@ -7001,7 +7001,8 @@ record() {
     | def field(\$n):
         [\$card.fieldValues.nodes[]?
          | select(((.field.name // "") | ascii_downcase) == \$n)
-         | (.name // .issueFieldValue.name) | strings];
+         | (.name // (if \$n == "status" then empty else .issueFieldValue.name end))
+         | strings];
       def labelled(\$prefix):
         [.labels.nodes[]?.name | select(ascii_downcase | startswith(\$prefix)) | .[(\$prefix | length):]];
       def who: { author: (.author.login // null), association: (.authorAssociation // null),
