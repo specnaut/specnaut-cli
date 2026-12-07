@@ -2101,7 +2101,7 @@ One JSON object per line, its \`op\` one of these, with these keys (\`?\` option
 | \`create\` | \`ref?\`, \`title\`, \`body?\`, \`labels?\`, \`parent?\` | a new item; \`ref\` (\`@\` + a short name) lets a later line target it |
 | \`edit\` | \`target\`, \`title?\`, \`append?\` | a new title, or text appended to the body — never a rewrite of what is there |
 | \`comment\` | \`target\`, \`body\` | a comment |
-| \`move\` | \`target\`, \`status\` | a column, never the done one: an item reaches it only through \`close\` |
+| \`move\` | \`target\`, \`status\` | a column, never the done one: an item reaches it only through \`close\`. \`Backlog\`, \`Ready\`, \`In progress\`, \`In review\`; on Cloud, a name the board lists, as it lists it |
 | \`classify\` | \`target\`, \`axis\`, \`value\` | \`Priority\` P0–P3 · \`Size\` XS, S, M, L, XL · \`IssueType\` Task, Bug, Feature · \`StartDate\`, \`TargetDate\` YYYY-MM-DD · \`Estimate\` a number |
 | \`label\` | \`target\`, \`labels\` | the repository's existing labels, as an array of names |
 | \`close\` | \`target\`, \`reason\` | \`completed\` or \`not_planned\` |
@@ -6536,8 +6536,9 @@ exit 0
 #             label target labels · close target reason · link target parent
 #   target, parent  [0-9]+ (a JSON number too, written as digits), or the ref of an earlier create
 #   ref       @[A-Za-z0-9_-]+, once per plan
-#   status    Backlog, Ready, In progress, In review; on Cloud, also a column
-#             <d>/columns.json lists, never the done one (the last by order)
+#   status    Backlog, Ready, In progress, In review; on Cloud instead, a column
+#             <d>/columns.json lists, by its name as listed, other than the done one
+#             (the last by order), matching [A-Za-z0-9 :._-]+: a board names its own
 #   axis, value  Priority P0-P3 · Size XS S M L XL · IssueType Task Bug Feature ·
 #             StartDate, TargetDate [0-9]{4}-[0-9]{2}-[0-9]{2} · Estimate [0-9]+(\\.[0-9]+)?
 #   reason    completed, not_planned; on Cloud the done column's name matches
@@ -6675,8 +6676,7 @@ PROGRAM='
   def cloud: \$backend == "cloud";
   def status_set: ["Backlog", "Ready", "In progress", "In review"] as \$four
     | if cloud then (columns // []) as \$c | done_col as \$done
-        | [\$c[] | select(. != \$done) | .name | select(name_ok)] as \$listed
-        | [\$four[] | select(IN(\$listed[]))]
+        | [\$c[] | select(. != \$done) | .name | select(name_ok)]
       else \$four end;
   def label_names: if type == "array" then . elif type == "string" then split(",") else null end
     | if . == null then null else map(if type == "string" then sub("^ +"; "") | sub(" +\$"; "") else . end) end;
@@ -7347,8 +7347,9 @@ exit 0
 #             label target labels · close target reason · link target parent
 #   target, parent  [0-9]+ (a JSON number too, written as digits), or the ref of an earlier create
 #   ref       @[A-Za-z0-9_-]+, once per plan
-#   status    Backlog, Ready, In progress, In review; on Cloud, also a column
-#             <d>/columns.json lists, never the done one (the last by order)
+#   status    Backlog, Ready, In progress, In review; on Cloud instead, a column
+#             <d>/columns.json lists, by its name as listed, other than the done one
+#             (the last by order), matching [A-Za-z0-9 :._-]+: a board names its own
 #   axis, value  Priority P0-P3 · Size XS S M L XL · IssueType Task Bug Feature ·
 #             StartDate, TargetDate [0-9]{4}-[0-9]{2}-[0-9]{2} · Estimate [0-9]+(\\.[0-9]+)?
 #   reason    completed, not_planned; on Cloud the done column's name matches
@@ -7486,8 +7487,7 @@ PROGRAM='
   def cloud: \$backend == "cloud";
   def status_set: ["Backlog", "Ready", "In progress", "In review"] as \$four
     | if cloud then (columns // []) as \$c | done_col as \$done
-        | [\$c[] | select(. != \$done) | .name | select(name_ok)] as \$listed
-        | [\$four[] | select(IN(\$listed[]))]
+        | [\$c[] | select(. != \$done) | .name | select(name_ok)]
       else \$four end;
   def label_names: if type == "array" then . elif type == "string" then split(",") else null end
     | if . == null then null else map(if type == "string" then sub("^ +"; "") | sub(" +\$"; "") else . end) end;
@@ -8286,8 +8286,9 @@ exit 0
 #             label target labels · close target reason · link target parent
 #   target, parent  [0-9]+ (a JSON number too, written as digits), or the ref of an earlier create
 #   ref       @[A-Za-z0-9_-]+, once per plan
-#   status    Backlog, Ready, In progress, In review; on Cloud, also a column
-#             <d>/columns.json lists, never the done one (the last by order)
+#   status    Backlog, Ready, In progress, In review; on Cloud instead, a column
+#             <d>/columns.json lists, by its name as listed, other than the done one
+#             (the last by order), matching [A-Za-z0-9 :._-]+: a board names its own
 #   axis, value  Priority P0-P3 · Size XS S M L XL · IssueType Task Bug Feature ·
 #             StartDate, TargetDate [0-9]{4}-[0-9]{2}-[0-9]{2} · Estimate [0-9]+(\\.[0-9]+)?
 #   reason    completed, not_planned; on Cloud the done column's name matches
@@ -8425,8 +8426,7 @@ PROGRAM='
   def cloud: \$backend == "cloud";
   def status_set: ["Backlog", "Ready", "In progress", "In review"] as \$four
     | if cloud then (columns // []) as \$c | done_col as \$done
-        | [\$c[] | select(. != \$done) | .name | select(name_ok)] as \$listed
-        | [\$four[] | select(IN(\$listed[]))]
+        | [\$c[] | select(. != \$done) | .name | select(name_ok)]
       else \$four end;
   def label_names: if type == "array" then . elif type == "string" then split(",") else null end
     | if . == null then null else map(if type == "string" then sub("^ +"; "") | sub(" +\$"; "") else . end) end;
@@ -9159,8 +9159,9 @@ exit 0
 #             label target labels · close target reason · link target parent
 #   target, parent  [0-9]+ (a JSON number too, written as digits), or the ref of an earlier create
 #   ref       @[A-Za-z0-9_-]+, once per plan
-#   status    Backlog, Ready, In progress, In review; on Cloud, also a column
-#             <d>/columns.json lists, never the done one (the last by order)
+#   status    Backlog, Ready, In progress, In review; on Cloud instead, a column
+#             <d>/columns.json lists, by its name as listed, other than the done one
+#             (the last by order), matching [A-Za-z0-9 :._-]+: a board names its own
 #   axis, value  Priority P0-P3 · Size XS S M L XL · IssueType Task Bug Feature ·
 #             StartDate, TargetDate [0-9]{4}-[0-9]{2}-[0-9]{2} · Estimate [0-9]+(\\.[0-9]+)?
 #   reason    completed, not_planned; on Cloud the done column's name matches
@@ -9298,8 +9299,7 @@ PROGRAM='
   def cloud: \$backend == "cloud";
   def status_set: ["Backlog", "Ready", "In progress", "In review"] as \$four
     | if cloud then (columns // []) as \$c | done_col as \$done
-        | [\$c[] | select(. != \$done) | .name | select(name_ok)] as \$listed
-        | [\$four[] | select(IN(\$listed[]))]
+        | [\$c[] | select(. != \$done) | .name | select(name_ok)]
       else \$four end;
   def label_names: if type == "array" then . elif type == "string" then split(",") else null end
     | if . == null then null else map(if type == "string" then sub("^ +"; "") | sub(" +\$"; "") else . end) end;

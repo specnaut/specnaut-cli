@@ -405,3 +405,29 @@ Deno.test("plan-check.sh --number gives no verdict when it cannot write the boun
     );
     assertEquals([r.code, r.stdout], [2, ""], r.stderr);
   }));
+
+/**
+ * A Cloud board names its own columns: a move is checked against the names its columns answer
+ * lists, as listed, never against the four GitHub names — a board with other names, or with the
+ * same names in another letter case, can still receive every move but the one to its done column.
+ */
+Deno.test("plan-check.sh on Cloud: a move goes to any column the board lists, by its own name, never the done one", () =>
+  inProject("cloud", async (p) => {
+    const board = (names: string[]) =>
+      JSON.stringify({
+        ok: true,
+        columns: names.map((name, i) => ({ id: `c${i}`, order: i, name })),
+      });
+    const moves = (statuses: string[]) =>
+      statuses.map((status) => ({ op: "move", target: 5, status }));
+    const custom = await check(p, moves(["Todo", "Doing", "Shipped", "Ready", "Nowhere"]), {
+      "columns.json": board(["Todo", "Doing", "Shipped"]),
+    });
+    assertEquals(words(custom), ["OK 1", "OK 2", "REFUSED 3", "REFUSED 4", "REFUSED 5"]);
+    assertEquals(custom.lines["line-2.json"], { op: "move", target: 5, status: "Doing" });
+    const cased = await check(p, moves(["In Progress", "In progress", "Backlog"]), {
+      "columns.json": board(["Backlog", "In Progress", "Done"]),
+    });
+    assertEquals(words(cased), ["OK 1", "REFUSED 2", "OK 3"]);
+    assertEquals(cased.lines["line-1.json"], { op: "move", target: 5, status: "In Progress" });
+  }));

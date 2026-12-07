@@ -56,7 +56,7 @@ One JSON object per line, its `op` one of these, with these keys (`?` optional):
 | `create` | `ref?`, `title`, `body?`, `labels?`, `parent?` | a new item; `ref` (`@` + a short name) lets a later line target it |
 | `edit` | `target`, `title?`, `append?` | a new title, or text appended to the body — never a rewrite of what is there |
 | `comment` | `target`, `body` | a comment |
-| `move` | `target`, `status` | a column, never the done one: an item reaches it only through `close` |
+| `move` | `target`, `status` | a column, never the done one: an item reaches it only through `close`. `Backlog`, `Ready`, `In progress`, `In review`; on Cloud, a name the board lists, as it lists it |
 | `classify` | `target`, `axis`, `value` | `Priority` P0–P3 · `Size` XS, S, M, L, XL · `IssueType` Task, Bug, Feature · `StartDate`, `TargetDate` YYYY-MM-DD · `Estimate` a number |
 | `label` | `target`, `labels` | the repository's existing labels, as an array of names |
 | `close` | `target`, `reason` | `completed` or `not_planned` |
