@@ -58,6 +58,7 @@ here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 { . "$here/_config.sh" && . "$here/_c_quoted.sh" && . "$here/_size_ratchet_args.sh" &&
   . "$here/_size_exempt.sh"; } || {
   printf '%s\n' "size-ratchet: _config.sh, _config_utf8.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
+  printf '%s\n' "  repair: run specnaut upgrade to restore them, then run the check again" >&2
   exit 3
 }
 size_ratchet_options "$@"
@@ -75,6 +76,7 @@ LOCK=".specnaut/installed.lock"
 # `exempt <glob>` lines. Captured before it is split, so its exit 2 is seen.
 limits="$(config_size_limits "$CONFIG_SIZE_LIMITS")" || {
   printf '%s\n' "size-ratchet: $CONFIG_SIZE_LIMITS: $limits" >&2
+  printf '%s\n' "  repair: correct $CONFIG_SIZE_LIMITS where named above, by the grammar in .specnaut/memory/size-limits.md (The config file), then run the check again" >&2
   exit 2
 }
 while read -r unit rest; do

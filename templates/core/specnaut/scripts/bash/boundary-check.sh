@@ -45,7 +45,12 @@
 set -uo pipefail
 
 NAME=boundary-check
-fail() { printf '%s\n' "$NAME: $*" >&2; exit 2; }
+# Exit 2 measured nothing: the refusal names its repair, so the caller can mend it and run again.
+fail() {
+  printf '%s\n' "$NAME: $*" >&2
+  printf '%s\n' "  repair: fix what the line above names - a config line by the grammar in .specnaut/scripts/bash/_config.sh, a missing helper with specnaut upgrade - then run the check again" >&2
+  exit 2
+}
 skip() { printf '%s\n' "$NAME: skipped — $*"; exit 4; }
 
 usage() { fail "usage: boundary-check.sh"; }

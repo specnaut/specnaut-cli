@@ -31,6 +31,16 @@ repair. `--no-clean` judges without changing anything: the append rows of `backl
 issue's existing body is never rewritten. A copy of `secret-scan.sh` or `backlog.md` you customised
 is not upgraded: merge the new one into it by hand.
 
+### A size or boundary check that could not run no longer blocks the merge
+
+Nothing to do by hand; `specnaut upgrade` brings the new phase text and scripts. When
+`size-ratchet.sh` or `boundary-check.sh` cannot run — an unreadable `.specnaut/size-limits.yml` or
+`.specnaut/boundaries.yml`, a helper script missing beside it — the review used to rate that a HIGH
+finding and start a fix cycle with nothing to fix. Now each script prints a `repair:` line with its
+refusal. The review makes that repair once, runs the check again, and goes on whatever the second
+run says. A check that still cannot run is reported under `NOT MEASURED`, with what was tried, and
+is never a finding. A real violation is still a HIGH finding and is still fixed.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

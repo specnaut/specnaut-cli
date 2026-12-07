@@ -1026,8 +1026,8 @@ checklist: \`TEST_COUNT\` is unknown, counted as above 0.
 Run \`bash .specnaut/scripts/bash/size-ratchet.sh --since "\$base"
 --report\`: every changed file's line count at the base and at head, renames measured against
 their old path. Put its output in every seat's brief, with the path \`.specnaut/size-limits.yml\`
-when the project has one; its exit 2 (unreadable table) is a HIGH finding, and any exit but 0, 1
-or 2 means nothing was measured — say so in every brief; never brief "no size data" as clean.
+when the project has one. Any exit but 0 or 1 means nothing was measured: § A check that could not
+run; never brief "no size data" as clean.
 
 Severity for size comes from the base's table, nowhere else: a branch can edit its own copy, so
 the work tree's \`.specnaut/memory/size-limits.md\` is never read for it. Put the table rows of
@@ -1036,8 +1036,8 @@ does | Severity |\` rate size. A failure (the base has no copy) is briefed *size
 read*, and a size finding is then a \`Suspicion —\` with its counts, never rated.
 
 Then run \`bash .specnaut/scripts/bash/boundary-check.sh\` when it is present, and put its output in
-every brief too: exit 1 (a forbidden import in the domain) and exit 2 (the check could not run)
-are HIGH findings; exit 4 is briefed as *skipped: <reason>*, never as clean.
+every brief too: exit 1 (a forbidden import in the domain) is a HIGH finding; exit 2 is § A check
+that could not run; exit 4 is briefed as *skipped: <reason>*, never as clean.
 
 When the scope block \`review.md\` step 1 printed has \`TEST_COUNT > 0\`, run the \`fast_gate\`
 commands (\`phases/review.md\` § Run the gates) and put their output and exits in
@@ -1047,6 +1047,15 @@ When it has \`DEP_COUNT > 0\`, write \`git diff --no-ext-diff --no-textconv "\$b
 the manifests and lockfiles of the scope's \`FILES\` into a temp file outside the repository, and
 give \`dependency-expert\` its path. A failure is briefed as *manifests not read: exit N*, never as
 an empty diff.
+
+### A check that could not run
+
+A size or boundary check that could not run judged nothing: it is **not measured** — never a
+finding, never clean. Make the repair named by the \`repair:\` line it printed, **once**, mending
+the configuration's syntax only, never a threshold or what a rule covers, and run it again. Exit 0 or 1
+is then briefed as above; anything else is briefed as *not measured: exit N*, and the review goes
+on. Not measured counts in no severity and moves no verdict. An edit that did not make the check
+run is reverted; one that did is committed in its own commit. The report says what was tried.
 
 ### Audit — before the dispatch
 
@@ -1145,6 +1154,8 @@ PER-SEAT ROLL-UP
   code-reviewer        : <pass | N CRIT, M HIGH, K MED, L LOW | NOT RUN: <why>>
   security-expert      : <…>
   <signal-gated seat>  : <… | SKIPPED>
+
+NOT MEASURED: <none | <script>: exit N, tried <repair>, then exit M>
 
 CRITICAL findings:
   - <file>:<line> — <message> (<seat>)
@@ -23103,6 +23114,7 @@ here="\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
 { . "\$here/_config.sh" && . "\$here/_c_quoted.sh" && . "\$here/_size_ratchet_args.sh" &&
   . "\$here/_size_exempt.sh"; } || {
   printf '%s\\n' "size-ratchet: _config.sh, _config_utf8.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
+  printf '%s\\n' "  repair: run specnaut upgrade to restore them, then run the check again" >&2
   exit 3
 }
 size_ratchet_options "\$@"
@@ -23120,6 +23132,7 @@ LOCK=".specnaut/installed.lock"
 # \`exempt <glob>\` lines. Captured before it is split, so its exit 2 is seen.
 limits="\$(config_size_limits "\$CONFIG_SIZE_LIMITS")" || {
   printf '%s\\n' "size-ratchet: \$CONFIG_SIZE_LIMITS: \$limits" >&2
+  printf '%s\\n' "  repair: correct \$CONFIG_SIZE_LIMITS where named above, by the grammar in .specnaut/memory/size-limits.md (The config file), then run the check again" >&2
   exit 2
 }
 while read -r unit rest; do
@@ -23484,7 +23497,12 @@ c_quoted() (
 set -uo pipefail
 
 NAME=boundary-check
-fail() { printf '%s\\n' "\$NAME: \$*" >&2; exit 2; }
+# Exit 2 measured nothing: the refusal names its repair, so the caller can mend it and run again.
+fail() {
+  printf '%s\\n' "\$NAME: \$*" >&2
+  printf '%s\\n' "  repair: fix what the line above names - a config line by the grammar in .specnaut/scripts/bash/_config.sh, a missing helper with specnaut upgrade - then run the check again" >&2
+  exit 2
+}
 skip() { printf '%s\\n' "\$NAME: skipped — \$*"; exit 4; }
 
 usage() { fail "usage: boundary-check.sh"; }
