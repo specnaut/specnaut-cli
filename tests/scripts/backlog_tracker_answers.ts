@@ -45,4 +45,9 @@ export const CLOUD = {
     hasMore: false,
     cursor: "c42",
   },
+  labels: {
+    ok: true,
+    labels: [{ id: "L1", name: "bug" }, { id: "L2", name: "ui" }],
+    truncated: false,
+  },
 };

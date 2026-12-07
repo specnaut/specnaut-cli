@@ -217,21 +217,21 @@ CI sets `SPECNAUT_CLOUD_TOKEN`. Every call goes through `bash .specnaut/scripts/
 is the project key, and a body is a JSON file on stdin. `curl`, `jq` and the `specnaut` CLI are on
 PATH. `<key>` is `project_key`.
 
-A body is built from the scanned files: `jq -n --arg k <key> --rawfile t <d>/title.txt --rawfile b
-<d>/body.md '{projectKey: $k, title: ($t | rtrimstr("\n")), body: $b}' > <d>/req.json`.
-
 | Operation | Command |
 | :--- | :--- |
 | **columns** | `bash .specnaut/scripts/backlog/request.sh GET '/columns?projectKey={project}' \| jq -r '.columns[] \| "\(.id)  \(.order)  \(.name)"'` — the last by `order` is the done one |
 | **list** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \| jq -r '.tasks[] \| "#\(.number)  \(.columnId)"'`, each column id named from **columns** |
 | **column** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \| jq --arg c '<column id>' '.tasks[] \| select(.columnId == $c) \| .number'`, the id from **columns** |
-| **create** | `bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json \| jq .task.number`, with `parentNumber` for a child |
+| **create** | `jq -n --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: $k, title: ($t \| rtrimstr("\n")), body: $b}' > <d>/req.json` (plus `parentNumber` for a child), then `bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json \| jq .task.number` |
+| **edit** | title: `jq -n --arg k <key> --argjson n <n> --rawfile t <d>/title.txt '{projectKey: $k, number: $n, title: ($t \| rtrimstr("\n"))}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`. Append, the old body never printed and the combined body scanned: `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \| jq -r '.task.body // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: $k, number: $n, body: $b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null` |
+| **classify** | `<f>` is `priority`, `size` or `type` for `Priority`, `Size`, `IssueType`: `jq -n --arg k <key> --argjson n <n> --arg f '<f>' --arg v '<value>' '{projectKey: $k, number: $n, ($f): ($v \| ascii_downcase)}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`; the date and estimate axes do not exist here: say so |
+| **labels**, **label** | **labels**: `bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' \| jq -r '.labels[].name'` — at most 100: past them, a name is refused. **label**: `bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' \| jq --arg k <key> --argjson n <n> --arg l '<a>,<b>' '.labels as $all \| {projectKey: $k, number: $n, labelIds: [$l \| split(",")[] as $w \| first($all[] \| select(.name == $w) \| .id) // error("no label \($w)")]}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null` — a name **labels** does not list stops it, nothing sent. `labelIds` is the task's whole set and a read returns none: the line's labels **replace** the task's; say so |
+| **link** | `jq -n --arg k <key> --argjson n <n> --argjson p <parent> '{projectKey: $k, number: $n, parentNumber: $p}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null` — one level only: a parent that is itself a child is refused |
 | **comment** | `{projectKey, number, body}` from `comment.md`: `bash .specnaut/scripts/backlog/request.sh POST /comments < <d>/req.json >/dev/null` |
 | **move** | `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null` |
 | **open children** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&parentNumber=<n>' \| jq --arg done '<done id>' '.tasks[] \| select(.columnId != $done) \| .number'`, the done id from **columns** |
 | **parent** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \| jq '.task.parentNumber // empty'` — empty: no parent |
-| **close** | **move** to the done column. The API records no close reason: for `not_planned`, say so |
-| **edit**, **classify**, **label**, **link** | not in the Cloud API: use the board, and say so |
+| **close** | the move to the done column with its reason, `completed` or `not_planned`: `jq -n --arg k <key> --argjson n <n> --arg s '<done column>' --arg r '<reason>' '{projectKey: $k, number: $n, status: $s, closeReason: $r}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null` |
 | **board** | no browser address yet: say "open the board from the Specnaut Cloud web app", never one made from `api_url` |
 
 ### Stage reconcile (poll model)
@@ -245,16 +245,15 @@ the session protocol. It plans, per destination column: **Backlog / Ready** (and
 classify size, priority and type when they are missing; **In review**, **Done** — a comment only
 where the user turned one on; anything else — nothing.
 A card that stays in In progress is audited by `/task groom` ("WIP audit — Ready and In progress"),
-not by this hook. Delivery is at least once: never repeat what
-the items file already shows.
+not by this hook. Delivery is at least once: never repeat what the items file already shows.
 <!-- END: backend=cloud -->
 
 ## Epics & sub-tasks
 
 A parent **epic** cannot close while any **sub-task** is open: **close** runs **open children**
 first. A child is a `create` with a `parent`, or a `link`: GitHub's native sub-issues, GitLab's
-`parent::#NNN` label, the local `parent: "#NNN"` frontmatter. The product owner's "Epic detection
-heuristic" says when to split.
+`parent::#NNN` label, the local `parent: "#NNN"` frontmatter, Cloud's `parentNumber`. The product
+owner's "Epic detection heuristic" says when to split.
 
 ## When NOT to use these verbs
 

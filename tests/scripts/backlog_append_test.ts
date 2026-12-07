@@ -15,11 +15,20 @@ const GITHUB =
 const GITLAB =
   `glab api "projects/<path>/issues/<n>" | jq -r '.description // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && jq -n --rawfile b <d>/body.md '{description: $b}' | glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - | jq .iid`;
 
-const run = async (backend: "github" | "gitlab", command: string, oldBody: string) => {
+const CLOUD =
+  `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' | jq -r '.task.body // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: $k, number: $n, body: $b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`;
+
+const run = async (backend: "github" | "gitlab" | "cloud", command: string, oldBody: string) => {
   const p = await project(backend);
   try {
     await scanned(p, "work", { "append.md": APPEND });
-    const v = { "<repo>": "acme/my-app", "<path>": "acme%2Fmy-app", "<n>": "5", "<d>": "work" };
+    const v = {
+      "<repo>": "acme/my-app",
+      "<path>": "acme%2Fmy-app",
+      "<key>": "K",
+      "<n>": "5",
+      "<d>": "work",
+    };
     const r = await p.sh("set -o pipefail; " + fill(documented(backend, command), v), {
       FAKE_OLD_BODY: oldBody,
     });
@@ -54,4 +63,26 @@ Deno.test("gitlab append: a missing description appends to nothing, and the comb
   assertEquals(refused.code, 1);
   assertEquals(refused.stderr.trim(), "REFUSED quick-action");
   assert(!refused.calls.includes("-X\tPUT"), refused.calls);
+});
+
+Deno.test("cloud append: the combined body is scanned, then sent; a task with no body appends to nothing", async () => {
+  const sent = await run("cloud", CLOUD, "Old body.\nSecond line.");
+  assertEquals(sent.code, 0, sent.stderr);
+  assertStringIncludes(sent.calls, "-X\tPATCH\thttp://127.0.0.1:9/api/v1/tasks");
+  assertEquals(JSON.parse(sent.bodies[0]), {
+    projectKey: "K",
+    number: 5,
+    body: `Old body.\nSecond line.\n${APPEND}`,
+  });
+  const empty = await run("cloud", CLOUD, "");
+  assertEquals(empty.code, 0, empty.stderr);
+  assertEquals(JSON.parse(empty.bodies[0]).body, `\n${APPEND}`);
+});
+
+Deno.test("cloud append: an old body the scan refuses sends nothing", async () => {
+  const r = await run("cloud", CLOUD, "Old <!-- note --> body.");
+  assertEquals(r.code, 1);
+  assertEquals(r.stderr.trim(), "REFUSED hidden");
+  assert(!r.calls.includes("PATCH"), r.calls);
+  assertEquals(r.bodies, []);
 });

@@ -48,6 +48,7 @@ for a in "$@"; do
   prev=$a
 done`;
 
+const TASK = JSON.stringify(CLOUD.task);
 const FAKES: Record<string, string> = {
   // An answer carries every field, asked for or not: what the session sees is
   // what the command's own --jq keeps, applied here as gh applies it. gh's --jq
@@ -79,14 +80,16 @@ case "$1 \${2:-}" in
 esac
 exit 0`,
   // cloud_curl hands the Authorization header on stdin and reads the status
-  // code from the last line (-w '\\n%{http_code}').
+  // code from the last line (-w '\\n%{http_code}'). A task read's body is
+  // FAKE_OLD_BODY; an empty one is left out, as Cloud omits an unset key.
   curl: `${LOG}
 cat >/dev/null
 url=""
 for a in "$@"; do case $a in http*) url=$a ;; esac; done
 case $url in
   *'/activity?'*) ans='${JSON.stringify(CLOUD.activity)}' ;;
-  *'/tasks?'*'&number='*) ans='${JSON.stringify(CLOUD.task)}' ;;
+  *'/labels?'*) ans='${JSON.stringify(CLOUD.labels)}' ;;
+  *'/tasks?'*'&number='*) ans=$(MSYS2_ARG_CONV_EXCL='*' jq -cn --argjson t '${TASK}' --arg b "\${FAKE_OLD_BODY-}" 'if $b == "" then $t else $t | .task.body = $b end') ;;
   *'/tasks?'*) ans='${JSON.stringify(CLOUD.tasks)}' ;;
   *) ans='{"ok":true,"task":{"key":"K-5","number":5}}' ;;
 esac
