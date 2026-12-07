@@ -66,6 +66,16 @@ Deno.test("#865: a seat that does not report is reviewed by the session, and the
   assertStringIncludes(rule, "never as the seat's");
   assertStringIncludes(rule, "`<seat> (session review)`");
   assertStringIncludes(rule, "the merge proceeds on the combined findings");
+  // A stand-in is not the seat: it never yields `pass`, and it is named where no cap hides it.
+  assertStringIncludes(rule, "a verdict that would be `pass` is `needs_followup`");
+  assertStringIncludes(rule, "the block's `SESSION_REVIEW` field");
+  assertStringIncludes(section(s, "## The report"), "SESSION_REVIEW: <");
+  assertStringIncludes(s, "**or `SESSION_REVIEW` is not `none`**");
+  assertStringIncludes(s, "`REVIEW_VERDICT: pass` only when every required seat reported itself");
+  assertStringIncludes(section(s, "## A seat that returns nothing has NOT passed"), "never `pass`");
+  assertStringIncludes(section(s, "## Your own checking, and re-dispatch"), "never lifts");
+  // The seat's own findings stay: the session's review adds to them.
+  assertStringIncludes(rule, "joins the aggregate at its stated severity");
   // One attempt before the takeover, not two.
   const retry = section(s, "## Your own checking, and re-dispatch");
   assertStringIncludes(retry, "**once**");

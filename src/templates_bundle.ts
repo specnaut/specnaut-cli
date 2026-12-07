@@ -1086,22 +1086,20 @@ one.
 
 - Mark it \`NOT RUN\` in the per-seat roll-up, with what you know about why; a session review of it
   (§ A seat that does not report is reviewed by the session) keeps that mark beside its own.
-- **Count it.** \`SEATS_EXPECTED\` is the number of required seats; \`SEATS_REPORTED\` counts those
-  that returned a block with their own \`SEATS_REPORTED: 1\`. An **absent block** counts as zero. A
-  **well-formed block that omits \`SEATS_REPORTED\`** counts as **one** — that means a seat older
-  than this contract, not a seat that did not look, and treating it as zero would fail every honest
-  review the moment one seat lags. The verdict then comes out \`fail\` from the contract's own
-  arithmetic rather than from a prose rule fighting the count rule — which is what made the first
-  version of this rule emit \`fail\` beside \`HIGH_COUNT: 0\` and contradict itself.
-- Name it in \`TOP_ISSUES\` on its own line — a review that quietly loses a seat is the defect this
-  project keeps finding everywhere else.
+- **Count it.** \`SEATS_EXPECTED\` is the number of required seats; \`SEATS_REPORTED\` counts those that
+  returned a block with their own \`SEATS_REPORTED: 1\`. An **absent block** counts as zero, so the
+  contract's own arithmetic makes the verdict \`fail\` — until the session stands in for the seat (§ A
+  seat that does not report is reviewed by the session), and even then never \`pass\`. A **well-formed
+  block that omits \`SEATS_REPORTED\`** counts as **one**: a seat older than this contract, not one
+  that did not look.
+- Name it in \`TOP_ISSUES\` on its own line: a review must never lose a seat quietly.
 
 ## A clean seat report is checked against the diff, not taken on its word
 
 Everything above counts blocks. A seat emitting \`1\`/\`1\` with all-zero counts and an empty report is
-indistinguishable from one that looked — which moves the trust boundary rather than removing it.
-So a **clean** report (every severity count \`0\`) gets one check that does not go through the seat's
-own count:
+indistinguishable from one that looked — which moves the trust boundary rather than removing it. So
+a **clean** report (every severity count \`0\`) gets one check that does not go through the seat's own
+count:
 
 - Read its \`EVIDENCE\` field and check it against the scope's \`FILES\` (\`review.md\` step 1).
   At least one named path must be in that list.
@@ -1123,8 +1121,8 @@ attributions, at the higher of the two severities. Every count below counts afte
 ## Your own checking, and re-dispatch
 
 - If you substitute your own checking for a missing seat, **label it as yours**.
-  Your own verification is not a seat report, and presenting it as one hides exactly what the
-  reader needs to know.
+  Your own verification is not a seat report, and presenting it as one hides what the reader needs
+  to know: it is named in \`SESSION_REVIEW\`, and it never lifts a verdict to \`pass\`.
 - A seat that reported zero findings **with evidence from the diff** is never re-dispatched
   automatically: zero findings can be a legitimate result, and an automatic retry taxes every clean
   review.
@@ -1134,18 +1132,19 @@ attributions, at the higher of the two severities. Every count below counts afte
 
 ## A seat that does not report is reviewed by the session
 
-Before the report, check the aggregated block for \`SEATS_REPORTED < SEATS_EXPECTED\`.
-Findings-based routing cannot catch a lost seat: it produces no findings to route and no cell to
-fill, so without this check it reads as a quiet pass all the way to merge. A seat is short for two
-reasons: it returned no block, or a **clean** one naming no evidence from the diff, which § A clean
-seat report counts as zero — the state is a number, not a prose note, so both are caught.
+Before the report, check the aggregated block for \`SEATS_REPORTED < SEATS_EXPECTED\`: a lost seat
+produces no findings to route and would read as a quiet pass all the way to merge. Both shortfalls
+count — no block, or a **clean** one that § A clean seat report counts as zero.
 
 After one resume or re-dispatch (§ Your own checking, and re-dispatch) leaves it short, review its
-part yourself: its agent definition gives the checklist and the severity scale, its files the
-scope, and your findings carry their \`EVIDENCE\` as a seat's would. Label it as the session's own,
-never as the seat's: its roll-up line reads \`session review\`, and \`REVIEW_SCOPE\` names it
-\`<seat> (session review)\`. It then counts towards \`SEATS_REPORTED\` under the same evidence rule,
-and the merge proceeds on the combined findings — no stop; only a CRITICAL or HIGH buys a cycle.
+part yourself: its agent definition gives the checklist and the severity scale, its files the scope,
+and your findings carry their \`EVIDENCE\` as a seat's would. They add to the seat's own: whatever a
+partial or \`NOT RUN\` seat did report joins the aggregate at its stated severity, never replaced.
+Label it as the session's own, never as the seat's: \`session review\` on its roll-up line, \`<seat>
+(session review)\` in \`REVIEW_SCOPE\`, and the block's \`SESSION_REVIEW\` field lists it. It fills the
+seat's place in \`SEATS_REPORTED\` under the same evidence rule, but a stand-in is not the seat: a
+verdict that would be \`pass\` is \`needs_followup\`. Then the merge proceeds on the combined findings —
+no stop; only a CRITICAL or HIGH buys a cycle.
 
 ## The report
 
@@ -1170,19 +1169,20 @@ HIGH findings:
 MEDIUM / LOW findings: <N>, list suppressed — see the seats' reports for details.
 \`\`\`
 
-**This block is restated here on purpose, unlike every seat's** (#565). Every field carries
-aggregation semantics the contract does not and should not carry — \`summed across seats\`, \`the
-union of the seats' EVIDENCE\`, and a \`SEATS_REPORTED\` that counts seats which reported **and, when
-clean, showed evidence**. A bare reference would lose all of it. The verdict rule below keeps the
-contract's \`SEATS_REPORTED == SEATS_EXPECTED\` clause and adds the two aggregation triggers; if the
-contract's rule ever changes, this is the one file that must be reconciled by hand.
+**This block is restated here on purpose, unlike every seat's** (#565): its fields carry aggregation
+semantics the contract does not — \`summed across seats\`, \`the union of the seats' EVIDENCE\`, a
+\`SEATS_REPORTED\` that counts seats which reported **and, when clean, showed evidence**, and
+\`SESSION_REVIEW\`. The verdict rule below keeps the contract's \`SEATS_REPORTED == SEATS_EXPECTED\`
+clause and adds the aggregation triggers; if the contract's rule ever changes, this is the one file
+that must be reconciled by hand.
 
 \`\`\`
 REVIEW SUMMARY
 REVIEW_SCOPE: review gate (aggregated across <the seats dispatched>)
 REVIEW_VERDICT: pass | fail | needs_followup
 SEATS_EXPECTED: <integer — the seats review.md dispatched for this diff>
-SEATS_REPORTED: <integer — seats that reported AND, when clean, showed evidence; session reviews too>
+SEATS_REPORTED: <integer — seats that reported AND, when clean, showed evidence, and stand-ins>
+SESSION_REVIEW: <the seats the session reviewed in their place, comma-separated | none>
 EVIDENCE: <the union of the seats' EVIDENCE | NONE>
 CRITICAL_COUNT: <integer — summed across seats>
 HIGH_COUNT: <integer — summed across seats>
@@ -1192,13 +1192,12 @@ TOP_ISSUES: <up to 5 lines — the highest-severity findings | none>
 RECOMMENDATION: <one sentence — what the next actor should do>
 \`\`\`
 
-\`REVIEW_VERDICT: pass\` only when every required seat reported **and** aggregated
+\`REVIEW_VERDICT: pass\` only when every required seat reported itself **and** aggregated
 \`CRITICAL_COUNT == 0\` **and** \`HIGH_COUNT == 0\`; \`fail\` when either count is > 0 **or**
-\`SEATS_REPORTED < SEATS_EXPECTED\`; \`needs_followup\` when only Medium/Low remain, **or when the
-tests are \`NOT RUN\`** — a gate that did not start: a verdict that
-would be \`pass\` is \`needs_followup\` then, never \`pass\`. The third trigger
-is named here on purpose: without it this restatement leaves an all-zero run with a missing seat
-carrying no verdict at all, and a reader following only this paragraph has to invent one.
+\`SEATS_REPORTED < SEATS_EXPECTED\` — named here so an all-zero run with a missing seat still has a
+verdict; \`needs_followup\` when only Medium/Low remain, **or when the tests are \`NOT RUN\`** — a gate
+that did not start — **or \`SESSION_REVIEW\` is not \`none\`**: a verdict that would be \`pass\` is
+\`needs_followup\` then, never \`pass\`.
 `,
     executable: false,
     backend: null,

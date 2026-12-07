@@ -46,8 +46,9 @@ violation is still a HIGH finding and is still fixed.
 
 Nothing to do by hand; `specnaut upgrade` brings the new phase text. A review seat that times out or
 returns no report is resumed or re-dispatched once. If it still has not reported, your session
-reviews that seat's part itself, labels it `session review` in the report, and the merge proceeds on
-the combined findings. Before, a missing seat stopped an unattended run before the merge.
+reviews that seat's part itself and labels it `session review`; the review's `SESSION_REVIEW` line
+names the seat, and its verdict is `needs_followup` at best, never `pass`. The merge proceeds on the
+combined findings. Before, a missing seat stopped an unattended run before the merge.
 
 ## 9.x → 10.0.0
 

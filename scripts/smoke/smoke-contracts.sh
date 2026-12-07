@@ -63,10 +63,10 @@ check "the seat caps Step 0 so the budget reaches the files" \
 # now lives in the contract as `EVIDENCE`, so the assertion sweeps every seat
 # instead of naming the one that happened to have it.
 check "a clean verdict has a shape of its own, on every seat" \
-  'for a in accessibility-expert architect-expert code-reviewer dependency-expert \
+  '(for a in accessibility-expert architect-expert code-reviewer dependency-expert \
             performance-expert security-expert; do
      grep -qF "EVIDENCE" ".claude/agents/$a.md" || exit 1
-   done'
+   done)'
 check "the contract, not an agent, defines what a clean verdict names" \
   'grep -qF "EVIDENCE" .claude/skills/review-findings-contract/SKILL.md'
 check "and it states the limit the check leaves behind" \
@@ -100,10 +100,9 @@ check "the review may not present its own checking as a seat report" \
 # refusal is invisible and an automatic retry creeps back in.
 check "no automatic re-dispatch: zero findings stays a legitimate result" \
   'grep -q "zero findings can be a" .claude/skills/task/phases/review-seats.md'
-# #865: a lost seat is taken over by the session, never a stop; review.md points at the rule.
+# #865: a lost seat is taken over, labelled and capped at needs_followup; never a stop.
 check "a seat that did not report is reviewed by the session, and the merge proceeds" \
-  'tr "\n" " " <.claude/skills/task/phases/review-seats.md | grep -qF "review its part yourself" &&
-   tr "\n" " " <.claude/skills/task/phases/review-seats.md | grep -qF "the merge proceeds on the combined findings" &&
+  'f=$(tr "\n" " " <.claude/skills/task/phases/review-seats.md); (for p in "review its part yourself" "the merge proceeds on the combined findings" "a verdict that would be \`pass\` is \`needs_followup\`" "SESSION_REVIEW: <"; do printf %s "$f" | grep -qF "$p" || exit 1; done) &&
    grep -qF "A seat that did not report is reviewed by the session, and the run goes on" .claude/skills/task/phases/review.md'
 check "after one narrower re-dispatch, never a repeat of the same brief" \
   'f=.claude/skills/task/phases/review-seats.md; grep -qF "repeating the same brief is not a remedy" $f && grep -qF "**narrower** brief, **once**" $f && grep -qF "(§ Your own checking, and re-dispatch)" $f'
