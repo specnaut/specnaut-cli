@@ -44,6 +44,7 @@ import { skillDocName } from "../../../src/domain/core_bundle.ts";
 // cli#865 re-captured review's: a seat that did not report is reviewed by the session.
 
 // cli#867 re-captured plan's and implement's: a spec-folder script's refusal takes its `Repair:`.
+// cli#869 re-captured plan's: step 7 is the plan report, deciding every open question.
 
 function abs(rel: string): string {
   return fromFileUrl(new URL(`../../${rel}`, import.meta.url));

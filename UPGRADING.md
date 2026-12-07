@@ -64,6 +64,18 @@ reads `remove-spec: skipped - <reason>. Repair: <what to do>`; a script of yours
 old `skipped —` text needs the ASCII hyphen. On a Cloud spec backend, `implement` reads the pulled
 plan and no longer runs `check-prerequisites.sh`, which always failed there.
 
+### The plan decides its open questions instead of stopping
+
+Run `specnaut upgrade`: it rewrites the "The Specnaut chain runs on autopilot after the plan"
+section of your `AGENTS.md`, and leaves the rest of the file as you wrote it. The end of
+`/task plan` is now a report, not a stop. An open product question takes the most reasonable
+assumption, recorded in the plan as `assumed: <answer>` with its date and repeated in the final
+report. Only an irreversible or destructive part (deleting data, a spend) is set aside: it is not
+built, the report names it, and everything else ships. To review the assumptions before anything
+lands, set `merge: manual` in `.specnaut/workflow.yml`, or pass `--manual-merge` for one run: the
+review verdict lists them and asks once. A project addendum that told `plan` to stop and ask
+(`.specnaut/addenda/task/plan.md`) now conflicts with the bundled step; delete that instruction.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

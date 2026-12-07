@@ -61,7 +61,7 @@ const CLOUD_PLAN = [
   "`IDLE` with a plan: one that stopped on a question. It is an adopted plan; skip step 2.",
   "`ACTIVE`: adopt `<task>`'s branch as `resume.md` § 1 item 4 and § 3 do; a failed check stops and names it. It is an adopted plan; skip step 2.",
   "A plan changed since it was approved, by `implement`'s `plan_blob` rule, is an open question at step 7.",
-  "It runs once, before the run ends or hands off: here, or at step 7 when the plan stops on a question there.",
+  "It runs once, here, before the run ends or hands off.",
   "A non-zero push is a stop, before anything is invoked.",
   "On an adopted plan, step 8 pushes only when something changed.",
   "A plan exists when it materialises `.specnaut/specs/.cache/<task>/1-plan.md`",
@@ -73,7 +73,6 @@ const CLOUD_PLAN = [
   "Only one thing is the child's own: open chains, closed runs alone (`phases/auto-chain.md`).",
   "`no spec for task`, or no such file, means none does",
   "The task is the item's id: `plan <id>`, or `--issue <N>`. With no item, the product-owner creates one first",
-  "Stopping here on a question: push first, as step 8's cloud block says.",
   // Step 8's record of the approved plan: without it, a re-approved plan stops at implement forever.
   "When `phases/plan-reentry.md` adopted a branch, record the plan now approved",
   "`specnaut spec pull <task>` again, a non-zero exit a stop; when `git hash-object .specnaut/specs/.cache/<task>/1-plan.md` is not `feature.json`'s `plan_blob`, set it",
@@ -87,6 +86,8 @@ const NOT_IN_CLOUD_PLAN = [
   "git add .specnaut/specs/<feature-dir>/ .specnaut/feature.json",
   // cli#732: the stale-cache fallback is keyed on exit 6, not on the warning's words.
   "reusing the existing cache",
+  // cli#869: the plan decides its open questions; it never stops on one.
+  "Stopping here on a question",
 ];
 const CLOUD_IMPLEMENT = [
   "`bash .specnaut/scripts/bash/wip-audit.sh <task>@<epoch>`; a non-zero exit stops",
@@ -157,7 +158,7 @@ Deno.test("cloud plan pushes once, at step 8, after the audits and answers it ca
 Deno.test("spec-autogen's cloud plan ends with its push and invokes nothing after it", () => {
   assertStringIncludes(
     flat(read("skills/task/spec-autogen.md")),
-    "The flow ends with its push, at the plan stop or step 8, and invokes nothing after it.",
+    "The flow ends with its push at step 8, and invokes nothing after it.",
   );
 });
 

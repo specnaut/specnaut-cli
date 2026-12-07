@@ -186,11 +186,11 @@ audit. Kept separate on purpose — the two answer different questions.*
 
 ## 12. Open questions
 
-*Asked at the stop that ends the plan phase, and answered before any code exists.*
+*Decided at the end of the plan phase, nobody asked: assumed, or set aside if irreversible.*
 
-| Question | Answer | Date |
+| Question | Decision | Date |
 | :--- | :--- | :--- |
-| [question] | [the settled decision] | [YYYY-MM-DD] |
+| [question] | [assumed: the answer] / [set aside: why] | [YYYY-MM-DD] |
 
 ### Decided without asking
 

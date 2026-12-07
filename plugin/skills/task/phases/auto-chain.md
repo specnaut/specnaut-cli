@@ -6,15 +6,14 @@ unless `--manual` was passed, or the re-entry table below runs the verb alone.
 ```
 plan → implement → review → merge → push
   ▲                           ▲
-  STOP 1                      STOP 2
-  (a question only the user   (only under merge: manual)
-   can answer is open)
+  a report, never a stop      STOP (only under merge: manual)
 ```
 
-## Autopilot is the default. There is ONE stop, and a second only on request.
+## Autopilot is the default. Nothing stops it unless the run asks for the merge stop.
 
-1. **The end of `plan`**, **only if something only the user can answer is open** — who decides the
-   rest is `phases/plan.md` step 6. Nothing open → a report, then `implement`.
+1. **The end of `plan` is a report, never a stop.** An open product question is decided by its
+   most reasonable assumption, and an irreversible or destructive part is set aside
+   (`phases/plan.md` step 7); who decides the rest is `phases/plan.md` step 6. Then `implement`.
 2. **The review verdict — only under `manual`.** The merge mode is read here and nowhere else,
    the per-run instruction first: `--manual-merge`, or "stop before merging" / "do not push", means
    `manual`; "merge it" means `auto`. Then run `phases/merge.md` step 0: when it asks its one
@@ -43,8 +42,8 @@ cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
 ## ⛔ No stop at any other boundary
 
 After each verb, **invoke the next one yourself, in the same turn** — a one-line `✓ <verb> complete
-— proceeding to <next>`, a statement, never a question. `plan` → `implement` (same turn as the last
-answer) → `review` (gates green, tree frozen) → `merge` (`auto`) → push, never asked.
+— proceeding to <next>`, a statement, never a question. `plan` → `implement` (same turn as the plan
+report) → `review` (gates green, tree frozen) → `merge` (`auto`) → push, never asked.
 
 None of these is a reason to stop:
 
@@ -59,8 +58,9 @@ None of these is a reason to stop:
 ## The verdict summary
 
 After `review`, present: the feature and its branch; files created and modified (count and key
-paths); tests added and the full-suite status; deviations from the plan, with their reason; open
-risks and deferred findings; the business outcome in one line. Under `auto` it is a statement and
+paths); tests added and the full-suite status; deviations from the plan, with their reason; the
+assumptions the plan took and the parts it set aside; open risks and deferred findings; the
+business outcome in one line. Under `auto` it is a statement and
 `merge` follows; under `manual` it precedes the one question.
 
 ## The review loop ends

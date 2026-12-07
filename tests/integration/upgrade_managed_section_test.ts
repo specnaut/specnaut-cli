@@ -178,6 +178,34 @@ Deno.test("upgrade refreshes the trimmed sections away from the old bodies (cli#
   });
 });
 
+Deno.test("upgrade rewrites the plan stop into the plan report (cli#869)", async () => {
+  await withTempDir(async (dir) => {
+    assertEquals((await runSpecnaut(INIT, dir)).code, 0);
+    const agents = join(dir, "AGENTS.md");
+    // The section as the bundles before cli#869 left it: the chain stopped at the end of `plan`.
+    const old =
+      `${HEADING}\n\n\`plan → implement → review → merge → push\`. It stops at most once by ` +
+      "default:\n\n1. **The end of `plan`** — only to ask what only the user can answer.\n";
+    const text = await Deno.readTextFile(agents);
+    await Deno.writeTextFile(
+      agents,
+      text.slice(0, text.indexOf(START)) + `${START}\n\n${old}\n${END}` +
+        text.slice(text.indexOf(END) + END.length),
+    );
+
+    const up = await runSpecnaut(["upgrade"], dir);
+    assertEquals(up.code, 0, `upgrade failed: ${up.stderr}`);
+    const after = await Deno.readTextFile(agents);
+    assert(
+      !after.includes("It stops at most once by default"),
+      "the plan stop survived the upgrade",
+    );
+    assertStringIncludes(after, "1. **The end of `plan` is a report, not a stop.**");
+    assertStringIncludes(after, "only an irreversible or destructive part");
+    assertEquals(occurrences(after, START), 1);
+  });
+});
+
 Deno.test("a dry-run reports the section without writing it", async () => {
   await withTempDir(async (dir) => {
     const own = "# AGENTS.md\n\nOurs.\n";

@@ -103,9 +103,9 @@ check "companion doc epic-loop.md scaffolded (#554)" \
   '[ -f .claude/skills/task/phases/epic-loop.md ]'
 check "implement.md runs an epic as a loop (#554)" \
   'grep -qF "phases/epic-loop.md" .claude/skills/task/phases/implement.md'
-check "plan.md makes an epic ONE plan with ONE stop (#554 AC9/AC10)" \
+check "plan.md makes an epic ONE plan with ONE report, no stop (#554 AC9/AC10, cli#869)" \
   'flat="$(tr "\n" " " < .claude/skills/task/phases/plan.md)";
-   grep -qF "An epic is one plan" <<<"$flat" && grep -qF "one table, one stop" <<<"$flat"'
+   grep -qF "An epic is one plan" <<<"$flat" && grep -qF "one table, one report" <<<"$flat"'
 check "review.md stops only on the LAST child (#554 AC12/AC13)" \
   'flat="$(tr "\n" " " < .claude/skills/task/phases/review.md)";
    grep -qF "On an epic branch only the last child'"'"'s review is a stop" <<<"$flat"'
@@ -255,10 +255,10 @@ echo "═══ #251  auto-chain — chain mechanics file present ═══"
 check "phases/auto-chain.md is bundled into the project" \
   'test -f .claude/skills/task/phases/auto-chain.md'
 # #455 dropped the `#` and renamed the re-entry section. Asserting the
-# invariant the doc exists to state — one stop by default, the second only
-# under `merge: manual` — rather than a punctuation mark.
-check "auto-chain.md documents the plan stop and the opt-in second stop" \
-  'grep -q "STOP 1" .claude/skills/task/phases/auto-chain.md && grep -q "STOP 2" .claude/skills/task/phases/auto-chain.md && grep -q "There is ONE stop" .claude/skills/task/phases/auto-chain.md'
+# invariant the doc exists to state — no stop at the plan (cli#869), the merge
+# stop only under `merge: manual` — rather than a punctuation mark.
+check "auto-chain.md documents no plan stop and the opt-in merge stop (cli#869)" \
+  'grep -q "The end of \`plan\` is a report, never a stop." .claude/skills/task/phases/auto-chain.md && grep -q "STOP (only under merge: manual)" .claude/skills/task/phases/auto-chain.md && ! grep -q "STOP 1" .claude/skills/task/phases/auto-chain.md'
 check "auto-chain.md documents re-entry without a flag" \
   'grep -qi "Re-entry" .claude/skills/task/phases/auto-chain.md'
 check "the /task router parses --manual flag" \

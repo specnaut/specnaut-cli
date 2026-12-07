@@ -22,20 +22,20 @@ Deno.test("technical forks are decided by the expert seats, never asked (#630)",
   // A performance seat joins when the plan has a hot path.
   assertStringIncludes(plan, "`performance-expert` too when the change has a hot path");
   assertStringIncludes(plan, "**A technical fork is never a question**");
-  assertStringIncludes(plan, "a new external service, vendor or cost");
+  assertStringIncludes(plan, "a new external service or vendor");
   // The intent the seats decide against.
   assertStringIncludes(plan, "clean, SOLID, secure by default");
 
   const chain = flat(phase("auto-chain").content);
-  assertStringIncludes(chain, "**only if something only the user can answer is open**");
-  // The no-stop rule's home is the chain, not the plan (cli#709).
-  assertStringIncludes(chain, "Nothing open → a report, then `implement`");
+  // The no-stop rule's home is the chain, not the plan (cli#709); the plan stops nothing (cli#869).
+  assertStringIncludes(chain, "**The end of `plan` is a report, never a stop.**");
+  assertStringIncludes(chain, "who decides the rest is `phases/plan.md` step 6. Then `implement`.");
 
   const review = flat(phase("review").content);
   assertStringIncludes(review, "Choosing *between* technical fixes is never the user's call");
 
   const { content: agents } = rootAgents();
-  assertStringIncludes(agents, "never put to a vote. Nothing open → no stop.");
+  assertStringIncludes(agents, "reported, never put to a vote.");
   assertStringIncludes(agents, "**long-lived** software — clean, SOLID, secure by default");
 });
 

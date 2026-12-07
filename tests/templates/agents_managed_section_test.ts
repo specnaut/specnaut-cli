@@ -55,7 +55,7 @@ Deno.test("the stop rule is inside the fences, not merely in the file", () => {
   // The load-bearing sentences, checked against the BODY — a file-level
   // assertion would still pass with the fences wrapped around nothing.
   assertStringIncludes(body!, "## The Specnaut chain runs on autopilot after the plan");
-  assertStringIncludes(body!, "The end of `plan`");
+  assertStringIncludes(body!, "The end of `plan` is a report, not a stop.");
   assertStringIncludes(body!, "The review verdict — only under `merge: manual`");
   assertStringIncludes(body!, "`merge` and the push are automatic");
   assertStringIncludes(body!, "invoking the next phase yourself, in the same turn");

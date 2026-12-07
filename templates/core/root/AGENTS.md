@@ -42,12 +42,12 @@ _(Naming, testing, commits, branches.)_
 Specnaut builds **long-lived** software — clean, SOLID, secure by default — and a technical decision
 is taken against that intent by whoever is expert in it, not handed back to the user.
 
-`plan → implement → review → merge → push`. It stops at most once by default:
+`plan → implement → review → merge → push`. By default nothing in it waits for a person:
 
-1. **The end of `plan`** — only to ask what only the user can answer: business rules, scope, and
-   anything irreversible, destructive, public-breaking or costly. Architecture, security and
-   performance forks are settled by the expert seats (`architect-expert`, `security-expert`,
-   `performance-expert`) and reported, never put to a vote. Nothing open → no stop.
+1. **The end of `plan` is a report, not a stop.** An open product question takes the most reasonable
+   assumption, written in the plan and the final report; only an irreversible or destructive part
+   (deleting data, a spend) is set aside and named there, and everything else ships. Architecture,
+   security and performance forks are settled by the expert seats and reported, never put to a vote.
 2. **The review verdict — only under `merge: manual`** in `.specnaut/workflow.yml`, or when the
    run says so (`--manual-merge`, "stop before merging"). Asked once; a yes covers the merge and the
    push. Otherwise the chain merges, pushes and closes the item without asking.
@@ -57,7 +57,7 @@ next action, never a command printed for someone to paste:
 
 | Boundary | What happens |
 | :--- | :--- |
-| last question answered → `implement` | invoked in the same turn |
+| plan reported → `implement` | invoked in the same turn |
 | gates green, tree frozen → `review` | invoked in the same turn |
 | `review` verdict, nothing CRITICAL/HIGH left → `merge` → push | same turn (`auto`) · **STOP** — the merge request (`manual`) |
 | `merge` lands → push | never asked, in either mode |
@@ -71,8 +71,8 @@ not that case.
 **Only a CRITICAL or HIGH finding buys another fix cycle**; MEDIUM and LOW go to the backlog and the
 branch ships. Those cycles run before the merge — don't ask again between each one.
 
-**`merge` and the push are automatic** under `merge: auto`, the default — the plan stop was the
-approval, and it is not re-collected. Under `manual` the merge is asked for once, **unless the user
+**`merge` and the push are automatic** under `merge: auto`, the default — starting the chain was
+the approval, and it is not re-collected. Under `manual` the merge is asked for once, **unless the user
 already said to merge**: that is their instruction, followed without a second confirmation.
 
 <!-- --- End Specnaut: chain-stops --- -->

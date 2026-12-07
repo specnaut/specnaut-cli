@@ -10,7 +10,7 @@ import { flat, phase } from "./task_docs.ts";
  * cli#744 — priority, size, type, labels, splits, follow-up items and order are
  * the product owner's calls: it decides, reports each in one line, and the user
  * overrules afterwards. The list of those calls has one home, the agent's
- * "What you decide" section; the session protocol, the router and the plan stop
+ * "What you decide" section; the session protocol, the router and the plan report
  * point at it and never restate it.
  */
 
@@ -93,13 +93,13 @@ Deno.test("the router points at the section", () => {
   assertStringIncludes(router, "(`backlog.md`, step 2)");
 });
 
-Deno.test("the plan stop points at the section", () => {
+Deno.test("the plan report points at the section", () => {
   const plan = phase("plan").content;
   const step7 = flat(plan.slice(plan.indexOf("### 7."), plan.indexOf("### 8.")));
   assertStringIncludes(step7, 'never a call `product-owner.md`\'s "What you decide" lists;');
   assertStringIncludes(
     step7,
-    "4. anything you decided yourself, one line each, those calls included.",
+    "5. anything you decided yourself, one line each, those calls included.",
   );
 });
 

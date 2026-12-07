@@ -228,11 +228,11 @@ const POINTED_BY_DECISION: ReadonlyMap<string, string> = new Map([
   ],
   [
     "backlog-skill/task",
-    "the work router (the `board` skill until cli#683, which also took the workflow from /specnaut) — grooming collects decisions as pickers and the plan stop asks the user, so questions-as-selections is load-bearing",
+    "the work router (the `board` skill until cli#683, which also took the workflow from /specnaut) — grooming collects decisions as pickers and plan's discovery asks the user, so questions-as-selections is load-bearing",
   ],
   [
     "phase/task/plan.md",
-    "the plan stop — two restatements of the selection rule replaced by pointers",
+    "the plan's discovery questions — two restatements of the selection rule replaced by pointers",
   ],
 ]);
 

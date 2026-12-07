@@ -93,7 +93,7 @@ disagree, the code wins and the document is corrected in the same change.
    (`.specnaut/gates.yml`, `phases/review.md` § Run the gates), the test each requirement maps to, and the size ratchet
    (`.specnaut/memory/size-limits.md`).
 4. **Audit findings** — architecture and security, kept separate (step 6).
-5. **Open questions**, and the answers once given (step 7).
+5. **Open questions**, each decided: the assumption taken, or the part set aside (step 7).
 
 A requirement that quantifies over a set ("every", "none anywhere") says so and names the search
 that enumerates it.
@@ -134,7 +134,7 @@ pass.
 
 ### 6. 🔒 The audits — every feature, before any code
 
-**An epic is one plan**: one brief covering every open child, one table, one stop
+**An epic is one plan**: one brief covering every open child, one table, one report
 (`phases/epic-loop.md`).
 
 **They run on every plan, brief or full** — the threshold changes the plan's shape, never whether it
@@ -149,29 +149,29 @@ rebuilt.
 
 **Who decides — the seats, not the user.** **A technical fork is never a question**: architecture,
 patterns, layering, security hardening and performance trade-offs are ranked by the seats, the brief
-takes the top option and records what was rejected and why — reported at the stop, **never
+takes the top option and records what was rejected and why — reported at step 7, **never
 asked**. When two seats disagree, the reading better for the code's long-term health
-wins: security, then maintainability, then performance, then speed of delivery. Escalate only a fork
-that changes what the product does, or one in the always-ask class of step 7.
+wins: security, then maintainability, then performance, then speed of delivery. A fork that changes
+what the product does is a product question: step 7 decides it, or sets it aside.
 
-### 7. The plan stop — ask only what only the user can answer
+### 7. The plan report — every open question decided, none asked
 
-`phases/auto-chain.md` decides whether the chain stops here and whether anything after it asks
-again — tell the user which, and ask here what autopilot would otherwise settle alone. Present, in
-order:
+The plan waits on no answer, and `phases/auto-chain.md` says whether anything after it stops.
+Report, in order:
 
 1. the decided design, with what was rejected and why — a report, not a vote;
 2. both audits' findings, separately, and what was done with each;
-3. **the open questions — only what only the user can answer**: business rules, thresholds, what
-   happens to existing data, scope — and always: the base branch, anything irreversible or
-   destructive, breaking a public surface, a new external service, vendor or cost — the answer that
-   invalidates the most others first; never a call `product-owner.md`'s "What you decide" lists;
-4. anything you decided yourself, one line each, those calls included.
+3. **each open product question, decided** — business rules, thresholds, what happens to existing
+   data, scope, the base branch, breaking a public surface, a new external service or vendor: take
+   the most reasonable assumption, deciding first the one that settles the most others, and write
+   it in `plan.md` as `assumed: <answer>` with its date; never a call `product-owner.md`'s "What
+   you decide" lists;
+4. **set aside, never assumed** — a part that is irreversible or destructive: deleting or rewriting
+   existing data, a spend (a paid service, a purchase, a recurring cost). It is not built; `plan.md`
+   names it, and everything else ships;
+5. anything you decided yourself, one line each, those calls included.
 
-Record each answer in `plan.md` with its date. With nothing open, report 1, 2 and 4 and go on.
-<!-- BEGIN: spec-backend=cloud -->
-Stopping here on a question: push first, as step 8's cloud block says.
-<!-- END: spec-backend=cloud -->
+The run's final report repeats 3 and 4. With nothing open, report 1, 2 and 5 and go on.
 
 ### 8. Commit, then INVOKE `implement` — same turn
 
@@ -184,18 +184,18 @@ Commit before handing off: a worktree runs off committed HEAD.
 <!-- END: spec-backend=local -->
 <!-- BEGIN: spec-backend=cloud -->
 `specnaut spec push <task>` sends the plan with its audits and answers; `implement` pulls it, and
-a pull replaces the cache. It runs once, before the run ends or hands off: here, or at step 7 when
-the plan stops on a question there. A non-zero push is a stop, before anything is invoked.
+a pull replaces the cache. It runs once, here, before the run ends or hands off. A non-zero push is
+a stop, before anything is invoked.
 
-When `phases/plan-reentry.md` adopted a branch, record the plan now approved — pushed here, or changed
-and approved at step 7 — as the cloud returns it: `specnaut spec pull <task>` again, a non-zero exit a stop; when
+When `phases/plan-reentry.md` adopted a branch, record the plan now approved — the one pushed here —
+as the cloud returns it: `specnaut spec pull <task>` again, a non-zero exit a stop; when
 `git hash-object .specnaut/specs/.cache/<task>/1-plan.md` is not `feature.json`'s `plan_blob`, set
 it, and with nothing else staged (`git diff --cached --quiet`), `git add .specnaut/feature.json &&
 git commit -m "plan(<task>): the approved plan"`.
 <!-- END: spec-backend=cloud -->
 
-Then **invoke `implement` yourself, in the same turn as the user's last answer** — your own next
-action, not a command printed for them. Whether anything stops here is `phases/auto-chain.md`'s to
+Then **invoke `implement` yourself, in the same turn as the plan report** — your own next action,
+not a command printed for anyone. Whether anything stops here is `phases/auto-chain.md`'s to
 say.
 
 References to a backlog item follow the `backlog-reference-contract` skill.

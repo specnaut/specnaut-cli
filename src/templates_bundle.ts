@@ -96,7 +96,7 @@ them; their rows are here so a reader looking for them finds the new address.
 | :--- | :--- |
 | \`brainstorm\` | \`/task plan\`, step 1 — the discovery dialogue when the input is too fuzzy to plan. |
 | \`specify\` | \`/task plan\` — the brief's task, guardrails and done checks. |
-| \`clarify\` | \`/task plan\`, step 7 — questions asked at the stop, before any code exists. |
+| \`clarify\` | \`/task plan\`, step 7 — open questions decided and recorded, before any code exists. |
 | \`analyze\` | Replaced, not moved: the plan-time architecture and security audits run *before* the code. |
 | \`checklist\` | \`/task plan\`'s success criteria and decision table. |
 | \`list-skills\` | \`/specnaut list\`. |
@@ -205,7 +205,7 @@ disagree, the code wins and the document is corrected in the same change.
    (\`.specnaut/gates.yml\`, \`phases/review.md\` § Run the gates), the test each requirement maps to, and the size ratchet
    (\`.specnaut/memory/size-limits.md\`).
 4. **Audit findings** — architecture and security, kept separate (step 6).
-5. **Open questions**, and the answers once given (step 7).
+5. **Open questions**, each decided: the assumption taken, or the part set aside (step 7).
 
 A requirement that quantifies over a set ("every", "none anywhere") says so and names the search
 that enumerates it.
@@ -246,7 +246,7 @@ pass.
 
 ### 6. 🔒 The audits — every feature, before any code
 
-**An epic is one plan**: one brief covering every open child, one table, one stop
+**An epic is one plan**: one brief covering every open child, one table, one report
 (\`phases/epic-loop.md\`).
 
 **They run on every plan, brief or full** — the threshold changes the plan's shape, never whether it
@@ -261,29 +261,29 @@ rebuilt.
 
 **Who decides — the seats, not the user.** **A technical fork is never a question**: architecture,
 patterns, layering, security hardening and performance trade-offs are ranked by the seats, the brief
-takes the top option and records what was rejected and why — reported at the stop, **never
+takes the top option and records what was rejected and why — reported at step 7, **never
 asked**. When two seats disagree, the reading better for the code's long-term health
-wins: security, then maintainability, then performance, then speed of delivery. Escalate only a fork
-that changes what the product does, or one in the always-ask class of step 7.
+wins: security, then maintainability, then performance, then speed of delivery. A fork that changes
+what the product does is a product question: step 7 decides it, or sets it aside.
 
-### 7. The plan stop — ask only what only the user can answer
+### 7. The plan report — every open question decided, none asked
 
-\`phases/auto-chain.md\` decides whether the chain stops here and whether anything after it asks
-again — tell the user which, and ask here what autopilot would otherwise settle alone. Present, in
-order:
+The plan waits on no answer, and \`phases/auto-chain.md\` says whether anything after it stops.
+Report, in order:
 
 1. the decided design, with what was rejected and why — a report, not a vote;
 2. both audits' findings, separately, and what was done with each;
-3. **the open questions — only what only the user can answer**: business rules, thresholds, what
-   happens to existing data, scope — and always: the base branch, anything irreversible or
-   destructive, breaking a public surface, a new external service, vendor or cost — the answer that
-   invalidates the most others first; never a call \`product-owner.md\`'s "What you decide" lists;
-4. anything you decided yourself, one line each, those calls included.
+3. **each open product question, decided** — business rules, thresholds, what happens to existing
+   data, scope, the base branch, breaking a public surface, a new external service or vendor: take
+   the most reasonable assumption, deciding first the one that settles the most others, and write
+   it in \`plan.md\` as \`assumed: <answer>\` with its date; never a call \`product-owner.md\`'s "What
+   you decide" lists;
+4. **set aside, never assumed** — a part that is irreversible or destructive: deleting or rewriting
+   existing data, a spend (a paid service, a purchase, a recurring cost). It is not built; \`plan.md\`
+   names it, and everything else ships;
+5. anything you decided yourself, one line each, those calls included.
 
-Record each answer in \`plan.md\` with its date. With nothing open, report 1, 2 and 4 and go on.
-<!-- BEGIN: spec-backend=cloud -->
-Stopping here on a question: push first, as step 8's cloud block says.
-<!-- END: spec-backend=cloud -->
+The run's final report repeats 3 and 4. With nothing open, report 1, 2 and 5 and go on.
 
 ### 8. Commit, then INVOKE \`implement\` — same turn
 
@@ -296,18 +296,18 @@ Commit before handing off: a worktree runs off committed HEAD.
 <!-- END: spec-backend=local -->
 <!-- BEGIN: spec-backend=cloud -->
 \`specnaut spec push <task>\` sends the plan with its audits and answers; \`implement\` pulls it, and
-a pull replaces the cache. It runs once, before the run ends or hands off: here, or at step 7 when
-the plan stops on a question there. A non-zero push is a stop, before anything is invoked.
+a pull replaces the cache. It runs once, here, before the run ends or hands off. A non-zero push is
+a stop, before anything is invoked.
 
-When \`phases/plan-reentry.md\` adopted a branch, record the plan now approved — pushed here, or changed
-and approved at step 7 — as the cloud returns it: \`specnaut spec pull <task>\` again, a non-zero exit a stop; when
+When \`phases/plan-reentry.md\` adopted a branch, record the plan now approved — the one pushed here —
+as the cloud returns it: \`specnaut spec pull <task>\` again, a non-zero exit a stop; when
 \`git hash-object .specnaut/specs/.cache/<task>/1-plan.md\` is not \`feature.json\`'s \`plan_blob\`, set
 it, and with nothing else staged (\`git diff --cached --quiet\`), \`git add .specnaut/feature.json &&
 git commit -m "plan(<task>): the approved plan"\`.
 <!-- END: spec-backend=cloud -->
 
-Then **invoke \`implement\` yourself, in the same turn as the user's last answer** — your own next
-action, not a command printed for them. Whether anything stops here is \`phases/auto-chain.md\`'s to
+Then **invoke \`implement\` yourself, in the same turn as the plan report** — your own next action,
+not a command printed for anyone. Whether anything stops here is \`phases/auto-chain.md\`'s to
 say.
 
 References to a backlog item follow the \`backlog-reference-contract\` skill.
@@ -736,11 +736,11 @@ branch but the last.
 Loaded by \`phases/implement.md\` when the item is an **epic with open sub-issues**. A standalone item
 is one commit and one merge; none of this applies to it.
 
-## One plan, one stop
+## One plan, one report
 
 **One \`plan\` for the whole epic** — one brief, one decision table covering every child — and exactly
-**one plan stop**. N children used to mean N stops, each after the work was done: the most expensive
-moment to interrupt anyone, for an answer that is almost always yes.
+**one plan report**, which stops nothing. N children used to mean N stops, each after the work was
+done: the most expensive moment to interrupt anyone, for an answer that is almost always yes.
 
 The whole epic is already on one branch and its card is In progress; this phase creates no branch.
 
@@ -2660,7 +2660,7 @@ normal routing, addendum included.
 | the published \`.specnaut/feature.json\` links another item | nothing: point where \`phases/auto-chain.md\` points, then stop |
 | the item is closed | nothing: name the line \`wip-audit.sh\` printed, with its sha (or "closed without a landing commit"), and stop |
 | \`LANDED\`, the item open | nothing: name the sha and stop. It may be a delivery across several branches, so settling it is \`/task close <id>\` or the next branch's \`merge\` |
-| \`IDLE\`, and the working tree's \`.specnaut/feature.json\` links the item | \`plan\`, at its section "The plan stop", as an adopted plan (\`phases/plan-reentry.md\`) |
+| \`IDLE\`, and the working tree's \`.specnaut/feature.json\` links the item | \`plan\`, at its section "The plan report", as an adopted plan (\`phases/plan-reentry.md\`) |
 | \`IDLE\` | \`plan <id>\` |
 | \`ACTIVE\`, and the provenance gate below fails | nothing: name the sha and the check that failed, and stop |
 | \`ACTIVE\`, and the gate passes | check out the branch, then \`implement\` |
@@ -2723,7 +2723,7 @@ Four lines, then the re-entry, with no question in between:
 4. **Re-entering:** the verb, and the HEAD sha it starts from.
 
 "I have rebuilt the state, shall I proceed?" is the question this verb exists to remove. Only the
-chain's own stops halt it: the plan stop, and the merge request under \`merge: manual\`.
+chain's own stop halts it: the merge request under \`merge: manual\`.
 `,
     executable: false,
     backend: null,
@@ -2742,7 +2742,7 @@ false the skill does not point here and task creation is unchanged.
 Immediately **after** creating a task, ALSO generate its spec: run the cloud \`plan\` flow for
 the new task (branch-free — no git branch, no local \`.specnaut/specs/\` files), so the spec is
 already written when the task is later picked for implementation. No waiting, no blocking
-pre-step. The flow ends with its push, at the plan stop or step 8, and invokes nothing after it.
+pre-step. The flow ends with its push at step 8, and invokes nothing after it.
 
 - Trigger it once per newly created task, right after the create succeeds — one per
   \`APPLIED create <n>\` line the executor printed (\`backlog.md\`, "The session protocol").
@@ -3166,15 +3166,14 @@ unless \`--manual\` was passed, or the re-entry table below runs the verb alone.
 \`\`\`
 plan → implement → review → merge → push
   ▲                           ▲
-  STOP 1                      STOP 2
-  (a question only the user   (only under merge: manual)
-   can answer is open)
+  a report, never a stop      STOP (only under merge: manual)
 \`\`\`
 
-## Autopilot is the default. There is ONE stop, and a second only on request.
+## Autopilot is the default. Nothing stops it unless the run asks for the merge stop.
 
-1. **The end of \`plan\`**, **only if something only the user can answer is open** — who decides the
-   rest is \`phases/plan.md\` step 6. Nothing open → a report, then \`implement\`.
+1. **The end of \`plan\` is a report, never a stop.** An open product question is decided by its
+   most reasonable assumption, and an irreversible or destructive part is set aside
+   (\`phases/plan.md\` step 7); who decides the rest is \`phases/plan.md\` step 6. Then \`implement\`.
 2. **The review verdict — only under \`manual\`.** The merge mode is read here and nowhere else,
    the per-run instruction first: \`--manual-merge\`, or "stop before merging" / "do not push", means
    \`manual\`; "merge it" means \`auto\`. Then run \`phases/merge.md\` step 0: when it asks its one
@@ -3203,8 +3202,8 @@ cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
 ## ⛔ No stop at any other boundary
 
 After each verb, **invoke the next one yourself, in the same turn** — a one-line \`✓ <verb> complete
-— proceeding to <next>\`, a statement, never a question. \`plan\` → \`implement\` (same turn as the last
-answer) → \`review\` (gates green, tree frozen) → \`merge\` (\`auto\`) → push, never asked.
+— proceeding to <next>\`, a statement, never a question. \`plan\` → \`implement\` (same turn as the plan
+report) → \`review\` (gates green, tree frozen) → \`merge\` (\`auto\`) → push, never asked.
 
 None of these is a reason to stop:
 
@@ -3219,8 +3218,9 @@ None of these is a reason to stop:
 ## The verdict summary
 
 After \`review\`, present: the feature and its branch; files created and modified (count and key
-paths); tests added and the full-suite status; deviations from the plan, with their reason; open
-risks and deferred findings; the business outcome in one line. Under \`auto\` it is a statement and
+paths); tests added and the full-suite status; deviations from the plan, with their reason; the
+assumptions the plan took and the parts it set aside; open risks and deferred findings; the
+business outcome in one line. Under \`auto\` it is a statement and
 \`merge\` follows; under \`manual\` it precedes the one question.
 
 ## The review loop ends
@@ -6134,7 +6134,7 @@ Read \`docs/constitution.md\` before anything else: it is this project's binding
 | \`<id>\` | \`backlog.md\` | Show that item |
 | \`groom\` | \`groom.md\` | Full grooming pass |
 | \`resume <id>\` _(or \`continue <id>\`)_ | \`resume.md\` | Rebuild where a stopped chain stood, from git, and re-enter it |
-| \`plan [<id>] [--full] [brief]\` | \`phases/plan.md\` | The feature's brief — or the full plan — its architecture and security audit, then the stop. |
+| \`plan [<id>] [--full] [brief]\` | \`phases/plan.md\` | The feature's brief — or the full plan — its architecture and security audit, then the report. |
 | \`implement\` | \`phases/implement.md\` | Build it, ordering the work itself. Ends by invoking \`review\`. |
 | \`review\` | \`phases/review.md\` | The quality battery on a frozen tree. Its verdict is the merge request. |
 | \`merge\` | \`phases/merge.md\` | Pre-merge validation; merge, push, close the item. |
@@ -6223,16 +6223,17 @@ in \`phases/auto-chain.md\`, from git and the item's state.
                  │                         └────────┘
                  └── discovery (if fuzzy) → the brief (or --full)
                      → architecture + security audit OF THE PLAN
-                     → STOP 1
+                     → the plan report (no stop)
 \`\`\`
 
-**Autopilot is the default: the chain stops at most once, at the end of \`plan\`**, and only to ask
-what only the user can answer — business rules, scope, and anything irreversible, destructive,
-public-breaking or costly. Architecture, security and performance forks are settled by the expert
+**Autopilot is the default: the end of \`plan\` is a report, never a stop.** An open product
+question is decided by its most reasonable assumption, written in the plan and the final report;
+only an irreversible or destructive part (deleting data, a spend) is set aside and named, and
+everything else ships. Architecture, security and performance forks are settled by the expert
 seats and reported, never asked. Then it runs to a merged, **pushed** base branch and a closed
-backlog item without asking again.
+backlog item without asking.
 
-A second stop — the review verdict as the merge request, asked once — exists only when
+The one stop — the review verdict as the merge request, asked once — exists only when
 \`.specnaut/workflow.yml\` says \`merge: manual\`, or the run says so (\`--manual-merge\`, "stop before
 merging"). Every other boundary is crossed by invoking the next verb yourself, in the same turn.
 
@@ -19275,11 +19276,11 @@ audit. Kept separate on purpose — the two answer different questions.*
 
 ## 12. Open questions
 
-*Asked at the stop that ends the plan phase, and answered before any code exists.*
+*Decided at the end of the plan phase, nobody asked: assumed, or set aside if irreversible.*
 
-| Question | Answer | Date |
+| Question | Decision | Date |
 | :--- | :--- | :--- |
-| [question] | [the settled decision] | [YYYY-MM-DD] |
+| [question] | [assumed: the answer] / [set aside: why] | [YYYY-MM-DD] |
 
 ### Decided without asking
 
@@ -23960,12 +23961,12 @@ _(Naming, testing, commits, branches.)_
 Specnaut builds **long-lived** software — clean, SOLID, secure by default — and a technical decision
 is taken against that intent by whoever is expert in it, not handed back to the user.
 
-\`plan → implement → review → merge → push\`. It stops at most once by default:
+\`plan → implement → review → merge → push\`. By default nothing in it waits for a person:
 
-1. **The end of \`plan\`** — only to ask what only the user can answer: business rules, scope, and
-   anything irreversible, destructive, public-breaking or costly. Architecture, security and
-   performance forks are settled by the expert seats (\`architect-expert\`, \`security-expert\`,
-   \`performance-expert\`) and reported, never put to a vote. Nothing open → no stop.
+1. **The end of \`plan\` is a report, not a stop.** An open product question takes the most reasonable
+   assumption, written in the plan and the final report; only an irreversible or destructive part
+   (deleting data, a spend) is set aside and named there, and everything else ships. Architecture,
+   security and performance forks are settled by the expert seats and reported, never put to a vote.
 2. **The review verdict — only under \`merge: manual\`** in \`.specnaut/workflow.yml\`, or when the
    run says so (\`--manual-merge\`, "stop before merging"). Asked once; a yes covers the merge and the
    push. Otherwise the chain merges, pushes and closes the item without asking.
@@ -23975,7 +23976,7 @@ next action, never a command printed for someone to paste:
 
 | Boundary | What happens |
 | :--- | :--- |
-| last question answered → \`implement\` | invoked in the same turn |
+| plan reported → \`implement\` | invoked in the same turn |
 | gates green, tree frozen → \`review\` | invoked in the same turn |
 | \`review\` verdict, nothing CRITICAL/HIGH left → \`merge\` → push | same turn (\`auto\`) · **STOP** — the merge request (\`manual\`) |
 | \`merge\` lands → push | never asked, in either mode |
@@ -23989,8 +23990,8 @@ not that case.
 **Only a CRITICAL or HIGH finding buys another fix cycle**; MEDIUM and LOW go to the backlog and the
 branch ships. Those cycles run before the merge — don't ask again between each one.
 
-**\`merge\` and the push are automatic** under \`merge: auto\`, the default — the plan stop was the
-approval, and it is not re-collected. Under \`manual\` the merge is asked for once, **unless the user
+**\`merge\` and the push are automatic** under \`merge: auto\`, the default — starting the chain was
+the approval, and it is not re-collected. Under \`manual\` the merge is asked for once, **unless the user
 already said to merge**: that is their instruction, followed without a second confirmation.
 
 <!-- --- End Specnaut: chain-stops --- -->
@@ -26047,14 +26048,14 @@ spec-driven workflow. When working with the user, consult the skills below.
 
 \`\`\`
 
-plan → implement → review → merge ▲ ▲ STOP #1 (only if a question is open) STOP #2 (only under
-merge: manual)
+plan → implement → review → merge ▲ ▲ a report, never a stop STOP (only under merge:
+manual)
 
 \`\`\`
 
 ## Skills available
 
-- \`/task plan\` — the feature's brief (or \`--full\` plan), then the architecture + security audits, then the stop
+- \`/task plan\` — the feature's brief (or \`--full\` plan), then the architecture + security audits, then the report — open questions decided, never asked
 - \`/task implement\` — the developer builds the plan, then the review runs
 - \`/task review\` — architecture + quality gates
 - \`/task merge\` — merge the feature branch to main

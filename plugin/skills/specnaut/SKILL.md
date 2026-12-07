@@ -84,7 +84,7 @@ them; their rows are here so a reader looking for them finds the new address.
 | :--- | :--- |
 | `brainstorm` | `/task plan`, step 1 — the discovery dialogue when the input is too fuzzy to plan. |
 | `specify` | `/task plan` — the brief's task, guardrails and done checks. |
-| `clarify` | `/task plan`, step 7 — questions asked at the stop, before any code exists. |
+| `clarify` | `/task plan`, step 7 — open questions decided and recorded, before any code exists. |
 | `analyze` | Replaced, not moved: the plan-time architecture and security audits run *before* the code. |
 | `checklist` | `/task plan`'s success criteria and decision table. |
 | `list-skills` | `/specnaut list`. |

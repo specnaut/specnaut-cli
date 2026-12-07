@@ -46,7 +46,7 @@ Read `docs/constitution.md` before anything else: it is this project's binding r
 | `<id>` | `backlog.md` | Show that item |
 | `groom` | `groom.md` | Full grooming pass |
 | `resume <id>` _(or `continue <id>`)_ | `resume.md` | Rebuild where a stopped chain stood, from git, and re-enter it |
-| `plan [<id>] [--full] [brief]` | `phases/plan.md` | The feature's brief — or the full plan — its architecture and security audit, then the stop. |
+| `plan [<id>] [--full] [brief]` | `phases/plan.md` | The feature's brief — or the full plan — its architecture and security audit, then the report. |
 | `implement` | `phases/implement.md` | Build it, ordering the work itself. Ends by invoking `review`. |
 | `review` | `phases/review.md` | The quality battery on a frozen tree. Its verdict is the merge request. |
 | `merge` | `phases/merge.md` | Pre-merge validation; merge, push, close the item. |
@@ -135,16 +135,17 @@ in `phases/auto-chain.md`, from git and the item's state.
                  │                         └────────┘
                  └── discovery (if fuzzy) → the brief (or --full)
                      → architecture + security audit OF THE PLAN
-                     → STOP 1
+                     → the plan report (no stop)
 ```
 
-**Autopilot is the default: the chain stops at most once, at the end of `plan`**, and only to ask
-what only the user can answer — business rules, scope, and anything irreversible, destructive,
-public-breaking or costly. Architecture, security and performance forks are settled by the expert
+**Autopilot is the default: the end of `plan` is a report, never a stop.** An open product
+question is decided by its most reasonable assumption, written in the plan and the final report;
+only an irreversible or destructive part (deleting data, a spend) is set aside and named, and
+everything else ships. Architecture, security and performance forks are settled by the expert
 seats and reported, never asked. Then it runs to a merged, **pushed** base branch and a closed
-backlog item without asking again.
+backlog item without asking.
 
-A second stop — the review verdict as the merge request, asked once — exists only when
+The one stop — the review verdict as the merge request, asked once — exists only when
 `.specnaut/workflow.yml` says `merge: manual`, or the run says so (`--manual-merge`, "stop before
 merging"). Every other boundary is crossed by invoking the next verb yourself, in the same turn.
 

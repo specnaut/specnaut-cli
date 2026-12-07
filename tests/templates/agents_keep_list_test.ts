@@ -17,7 +17,7 @@ import { HARNESSES } from "../../src/cli/harnesses.ts";
  */
 
 const KEEP: ReadonlyArray<[rule: string, words: string]> = [
-  ["the plan stop's scope", "irreversible, destructive, public-breaking or costly"],
+  ["the plan report's scope", "only an irreversible or destructive part (deleting data, a spend)"],
   ["the review loop ends", "Only a CRITICAL or HIGH finding buys another fix cycle"],
 ];
 

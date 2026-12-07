@@ -3,11 +3,11 @@
 Loaded by `phases/implement.md` when the item is an **epic with open sub-issues**. A standalone item
 is one commit and one merge; none of this applies to it.
 
-## One plan, one stop
+## One plan, one report
 
 **One `plan` for the whole epic** — one brief, one decision table covering every child — and exactly
-**one plan stop**. N children used to mean N stops, each after the work was done: the most expensive
-moment to interrupt anyone, for an answer that is almost always yes.
+**one plan report**, which stops nothing. N children used to mean N stops, each after the work was
+done: the most expensive moment to interrupt anyone, for an answer that is almost always yes.
 
 The whole epic is already on one branch and its card is In progress; this phase creates no branch.
 

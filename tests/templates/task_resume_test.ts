@@ -49,7 +49,7 @@ Deno.test("only one row re-enters past plan, and it is implement — never revie
     !t.startsWith("the question")
   );
   assertEquals(entering.length, 3);
-  assert(entering[0].startsWith('`plan`, at its section "The plan stop"'), entering[0]);
+  assert(entering[0].startsWith('`plan`, at its section "The plan report"'), entering[0]);
   assertEquals(entering.slice(1), ["`plan <id>`", "check out the branch, then `implement`"]);
   assertStringIncludes(
     FLAT,

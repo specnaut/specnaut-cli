@@ -7,12 +7,12 @@ Specnaut scaffolds the files your AI harness (Claude Code, Cursor, Copilot, Code
 Antigravity) uses to drive a spec-driven workflow inside your project. It adds three things upstream
 doesn't:
 
-- **Autopilot** — chains `plan → tasks → implement → review → merge → push` uninterrupted. It stops
-  at most once, at the end of `plan`, and only to ask what only you can answer — architecture,
-  security and performance choices are settled by the expert agents and reported; then it
-  implements, reviews, merges into your base branch, pushes and closes the backlog item without
-  asking again. Set `merge: manual` in `.specnaut/workflow.yml` (or pass `--manual-merge` for one
-  run) to be asked once, at the review verdict
+- **Autopilot** — chains `plan → implement → review → merge → push` uninterrupted. The end of `plan`
+  is a report, not a stop: an open product question takes the most reasonable assumption, written in
+  the plan and the final report, and only an irreversible or destructive part (deleting data, a
+  spend) is set aside; architecture, security and performance choices are settled by the expert
+  agents. Then it merges, pushes and closes the item without asking; `merge: manual` in
+  `.specnaut/workflow.yml` (or `--manual-merge` for one run) asks once, at the review verdict
 - **Structured `review` phase** — architecture checks + quality gates (format/lint/typecheck/tests)
   with an `implement → review → fix → re-review` loop
 - **Product backlog** — Markdown index + one file per task with structured frontmatter, a Product
