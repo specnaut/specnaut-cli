@@ -95,6 +95,29 @@ Deno.test("outside every repository the PATH is refused, naming the folder to ru
   }
 });
 
+Deno.test({
+  name: "every git after the prologue runs the file its PATH check followed the git link to",
+  ignore: Deno.build.os === "windows", // the stub needs POSIX exec bits
+  fn: async () => {
+    const sb = await sandbox();
+    try {
+      const real = join(sb.root, "real");
+      const linked = join(sb.root, "linked");
+      await Deno.mkdir(real);
+      await Deno.mkdir(linked);
+      await Deno.writeTextFile(join(real, "git"), '#!/bin/sh\necho "ran $0"\n', { mode: 0o755 });
+      await Deno.symlink(join(real, "git"), join(linked, "git"));
+      const script = join(sb.root, "after.sh");
+      await Deno.writeTextFile(script, `. '${PROLOGUE}' t\nclean_unsafe_path x\ngit\n`);
+      const r = await runWith(script, sb.work, linked);
+      assertEquals(r.code, 0, r.stderr);
+      assertEquals(r.stdout, `ran ${join(await Deno.realPath(real), "git")}\n`);
+    } finally {
+      await sb.cleanup();
+    }
+  },
+});
+
 // Every git the landing and the push start, and the git-lfs the push runs, runs without the trace
 // and debug switches that print credentials: they are cleared once, by the prologue both source.
 const PROLOGUE = fromFileUrl(

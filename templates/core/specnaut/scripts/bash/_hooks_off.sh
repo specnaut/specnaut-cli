@@ -53,7 +53,8 @@ trap 'unexpected $? "$BASH_COMMAND"' ERR
 # repository holding the working folder there is nothing to judge an entry against, and with no
 # git or no bash left on the kept entries nothing can run: both are refused (13). The git and the
 # bash the kept entries supply are then followed to the files they run as (resolve_cmd): one that
-# is, or links to, a file of the tree, or a link that cannot be read, is refused too.
+# is, or links to, a file of the tree, or a link that cannot be read, is refused too; git's alias
+# then names the file found, so the git checked is the git every later call runs.
 # $1 is what the caller did not do when it refuses: `landed`, `pushed`.
 clean_unsafe_path() {
   local rest=${PATH-}: e top why kept=""
@@ -76,14 +77,19 @@ clean_unsafe_path() {
   hash -r
   for e in git bash; do
     # In a shell of its own with no alias: `command -v` names git's alias, not the file it runs.
-    why=$(unalias -a; resolve_cmd "$e" && echo ok || echo "${why:-none}")
+    # The `.` keeps a file name's last newline from the command substitution.
+    why=$(unalias -a; if resolve_cmd "$e"; then printf '=%s.' "$cmd"; else printf '!%s' "$why"; fi)
     case $why in
-      ok) ;;
-      none)
+      =*)
+        why=${why#=}
+        # The git checked is the git that runs: every later call names the file found.
+        # shellcheck disable=SC2139 # expanded once, here: the path found now is the one to run
+        [ "$e" != git ] || alias git="$(printf '%q' "${why%.}") -c core.hooksPath=/dev/null" ;;
+      !)
         echo "$me: PATH REFUSED: no git or no bash is left on the PATH once its unsafe entries are dropped - nothing was $1" >&2
         exit 13 ;;
       *)
-        echo "$me: PATH REFUSED: $why - nothing was $1" >&2
+        echo "$me: PATH REFUSED: ${why#!} - nothing was $1" >&2
         exit 13 ;;
     esac
   done

@@ -1,4 +1,5 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
+import { join } from "@std/path";
 import { git, type Sandbox, sandbox } from "./git_sandbox.ts";
 import { shim } from "./git_shim.ts";
 
@@ -66,9 +67,13 @@ Deno.test("a git failure inside the landing's git wrapper is 12, named, nothing 
     const before = await git(sb.remote, "rev-parse", "main");
     const r = await sb.scriptWithGit(shim(`[ "$1" = checkout ] && exit 1`), "land-feature.sh");
     assertEquals(r.code, 12, r.stderr);
+    // The git named is the file the PATH check found: the shim, by its full path.
     assertStringIncludes(
       r.stderr,
-      'land-feature: unexpected failure (exit 1) of: git -c core.hooksPath=/dev/null checkout --quiet "$base" - nothing was pushed\n',
+      `land-feature: unexpected failure (exit 1) of: ${await Deno.realPath(
+        join(sb.root, "bin"),
+      )}/git -c ` +
+        'core.hooksPath=/dev/null checkout --quiet "$base" - nothing was pushed\n',
     );
     assertEquals(await git(sb.remote, "rev-parse", "main"), before);
   } finally {
