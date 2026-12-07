@@ -69,6 +69,10 @@ QUERY='
                   name
                   field { ... on ProjectV2SingleSelectField { name } }
                 }
+                ... on ProjectV2ItemIssueFieldValue {
+                  field { ... on ProjectV2SingleSelectField { name } }
+                  issueFieldValue { ... on IssueFieldSingleSelectValue { name } }
+                }
               }
             }
           }
@@ -90,7 +94,9 @@ record() {
                  and ((.project.owner.login // "") | ascii_downcase) == ($owner | ascii_downcase))]
        | first // {}) as $card
     | def field($n):
-        [$card.fieldValues.nodes[]? | select(((.field.name // "") | ascii_downcase) == $n) | .name];
+        [$card.fieldValues.nodes[]?
+         | select(((.field.name // "") | ascii_downcase) == $n)
+         | (.name // .issueFieldValue.name) | strings];
       def labelled($prefix):
         [.labels.nodes[]?.name | select(ascii_downcase | startswith($prefix)) | .[($prefix | length):]];
       def who: { author: (.author.login // null), association: (.authorAssociation // null),
