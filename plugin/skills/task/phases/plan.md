@@ -26,7 +26,7 @@ intake gate (`phases/auto-chain.md`) before step 2.
 Can this be planned as written? A request naming an outcome, an actor and a rough scope can;
 "something to keep track of runs" cannot. When it cannot, ask a few questions first, offering
 genuinely different shapes (how a question is put follows the `response-style-contract` skill), and
-stop asking once you can state the outcome, the actor, what is out of scope and how acceptance is
+ask no more once you can state the outcome, the actor, what is out of scope and how acceptance is
 checked. Then continue into step 2 in the same turn.
 
 ### 2. Resolve the feature and create its home
@@ -184,11 +184,11 @@ Commit before handing off: a worktree runs off committed HEAD.
 <!-- END: spec-backend=local -->
 <!-- BEGIN: spec-backend=cloud -->
 `specnaut spec push <task>` sends the plan with its audits and answers; `implement` pulls it, and
-a pull replaces the cache. It runs once, here, before the run ends or hands off. A non-zero push is
-a stop, before anything is invoked.
+a pull replaces the cache. It runs here, before the run ends or hands off; a non-zero push takes
+the fix its message names and runs once more, and nothing is invoked over a second failure.
 
 When `phases/plan-reentry.md` adopted a branch, record the plan now approved — the one pushed here —
-as the cloud returns it: `specnaut spec pull <task>` again, a non-zero exit a stop; when
+as the cloud returns it: `specnaut spec pull <task>` again, a non-zero exit repaired as there; when
 `git hash-object .specnaut/specs/.cache/<task>/1-plan.md` is not `feature.json`'s `plan_blob`, set
 it, and with nothing else staged (`git diff --cached --quiet`), `git add .specnaut/feature.json &&
 git commit -m "plan(<task>): the approved plan"`.

@@ -100,8 +100,9 @@ Deno.test("merge step 5 settles the card in one table, and the other exits point
     step5,
     "a positive whole number; none, or anything else, means nothing to settle",
   );
-  assertStringIncludes(MERGE, "run step 5 and step 6, and **stop**");
-  assertStringIncludes(MERGE, "A rule refused it (protected base, hook): run step 5, then stop");
+  assertStringIncludes(MERGE, "run step 5 and step 6, and the phase is done");
+  // cli#868: a push a rule refused puts the base back and is delivered by step 2, which runs step 5.
+  assertStringIncludes(MERGE, "a base that takes no direct push is delivered by step 2 instead");
   assertEquals(
     MERGE.split("**move** (`backlog.md`) of `<linked_issue>`").length,
     2,

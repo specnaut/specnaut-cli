@@ -40,7 +40,7 @@ Examples:
 - **Link the whole pair**, not just the number — the title is the click target a
   reader actually aims at.
 - **Applies to every rendering**: prose, tables, lists, status blocks, commit
-  bodies, and prompts that ask the user to approve something. A confirmation
+  bodies, and prompts that seek the user's approval for something. A confirmation
   prompt naming a bare number is the worst case, because the user is being asked
   to authorise an action on an item they cannot identify.
 - **One reference per mention is enough.** In a table, the reference belongs in

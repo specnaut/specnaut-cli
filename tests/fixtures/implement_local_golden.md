@@ -52,7 +52,7 @@ the task — and say why in one sentence; such an item is opened at P0 or P1.
 
 An implementation that has not been through review is not finished.
 
-1. **Freeze the tree.** Name the commit and stop every agent still holding the tree before anything
+1. **Freeze the tree.** Name the commit and close every agent still holding the tree before anything
    is gated: reviewers and suites read it live.
 2. **Invoke `review` yourself, in the same turn.** Whether anything stops here is
    `phases/auto-chain.md`'s to say.

@@ -36,9 +36,9 @@ No git hook runs here: every git command that writes is `git -c core.hooksPath=/
    reads forwards: the feature first, its codegen after it, unrelated changes last.
 
 **Do not stop between steps 2 and 3.** The grouping is shown so the user can see what happened, not
-so they can approve it mid-run. Asking for the merge *is* asking for the squash. The one thing that
-legitimately halts here is a file you cannot classify — name those files, say why, and ask about
-**those files only**.
+so they can approve it mid-run. Asking for the merge *is* asking for the squash. A file you cannot
+classify is no question either: it goes last, in a commit of its own (`chore: <what it holds>`), and
+the report names it and says why.
 
 ### Verification, which is not optional
 
@@ -49,7 +49,8 @@ legitimately halts here is a file you cannot classify — name those files, say 
   - **Untracked (`??`)** — usually generated output. Decide per file: it belongs either to the
     codegen commit or to `.gitignore`. Never leave it dangling and never report success over it.
   - **Modified** — something wrote to the tree during the squash. Find out what before going
-    further; an agent still holding the worktree is the usual answer, and it must be stopped first.
+    further: a delegated agent of this run still holding the worktree is closed (`AGENTS.md`'s
+    session lifecycle); anyone else's change is reported by path and left untouched.
 
 ### The squash happens either way — on this path
 
@@ -64,5 +65,6 @@ carries the same readable history the local path would have produced. Then **do 
 procedure exists to avoid. Merge the PR with a merge or rebase strategy, or land it locally.
 
 A repository whose base branch is **protected** cannot take the local path at all — the push is
-rejected. That is precisely what `--pr` is for; it is not a reason for this phase to guess.
+rejected. That is precisely what `--pr` is for; it is not a reason for this phase to guess:
+only a push the base's rule refused (`merge.md` step 4, exit 7) switches to it.
 

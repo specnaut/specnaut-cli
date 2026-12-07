@@ -107,7 +107,7 @@ Deno.test("cli#723: merge sweeps after step 5 whatever it did, and on --pr, in n
     assert(step6 > merge.indexOf("5. **Settle the card**"), `${harness}: no step 6 after step 5`);
     assert(merge.includes("whatever step 5 did"), `${harness}: step 6 depends on step 5`);
     assert(
-      merge.includes("run step 5 and step 6, and **stop**"),
+      merge.includes("run step 5 and step 6, and the phase is done"),
       `${harness}: --pr stops before step 6`,
     );
     assert(merge.includes("on every exit from this phase"), `${harness}: a stop skips step 6`);

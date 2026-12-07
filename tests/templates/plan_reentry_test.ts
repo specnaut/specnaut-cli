@@ -67,7 +67,10 @@ Deno.test("plan.md loads plan-reentry.md, which re-enters on the item's own bran
       [re, "`plan <id>` classifies the item once, before `phases/plan.md` step 2"],
       [re, "bash .specnaut/scripts/bash/wip-audit.sh <id>@<epoch>"],
       [re, "It is an adopted plan, re-entered in place; skip step 2."],
-      [re, "adopt the item's branch as `resume.md` § 1 item 4 and § 3 do; a failed check stops"],
+      [
+        re,
+        "adopt the item's branch as `resume.md` § 1 item 4 and § 3 do; a failed check takes the",
+      ],
       [re, "links the item's parent epic, run step 2"],
       [re, "`LANDED`, the item open: its next slice. Step 2 runs as for any new feature."],
       [re, "Only the user's own arguments in this turn amend it"],

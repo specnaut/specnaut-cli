@@ -12,29 +12,32 @@ $ARGUMENTS
 **Cloud spec setup** — the spec lives on SpecNaut Cloud and `/task plan` created no branch.
 `<task>` is the item `plan` handed on, else the whole-number `linked_issue` of HEAD's committed
 `.specnaut/feature.json` when `wip-audit.sh` (below) prints `ACTIVE` for it at HEAD's tip — a link
-HEAD's own commits set, never one inherited from the base; otherwise stop and ask for it. For an
+HEAD's own commits set, never one inherited from the base; otherwise nothing names a plan: run
+`plan` for what was asked instead, in the same turn; it chains back here with the item. For an
 epic's child it is the epic, and `<epoch>` is `<task>`'s creation time.
 If its items file's `created:` line reads `-`, the header of `wip-audit.sh` says what to pass. First, run
 `specnaut spec pull <task>` once: it writes the spec to the gitignored `.specnaut/specs/.cache/<task>/`,
 and you read it from there. Read its outcome as `phases/plan-reentry.md` does: anything but a
-materialised `1-plan.md` stops. Then the branch, from
-`bash .specnaut/scripts/bash/wip-audit.sh <task>@<epoch>`; a non-zero exit stops:
+materialised `1-plan.md` is repaired as that file says, never built over. Then the branch, from
+`bash .specnaut/scripts/bash/wip-audit.sh <task>@<epoch>`; a non-zero exit takes the repair of
+`resume.md` § 1 item 3 and runs again:
 
 - `ACTIVE <task> <sha>`, HEAD's tip is `<sha>`, and HEAD's branch passes `resume.md` § 3: continue
   on it. A re-entry creates no second branch. When `git hash-object` of the pulled `1-plan.md` is
-  not its committed `feature.json` `plan_blob`, the plan changed since it was approved: stop and say
-  so — `/task plan <task>` re-approves it.
+  not its committed `feature.json` `plan_blob`, the plan changed since it was approved: run
+  `plan <task>` instead, in the same turn — it adopts this branch, records the plan as it stands,
+  and chains back here.
 - `ACTIVE` anywhere else: adopt that branch in place, as `resume.md` § 1 item 4 and § 3 do, and
-  continue on it; a failed check stops and names the sha, never a branch name. `UNPUSHED`: the
-  intake gate settles it (`phases/auto-chain.md`), then run `wip-audit.sh` again.
-- `IDLE` or `LANDED`: HEAD is the base, or its branch passes `resume.md` § 3 check 5; otherwise stop
-  and name HEAD's sha. Then that gate, then `.specnaut/scripts/bash/create-new-feature.sh
-  --branch-only --issue <task> "<feature description>"`, write `{ "linked_issue": <task>,
-  "plan_blob": "<git hash-object of the pulled 1-plan.md>" }` to `.specnaut/feature.json` and
-  commit it alone — anything already
-  staged (`git diff --cached --quiet` fails) is a stop:
+  continue on it; a failed check takes the repair of `resume.md` § 3, named by sha, never a branch
+  name. `UNPUSHED`: the intake gate settles it (`phases/auto-chain.md`), then run `wip-audit.sh` again.
+- `IDLE` or `LANDED`: HEAD is the base, or its branch passes `resume.md` § 3 check 5; otherwise
+  continue from `git -c core.hooksPath=/dev/null switch --detach refs/remotes/origin/<base>`, never
+  from HEAD, and name HEAD's sha in the report. Then that gate, then
+  `.specnaut/scripts/bash/create-new-feature.sh --branch-only --issue <task> "<feature description>"`,
+  write `{ "linked_issue": <task>, "plan_blob": "<git hash-object of the pulled 1-plan.md>" }` to
+  `.specnaut/feature.json` and commit it alone, by pathspec, so whatever else is staged is never touched:
   `git add .specnaut/feature.json && git commit --allow-empty -m "plan(<task>): link the branch to
-  its task"`. `wip-audit.sh` and `resume.md` § 3 check 8 read the branch by it. Then move
+  its task" -- .specnaut/feature.json`. `wip-audit.sh` and `resume.md` § 3 check 8 read the branch by it. Then move
   `<task>`'s card to `In progress` (the backend's **move**, `backlog.md`); a failed move is reported.
   A non-zero exit of `create-new-feature.sh` takes the `Repair:` it prints (`SKILL.md` § A refusal
   names its repair).
@@ -87,7 +90,7 @@ the task — and say why in one sentence; such an item is opened at P0 or P1.
 
 An implementation that has not been through review is not finished.
 
-1. **Freeze the tree.** Name the commit and stop every agent still holding the tree before anything
+1. **Freeze the tree.** Name the commit and close every agent still holding the tree before anything
    is gated: reviewers and suites read it live.
 2. **Invoke `review` yourself, in the same turn.** Whether anything stops here is
    `phases/auto-chain.md`'s to say.

@@ -24,9 +24,9 @@ line by line. **Grooming ends with a promotion** — the rule is in the PO's own
 `.specnaut/backlog-config.yml` name them (default `Backlog` and `Ready`;
 `ready_column: "none"` is the user's choice not to promote — report it). On
 GitHub, check both against the board's Status options (`gh project field-list`);
-one missing: ask the user **once** — an existing column, add the missing one to
-the Status field, or no promotion — and write the answer to that key as one
-double-quoted value. The board unread: promote nothing, report it. The local
+one missing: promote nothing, and report it with the board's options and the
+key that would name one — the board's Status field is the team's, never
+changed here. The board unread: promote nothing, report it. The local
 backend's columns are fixed, so it resolves nothing.
 
 Epic and sub-task hygiene — orphaned children, parents due to close, sub-tasks

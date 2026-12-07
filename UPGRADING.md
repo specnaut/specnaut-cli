@@ -109,6 +109,15 @@ Run `specnaut upgrade`; nothing else needs a hand. When `epic-status.sh` cannot 
 once more. When the epic already landed (exit 16), it moves on to closing the epic instead of
 stopping.
 
+### No bundled phase leaves the agent stopped
+
+Run `specnaut upgrade`; nothing else needs a hand. Every remaining "stop" in the bundled `/task`,
+`/specnaut` and `/release` documents now names a repair, or reports what is blocked and goes on with
+the rest. A dirty tree at landing is committed, a push a rule refused goes through a pull request, a
+failed fold is reset and folded again, a failed close no longer halts the others, and `/task resume`
+plans the next slice of an open item whose work landed. Only `merge: manual`, a quota hold and the
+irreversible publish of a release still wait.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

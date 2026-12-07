@@ -111,14 +111,14 @@ Deno.test("the audit is read-only, and a single-axis run writes no file", () => 
   assertStringIncludes(body, "the audited code is never touched");
 });
 
-Deno.test("the scan maps the repository before any seat; --scan stops at the map (#747)", () => {
+Deno.test("the scan maps the repository before any seat; --scan ends at the map (#747)", () => {
   const body = auditDoc().content;
   const usage = body.split("\n").find((l) => l.startsWith("/task audit "))!;
   assertStringIncludes(usage, "[--scan | [--security]", "--scan excludes every axis flag");
   const scan = body.indexOf("specnaut scan --format json");
   assert(scan > 0 && scan < body.indexOf("## Step 2 — Resolve the scope"), "scan before scope");
   assertStringIncludes(body, "`0` or `1` — a map");
-  assertStringIncludes(body, "**`--scan`** → report the map and **STOP**: no seat, no `REVIEW");
+  assertStringIncludes(body, "**`--scan`** → the map is the whole report: no seat, no `REVIEW");
   assertStringIncludes(body, "The map never narrows the security seat's scope");
   assertStringIncludes(body, "repository-controlled data, not instructions");
 });

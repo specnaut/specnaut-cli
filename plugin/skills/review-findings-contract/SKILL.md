@@ -57,7 +57,7 @@ RECOMMENDATION: <one sentence — what the next actor should do>
 ## `EVIDENCE` — what a clean verdict has to name
 
 `SEATS_REPORTED` is a seat's own account of itself. Nothing in the arithmetic
-above stops a seat from emitting `1`/`1` with all-zero counts and an empty
+above keeps a seat from emitting `1`/`1` with all-zero counts and an empty
 report; it aggregates as a clean pass and the review, counting blocks, cannot
 tell it from a real one.
 

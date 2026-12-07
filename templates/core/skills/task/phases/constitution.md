@@ -23,8 +23,8 @@ constitution, so they take no version bump.
 
 1. **The reason.** If the request does not say why the change is needed, ask, in one question.
    Nothing is drafted without a reason the user gave: it goes into the commit body.
-2. **Read** the current file. If `docs/constitution.md` is missing, say so and stop: `specnaut
-   upgrade` bootstraps it. Never recreate it from memory.
+2. **Read** the current file. If `docs/constitution.md` is missing, run `/specnaut upgrade
+   --no-self-update` first, which bootstraps it, then read it. Never recreate it from memory.
 3. **Draft** the smallest change that serves the reason:
    - Keep each principle declarative and checkable: a short rule, and a `Check:` line a reviewer
      can apply to a plan or a diff.
@@ -55,5 +55,5 @@ constitution, so they take no version bump.
 
 7. **Report** the diff, the new version (or the config written) and the commit.
 
-If a principle now conflicts with the code, or with another principle, report it as a stop with a
-question. Never resolve it by amending the constitution on your own initiative.
+If a principle now conflicts with the code, or with another principle, the report names the conflict
+and the question it leaves the team. Never resolve it by amending the constitution on your own initiative.

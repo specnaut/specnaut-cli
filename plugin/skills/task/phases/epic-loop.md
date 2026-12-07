@@ -6,7 +6,7 @@ is one commit and one merge; none of this applies to it.
 ## One plan, one report
 
 **One `plan` for the whole epic** — one brief, one decision table covering every child — and exactly
-**one plan report**, which stops nothing. N children used to mean N stops, each after the work was
+**one plan report**, which stops nothing. N children used to mean N interruptions, each after the work was
 done: the most expensive moment to interrupt anyone, for an answer that is almost always yes.
 
 The whole epic is already on one branch and its card is In progress; this phase creates no branch.
@@ -48,4 +48,4 @@ ordinal — and **resume at the first child with no commit**. This is the loop-c
 branch with no child commit yet reads **14** (not an epic branch), or **16** when it is empty and an
 earlier branch of the same epic already landed — either way, start at the first open child. Do not
 use issue state as a progress signal — child issues stay open for the whole loop. Any other exit
-stops the loop: say which — the rest are mapped once, in `phases/merge.md` step 1.
+takes its repair from `phases/merge.md` step 1, which maps them once, then the read runs again.

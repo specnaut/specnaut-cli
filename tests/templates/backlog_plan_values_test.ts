@@ -78,6 +78,9 @@ Deno.test("the scan's two failures are told apart by what it prints, not by an e
     s,
     "- **`REFUSED <class>` on the scan's stderr** names what to fix: fix it in the file, scan again",
   );
-  assertStringIncludes(s, "**No `CLEAN` and no `REFUSED` line**: stop; the scan did not run");
+  assertStringIncludes(
+    s,
+    "**No `CLEAN` and no `REFUSED` line**: the scan did not run; run it once more",
+  );
   assertEquals(s.match(/\*\*Exit [0-9]/g), null);
 });

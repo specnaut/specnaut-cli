@@ -36,7 +36,7 @@ Read the working directory once, at start:
 ## Mode 1 — Discovery (DESIGN.md absent)
 
 Skip the interview when the arguments already carry a brief. Otherwise ask at most four, in this
-order, and stop as soon as there is enough to draft:
+order, and ask no more once there is enough to draft:
 
 1. **Product and audience** — what it is, who uses it; drives mood, density and formality.
 2. **Visual mood** — where it sits on paired contrasts: calm or energetic, sober or playful, sharp

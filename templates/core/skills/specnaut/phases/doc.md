@@ -17,4 +17,4 @@ agents, and what changed between releases. One-shot; it changes nothing.
 2. **Relay its answer.** Name the commands it cites at their current addresses — `/task` for work,
    `/specnaut` for the framework, `/release` for production.
 3. **A question about this project's own work** (an item, a plan, a branch) is not a `doc`
-   question: name the `/task` verb that answers it and stop.
+   question: name the `/task` verb that answers it: that is the answer.

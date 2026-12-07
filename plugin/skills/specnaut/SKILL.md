@@ -17,7 +17,7 @@ Read `docs/constitution.md` before anything else: it is this project's binding r
 **Response style** — brevity, visual order, questions as selections, badge colours — follows the `response-style-contract` skill; read it, never restate it here.
 
 `$ARGUMENTS` carries the user's input. The first token is the verb; everything after it is the
-verb's argument string. Nothing → render the verb table below and stop.
+verb's argument string. Nothing → render the verb table below: it is the whole answer.
 
 ## Verbs
 
@@ -50,7 +50,7 @@ All four are one-shot; none chains.
 ## Retired addresses — this is deliberate, not a gap
 
 If the user names a verb or skill below, **do not run it, and do not improvise the old behaviour**.
-Print the one line naming its new address, then stop. A bare "unknown verb" reads as a bug to
+Print the one line naming its new address: it is the whole answer. A bare "unknown verb" reads as a bug to
 someone following an instruction written before the move, which is exactly who arrives here.
 
 | Retired address | New address |
@@ -75,7 +75,7 @@ someone following an instruction written before the move, which is exactly who a
 | `/a11y-audit` | `/task audit --a11y` |
 | `/dep-audit` | `/task audit --deps` |
 
-The line to print: "`<retired>` moved to `<new>`." — then stop.
+The line to print, with nothing after it: "`<retired>` moved to `<new>`."
 
 `/board`, `/ship` and the `*-audit` skills are no longer installed, so the harness itself answers
 them; their rows are here so a reader looking for them finds the new address.

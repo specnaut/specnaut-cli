@@ -24,11 +24,11 @@ Read `docs/constitution.md` before anything else: it is this project's binding r
 `$ARGUMENTS` carries the user's input. Parse it as `[--manual] [--manual-merge] <verb> [rest]`:
 
 1. **Chain mode** — `--manual` is the only chain flag: present → CHAIN_MODE = `off` (run this one
-   verb, then stop); absent → `auto`, the default. `--manual-merge` present → this run's merge mode
+   verb alone); absent → `auto`, the default. `--manual-merge` present → this run's merge mode
    is `manual` whatever `.specnaut/workflow.yml` says (`phases/auto-chain.md` reads it). It does not
    stop the chain anywhere else. Strip both.
 2. **Verb** — the first remaining token. Everything after it is the verb's argument string.
-3. **Nothing left** → render the **Overview** below and stop. Do not pick a verb yourself.
+3. **Nothing left** → render the **Overview** below: it is the whole answer. Do not pick a verb yourself.
 
 ## Verbs
 
@@ -53,7 +53,7 @@ Read `docs/constitution.md` before anything else: it is this project's binding r
 | `audit [--scan\|--security\|--archi\|--perf\|--a11y\|--deps]` | `phases/audit.md` | Read-only audit of a scope; every applicable axis with no flag; `--scan` the size map alone. |
 | `constitution` | `phases/constitution.md` | Amend the project's constitution, on the user's explicit request only. |
 
-These are **contract docs, not verbs** — naming one prints the verb table and stops:
+These are **contract docs, not verbs** — naming one prints the verb table, nothing more:
 
 | Contract doc | Loaded by |
 | :--- | :--- |
@@ -69,7 +69,7 @@ These are **contract docs, not verbs** — naming one prints the verb table and 
 
 Unknown verb → look it up first in the `specnaut` skill's **Retired addresses** table: a verb
 retired from this router, or one from before it existed, is answered with where it went. Any other
-unknown verb → print the verb table and stop.
+unknown verb → the verb table is the answer.
 
 ## Which skill owns what
 
@@ -115,13 +115,15 @@ A bundled script that refuses names its repair — a `Repair:` on its error line
 a call it could not read, or the phase line that maps its exit. Apply it and run the script again,
 in the same turn. Only the same refusal
 after its repair, a second time, stops the run, reported with what each attempt tried.
+An exit the phase's map does not list is the script failing, not refusing: run it once more, and
+the same exit again is quoted, the work that needs its answer reported as not done.
 
 ## Chain decision
 
 After the verb completes successfully:
 
-- `CHAIN_MODE == off` → stop. Report the outcome.
-- The verb is not chainable → stop. Chainable verbs: `plan`, `implement`, `review`.
+- `CHAIN_MODE == off` → report the outcome; nothing chains.
+- The verb is not chainable → report the outcome; nothing chains. Chainable verbs: `plan`, `implement`, `review`.
 - Otherwise → read `phases/auto-chain.md` and follow it.
 
 **Re-entry needs no flag.** Whether a verb invoked directly chains is decided by the re-entry table

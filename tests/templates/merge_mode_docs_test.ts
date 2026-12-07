@@ -12,7 +12,7 @@ import { phase } from "./task_docs.ts";
 Deno.test("review, merge and merge-close follow the merge mode instead of always asking", () => {
   const review = phase("review").content;
   // The verdict defers to auto-chain.md, the mode's one home, and restates none of it.
-  assertStringIncludes(review, "follow `phases/auto-chain.md`\nfrom there");
+  assertStringIncludes(review, "follow `phases/auto-chain.md` from there");
   assert(!review.includes('invoke it on "yes"'), "review.md restates the merge mode");
   const merge = phase("merge").content;
   // The base branch comes from base-branch.sh; never main.

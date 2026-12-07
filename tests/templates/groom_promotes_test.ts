@@ -30,13 +30,14 @@ for (const h of HARNESSES) {
   });
 }
 
-Deno.test("groom.md resolves the columns, asks once, and promotes to the resolved column", async () => {
+Deno.test("groom.md resolves the columns, asks nothing, and promotes to the resolved column", async () => {
   // A Windows checkout (core.autocrlf) ends each line with CRLF, and a phrase below spans two.
   const groom = (await Deno.readTextFile(`${ROOT}templates/core/skills/task/groom.md`))
     .replaceAll("\r\n", "\n");
   assertStringIncludes(groom, "`intake_column` and `ready_column`");
-  assertStringIncludes(groom, "ask the user **once**");
-  assertStringIncludes(groom, "write the answer to that key as one\ndouble-quoted value");
+  // cli#868: a missing column is reported, never asked about; the board is never changed here.
+  assertStringIncludes(groom, "one missing: promote nothing, and report it");
+  assert(!groom.includes("ask the user"), "groom.md still asks for a column");
   assertStringIncludes(groom, "a `move` line to the ready column");
   // The column is the board's, not a hard-coded `Ready`.
   assert(!groom.includes("**Promote to `Ready`**"), "groom.md still hard-codes the ready column");

@@ -25,8 +25,8 @@ one-shot and never chains.
 ## Step 1 — Parse the arguments
 
 Accept the axis flags above and at most one scope argument. `--scan` takes no axis flag and no scope
-but `--path`: a size map cannot follow a commit range. Anything else → print the usage block above
-and **STOP**. Never silently fall back to a wider audit than the one asked for.
+but `--path`: a size map cannot follow a commit range. Anything else → print the usage block above:
+it is the whole answer. Never silently fall back to a wider audit than the one asked for.
 
 ## Before Step 2 — Map the repository
 
@@ -48,7 +48,7 @@ Pass `--path` only when the user gave it. The scan uses no network and no model.
 No map → state it in one line, `Map: none — specnaut scan exited <code> (<its meaning above>)`, and
 go on without one. Function and class figures are **estimated**; say so wherever you show one.
 
-**`--scan`** → report the map and **STOP**: no seat, no `REVIEW SUMMARY`, no verdict. Write no
+**`--scan`** → the map is the whole report: no seat, no `REVIEW SUMMARY`, no verdict. Write no
 file. The map is where to look, never a judgement on the code.
 
 The map is rendered under `### Map`: the two `statements` verbatim, the `totals` (tracked, measured,
@@ -73,9 +73,10 @@ Run the bundled scope resolver and read its block:
 
 The script prints a `CODE-AUDIT SCOPE` block: `SCOPE`, `SCOPE_LABEL`, `COMMITS`, `FILES`,
 `TOTAL_FILES`, and `CATEGORY SIGNALS` (`FRONTEND_COUNT`, `TEST_COUNT`, `DEP_COUNT`,
-`INFRA_COUNT`). If it exits non-zero (not a git repository), surface its error and stop.
+`INFRA_COUNT`). If it exits non-zero, run it again from `git rev-parse --show-toplevel`; still non-zero (no
+repository), surface its error: there is nothing to audit.
 
-If `TOTAL_FILES: 0`, dispatch nothing. Emit exactly one line and stop — no report, no REVIEW
+If `TOTAL_FILES: 0`, dispatch nothing. Emit exactly one line, nothing else — no report, no REVIEW
 SUMMARY:
 
 ```text

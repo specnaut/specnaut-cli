@@ -20,9 +20,9 @@ expected them to print.
 
 ## Steps
 
-1. **The binary is there.** `command -v specnaut`. If it is missing, stop and give the install
-   line: `curl --proto '=https' --tlsv1.2 -fsSL https://github.com/specnaut/specnaut-cli/releases/latest/download/install.sh | bash`.
-   Do not install it yourself.
+1. **The binary is there.** `command -v specnaut`. If it is missing, nothing below can run: report the
+   install line, `curl --proto '=https' --tlsv1.2 -fsSL https://github.com/specnaut/specnaut-cli/releases/latest/download/install.sh | bash`.
+   Do not install it yourself: what goes on this machine's PATH is the user's to install.
 
 2. **The tree is clean.** `git status --porcelain`. If it is not empty, the upgrade still runs,
    but step 7 does not commit — an upgrade folded into unrelated uncommitted work cannot be
@@ -33,7 +33,7 @@ expected them to print.
    before it replaces anything. Report `<old> → <new>`. A failed self-update is reported, and the
    phase continues with the installed binary — the project can still reach that version.
 
-4. **The plan.** `specnaut upgrade --dry-run`. Under `--dry-run`, print it and stop here. Otherwise
+4. **The plan.** `specnaut upgrade --dry-run`. Under `--dry-run`, print it: that is the whole run. Otherwise
    read it: which files are rewritten, which are customised and kept, which are removed.
 
 5. **The upgrade.** `specnaut upgrade` (add `--force` only if the user passed it: it overwrites

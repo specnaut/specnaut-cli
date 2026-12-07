@@ -57,12 +57,12 @@ const CLOUD_PLAN = [
   // cli#732: an IDLE child of an ACTIVE epic continues on the epic's branch, never a stop at implement.
   "So an `IDLE` child of an `ACTIVE` epic continues on the epic's branch.",
   // cli#732: the stale-cache fallback is read by its exit code, never by its warning text.
-  "Any non-zero exit stops here — exit 6 too, Cloud unreachable and an older cache reused",
+  "No plan is written over a non-zero exit — exit 6 too, Cloud unreachable and an older cache reused",
   "`IDLE` with a plan: one whose run was interrupted. It is an adopted plan; skip step 2.",
-  "`ACTIVE`: adopt `<task>`'s branch as `resume.md` § 1 item 4 and § 3 do; a failed check stops and names it. It is an adopted plan; skip step 2.",
+  "`ACTIVE`: adopt `<task>`'s branch as `resume.md` § 1 item 4 and § 3 do; a failed check takes the repair § 3 gives it. It is an adopted plan; skip step 2.",
   "A plan changed since it was approved, by `implement`'s `plan_blob` rule, is an open question at step 7.",
-  "It runs once, here, before the run ends or hands off.",
-  "A non-zero push is a stop, before anything is invoked.",
+  "It runs here, before the run ends or hands off;",
+  "a non-zero push takes the fix its message names and runs once more, and nothing is invoked over a second failure.",
   "On an adopted plan, step 8 pushes only when something changed.",
   "A plan exists when it materialises `.specnaut/specs/.cache/<task>/1-plan.md`",
   "do **NOT** write `.specnaut/feature.json`",
@@ -75,7 +75,7 @@ const CLOUD_PLAN = [
   "The task is the item's id: `plan <id>`, or `--issue <N>`. With no item, the product-owner creates one first",
   // Step 8's record of the approved plan: without it, a re-approved plan stops at implement forever.
   "When `phases/plan-reentry.md` adopted a branch, record the plan now approved",
-  "`specnaut spec pull <task>` again, a non-zero exit a stop; when `git hash-object .specnaut/specs/.cache/<task>/1-plan.md` is not `feature.json`'s `plan_blob`, set it",
+  "`specnaut spec pull <task>` again, a non-zero exit repaired as there; when `git hash-object .specnaut/specs/.cache/<task>/1-plan.md` is not `feature.json`'s `plan_blob`, set it",
   'git commit -m "plan(<task>): the approved plan"',
 ];
 /** Text the cloud render must not carry: the removed base-dirtying step, the false auto-create, the local branch. */
@@ -90,23 +90,23 @@ const NOT_IN_CLOUD_PLAN = [
   "Stopping here on a question",
 ];
 const CLOUD_IMPLEMENT = [
-  "`bash .specnaut/scripts/bash/wip-audit.sh <task>@<epoch>`; a non-zero exit stops",
+  "`bash .specnaut/scripts/bash/wip-audit.sh <task>@<epoch>`; a non-zero exit takes the repair of `resume.md` § 1 item 3 and runs again",
   "`ACTIVE <task> <sha>`, HEAD's tip is `<sha>`, and HEAD's branch passes `resume.md` § 3: continue on it",
   "A re-entry creates no second branch.",
-  "the plan changed since it was approved: stop and say so — `/task plan <task>` re-approves it",
-  "when `wip-audit.sh` (below) prints `ACTIVE` for it at HEAD's tip — a link HEAD's own commits set, never one inherited from the base; otherwise stop and ask for it",
+  "the plan changed since it was approved: run `plan <task>` instead, in the same turn",
+  "when `wip-audit.sh` (below) prints `ACTIVE` for it at HEAD's tip — a link HEAD's own commits set, never one inherited from the base; otherwise nothing names a plan: run `plan` for what was asked instead",
   "the whole-number `linked_issue` of HEAD's committed",
   "For an epic's child it is the epic, and `<epoch>` is `<task>`'s creation time.",
-  "anything but a materialised `1-plan.md` stops",
-  "anything already staged (`git diff --cached --quiet` fails) is a stop",
+  "anything but a materialised `1-plan.md` is repaired as that file says, never built over",
+  "commit it alone, by pathspec, so whatever else is staged is never touched",
   // cli#862: an ACTIVE branch is adopted in place, an UNPUSHED landing settled by the gate.
   "`ACTIVE` anywhere else: adopt that branch in place",
-  "a failed check stops and names the sha, never a branch name",
+  "a failed check takes the repair of `resume.md` § 3, named by sha, never a branch name",
   "`UNPUSHED`: the intake gate settles it (`phases/auto-chain.md`), then run `wip-audit.sh` again.",
-  "HEAD is the base, or its branch passes `resume.md` § 3 check 5; otherwise stop and name HEAD's sha",
+  "HEAD is the base, or its branch passes `resume.md` § 3 check 5; otherwise continue from `git -c core.hooksPath=/dev/null switch --detach refs/remotes/origin/<base>`, never from HEAD",
   "--branch-only --issue <task>",
   '"plan_blob": "<git hash-object of the pulled 1-plan.md>"',
-  'git commit --allow-empty -m "plan(<task>): link the branch to its task"',
+  'git commit --allow-empty -m "plan(<task>): link the branch to its task" -- .specnaut/feature.json',
 ];
 
 Deno.test("the cloud render carries the cloud re-entry and implement rules, and none of the local ones; the local render none of the cloud's", () => {
@@ -164,7 +164,7 @@ Deno.test("spec-autogen's cloud plan ends with its push and invokes nothing afte
   );
 });
 
-Deno.test("cloud review stops on spec pull's stale-cache exit, as plan and implement do (cli#732)", () => {
+Deno.test("cloud review never reviews over spec pull's stale-cache exit, as plan and implement do (cli#732)", () => {
   let n = 0;
   for (const h of HARNESSES) {
     for (const opts of everyBundleOption().filter((o) => o.specBackend === "cloud")) {
@@ -177,7 +177,7 @@ Deno.test("cloud review stops on spec pull's stale-cache exit, as plan and imple
       assert(review, `${tag}: no cloud review document`);
       assertStringIncludes(
         flat(review.content!),
-        "A non-zero exit stops with its message — exit 6 too, Cloud unreachable and an older cache reused",
+        "A non-zero exit is repaired as `phases/plan-reentry.md` says — exit 6 too, Cloud unreachable and an older cache reused",
         tag,
       );
     }

@@ -39,9 +39,11 @@ plan → implement → review → merge → push
      question is asked instead of "Ready to merge?", so nothing is asked twice. Otherwise ask once:
      "Ready to merge?" A yes lands it, merge and push; anything else stays on the branch.
 
-Autopilot still halts, and says why: an unresolved CRITICAL/HIGH, a FAIL verdict, a merge that
-cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
-(a refused Skill call) is a clean stop: report it, never route around it.
+Autopilot never presses on through a failure, and never waits on one: an unresolved CRITICAL/HIGH
+or a FAIL verdict goes back to the fix loop (`phases/review.md`), a merge that cannot fast-forward
+or a refused push takes its repair from `phases/merge.md` step 4, and the chain goes on. A quota
+hold (a refused Skill call) is the one clean stop outside `manual`: never routed around, the report
+names what remains, and `resume.md` re-enters from git once it lifts.
 
 ## ⛔ No stop at any other boundary
 
@@ -124,13 +126,14 @@ and its result, and the asked work goes on where it does not depend on that item
 `refs/remotes/origin/<base>` (`git -c core.hooksPath=/dev/null switch --detach
 refs/remotes/origin/<base>` before a branch is created), never from a local base that holds the
 unsettled commits. A read that fails for another reason is read again once after `git -c
-core.hooksPath=/dev/null fetch origin <base>`; failing again, it stops, quoting git's exit. Under
+core.hooksPath=/dev/null fetch origin <base>`; failing again, it is a settle that failed, above,
+git's exit quoted. Under
 `merge --no-close`, the run after the push must find the run's own item with `"delivery":
 "partial"`.
 
 ## Failure
 
-A hard failure in `implement` or `review`: stop, surface it, ask how to proceed; never retry
-silently. **Genuinely blocked is not stopped**: say in a sentence or two what is blocked, build
+A hard failure in `implement` or `review` is repaired and retried in the same turn, and the report
+names it and each attempt — never retried silently. **Genuinely blocked is not stopped**: say in a sentence or two what is blocked, build
 everything that is not, and name the rest. If context runs out mid-chain, say so; re-entry resumes
 from what is on disk.

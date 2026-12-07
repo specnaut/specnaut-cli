@@ -26,7 +26,7 @@ intake gate (`phases/auto-chain.md`) before step 2.
 Can this be planned as written? A request naming an outcome, an actor and a rough scope can;
 "something to keep track of runs" cannot. When it cannot, ask a few questions first, offering
 genuinely different shapes (how a question is put follows the `response-style-contract` skill), and
-stop asking once you can state the outcome, the actor, what is out of scope and how acceptance is
+ask no more once you can state the outcome, the actor, what is out of scope and how acceptance is
 checked. Then continue into step 2 in the same turn.
 
 ### 2. Resolve the feature and create its home

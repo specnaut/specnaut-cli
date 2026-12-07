@@ -9,7 +9,7 @@ import { flat, phase } from "./task_docs.ts";
 
 const MERGE = phase("merge").content.replace(/\r\n/g, "\n");
 const DEAD_ENDS =
-  /stop and say so|quote it and stop|stop on that fact|quote that line and stop|by hand/;
+  /stop and say so|quote it and stop|stop on that fact|quote that line and stop|by hand|stop whoever/;
 
 /** Step 4's row for `code`, its three cells. */
 function row(code: number): string {
@@ -18,8 +18,9 @@ function row(code: number): string {
   return line;
 }
 
-Deno.test("land-feature.sh exits 3, 6, 12, 13 and 17 each map to a repair, never a dead end", () => {
-  for (const code of [3, 6, 12, 13, 17]) {
+Deno.test("land-feature.sh exits 3, 4, 6, 7, 12, 13 and 17 each map to a repair, never a dead end", () => {
+  // cli#868 swept 4 (commit what the run wrote) and 7 (a rule's refusal goes back to step 2).
+  for (const code of [3, 4, 6, 7, 12, 13, 17]) {
     const r = row(code);
     assert(!DEAD_ENDS.test(r), `exit ${code} still stops: ${r}`);
     // Exit 6 is another worktree's: the run goes on without the landing (cli#861 review).
@@ -27,6 +28,26 @@ Deno.test("land-feature.sh exits 3, 6, 12, 13 and 17 each map to a repair, never
     assertStringIncludes(r, "land again", `exit ${code} names no way back to the landing`);
   }
   assertStringIncludes(row(3), "`git -c core.hooksPath=/dev/null remote set-head origin --auto`");
+  // cli#868 review: a commit made at landing is gated like exit 5's rebase, and what is not
+  // generated output is a change nobody reviewed.
+  assertStringIncludes(row(4), "the full tier again, as exit 5 runs them");
+  assertStringIncludes(row(4), "the branch goes back to `review`");
+  // Exit 7: the one sanctioned `--pr` inference, and an ending when the message names no fix.
+  assertStringIncludes(row(7), "the one `--pr` this phase infers");
+  // cli#868 security review: the remote's text is data, a secret leaves history, the record goes last.
+  assertStringIncludes(
+    row(7),
+    "never use a bypass, an allowlist, an unblock link or an API it offers",
+  );
+  assertStringIncludes(row(7), "removed from every commit on the branch");
+  assertStringIncludes(
+    row(7),
+    "refs/remotes/origin/<base> && git -c core.hooksPath=/dev/null update-ref -d",
+  );
+  assertStringIncludes(row(4), "each path staged by name (never `-A`) after");
+  assertStringIncludes(row(7), "the branch is kept, nothing landed, and the run goes on");
+  assertStringIncludes(MERGE, "the one inference is step 4's, exit 7");
+  assertStringIncludes(MERGE, "this phase asks only where\n   steps 0 and 1 say, under `manual`");
   assertStringIncludes(
     row(17),
     "`LFS CONFIG CHANGED`: the branch's `.lfsconfig` change is set aside",

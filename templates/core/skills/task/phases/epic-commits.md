@@ -61,5 +61,5 @@ epic merge path, not here.
 has two commits, and fails when the history does not read back to the board. Never parse the log a
 second way; its exits are mapped in two places: `phases/merge.md` step 1 for the branch, and
 `phases/merge-close.md` § Re-entry for `--landed`, which reads what the published base shipped
-across every delivery. A history that does not read back was rewritten by something that did not follow this file: stop and say so rather than picking
-one reading.
+across every delivery. A history that does not read back was rewritten by something that did not follow this file: repair it on the branch, as
+`phases/merge.md` step 1 maps exit 12, rather than picking one reading.

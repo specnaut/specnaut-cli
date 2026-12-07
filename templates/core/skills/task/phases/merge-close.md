@@ -26,7 +26,8 @@ chosen this file. Re-entry differs only where it says.
    **Do not ask.** The push was the authorisation. Children first, the epic last. Yours, no
    `product-owner` dispatch: it is mechanical. For each item, with the commands of `backlog.md`'s
    backend section:
-   - **Open children** first: any number printed → name them and stop before step 4.
+   - **Open children** first: any number printed → name them; the item stays open, and step 4
+     removes nothing — its spec serves the children still to ship.
    - An item already closed: skip its close; its card still moves to `Done`.
    - Otherwise, on github and gitlab, a **comment** from a scanned file, then **close**
      `completed`:
@@ -40,12 +41,12 @@ chosen this file. Re-entry differs only where it says.
      `^[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}$`; on re-entry, the `<sha>` of § Re-entry step 2, matching
      `^[0-9a-f]{40}$`. No other text reaches it. On local and cloud the close is the move to
      `Done`, so an epic's check sees the children this closeout closed.
-3. **A close or a move that fails** is tried once more; failing again, it stops the loop: the
-   closes before it stand, the card is reported as drift for groom, and the merge has still
-   happened: report it.
+3. **A close or a move that fails** is tried once more; failing again, the card is reported as
+   drift for groom and the loop goes on with the next item — an epic whose child did not close
+   stays open. The closes before it stand, and the merge has still happened: report it.
 4. **Remove the spec directory, or the marker alone — once, for the whole epic too, and only after
    every close of step 2 succeeded.**
-   A close that failed or was stopped: remove nothing. `.specnaut/feature.json` stays
+   A close that failed or was held back: remove nothing. `.specnaut/feature.json` stays
    on the base, so the item stays unsettled until the next run's intake gate settles it
    (`phases/auto-chain.md`). With a feature
    directory, the removal takes it too; without one (cloud), the file goes alone:
@@ -99,13 +100,15 @@ whose last step removes that file, did not finish.
    matching `^\.specnaut/specs/[A-Za-z0-9._-]+$` (none: the marker goes alone, step 4's
    `--marker-only`). `<sha>` is the last landing on the base that touched it: `git -c
    core.hooksPath=/dev/null log -1 --format=%H refs/remotes/origin/<base> -- <dir>` (no `<dir>`:
-   `-- .specnaut/feature.json`). Anything else in the file is not read; a value outside these
-   shapes stops here, quoted.
+   `-- .specnaut/feature.json`). Anything else in the file is not read; a `<dir>` outside its
+   shape, or one no landing touched, is read as none, and the report quotes it.
 3. **What shipped.** An epic is an item `bash .specnaut/scripts/bash/epic-status.sh --landed
    <n>@<epoch>` (`<epoch>`, its creation time) prints a `CHILD` line for. Its children are those
    that both that call and the backend's **open children** list; any other child did not ship and
-   is not closed, so the epic stays open and its spec is kept. `epic-status.sh`'s
-   exits other than 0 stop here, quoted.
+   is not closed, so the epic stays open and its spec is kept. Its exit 2 is a call to fix; 3 and
+   15 are repaired as `phases/merge.md` step 1 repairs them, the base re-read from origin and the
+   call run once more. Failing again, the epic is not closed and its marker stays, for the next
+   run's intake gate to try again; the report quotes the exit and both tries.
 4. **Steps 2 to 4, as written above.** A step that already ran answers the same way again: a
    closed issue is skipped, a removed marker is no closeout at all.
 

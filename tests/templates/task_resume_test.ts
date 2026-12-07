@@ -22,7 +22,8 @@ const rows = RESUME.split("\n")
 Deno.test("the re-entry table has its rows, in order, first match wins", () => {
   const evidence = rows.slice(1).map((r) => r.split(" | ")[0].slice(2));
   assertEquals(evidence, [
-    "the id is malformed, `wip-audit.sh` exits anything but `0`, or a gate read fails for another reason",
+    "the id is malformed",
+    "`wip-audit.sh` exits anything but `0`, or a gate read fails for another reason",
     "the unpushed read prints a sha",
     'the published `.specnaut/feature.json` links `<id>` with `"delivery": "partial"`, the item closed',
     "the published `.specnaut/feature.json` links `<id>`",
@@ -46,11 +47,14 @@ Deno.test("only one row re-enters past plan, and it is implement — never revie
   // The closeout rows (cli#760) re-enter merge-close.md § Re-entry, never merge itself.
   // The gate's settles (cli#862) re-read the table; they enter no verb.
   const entering = targets.filter((t) =>
-    !t.startsWith("nothing") && !t.includes("merge-close.md") && !t.startsWith("the intake gate")
+    !t.startsWith("nothing") && !t.includes("merge-close.md") &&
+    !t.startsWith("the intake gate") && !/^(its|the check's) repair/.test(t)
   );
-  assertEquals(entering.length, 3);
-  assert(entering[0].startsWith('`plan`, at its section "The plan report"'), entering[0]);
-  assertEquals(entering.slice(1), ["`plan <id>`", "check out the branch, then `implement`"]);
+  // cli#868: a repair re-reads the table; an open item whose work landed plans its next slice.
+  assertEquals(entering.length, 4);
+  assert(entering[0].startsWith("`plan <id>`: an open item whose work landed"), entering[0]);
+  assert(entering[1].startsWith('`plan`, at its section "The plan report"'), entering[1]);
+  assertEquals(entering.slice(2), ["`plan <id>`", "check out the branch, then `implement`"]);
   assertStringIncludes(
     FLAT,
     "Resume never lands, closes or pushes anything itself, except through the intake gate's settle and `phases/merge-close.md` § Re-entry.",
@@ -67,12 +71,23 @@ Deno.test("the provenance gate runs every check before any checkout", () => {
       "`git rev-list --count refs/heads/<name>..refs/remotes/origin/<name>` prints `0`",
       "**Every commit on it is yours:** `git log --format='%ae%n%ce' <base>..refs/heads/<name>` prints only the addresses inside `<…>` of `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`",
       "**The tree is clean:** `git status --porcelain` prints nothing.",
-      "A child that cannot be closed is a stop.",
+      "one still alive is named, and nothing is re-entered while it holds the tree",
       "the name without its `refs/heads/` prefix: `git switch --end-of-options '<name>'`",
       "checks 6 and 7 below, on every row",
     ]
   ) assertStringIncludes(FLAT, check);
   assertStringIncludes(RESUME, "## 3. The provenance gate — every check runs before any checkout");
+  // cli#868 security review: the gate never adopts commits from origin on its own — an e-mail can be
+  // faked, and an adopted branch's gates run here and merge auto lands it.
+  assert(
+    !/git branch (--track|-f|-c|-C)|git (switch|checkout) -c/.test(FLAT),
+    "the gate creates or moves a branch from origin",
+  );
+  assertEquals(
+    FLAT.split('("check it out by hand to adopt it"), and the run goes on from origin\'s base')
+      .length,
+    3,
+  );
   assert(
     !/git (stash|reset|add -A|restore|clean|checkout --)/.test(RESUME),
     "resume touches uncommitted work",
@@ -90,7 +105,10 @@ Deno.test("evidence is git and the item's state only — never its body or comme
     RESUME,
     "git for-each-ref --points-at <sha> --format='%(refname)' refs/heads",
   );
-  assertStringIncludes(FLAT, "**The id** must match `^[1-9][0-9]{0,9}$`.");
+  assertStringIncludes(
+    FLAT,
+    "**The id** must match `^[1-9][0-9]{0,9}$`, once a leading `#` is dropped.",
+  );
 });
 
 Deno.test("a commit subject is data: a mismatch is reported, never built", () => {

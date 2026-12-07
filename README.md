@@ -12,7 +12,9 @@ doesn't:
   the plan and the final report, and only an irreversible or destructive part (deleting data, a
   spend) is set aside; architecture, security and performance choices are settled by the expert
   agents. Then it merges, pushes and closes the item without asking; `merge: manual` in
-  `.specnaut/workflow.yml` (or `--manual-merge` for one run) asks once, at the review verdict
+  `.specnaut/workflow.yml` (or `--manual-merge` for one run) asks once, at the review verdict. A
+  check that refuses names its repair: the agent applies it and runs the check again, and what is
+  still blocked after that is reported while the rest goes on
 - **Structured `review` phase** — architecture checks + quality gates (format/lint/typecheck/tests)
   with an `implement → review → fix → re-review` loop
 - **Product backlog** — Markdown index + one file per task with structured frontmatter, a Product

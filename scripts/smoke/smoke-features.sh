@@ -110,9 +110,9 @@ check "spec-autogen.md ends the cloud plan at its step-8 push, with no plan stop
 check "plan.md makes an epic ONE plan with ONE report, no stop (#554 AC9/AC10, cli#869)" \
   'flat="$(tr "\n" " " < .claude/skills/task/phases/plan.md)";
    grep -qF "An epic is one plan" <<<"$flat" && grep -qF "one table, one report" <<<"$flat"'
-check "review.md stops only on the LAST child (#554 AC12/AC13)" \
+check "review.md checkpoints only the LAST child (#554 AC12/AC13)" \
   'flat="$(tr "\n" " " < .claude/skills/task/phases/review.md)";
-   grep -qF "On an epic branch only the last child'"'"'s review is a stop" <<<"$flat"'
+   grep -qF "On an epic branch only the last child'"'"'s review is the merge'"'"'s checkpoint" <<<"$flat"'
 check "the loop iterates sub-issues, not tasks.md entries (#554 AC8/D3)" \
   'grep -qF "Board sub-issues, one per commit" .claude/skills/task/phases/epic-loop.md'
 check "it re-reads the child list each iteration (#554 AC11/D5)" \

@@ -42,7 +42,7 @@ const KEEP: ReadonlyArray<{ file: string; body: () => string; sentences: readonl
       "## Step 4 — push, and report",
       "**The order to ship is the approval.**",
       // Step 1 — the dirty tree.
-      "**Is the tree dirty?** If so, say what is uncommitted and stop. Do not stash, do not commit on the user's behalf, and do not tag a tree that does not match what will be built.",
+      "**Is the tree dirty?** If so, say what is uncommitted and stop: a release is cut from a commit, so what belongs in it is committed, then `/release` runs again. Do not stash, do not commit on the user's behalf, and do not tag a tree that does not match what will be built.",
     ],
   },
   {

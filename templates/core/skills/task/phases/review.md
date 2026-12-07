@@ -12,8 +12,8 @@ $ARGUMENTS
 <!-- BEGIN: spec-backend=cloud -->
 **Materialise the spec (cloud backend):** run `specnaut spec pull <task>` ONCE now. It
 writes the spec's tabs to the gitignored `.specnaut/specs/.cache/<task>/`; read the spec
-from there as files. A non-zero exit stops with its message — exit 6 too, Cloud unreachable
-and an older cache reused: do not review against an empty or stale spec.
+from there as files. A non-zero exit is repaired as `phases/plan-reentry.md` says — exit 6 too,
+Cloud unreachable and an older cache reused: never review against an empty or stale spec.
 
 <!-- END: spec-backend=cloud -->
 1. **Fix the range.** The review reviews the working branch, from the project's root:
@@ -23,8 +23,8 @@ and an older cache reused: do not review against an empty or stale spec.
    bash .specnaut/scripts/audit/collect-audit-scope.sh --range "$base..HEAD"
    ```
 
-   No base (`base-branch.sh` exits non-zero) **stops the review**: say the base is unknown. The
-   files under review are the scope block's `FILES`.
+   No base (`base-branch.sh` exits non-zero): apply the repair its line names and run it again; a
+   second failure ends the review, saying the base is unknown. The scope block's `FILES` are reviewed.
    Phase 0 and Seat selection read the CATEGORY SIGNALS the scope script printed.
 2. Measure (Phase 0), then fan the review seats out from this session (Phase 1) and aggregate
    their reports per `phases/review-seats.md`.
@@ -93,7 +93,7 @@ run verbatim; Specnaut names no tool. Read the file yourself: no script parses i
 | the merge, once, never per child (`phases/merge.md` step 1) | `full_gate` |
 
 Each command runs from the repository root, in order, in its own shell, with no stdin. A non-zero
-exit fails the tier and stops it. An empty or missing list is not a failure and never a pass:
+exit fails the tier and skips the rest of it; it is fixed like a finding, then the tier runs again. An empty or missing list is not a failure and never a pass:
 report it as `not declared`. A fix never edits `.specnaut/gates.yml`.
 
 With `fast_gate` declared, the test command is `full_gate`'s first command, the unit suite by the
@@ -128,8 +128,8 @@ fix is broad).
 Batch the cheap ones into a single dispatch. Ten one-line fixes are one commit and one round trip,
 not ten.
 
-Repeat until only MEDIUM / LOW remain OR a fix has cycled twice without resolution — in the latter
-case, stop and escalate to the user as a blocker. Choosing *between* technical fixes is never the
+Repeat until only MEDIUM / LOW remain OR a fix has cycled twice without resolution — then apply the
+seat's next-ranked option once; still unresolved, it is a blocker, reported as Phase 4's FAIL says. Choosing *between* technical fixes is never the
 user's call: the seat that found the issue ranks the options and the developer applies the top one.
 
 **Do not ask the user between cycles.** The fix loop runs before the merge; they asked for a working
@@ -179,7 +179,7 @@ a maintainer, or the data", not "nothing left at all".
 
 ## An epic's children, and a missing seat
 
-On an epic branch only the last child's review is a stop (`phases/epic-loop.md` § The loop). A seat that did not report is reviewed by the session, and the run goes on (`phases/review-seats.md`
+On an epic branch only the last child's review is the merge's checkpoint (`phases/epic-loop.md` § The loop). A seat that did not report is reviewed by the session, and the run goes on (`phases/review-seats.md`
 § A seat that does not report is reviewed by the session).
 
 ## Phase 4 — Final report
@@ -209,6 +209,6 @@ Overall: PASS | FAIL
 <the aggregated REVIEW SUMMARY block, per phases/review-seats.md>
 ```
 
-If Overall = PASS, surface the verdict summary and follow `phases/auto-chain.md`
-from there — it alone says whether `merge` follows in the same turn or is asked
-for. If FAIL, stop and report to the user.
+If Overall = PASS, surface the verdict summary and follow `phases/auto-chain.md` from there — it
+alone says whether `merge` follows in the same turn or is asked for. If FAIL, the branch does not
+merge: the report names what failed and what each fix cycle tried (`phases/auto-chain.md` § Failure).
