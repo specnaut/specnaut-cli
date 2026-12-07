@@ -123,3 +123,33 @@ Deno.test("cloud label: an unknown name, or a task that cannot be read, sends no
       assertEquals(r.bodies, []);
     }
   }));
+
+/**
+ * A read that answers 200 yet describes no task — no `task`, one that is no object, another number,
+ * `labelIds` that is no list of ids — would read as a task with no labels, and the PATCH would drop
+ * the ones it has.
+ */
+Deno.test("cloud label: a read that is not the task's own sends nothing", () =>
+  withCloud(async (p) => {
+    await planned(p, "work", [{ op: "label", target: 5, labels: ["bug"] }], {
+      "labels.txt": "bug\nui\n",
+    });
+    const reads: unknown[] = [{}, { task: "5" }, { task: { number: 6, labelIds: ["L9"] } }];
+    reads.push({ task: { number: 5, labelIds: "L9" } }, { task: { number: 5, labelIds: [9] } });
+    for (const read of reads) {
+      await p.write("task.json", JSON.stringify(read));
+      const r = await p.sh(fill(LABEL, { ...V, "<l>": "work/line-1.json" }));
+      assert(r.code !== 0, `sent on ${JSON.stringify(read)}`);
+      assertStringIncludes(r.stderr, "no such task", JSON.stringify(read));
+      assertEquals([r.calls.includes("PATCH"), r.bodies], [false, []], JSON.stringify(read));
+    }
+  }));
+
+Deno.test("cloud label: a name the line repeats, or the task has, is sent once, in order", () =>
+  withCloud(async (p) => {
+    await task(p, ["L1"]);
+    await planned(p, "work", [{ op: "label", target: 5, labels: "ui, ui, bug" }], {
+      "labels.txt": "bug\nui\n",
+    });
+    assertEquals(await label(p, "work/line-1.json"), ["L1", "L2"]);
+  }));
