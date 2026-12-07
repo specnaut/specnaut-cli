@@ -42,11 +42,11 @@ Deno.test("parseKanbanURL parses self-hosted GitLab URL", () => {
 Deno.test("parseKanbanURL accepts /views/<N> suffix on org-owned project URL", () => {
   // GitHub's address bar always appends /views/<M> when viewing a Project V2.
   const r = parseKanbanURL(
-    "https://github.com/orgs/confeature/projects/1/views/1",
+    "https://github.com/orgs/example-org/projects/1/views/1",
   );
   assertEquals(r, {
     kind: "github",
-    owner: "confeature",
+    owner: "example-org",
     ownerType: "org",
     projectNumber: 1,
   });
