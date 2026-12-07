@@ -1,7 +1,7 @@
 # shellcheck shell=sh
 # Sourced, never run: the rule that cleans the PATH. Two copies ship, the same byte for byte (a
-# test holds them): `.claude/hooks/`, read by run-hook.sh, which starts every hook settings.json
-# runs with bash; and `.specnaut/hooks/`, read by _guard.sh before a guard looks up its first
+# test holds them): one beside run-hook.sh, the launcher that starts every hook the harness runs
+# with bash; and one in `.specnaut/hooks/`, read by _guard.sh before a guard looks up its first
 # command. The Codex hook command carries the same lines inline, as it looks up the tools that
 # verify that folder before anything in it may run. An empty or a relative entry is searched from
 # the working folder, and an entry in the tree finds what a branch put there, so either could
