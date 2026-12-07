@@ -34,11 +34,16 @@ async function landedClass(): Promise<string> {
   return m[1];
 }
 
-/** Whether the gate lands the branch a PARKED line names: its last word is the landed class. */
-async function gateLands(parked: string): Promise<boolean> {
+/**
+ * What the gate does with a PARKED line, read from that line alone (`PARKED <base> <sha12> <n>
+ * commit(s) on <branch> <class>`): lands `<branch>` when `<class>` is the landed class, else
+ * reports it. The branch it checks out is the one the script named, never one the test knows.
+ */
+async function gateChoice(parked: string): Promise<{ land: boolean; branch: string }> {
   const words = parked.trim().split(" ");
   assertEquals(words[0], "PARKED", parked);
-  return words[words.length - 1] === await landedClass();
+  assertEquals(words.length, 8, parked);
+  return { land: words[7] === await landedClass(), branch: words[6] };
 }
 
 Deno.test("a landing left unpushed is settled in place, and the asked work starts clean", async () => {
@@ -58,9 +63,11 @@ Deno.test("a landing left unpushed is settled in place, and the asked work start
     assertStringIncludes(park.stdout, `PARKED main ${head.slice(0, 12)} 1 commit(s) on feature`);
     // Parked: the base no longer holds it, so work cut now would not carry it.
     assertEquals(await git(sb.work, ...read), "");
-    // Its class says it is the refused landing: the gate lands it from merge.md step 3.
-    assert(await gateLands(park.stdout), park.stdout);
-    await git(sb.work, "switch", "--quiet", "feature");
+    // Its class says it is the refused landing: the gate lands the branch the line names, from
+    // merge.md step 3.
+    const choice = await gateChoice(park.stdout);
+    assertEquals(choice, { land: true, branch: "feature" }, park.stdout);
+    await git(sb.work, "switch", "--quiet", choice.branch);
     const land = await sb.script("land-feature.sh");
     assertEquals(land.code, 0, land.stderr);
     assertEquals(await git(sb.remote, "rev-parse", "main"), head);
@@ -88,7 +95,12 @@ Deno.test("work on the base that no landing made is parked and reported, never l
     const park = await sb.script("park-base.sh");
     assertEquals(park.code, 0, park.stderr);
     assertEquals(park.stdout, `PARKED main ${wip.slice(0, 12)} 1 commit(s) on wip POINTS-AT\n`);
-    assert(!(await gateLands(park.stdout)), "the gate would land work no landing made");
+    // The gate reports the branch the line names, and lands nothing.
+    assertEquals(
+      await gateChoice(park.stdout),
+      { land: false, branch: "wip" },
+      "the gate would land work no landing made",
+    );
     assertEquals(await git(sb.remote, "rev-parse", "main"), before);
   } finally {
     await sb.cleanup();
