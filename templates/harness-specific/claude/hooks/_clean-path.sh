@@ -94,7 +94,7 @@ resolve_cmd() {
     if ! d=$(cd -P "${p%/*}/" && pwd); then why="names a folder that cannot be entered"; break; fi
     p="$d/${p##*/}"
     if under_top "$d"; then why="is inside the repository"; break; fi
-    # shellcheck disable=SC2034 # cmd: read by run-hook.sh, which sources this file
+    # shellcheck disable=SC2034 # cmd: read by the file that sources this one
     if ! [ -L "$p" ]; then cmd=$p; return 0; fi
     n=$((n + 1)); if [ "$n" -gt 40 ]; then why="links more than 40 times"; break; fi
     if ! t=$(readlink "$p"); then why="is a link that cannot be read"; break; fi

@@ -23418,7 +23418,9 @@ trap 'unexpected \$? "\$BASH_COMMAND"' ERR
 # refusal gave, and the landing goes on: the launcher of the Claude Code hooks drops the same
 # entries (_clean-path.sh). Builtins only, git included: it is one of those commands. With no
 # repository holding the working folder there is nothing to judge an entry against, and with no
-# git or no bash left on the kept entries nothing can run: both are refused (13).
+# git or no bash left on the kept entries nothing can run: both are refused (13). The git and the
+# bash the kept entries supply are then followed to the files they run as (resolve_cmd): one that
+# is, or links to, a file of the tree, or a link that cannot be read, is refused too.
 # \$1 is what the caller did not do when it refuses: \`landed\`, \`pushed\`.
 clean_unsafe_path() {
   local rest=\${PATH-}: e top why kept=""
@@ -23439,10 +23441,19 @@ clean_unsafe_path() {
   # An empty PATH is searched from the working folder: with nothing kept, one that finds nothing.
   PATH=\${kept:-/dev/null}
   hash -r
-  if ! type -P git >/dev/null || ! type -P bash >/dev/null; then
-    echo "\$me: PATH REFUSED: no git or no bash is left on the PATH once its unsafe entries are dropped - nothing was \$1" >&2
-    exit 13
-  fi
+  for e in git bash; do
+    # In a shell of its own with no alias: \`command -v\` names git's alias, not the file it runs.
+    why=\$(unalias -a; resolve_cmd "\$e" && echo ok || echo "\${why:-none}")
+    case \$why in
+      ok) ;;
+      none)
+        echo "\$me: PATH REFUSED: no git or no bash is left on the PATH once its unsafe entries are dropped - nothing was \$1" >&2
+        exit 13 ;;
+      *)
+        echo "\$me: PATH REFUSED: \$why - nothing was \$1" >&2
+        exit 13 ;;
+    esac
+  done
 }
 
 # The top of the tree \$1 is in, into \`top\`: the nearest folder at or above it holding a \`.git\`
@@ -23497,6 +23508,28 @@ entry_in_tree() {
   fi
   under_top "\$a" && return 0
   why=""
+  return 1
+}
+
+# The command \$1 (\`bash\`), into \`cmd\`: the physical file, each link followed one hop at a time,
+# neither its folder nor a link on the way in the tree. A refusal leaves \`why\` naming the path and
+# the reason; no such command on the PATH leaves it empty. The same function as _clean-path.sh's.
+resolve_cmd() {
+  local p d t n=0
+  cmd="" why=""
+  p=\$(command -v "\$1") || return 1
+  case \$p in /*) ;; *) why="is not an absolute path" ;; esac
+  while [ -z "\$why" ]; do
+    if ! d=\$(cd -P "\${p%/*}/" && pwd); then why="names a folder that cannot be entered"; break; fi
+    p="\$d/\${p##*/}"
+    if under_top "\$d"; then why="is inside the repository"; break; fi
+    # shellcheck disable=SC2034 # cmd: read by the file that sources this one
+    if ! [ -L "\$p" ]; then cmd=\$p; return 0; fi
+    n=\$((n + 1)); if [ "\$n" -gt 40 ]; then why="links more than 40 times"; break; fi
+    if ! t=\$(readlink "\$p"); then why="is a link that cannot be read"; break; fi
+    case \$t in /*) p=\$t ;; *) p="\$d/\$t" ;; esac
+  done
+  why="\$p \$why"
   return 1
 }
 `,
@@ -26666,7 +26699,7 @@ resolve_cmd() {
     if ! d=\$(cd -P "\${p%/*}/" && pwd); then why="names a folder that cannot be entered"; break; fi
     p="\$d/\${p##*/}"
     if under_top "\$d"; then why="is inside the repository"; break; fi
-    # shellcheck disable=SC2034 # cmd: read by run-hook.sh, which sources this file
+    # shellcheck disable=SC2034 # cmd: read by the file that sources this one
     if ! [ -L "\$p" ]; then cmd=\$p; return 0; fi
     n=\$((n + 1)); if [ "\$n" -gt 40 ]; then why="links more than 40 times"; break; fi
     if ! t=\$(readlink "\$p"); then why="is a link that cannot be read"; break; fi

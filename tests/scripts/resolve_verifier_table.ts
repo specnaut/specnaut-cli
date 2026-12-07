@@ -99,6 +99,9 @@ function pastThePath(l: Layout): Case[] {
     { ...kept("a folder outside holding a link to a superproject file, from a submodule",
       t("outside", "links")), cwd: l.submodule, project: l.submodule },
     { name: "the tools folder alone", entries: [l.tools], cwd: l.repo },
+    // The entry is kept, but the git it supplies is a link into the tree: the landing refuses it.
+    { ...kept("a folder outside whose git is a link to an in-repo file", t("outside", "gitlink")),
+      want: { land: { refused: INSIDE, exit: 13 }, landScript: { refused: INSIDE, exit: 13 } } },
   ];
 }
 

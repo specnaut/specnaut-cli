@@ -4,10 +4,10 @@ import { ifMissing, type Layout, type Shells } from "./resolve_verifier_layout.t
 
 /**
  * The PATH rule as the landing runs it: `clean_unsafe_path` of `_hooks_off.sh`, which
- * `land-feature.sh` and `lfs-push.sh` source, run as a snippet and as `land-feature.sh` itself.
- * One table of PATHs runs both, in the layout of resolve_verifier_layout.ts; `_clean-path.sh`,
- * which the launcher of the Claude Code hooks sources, holds the same functions
- * (resolve_verifier_test.ts).
+ * `land-feature.sh` and `lfs-push.sh` source, run as a snippet and as `land-feature.sh` itself;
+ * and as the hooks run it: `clean_path` of `_clean-path.sh`, which the launcher of the Claude Code
+ * hooks sources. One table of PATHs runs all three, in the layout of resolve_verifier_layout.ts,
+ * and the two files hold the same functions (resolve_verifier_test.ts).
  */
 
 const TEMPLATES = new URL("../../templates/", import.meta.url);
@@ -22,6 +22,17 @@ export const HOOKS = at("harness-specific/claude/hooks/");
 const LAND = `set -Eeuo pipefail
 . '${join(BASH_DIR, "_hooks_off.sh")}' land-feature
 clean_unsafe_path landed
+sn="passed $PATH"`;
+
+/**
+ * The same rule as the hooks run it: `_clean-path.sh` sourced by `sh`, as the launcher sources it,
+ * the top taken from the working folder; past the rule it answers with the PATH the rule kept.
+ */
+const HOOKS_RULE = `. '${join(HOOKS, "_clean-path.sh")}'
+d=$(pwd -P)
+tree_top "$d"
+top=\${top:-$d}
+clean_path
 sn="passed $PATH"`;
 
 /**
@@ -81,6 +92,7 @@ export async function answers(r: Run): Promise<Record<string, Answer>> {
   const all: Record<string, Answer> = {
     land: await resolver(r.bash, ["-c"], LAND, r),
     landScript: await landScript(r),
+    hooks: await resolver("/bin/sh", ["-c"], HOOKS_RULE, r),
   };
   return all;
 }

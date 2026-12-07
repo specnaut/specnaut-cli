@@ -132,7 +132,8 @@ export async function inLayout(fn: (l: Layout, shells: Shells) => Promise<void>)
 
 /**
  * Linked parents and folders, links across the repository's edge both ways (a folder of the tree
- * that is a link to one outside included), a chain, a dangler.
+ * that is a link to one outside included, and a `git` outside that is a link to the tree's marker),
+ * a chain, a dangler.
  */
 async function links(l: Layout) {
   await Deno.symlink(l.repo, join(l.tmp, "alias"));
@@ -143,6 +144,8 @@ async function links(l: Layout) {
   await Deno.mkdir(join(l.repo, "linkbin"));
   await Deno.symlink(l.outside, join(l.repo, "linkbin", "specnaut"));
   await Deno.symlink(join(l.tmp, "outside", "real"), join(l.repo, "outlink"));
+  await Deno.mkdir(join(l.tmp, "outside", "gitlink"));
+  await Deno.symlink(join(l.bin, "git"), join(l.tmp, "outside", "gitlink", "git"));
   const chain = join(l.tmp, "outside", "chain");
   await Deno.mkdir(chain);
   await Deno.symlink(l.outside, join(chain, "c2"));

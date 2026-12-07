@@ -9,8 +9,8 @@ import { type Case, NO_TOP, table } from "./resolve_verifier_table.ts";
  * The rule that judges the PATH before anything runs has two spellings that cannot share code:
  * `clean_unsafe_path` of `_hooks_off.sh`, which `land-feature.sh` and `lfs-push.sh` source, and
  * `_clean-path.sh`, which the launcher of the Claude Code hooks sources. One table of PATHs runs
- * the landing's, and each case must get the same answer from the snippet and the script; the
- * launcher's holds the same functions (below).
+ * both, and each case must get the same answer from the landing's snippet and script, and the same
+ * kept PATH from the hooks' `clean_path`; the two files hold the same functions (below).
  *
  * A PATH entry that is empty, relative, holds a `.` or `..`, or sits in the tree can supply any
  * command the scripts look up, and the branch being landed can put one there. The landing drops
@@ -23,13 +23,15 @@ import { type Case, NO_TOP, table } from "./resolve_verifier_table.ts";
 const NOTHING_LEFT = "git or no bash is left on the PATH once its unsafe entries are dropped";
 
 /**
- * What `spelling` must answer: the snippet goes past the PATH with every entry but the bad one, in
- * order; the script goes on into work the table does not set up, so its answer is not held.
+ * What `spelling` must answer: the snippet and the hooks' rule go past the PATH with every entry but
+ * the bad one, in order, the hooks' rule keeping `/dev/null` when none is left; the script goes on
+ * into work the table does not set up, so its answer is not held.
  */
 function expected(c: Case, spelling: string): Answer | undefined {
   if (c.want?.[spelling]) return c.want[spelling];
-  if (spelling !== "land") return undefined;
   const kept = c.entries.filter((_, i) => i !== c.bad?.[0]);
+  if (spelling === "hooks") return { resolved: `passed ${kept.join(":") || "/dev/null"}` };
+  if (spelling !== "land") return undefined;
   // Nothing kept is no git and no bash to run: still a refusal.
   if (kept.length === 0) return { refused: NOTHING_LEFT, exit: 13 };
   return { resolved: `passed ${kept.join(":")}` };
@@ -100,7 +102,7 @@ function body(text: string, name: string): string {
 Deno.test("the landing's and the hooks' copies of the PATH rule hold the same functions", () => {
   const land = Deno.readTextFileSync(join(BASH_DIR, "_hooks_off.sh"));
   const hooks = Deno.readTextFileSync(join(HOOKS, "_clean-path.sh"));
-  for (const name of ["tree_top", "entry_unsafe", "under_top", "entry_in_tree"]) {
+  for (const name of ["tree_top", "entry_unsafe", "under_top", "entry_in_tree", "resolve_cmd"]) {
     assertEquals(body(hooks, name), body(land, name), name);
   }
 });
