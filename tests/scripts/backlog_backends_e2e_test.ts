@@ -302,21 +302,21 @@ Deno.test("github: list prints number and column, never a title", async () => {
   ]]);
 });
 
-Deno.test("gitlab: list and the reads print numbers and columns, never a title", async () => {
-  const v = { "<p>": "acme/my-app", "<path>": "acme%2Fmy-app", "<n>": "2", "<column>": "Ready" };
+Deno.test("gitlab: list and the reads print numbers and columns past one page, never a title", async () => {
+  const v = { "<path>": "acme%2Fmy-app", "<n>": "2", "<col>": "In%20progress" };
   await reads("gitlab", v, [
     [
       `glab api "projects/<path>/issues?state=opened&labels=parent::%23<n>&per_page=100" --paginate | jq '.[].iid'`,
-      "5\n",
+      "5\n105\n",
     ],
     [
       String
-        .raw`glab issue list --repo <p> --per-page 100 --output json | jq -r '.[] | "#\(.iid)  \(([.labels[] | select(startswith("Status::"))][0] // "Status::-") | ltrimstr("Status::"))"'`,
-      "#5  Ready\n",
+        .raw`glab api "projects/<path>/issues?state=opened&per_page=100" --paginate | jq -r '.[] | "#\(.iid)  \(([.labels[] | select(startswith("Status::"))][0] // "Status::-") | ltrimstr("Status::"))"'`,
+      "#5  Ready\n#105  Ready\n",
     ],
     [
-      "glab issue list --repo <p> --label 'Status::<column>' --per-page 100 --output json | jq '.[].iid'",
-      "5\n",
+      `glab api "projects/<path>/issues?state=opened&labels=Status::<col>&per_page=100" --paginate | jq '.[].iid'`,
+      "5\n105\n",
     ],
   ]);
 });

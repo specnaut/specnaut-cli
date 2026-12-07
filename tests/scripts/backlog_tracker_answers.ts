@@ -24,6 +24,12 @@ export const GL_ISSUES = [
     labels: ["Status::Ready", "parent::#2"],
   },
 ];
+/** The second page of a GitLab issue listing: an API read past 100 issues carries it. */
+export const GL_PAGE_2 = [{
+  iid: 105,
+  title: TRACKER_TEXT,
+  labels: ["Status::Ready", "parent::#2"],
+}];
 export const CLOUD = {
   tasks: {
     ok: true,

@@ -1,6 +1,6 @@
 import { fromFileUrl, join } from "@std/path";
 import { bashFile } from "./bash_file.ts";
-import { CLOUD, GH_ISSUES, GL_ISSUES } from "./backlog_tracker_answers.ts";
+import { CLOUD, GH_ISSUES, GL_ISSUES, GL_PAGE_2 } from "./backlog_tracker_answers.ts";
 
 export { TRACKER_TEXT } from "./backlog_tracker_answers.ts";
 
@@ -69,11 +69,13 @@ jqp=""; prev=""
 for a in "$@"; do [ "$prev" != --jq ] || jqp=$a; prev=$a; done
 [ -z "$ans" ] || if [ -n "$jqp" ]; then printf '%s' "$ans" | jq -r "$jqp" | tr -d '\\r'; else echo "$ans"; fi
 exit 0`,
+  // An issues read through `glab api` with --paginate gets a second page.
   glab: `${LOG}
 case "$1 \${2:-}" in
   "issue create") echo "https://gitlab.example.com/acme/my-app/-/issues/5" ;;
   "issue list") echo '${JSON.stringify(GL_ISSUES)}' ;;
-  "api projects/"*"/issues?"*) echo '${JSON.stringify(GL_ISSUES)}' ;;
+  "api projects/"*"/issues?"*) echo '${JSON.stringify(GL_ISSUES)}'
+    case " $* " in *" --paginate "*) echo '${JSON.stringify(GL_PAGE_2)}' ;; esac ;;
   "api projects/"*) MSYS2_ARG_CONV_EXCL='*' jq -n --arg b "\${FAKE_OLD_BODY-}" '{iid: 5, description: (if $b == "" then null else $b end)}' ;;
   "api -X") echo '{"iid":5,"web_url":"https://gitlab.example.com/acme/my-app/-/issues/5"}' ;;
   *) echo '{}' ;;

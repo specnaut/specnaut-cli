@@ -183,8 +183,8 @@ jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr(
 
 | Operation | Command |
 | :--- | :--- |
-| **list** | `glab issue list --repo <p> --per-page 100 --output json \| jq -r '.[] \| "#\(.iid)  \(([.labels[] \| select(startswith("Status::"))][0] // "Status::-") \| ltrimstr("Status::"))"'` |
-| **column** | `glab issue list --repo <p> --label 'Status::<column>' --per-page 100 --output json \| jq '.[].iid'` |
+| **list** | `glab api "projects/<path>/issues?state=opened&per_page=100" --paginate \| jq -r '.[] \| "#\(.iid)  \(([.labels[] \| select(startswith("Status::"))][0] // "Status::-") \| ltrimstr("Status::"))"'` |
+| **column** | `glab api "projects/<path>/issues?state=opened&labels=Status::<col>&per_page=100" --paginate \| jq '.[].iid'`, `<col>` the column with each space as `%20` |
 | **create** | the command above; it prints the number. A `parent`: **link** next |
 | **edit** | the same form, `-X PUT "projects/<path>/issues/<n>"`, with `{title}` alone. Append, the old body never printed and the combined body scanned: `glab api "projects/<path>/issues/<n>" \| jq -r '.description // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && jq -n --rawfile b <d>/body.md '{description: $b}' \| glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - \| jq .iid` |
 | **comment** | `jq -n --rawfile b <d>/comment.md '{body: $b}' \| glab api -X POST "projects/<path>/issues/<n>/notes" -H "Content-Type: application/json" --input - \| jq .id` |
