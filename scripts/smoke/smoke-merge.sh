@@ -52,9 +52,9 @@ check "the procedure enumerates, checks the children, then closes — standalone
         s && /\*\*close\*\*/ && !c {c=NR}
         END{exit !(e && o && c && e < o && o < c)}" \
      .claude/skills/task/phases/merge-close.md'
-# Instruction only: the close comment is a scanned file, its text fixed.
-check "the close comment is fixed text, scanned before it is sent (cli#846)" \
-  'grep -qF "bash .specnaut/scripts/backlog/secret-scan.sh \"\$d/close.md\"" .claude/skills/task/phases/merge-close.md'
+# Instruction only: the whole `= CLEAN` comparison, since the call alone also matches an exit-only close.
+check "the close comment is fixed text, sent only on the scan's CLEAN line (cli#846)" \
+  'grep -qF "[ \"\$(bash .specnaut/scripts/backlog/secret-scan.sh \"\$d/close.md\")\" = CLEAN ]" .claude/skills/task/phases/merge-close.md'
 # The CHILD lines are the branch's commits, read back by epic-status.sh after
 # the base moved on — and past a tag named like the base.
 check "children are enumerated from the branch, not from memory (#560)" \

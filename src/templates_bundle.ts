@@ -2070,13 +2070,14 @@ Line by line, in order:
   is exit 0 **and** \`CLEAN\`, the last line it prints — never the exit alone. Send that file and
   nothing else: a body as \`--body-file <file>\` (or the backend's file form below), a
   title as \`"\$(cat <file>)"\`. Never pass text inline.
-- **Exit 1 of the scan** (\`REFUSED <class>\`): that line is not applied. Hand the class back to the
+- **\`REFUSED <class>\` on the scan's stderr**: that line is not applied. Hand the class back to the
   product owner and take its corrected plan from step 3. \`secret\`: the credential-like value is
   removed. \`hidden\`: HTML comments, link-reference definitions, invisible or control characters
   and CRLF line endings are removed. \`quick-action\`: no line may open with \`/\` and a letter.
   Never encode, split or reformat a value to get it past the scan. An append's combined body
   refused when its new text passed: the old body is at fault — post the text as a **comment**
-  instead, and say so. **Exit 2, or no \`CLEAN\`**: stop; the scan did not run.
+  instead, and say so. **No \`CLEAN\` and no \`REFUSED\` line**: stop; the scan did not run. Judge by
+  these lines, never by an exit: in an append chain, both outcomes exit non-zero.
 - **\`close\`** runs the backend's **open children** command first; any number printed: do not
   close, name the open children. Children close before their epic.
 - **A failure** stops the run: report the line and the command's error. The lines before it
