@@ -5,6 +5,6 @@ packaging/macos/entitlements.plist -text
 .specnaut/release/history/*.md text eol=lf
 # The integration test compares these to the history byte for byte: same rule.
 tests/fixtures/release_highlights/*.md text eol=lf
-# The launcher's copy of the PATH rule must equal the guards' byte for byte (a test holds them), and
-# the guards' folder is never converted: the same rule here, so a Windows checkout keeps both LF.
-templates/harness-specific/claude/hooks/* -text
+# The launcher's copy of the PATH rule must equal the guards' byte for byte (a test holds them):
+# templates/harness-specific/claude/hooks/ keeps LF by the .gitattributes it ships (cli#878), which
+# git reads here too, and the guards' folder by its own, so a Windows checkout keeps both LF.

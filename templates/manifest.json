@@ -1817,6 +1817,16 @@
       "executable": true
     },
     {
+      "harness": "claude",
+      "destination": ".claude/hooks/.gitattributes",
+      "source": "harness-specific/claude/hooks/.gitattributes"
+    },
+    {
+      "harness": "claude",
+      "destination": ".claude/scripts/.gitattributes",
+      "source": "harness-specific/claude/hooks/.gitattributes"
+    },
+    {
       "harness": "codex",
       "destination": ".specnaut/hooks/_guard.sh",
       "source": "harness-specific/shared/hooks/_guard.sh"

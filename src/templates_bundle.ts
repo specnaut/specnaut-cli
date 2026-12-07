@@ -27248,6 +27248,28 @@ exec "\$cmd" -p "\$@"
 `,
       executable: true,
     },
+    ".claude/hooks/.gitattributes": {
+      content: `# Specnaut's scripts in this folder are run by /bin/sh and bash, which stop on
+# the first CR: a CRLF checkout (core.autocrlf on Windows) would stop every
+# hook Claude Code starts here. They are checked out with LF on every platform,
+# and a file an editor saved with CRLF is committed with LF. This rule covers
+# this folder only and outranks the project's root .gitattributes here; Specnaut
+# never edits the root one.
+* text=auto eol=lf
+`,
+      executable: false,
+    },
+    ".claude/scripts/.gitattributes": {
+      content: `# Specnaut's scripts in this folder are run by /bin/sh and bash, which stop on
+# the first CR: a CRLF checkout (core.autocrlf on Windows) would stop every
+# hook Claude Code starts here. They are checked out with LF on every platform,
+# and a file an editor saved with CRLF is committed with LF. This rule covers
+# this folder only and outranks the project's root .gitattributes here; Specnaut
+# never edits the root one.
+* text=auto eol=lf
+`,
+      executable: false,
+    },
   },
   "codex": {
     ".specnaut/hooks/_guard.sh": {

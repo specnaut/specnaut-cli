@@ -8,12 +8,12 @@ echo
 echo "## Stale-assertion scan"
 echo
 
-# manifest_source_exists <suffix> - the manifest installs a file at <suffix> from a
-# source that exists. For a file installed in a folder its source does not mirror,
-# as the git library is beside collect-audit-scope.sh. One awk, no pipe to break.
+# manifest_source_exists <suffix|destination> <path> - the manifest installs a file at <path> from
+# a source that exists. For a file installed in a folder its source does not mirror, as the git
+# library beside collect-audit-scope.sh, or .claude/scripts/.gitattributes. One awk, no pipe.
 manifest_source_exists() {
   local src
-  src="$(awk -v s="\"suffix\": \"$1\"," 'index($0, s) { getline
+  src="$(awk -v s="\"$1\": \"$2\"," 'index($0, s) { getline
     if (match($0, /"source": "[^"]*"/)) { print substr($0, RSTART + 11, RLENGTH - 12); exit } }' \
     "$SRC_ROOT/templates/manifest.json")"
   [ -n "$src" ] && [ -e "$SRC_ROOT/templates/$src" ]
@@ -43,7 +43,7 @@ resolves() {
       local n="${rt#.claude/}"
       [ -e "$SRC_ROOT/templates/core/$n" ] && return 0
       hits="$(find "$SRC_ROOT/templates/harness-specific" -path "*/$n" 2>/dev/null || true)"
-      [ -n "$hits" ]
+      [ -n "$hits" ] || manifest_source_exists destination "$rt"
       ;;
     .claude/skills/*/phases/*.md)
       # Owner-generic since spec 033: a phase document belongs to whichever
@@ -64,7 +64,7 @@ resolves() {
       ;;
     .specnaut/scripts/audit/*)
       [ -e "$SRC_ROOT/templates/core/skills/task/scripts/${rt#.specnaut/scripts/audit/}" ] ||
-        manifest_source_exists "${rt#.specnaut/}"
+        manifest_source_exists suffix "${rt#.specnaut/}"
       ;;
     .specnaut/scripts/bash/*)
       local n="${rt#.specnaut/scripts/}"

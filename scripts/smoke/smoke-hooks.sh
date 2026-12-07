@@ -47,6 +47,11 @@ check "check-backlog-prereqs.sh executable" '[ -x .claude/hooks/check-backlog-pr
 # Every hook run with bash is launched through run-hook.sh, which finds bash on the PATH the rule keeps.
 check "run-hook.sh executable" '[ -x .claude/hooks/run-hook.sh ]'
 check "_clean-path.sh installed beside the hooks that source it" '[ -f .claude/hooks/_clean-path.sh ]'
+# cli#878: /bin/sh stops on a CR, so a CRLF checkout of the launcher would stop every hook.
+check ".claude/hooks/.gitattributes keeps the launcher LF" \
+  'git check-attr eol -- .claude/hooks/run-hook.sh | grep -q ": eol: lf$"'
+check ".claude/scripts/.gitattributes keeps the scripts LF" \
+  'git check-attr eol -- .claude/scripts/dispatch-agent.sh | grep -q ": eol: lf$"'
 out=$(jq -cn --arg cwd "$PWD" \
   '{cwd: $cwd, hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: {file_path: ($cwd + "/notes.md")}}' |
   /bin/sh .claude/hooks/run-hook.sh .specnaut/hooks/protect-generated.sh claude 2>&1; echo "ec=$?")
