@@ -8,7 +8,8 @@ import { constitutionNotices } from "./upgrade_constitution_notices.ts";
 import { retiredConfigNotices } from "./upgrade_retired_notices.ts";
 import { CONSTITUTION_PATH } from "../domain/constitution_paths.ts";
 import { ReadFault } from "./read_fault.ts";
-import { type SupersededEdits, supersededVerbEdits } from "./superseded_verb_rows.ts";
+import type { SupersededEdits } from "./superseded_verb_rows.ts";
+import { editsPlannedUnedited } from "./line_ending_edits.ts";
 
 /** The port the inputs are read through: gathering them writes nothing. */
 export type PlanInputsIo = {
@@ -27,7 +28,7 @@ export type PlanInputs = {
   readonly bundle: Bundle;
   /** Every merge or context link this run declined, and what is said about the constitution. */
   readonly refusals: string[];
-  /** The routers whose only edit is a verb row this bundle ships, and the notes (never refusals) on each. */
+  /** Planned as unedited: a router edited by a shipped verb row only, a CRLF copy; and their notes. */
   readonly superseded: SupersededEdits;
   readonly links: ContextLinkSurvey;
   /** dest → sha of what is on disk; for a merge block, of the block only. */
@@ -68,7 +69,7 @@ export async function gatherPlanInputs(
   const { bundle, links, refusedDests, lockForPlan } = refused;
   const diskShas = await readDiskShas(io.reader, projectDir, bundle, lock, links, refusedDests);
   const ctx = { reader: io.reader, projectDir, isDeclaredPreserved };
-  const superseded = await supersededVerbEdits(ctx, bundle, lockForPlan, diskShas);
+  const superseded = await editsPlannedUnedited(ctx, bundle, lockForPlan, diskShas);
   return { bundle, refusals: refused.refusals, superseded, links, diskShas, lockForPlan };
 }
 

@@ -52,8 +52,8 @@ export type UpgradePlanOptions = {
   linkStates?: ReadonlyMap<string, PlannableLinkState>;
   /**
    * True when `dest`'s only local edit is a verb row the bundle now ships
-   * (`superseded_verb_rows.ts`, cli#803): its disk SHA is its lock SHA. The
-   * declaration reads the lock itself, so a declared preserve still wins.
+   * (cli#803), or CRLF line ends (cli#878; `line_ending_edits.ts`): its disk SHA
+   * is its lock SHA. The declaration reads the lock, so a declared preserve wins.
    */
   isSupersededEdit?: (dest: string) => boolean;
 };
