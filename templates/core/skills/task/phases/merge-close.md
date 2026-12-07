@@ -61,8 +61,8 @@ chosen this file. Re-entry differs only where it says.
    stops here, reported with both attempts (`SKILL.md` § A refusal names its repair).
    Never run it before the close succeeded: nobody authorised a removal then.
    - **0** — removed and pushed: report its line.
-   - **26** — the directory could not be taken and stays, tracked; the marker alone is removed and
-     pushed, so nothing holds the next task. Report the reason it printed.
+   - **26** — no repair could ever let it take the directory (missing, a link, in no commit), which
+     stays; the marker alone is removed and pushed, so nothing holds the next task. Report why.
    - **22** — skipped, nothing changed: its line names the reason and the `Repair:`. Apply the
      repair, then run the script again; `Repair: none` means nothing of this item's is left to hold
      the next task — report it and go on.

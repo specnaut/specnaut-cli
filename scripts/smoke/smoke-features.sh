@@ -103,6 +103,10 @@ check "companion doc epic-loop.md scaffolded (#554)" \
   '[ -f .claude/skills/task/phases/epic-loop.md ]'
 check "implement.md runs an epic as a loop (#554)" \
   'grep -qF "phases/epic-loop.md" .claude/skills/task/phases/implement.md'
+# Instruction only: the cloud spec generator's plan ends at its push, never at a plan stop.
+check "spec-autogen.md ends the cloud plan at its step-8 push, with no plan stop (cli#869)" \
+  'flat="$(tr "\n" " " < .claude/skills/task/spec-autogen.md)";
+   grep -qF "The flow ends with its push at step 8" <<<"$flat" && ! grep -qF "plan stop" <<<"$flat"'
 check "plan.md makes an epic ONE plan with ONE report, no stop (#554 AC9/AC10, cli#869)" \
   'flat="$(tr "\n" " " < .claude/skills/task/phases/plan.md)";
    grep -qF "An epic is one plan" <<<"$flat" && grep -qF "one table, one report" <<<"$flat"'

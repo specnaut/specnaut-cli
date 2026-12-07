@@ -7,10 +7,13 @@
 #   remove-spec.sh --marker-only <n>      .specnaut/feature.json alone (cli#760):
 #                                         its linked_issue must be <n>, else 22
 #
-# With <n>, the item the closeout closed, a directory the form below cannot
-# take is kept and the marker goes alone, as --marker-only <n> (exit 26): a
-# cleanup that skips its directory never leaves the marker the next task's
-# intake gate reads as an unsettled landing (cli#867).
+# With <n>, the item the closeout closed, a directory no repair can ever let
+# this script take - none named, missing, a link, resolving elsewhere, in no
+# commit - is kept and the marker goes alone, as --marker-only <n> (exit 26):
+# such a cleanup never leaves the marker the next task's intake gate reads as
+# an unsettled landing (cli#867). A directory a repair can still take (a
+# stale or malformed feature_directory) is a 22: removing the marker then
+# would lose its cleanup for good.
 #
 # The directory form, below. The marker form checks the same HEAD, index,
 # tracking and staged-path rules over that one path, and never touches a
@@ -48,8 +51,8 @@
 #   25 a git step between the removal and its commit failed — the commit
 #      itself, refused by a signing key (no hook runs): the removal undone
 #      (`git restore` of this script's two paths), nothing committed
-#   26 given <n>: the directory could not be taken (the reason is printed)
-#      and stays; .specnaut/feature.json alone is removed and pushed
+#   26 given <n>: no repair can let it take the directory (the reason is
+#      printed), which stays; .specnaut/feature.json alone is removed and pushed
 #
 # Usage: remove-spec.sh <landed-branch> [<n>]   (the feature branch just landed)
 #        remove-spec.sh --marker-only <n>
@@ -63,7 +66,7 @@ here=$(CDPATH="" cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # skip <reason> <repair> - nothing changed; the repair is what to do before running it again.
 skip() { echo "remove-spec: skipped - $1. Repair: $2" >&2; exit 22; }
 
-item="" landed="" dir="" kept="" why=""
+item="" landed="" dir="" kept="" why="" fix=""
 number='^[1-9][0-9]{0,9}$'
 if [ $# -eq 2 ] && [ "$1" = --marker-only ] && [[ $2 =~ $number ]]; then
   item=$2
@@ -75,11 +78,13 @@ else
 fi
 
 # take_dir - sets $dir to the landed feature's directory when every directory
-# condition holds; else returns 1, the failed condition in $why.
+# condition holds. Else the failed condition is in $why: status 1 when a
+# repair ($fix) can still make it hold, 2 when none ever can.
 take_dir() {
   local d name
+  fix="name the landed feature's directory as feature_directory in .specnaut/feature.json, then run this again"
   d=$(sed -n 's/.*"feature_directory"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .specnaut/feature.json | sed -n 1p)
-  [ -n "$d" ] || { why="feature.json names no feature_directory"; return 1; }
+  [ -n "$d" ] || { why="feature.json names no feature_directory"; return 2; }
   d=${d%/}
   case $d in
     .specnaut/specs/*) ;;
@@ -87,13 +92,17 @@ take_dir() {
   esac
   name=${d#.specnaut/specs/}
   [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { why="'$d' is not one feature directory directly under .specnaut/specs/"; return 1; }
-  [ "$name" = "$landed" ] || { why="'$d' is not the spec of $landed, the branch that landed - feature.json is stale"; return 1; }
-  [ ! -L "$d" ] || { why="'$d' is a link"; return 1; }
-  [ -d "$d" ] || { why="'$d' does not exist"; return 1; }
+  if [ "$name" != "$landed" ]; then
+    why="'$d' is not the spec of $landed, the branch that landed - feature.json is stale"
+    fix="when '$d' is #${item:-<n>}'s spec, run this again as remove-spec.sh $name ${item:-<n>}; else $fix"
+    return 1
+  fi
+  [ ! -L "$d" ] || { why="'$d' is a link"; return 2; }
+  [ -d "$d" ] || { why="'$d' does not exist"; return 2; }
   # Compared with the physical root, not with `cd -P .specnaut/specs`: a linked
   # `.specnaut/specs` resolves both sides to the same place elsewhere.
-  [ "$(cd -P "$d" && pwd)" = "$(pwd -P)/.specnaut/specs/$name" ] || { why="'$d' resolves outside .specnaut/specs/ - a link on its path"; return 1; }
-  [ -n "$(git log --all --oneline -1 -- "$d")" ] || { why="'$d' is in no commit - deleting it would destroy the only copy"; return 1; }
+  [ "$(cd -P "$d" && pwd)" = "$(pwd -P)/.specnaut/specs/$name" ] || { why="'$d' resolves outside .specnaut/specs/ - a link on its path"; return 2; }
+  [ -n "$(git log --all --oneline -1 -- "$d")" ] || { why="'$d' is in no commit - deleting it would destroy the only copy"; return 2; }
   dir=$d
 }
 base=$(bash "$here/base-branch.sh") || exit 3
@@ -102,9 +111,14 @@ cd "$root"
 [ "$(git symbolic-ref --quiet --short HEAD || true)" = "$base" ] || skip "HEAD is not $base" "check out $base, then run this again"
 [ -f .specnaut/feature.json ] || skip "no .specnaut/feature.json" "none - no marker is left to hold the next task"
 id=$(sed -n 's/.*"linked_issue"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .specnaut/feature.json | sed -n 1p)
-if [ -n "$landed" ] && ! take_dir; then
-  [ -n "$item" ] || skip "$why" "run this again with the closed item's number, remove-spec.sh $landed <n>: the marker goes alone"
-  kept=$why
+if [ -n "$landed" ]; then
+  took=0
+  take_dir || took=$?
+  [ "$took" != 1 ] || skip "$why" "$fix"
+  if [ "$took" = 2 ]; then
+    [ -n "$item" ] || skip "$why" "run this again with the closed item's number, remove-spec.sh $landed <n>: the marker goes alone"
+    kept=$why
+  fi
 fi
 if [ -z "$dir" ]; then
   [ "$id" = "$item" ] || skip "feature.json does not link #$item" "none for #$item - the marker is another item's closeout, and stays"
@@ -161,6 +175,7 @@ left=""
 if ! out=$(git -c push.followTags=false push --quiet --no-follow-tags origin "refs/heads/$base:refs/heads/$base" 2>&1); then
   printf '%s\n' "$out" >&2
   echo "remove-spec: the push was rejected — the commit stays on the local $base" >&2
+  [ -z "$kept" ] || echo "remove-spec: the directory stays - $kept" >&2
   [ -z "$left" ] || printf 'remove-spec: kept on disk, in no commit:\n%s\n' "$left" >&2
   exit 7
 fi

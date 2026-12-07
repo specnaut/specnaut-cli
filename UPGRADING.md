@@ -58,11 +58,12 @@ Run `specnaut upgrade`; nothing else is needed. `create-new-feature.sh`, `check-
 and `remove-spec.sh` now print a `Repair:` with each refusal, and `/task plan`, `implement` and the
 merge's closeout apply it and run the script again instead of stopping. Only the same refusal after
 its repair, a second time, stops the run. `remove-spec.sh <branch> <n>` takes the closed item's
-number: when it cannot remove the spec directory, it keeps it and removes `.specnaut/feature.json`
-alone (exit 26), so a cleanup that skipped no longer holds the next task. A refusal line it prints
-reads `remove-spec: skipped - <reason>. Repair: <what to do>`; a script of yours that matched the
-old `skipped —` text needs the ASCII hyphen. On a Cloud spec backend, `implement` reads the pulled
-plan and no longer runs `check-prerequisites.sh`, which always failed there.
+number: when no repair could ever let it remove the spec directory (missing, a link, in no commit),
+it keeps it and removes `.specnaut/feature.json` alone (exit 26), so that cleanup no longer holds
+the next task; a stale or malformed marker is still a skip that names its repair. A refusal line it
+prints reads `remove-spec: skipped - <reason>. Repair: <what to do>`; a script of yours that matched
+the old `skipped —` text needs the ASCII hyphen. On a Cloud spec backend, `implement` reads the
+pulled plan and no longer runs `check-prerequisites.sh`, which always failed there.
 
 ### The plan decides its open questions instead of stopping
 
