@@ -4,6 +4,22 @@ After it runs, `specnaut upgrade` shows the highlights of every release it cross
 each with a link to its full notes. They come from the binary itself and need no network.
 `/specnaut upgrade` quotes them in its report. The sections below say what you must do by hand.
 
+## 10.1.x → next release
+
+### Hooks let the call through when they cannot run
+
+The generated-file and model guards now refuse only a real violation: an edit of
+`.specnaut/installed.lock`, or a model override on a Specnaut agent, each with a message that says
+what to do instead. When a hook cannot run (`jq` missing, a payload it cannot read, a check that
+crashed, a helper file gone, or on Claude Code no `bash` the launcher may start), the call goes
+ahead and one line on stderr names the cause. On Codex, a `.specnaut/hooks/` folder that no longer
+matches its `SHA256SUMS` runs nothing and lets the call through, naming the first file that does not
+match; `specnaut upgrade` restores it, with `--force` if you edited it.
+
+On Codex, run `specnaut upgrade`, then trust Specnaut's hooks again in `/hooks`: every command in
+`.codex/hooks.json` changed, and Codex runs none of them until you do. The upgrade replaces the old
+entries in place. Claude Code needs nothing beyond `specnaut upgrade`.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

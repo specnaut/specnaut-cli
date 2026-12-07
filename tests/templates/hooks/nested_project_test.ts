@@ -60,7 +60,7 @@ Deno.test("nested project: protect-generated guards the inner lock, not the oute
     const hook = join(inner, ".specnaut", "hooks", "protect-generated.sh");
     const r = await run("bash", [bashPath(hook), "claude"], join(inner, "src"), editLock(inner));
     assertEquals(r.code, 2, r.stderr);
-    // Refused as the lock: a guard that could not even start exits 2 as well.
+    // Refused as the lock, by the rule's own line.
     assertEquals(r.stderr.includes("is .specnaut/installed.lock"), true, r.stderr);
   } finally {
     await Deno.remove(outer, { recursive: true });
@@ -86,7 +86,7 @@ Deno.test("nested project: a Codex command finds the inner .specnaut/hooks and r
     };
     const r = await run("sh", ["-c", codexHookCommand(reg, hash)], join(inner, "src"), payload);
     assertEquals(r.code, 2);
-    assertEquals(r.stderr.includes("changed since it was trusted"), false, r.stderr);
+    assertEquals(r.stderr.includes("changed since Codex trusted"), false, r.stderr);
     assertEquals(r.stderr.includes("installed.lock"), true, r.stderr);
   } finally {
     await Deno.remove(outer, { recursive: true });

@@ -11,14 +11,33 @@ import { claude, codex } from "./hook_spellings.ts";
 
 type Group = { matcher?: string; hooks: { command: string }[] };
 
+/**
+ * The Codex command releases before cli#859 registered, verbatim: it refused the call (exit 2)
+ * when the folder changed. Still Specnaut's, so an upgrade replaces it in place rather than leave
+ * it beside the new one, refusing every call.
+ */
+const FAIL_CLOSED = 'r=$PWD; while [ -n "$r" ] && [ ! -e "$r/.specnaut/hooks" ] && ' +
+  '[ ! -L "$r/.specnaut/hooks" ]; do r=${r%/*}; done; [ "$( (sha256sum 2>/dev/null || ' +
+  'shasum -a 256) < "$r/.specnaut/hooks/SHA256SUMS" 2>/dev/null | cut -c1-64)" = ' +
+  '"1f418a8c9295bdbaa4cdf4fd7047eeff0809b506c0269c40f46d0ec9f5781f75" ] && ' +
+  '(cd "$r/.specnaut/hooks" && (sha256sum -c --status SHA256SUMS 2>/dev/null || ' +
+  'shasum -a 256 -c --status SHA256SUMS)) && exec bash "$r/.specnaut/hooks/protect-generated.sh" ' +
+  'codex; echo "specnaut: .specnaut/hooks changed since it was trusted \u2014 run specnaut ' +
+  'upgrade, then /hooks" >&2; exit 2';
+
 Deno.test("specnautHookFile: each exact shape Specnaut registers, or a retired one, names its script", () => {
   for (
     const [command, script] of [
       [claude("guard-merge", "claude"), "guard-merge"],
       [claude("protect-generated"), "protect-generated"],
       [codex("guard-release", "ab"), "guard-release"],
-      [codex("log-subagent", "0", "start", 0), "log-subagent"],
+      [codex("log-subagent", "0", "start"), "log-subagent"],
       [codex("my_new-guard", "f", ""), "my_new-guard"],
+      [FAIL_CLOSED, "protect-generated"],
+      [
+        FAIL_CLOSED.replace(" codex; echo", " start; echo").replace("exit 2", "exit 0"),
+        "protect-generated",
+      ],
     ]
   ) assertEquals(specnautHookFile(command), script, command);
 });
@@ -36,7 +55,8 @@ Deno.test("specnautHookFile: a command that only mentions a Specnaut script is t
       `${codex("guard-merge", "ab")}; echo mine`,
       `mycheck.sh; ${codex("guard-merge", "ab")}`,
       codex("guard-merge", "AB"),
-      codex("guard-merge", "a").replace("exit 2", "exit 1"),
+      codex("guard-merge", "a").replace("exit 0", "exit 1"),
+      FAIL_CLOSED.replace("exit 2", "exit 1"),
       ".claude/hooks/protect-generated.sh --strict",
       "./wrap.sh .claude/hooks/log-subagent.sh start",
       ".claude/hooks/log-subagent.sh begin",

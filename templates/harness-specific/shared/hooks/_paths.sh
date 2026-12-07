@@ -11,8 +11,9 @@
 
 # paths_of_edit <file_path> <notebook_path> <patch> — EDIT_PATHS: the files
 # this Edit/Write/MultiEdit/NotebookEdit or apply_patch call names, read from
-# the payload fields the caller passes. Any other tool is refused; so is an
-# edit from which no path can be read. Call it as a plain statement, never
+# the payload fields the caller passes. Any other tool, or an edit from which
+# no path can be read, is this hook unable to run: skipped with a warning
+# (cli#859). Call it as a plain statement, never
 # under `||` or `if`: either would switch `set -e` and the ERR trap off inside.
 paths_of_edit() {
   local re_file re_move line p
@@ -32,10 +33,10 @@ paths_of_edit() {
         if [ -n "$p" ]; then EDIT_PATHS+=("$p"); fi
       done <<<"$3"
       shopt -u nocasematch ;;
-    *) guard_fail "expected an edit, got tool '$P_TOOL' on $GUARD_HARNESS" ;;
+    *) guard_skip "expected an edit, got tool '$P_TOOL' on $GUARD_HARNESS" ;;
   esac
   if [ ${#EDIT_PATHS[@]} = 0 ] || [ -z "${EDIT_PATHS[0]}" ]; then
-    guard_fail "could not read the file path this $P_TOOL edits — refusing an edit it cannot check"
+    guard_skip "could not read the file path this $P_TOOL edits"
   fi
 }
 

@@ -26,10 +26,10 @@ import { gitBash, pathWithCrlfJq } from "./hook_path.ts";
 const WINDOWS = Deno.build.os === "windows";
 
 /**
- * What only a rule's own deny prints, for each hook denied below. A crash
- * exits 2 too — the ERR trap, a payload of another shape, a list missing — so
- * an exit code alone would read every crash as a deny, and a row would pass
- * on a guard that never reached its rule (cli#711).
+ * What only a rule's own deny prints, for each hook denied below. An exit code
+ * alone would let a row pass on a guard that never reached its rule (cli#711):
+ * an allow is silent, and a guard that could not run (the ERR trap, a payload
+ * of another shape, a list missing) exits 0 with a warning (cli#859).
  */
 const REFUSALS: readonly RegExp[] = [
   /^specnaut protect-generated: denied: .+ is \.specnaut\/installed\.lock\. /,
@@ -38,7 +38,7 @@ const REFUSALS: readonly RegExp[] = [
 
 function verdict(r: Run): string {
   if (r.code === 2 && REFUSALS.some((re) => re.test(r.stderr))) return "deny";
-  if (r.code === 0 && r.stdout === "") return "allow";
+  if (r.code === 0 && r.stdout === "" && r.stderr === "") return "allow";
   return `unexpected exit ${r.code}: ${r.stdout} ${r.stderr}`;
 }
 

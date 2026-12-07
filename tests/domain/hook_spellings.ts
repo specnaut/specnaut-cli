@@ -7,5 +7,5 @@ export const claude = (script: string, args = "") =>
   `bash "$CLAUDE_PROJECT_DIR/.specnaut/hooks/${script}.sh"${args === "" ? "" : ` ${args}`}`;
 
 /** A Codex registration of `<script>.sh`, its pinned hash `hash` repeated to 64 digits. */
-export const codex = (script: string, hash: string, args = "codex", onChanged: 0 | 2 = 2) =>
-  codexHookCommand({ script: `${script}.sh`, args, onChanged }, hash.repeat(64 / hash.length));
+export const codex = (script: string, hash: string, args = "codex") =>
+  codexHookCommand({ script: `${script}.sh`, args }, hash.repeat(64 / hash.length));

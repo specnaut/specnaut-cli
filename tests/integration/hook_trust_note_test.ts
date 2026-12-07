@@ -114,7 +114,7 @@ Deno.test("a customized hook file is named until --force restores the folder", a
     assertEquals(kept.code, 0, kept.out);
     assertStringIncludes(
       kept.out,
-      `⚠ ${CUSTOMIZED} is customized: Codex CLI will refuse to run any Specnaut hook until ` +
+      `⚠ ${CUSTOMIZED} is customized: Codex CLI will skip every Specnaut hook until ` +
         "the folder matches its SHA256SUMS again (`specnaut upgrade --force` restores it).",
     );
     const forced = await runSpecnaut(["upgrade", "--force"], dir, home);

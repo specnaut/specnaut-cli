@@ -127,7 +127,7 @@ Deno.test("hook splice: a greenfield write is a change", () => {
 
 const CODEX_DEST = ".codex/hooks.json";
 const CODEX_NEW = codex("guard-merge", "2b1f");
-const CODEX_STOP = codex("approve-on-prompt", "2b1f", "codex", 0);
+const CODEX_STOP = codex("approve-on-prompt", "2b1f", "codex");
 const CODEX_BUNDLED = JSON.stringify({
   hooks: {
     PreToolUse: [{ matcher: "Bash", hooks: [hook(CODEX_NEW)] }],

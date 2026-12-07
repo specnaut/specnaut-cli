@@ -15,17 +15,24 @@
  * Pure — no IO, no Deno globals.
  */
 
-/** What one Codex registration runs: a script of `.specnaut/hooks/`, its args, its refusal code. */
+/** What one Codex registration runs: a script of `.specnaut/hooks/` and its args. */
 export type CodexHookCall = {
   readonly script: string;
   readonly args: string;
-  /** A guard refuses (2) when the folder changed; a recorder lets the turn go on (0). */
-  readonly onChanged: 0 | 2;
 };
 
 const SHA = `(sha256sum 2>/dev/null || shasum -a 256)`;
 const CHECK =
   `(sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)`;
+/**
+ * The first file SHA256SUMS lists whose hash differs, or that is gone: hashed one by one with the
+ * same tools as the check, never read from `-c`'s report, whose words a locale translates.
+ * Every `2>/dev/null` here and in `codexShape` comes before the `<` it silences: the other way
+ * round, the shell reports a missing file before the redirection applies, a second line.
+ */
+const FIRST_CHANGED =
+  `while read -r x n; do [ "$( ${SHA} 2>/dev/null < "$n" | cut -c1-64)" = "$x" ] || ` +
+  `{ echo "$n"; break; }; done < SHA256SUMS`;
 
 /**
  * The Codex command, every variable part a parameter. Codex trusts the hook
@@ -33,37 +40,62 @@ const CHECK =
  * the hash of `SHA256SUMS` and checks the folder against it before running
  * anything: a changed script changes the definition, and Codex asks again.
  *
+ * A folder that does not match runs nothing, and does not stop the call either
+ * (cli#859): no agent can repair it, and a refusal there left an unattended
+ * one unable to edit or dispatch. The command names the first file that does
+ * not match (SHA256SUMS itself when the pinned hash differs or nothing was
+ * found), says how to restore it, and exits 0 - for a guard and a recorder
+ * alike. Only the script it runs, once verified, may refuse.
+ *
  * The root is the nearest folder above the session cwd where
  * `.specnaut/hooks` exists — not the git toplevel, which for a project nested
  * in another repository without its own `.git` is the outer one. The walk keys
  * on that path, not on `SHA256SUMS`: an inner project that lost its sums must
- * refuse, never fall through to an outer project's hooks. And on the path
+ * run nothing, never fall through to an outer project's hooks. And on the path
  * existing as anything (`-e`, or `-L` for a link to nowhere), not on it being
  * a directory: a file or a dangling link there is that project's hooks gone
- * wrong, and it refuses too (cli#700).
+ * wrong, and runs nothing too (cli#700).
  */
-function codexShape(hash: string, script: string, args: string, exit: string): string {
+function codexShape(hash: string, script: string, args: string): string {
   return [
     // Climb while nothing is at `.specnaut/hooks`.
     `r=$PWD; while [ -n "$r" ] && [ ! -e "$r/.specnaut/hooks" ] && [ ! -L "$r/.specnaut/hooks" ]; do r=\${r%/*}; done`,
-    `[ "$( ${SHA} < "$r/.specnaut/hooks/SHA256SUMS" 2>/dev/null | cut -c1-64)" = "${hash}" ]` +
-    ` && (cd "$r/.specnaut/hooks" && ${CHECK})` +
-    ` && exec bash "$r/.specnaut/hooks/${script}"${args}`,
-    `echo "specnaut: .specnaut/hooks changed since it was trusted — run specnaut upgrade, then /hooks" >&2`,
-    `exit ${exit}`,
+    `h=$r/.specnaut/hooks`,
+    `s=$( ${SHA} 2>/dev/null < "$h/SHA256SUMS" | cut -c1-64)`,
+    `[ "$s" = "${hash}" ] && (cd "$h" && ${CHECK}) 2>/dev/null && exec bash "$r/.specnaut/hooks/${script}"${args}`,
+    `f=SHA256SUMS`,
+    `[ "$s" = "${hash}" ] && f=$(cd "$h" && ${FIRST_CHANGED})`,
+    `echo "specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks" >&2`,
+    `exit 0`,
   ].join("; ");
 }
 
 /** The shell command Codex runs for one registration: verify the folder, then exec the script. */
 export function codexHookCommand(call: CodexHookCall, sumsHash: string): string {
-  const args = call.args === "" ? "" : ` ${call.args}`;
-  return codexShape(sumsHash, call.script, args, String(call.onChanged));
+  return codexShape(sumsHash, call.script, call.args === "" ? "" : ` ${call.args}`);
+}
+
+/**
+ * The command releases before cli#859 registered, frozen: on a changed folder it refused the
+ * call (`exit 2`, a recorder `exit 0`). Never generated; spelled out so an upgrade still knows
+ * such an entry as Specnaut's and replaces it in place, rather than leave it beside the new one
+ * refusing every call.
+ */
+function failClosedCodexShape(hash: string, script: string, args: string, exit: string): string {
+  return [
+    `r=$PWD; while [ -n "$r" ] && [ ! -e "$r/.specnaut/hooks" ] && [ ! -L "$r/.specnaut/hooks" ]; do r=\${r%/*}; done`,
+    `[ "$( ${SHA} < "$r/.specnaut/hooks/SHA256SUMS" 2>/dev/null | cut -c1-64)" = "${hash}" ]` +
+    ` && (cd "$r/.specnaut/hooks" && ${CHECK})` +
+    ` && exec bash "$r/.specnaut/hooks/${script}"${args}`,
+    `echo "specnaut: .specnaut/hooks changed since it was trusted \u2014 run specnaut upgrade, then /hooks" >&2`,
+    `exit ${exit}`,
+  ].join("; ");
 }
 
 /**
  * The scripts Specnaut used to register and no longer ships. An entry running one
  * is Specnaut's and leaves at the next merge: the script is gone from the folder,
- * and on Codex a registration left behind refuses every call.
+ * and on Codex a registration left behind warns on every call.
  */
 export const RETIRED_HOOK_SCRIPTS: ReadonlySet<string> = new Set([
   "guard-merge",
@@ -78,11 +110,16 @@ export const RETIRED_HOOK_SCRIPTS: ReadonlySet<string> = new Set([
 const SCRIPT_NAME = "([A-Za-z0-9_-]+)\\.sh";
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** `codexShape` with each variable part punched out: any hash, any script, any args, exit 0|2. */
-function codexPattern(): RegExp {
+/**
+ * A Codex shape with each variable part punched out: any hash, any script, any args, and for the
+ * fail-closed one exit 0|2. The script appears once, so the first capture is its basename.
+ */
+function codexPattern(
+  shape: (hash: string, script: string, args: string, exit: string) => string,
+): RegExp {
   const hole = { hash: "\u0000H", script: "\u0000S", args: "\u0000A", exit: "\u0000E" };
-  const source = escapeRegExp(codexShape(hole.hash, hole.script, hole.args, hole.exit))
-    .replace(hole.hash, "[0-9a-f]{64}")
+  const source = escapeRegExp(shape(hole.hash, hole.script, hole.args, hole.exit))
+    .replaceAll(hole.hash, "[0-9a-f]{64}")
     .replace(hole.script, SCRIPT_NAME)
     .replace(hole.args, "(?: [a-z]+)?")
     .replace(hole.exit, "[02]");
@@ -104,13 +141,14 @@ const ARGS = "(?: [a-z]+)?";
 /**
  * Every shape a Specnaut hook command has, each capturing the script's basename:
  * the Claude registration (`templates/harness-specific/claude/settings.json`) launched and as it
- * was before, the Codex one (`codexHookCommand`), and the retired `.claude/hooks/` ones launched
- * and as they were before.
+ * was before, the Codex one (`codexHookCommand`) and the fail-closed one before it, and the
+ * retired `.claude/hooks/` ones launched and as they were before.
  */
 export const SPECNAUT_HOOK_SHAPES: readonly RegExp[] = [
   new RegExp(`^${LAUNCH}${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
   new RegExp(`^bash ${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
-  codexPattern(),
+  codexPattern((hash, script, args) => codexShape(hash, script, args)),
+  codexPattern(failClosedCodexShape),
   new RegExp(`^${LAUNCH}${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
   new RegExp(`^bash ${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
 ];

@@ -9,6 +9,7 @@ import {
   runHook,
   sandbox,
 } from "./hook_sandbox.ts";
+import { assertSkipped } from "./skipped.ts";
 
 /**
  * US2 / FR-003 — a Specnaut agent runs on the tier its definition declares.
@@ -139,8 +140,12 @@ Deno.test("guard-dispatch-model: Claude Agent/Task and Codex spawn_agent", async
           }),
         ),
     );
+    // An allow is silent: a guard that could not run exits 0 too, with a warning. A refusal
+    // says what to do instead: dispatch without the override (cli#859).
+    const said = /^specnaut guard-dispatch-model: .*dispatch it (again )?without/im;
     const wrong = CASES.flatMap(([label, harness, , , want], i) =>
-      runs[i].code === want
+      runs[i].code === want &&
+        (want === 2 ? said.test(runs[i].stderr) : runs[i].stderr === "")
         ? []
         : [`${harness} ${label}: want ${want}, got ${runs[i].code} ${runs[i].stderr}`]
     );
@@ -166,6 +171,7 @@ Deno.test("guard-dispatch-model names the rule, and never reads the session's to
     assertEquals(deny.code, 2);
     assertStringIncludes(deny.stderr, "Specnaut agent");
     assertStringIncludes(deny.stderr, "declares");
+
     for (const harness of ["claude", "codex"] as const) {
       const p = await payload(harness, FIXTURE[harness], {
         cwd: repo,
@@ -184,7 +190,8 @@ Deno.test("guard-dispatch-model names the rule, and never reads the session's to
       "claude",
       await payload("claude", "pre_tool_use_bash", { cwd: repo }),
     );
-    assertEquals(other.code, 2, "a tool this guard does not read is an unknown shape");
+    // A tool this guard does not read: the registration is wrong, not the call.
+    assertSkipped(other, "guard-dispatch-model", /expected an agent dispatch, got tool 'Bash'/);
   } finally {
     await sb.cleanup();
   }

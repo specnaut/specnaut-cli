@@ -7,7 +7,8 @@
 # hooks with a synthetic stdin payload and check their exit codes and side
 # effects: protect-generated, started through run-hook.sh, lets an edit of an
 # ordinary file through, silent, and refuses an edit to the lock with exit 2, even once
-# the lock is gone, and fails closed on an empty payload; log-subagent appends
+# the lock is gone, and lets the call through with a warning on an empty payload
+# (cli#859: a hook that cannot run never stops the work); log-subagent appends
 # one line per event, `unknown` for a missing field. check-backlog-prereqs is
 # fired here only with no lock; its own checks are in smoke-backlog-prereqs.sh.
 #
@@ -108,11 +109,14 @@ out=$(edit_payload "$PWD/random.txt" | bash "$PROTECT" claude 2>&1; echo "ec=$?"
 [ "$out" = "ec=0" ] && pass "silent exit 0 on unrelated file" \
   || fail "unexpected output on unrelated file" "$out"
 
-# Empty stdin → refused: a guard that cannot read its payload must not allow.
+# Empty stdin: the guard cannot read its payload, so it skips, warns on one line,
+# and lets the call through (cli#859) - it never stops the work.
 out=$(echo "" | bash "$PROTECT" claude 2>&1; echo "ec=$?")
-echo "$out" | grep -q "ec=2" \
-  && pass "exit 2 on empty stdin (fails closed)" \
-  || fail "empty stdin did not fail closed" "$out"
+[ "$(printf '%s\n' "$out" | tail -n 1)" = "ec=0" ] \
+  && printf '%s\n' "$out" | head -n 1 | grep -q "^specnaut protect-generated: skipped, the call goes ahead: .*payload" \
+  && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 2 ] \
+  && pass "exit 0 and one warning on empty stdin (skips, never blocks)" \
+  || fail "empty stdin did not skip with one warning" "$out"
 
 echo
 echo "═══ log-subagent.sh ═══"

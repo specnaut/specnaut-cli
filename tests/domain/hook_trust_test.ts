@@ -41,7 +41,7 @@ Deno.test("hookTrustCovers: a file path matches exactly, only a folder path matc
 const registry = (hooks: Record<string, unknown>) => JSON.stringify({ hooks });
 const entry = (command: string) => ({ type: "command", command });
 const codex = (script: string, args = "codex") =>
-  codexHookCommand({ script, args, onChanged: 2 }, "c".repeat(64));
+  codexHookCommand({ script, args }, "c".repeat(64));
 
 Deno.test("registeredHooks: splits Specnaut's scripts, by name, from every other command", () => {
   const found = registeredHooks(

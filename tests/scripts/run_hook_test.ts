@@ -7,9 +7,13 @@ import { fired, inLayout, type Layout } from "./resolve_verifier_layout.ts";
 
 /**
  * The launcher settings.json starts every bash hook through, past the table of
- * resolve_verifier_test.ts: the bash it may not start, and the refusals that say why it started
- * none. A refusal exits 2, the exit Claude Code stops a call on; any other lets the call run.
+ * resolve_verifier_test.ts: the bash it may not start, and the lines that say why it started
+ * none. A launcher that cannot start the hook lets the call run (cli#859): it exits 0, never the
+ * 2 Claude Code stops a call on, since nothing an unattended agent can do repairs the PATH.
  */
+
+/** The lead of every line the launcher prints when it starts no hook. */
+const SKIP = "run-hook: the hook did not run, the call goes ahead: ";
 
 /** `argv` run in the layout's repository with `entries` as its PATH, CALL on stdin. */
 const call = (l: Layout, argv: string[], entries: string[]) =>
@@ -21,7 +25,8 @@ const call = (l: Layout, argv: string[], entries: string[]) =>
   }, CALL);
 
 Deno.test({
-  name: "launched, a bash on a kept entry that links into the tree is refused, never run",
+  name:
+    "launched, a bash on a kept entry that links into the tree is never run, and the call goes ahead",
   ignore: Deno.build.os === "windows",
   fn: () =>
     inLayout(async (l, { bash }) => {
@@ -29,14 +34,15 @@ Deno.test({
       await Deno.mkdir(links);
       await Deno.symlink(join(l.bin, "bash"), join(links, "bash"));
       const r = { entries: [links, join(l.tmp, "outside", "real"), l.tools], cwd: l.repo, bash };
-      const want = { refused: "is inside the repository", exit: 2 };
+      const want = { refused: "is inside the repository", exit: 0 };
       assertEquals(await launched(l, r, await probeHook(l), CALL), want);
       assertEquals(await fired(l), "", "the bash the link names ran");
     }),
 });
 
 Deno.test({
-  name: "with no bash outside the tree, the launcher refuses, naming the entry it dropped if any",
+  name:
+    "with no bash outside the tree, the launcher lets the call run, naming the entry it dropped if any",
   ignore: Deno.build.os === "windows",
   fn: () =>
     inLayout(async (l) => {
@@ -44,16 +50,16 @@ Deno.test({
       const few = await toolsIn(join(l.tmp, "few"), ["git", "cat", "env", "rm", "readlink"]);
       const argv = ["/bin/sh", join(HOOKS, "run-hook.sh"), await probeHook(l)];
       const none = await call(l, argv, [join(l.tmp, "outside", "real"), few]);
-      assertEquals(none, { code: 2, stderr: "run-hook: no bash on the PATH\n" });
+      assertEquals(none, { code: 0, stderr: `${SKIP}no bash on the PATH\n` });
       const dropped = await call(l, argv, [l.bin, few]);
-      assertEquals(dropped.code, 2);
-      assertStringIncludes(dropped.stderr, `PATH REFUSED: entry '${l.bin}' is inside`);
+      assertEquals(dropped.code, 0);
+      assertStringIncludes(dropped.stderr, `${SKIP}PATH REFUSED: entry '${l.bin}' is inside`);
       assertEquals(await fired(l), "", "a command the PATH entry supplied ran");
     }),
 });
 
 Deno.test({
-  name: "with _clean-path.sh missing, the launcher refuses, saying so",
+  name: "with _clean-path.sh missing, the launcher lets the call run, saying so",
   ignore: Deno.build.os === "windows",
   fn: () =>
     inLayout(async (l) => {
@@ -63,8 +69,10 @@ Deno.test({
       const entries = [join(l.tmp, "outside", "real"), l.tools];
       const argv = ["/bin/sh", join(bare, "run-hook.sh"), await probeHook(l)];
       const out = await call(l, argv, entries);
-      assertEquals(out.code, 2);
-      assertStringIncludes(out.stderr, `run-hook: cannot read ${bare}/_clean-path.sh\n`);
+      assertEquals(out, {
+        code: 0,
+        stderr: `${SKIP}cannot read ${bare}/_clean-path.sh - run specnaut upgrade to restore it\n`,
+      });
     }),
 });
 

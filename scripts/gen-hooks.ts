@@ -10,8 +10,10 @@
 // (event, matcher, command string), never the script the command runs (plan
 // § 11 Measured). Each Codex command therefore carries the hash of SHA256SUMS
 // and checks the folder against it before running anything, so a changed
-// script changes `hooks.json` and Codex asks for trust again. Claude Code has
-// no hash trust; its registrations in settings.json stay plain. The command
+// script changes `hooks.json` and Codex asks for trust again. A folder that
+// does not match runs nothing and lets the call through with a warning naming
+// the file (cli#859). Claude Code has no hash trust; its registrations in
+// settings.json stay plain. The command
 // itself is spelled in src/domain/hook_command.ts, beside the pattern the merge
 // recognises it by, so the two cannot drift.
 //
@@ -36,17 +38,15 @@ export const CODEX_REGISTRATIONS: readonly Registration[] = [
     matcher: "Edit|Write",
     script: "protect-generated.sh",
     args: "codex",
-    onChanged: 2,
   },
   {
     event: "PreToolUse",
     matcher: "Agent",
     script: "guard-dispatch-model.sh",
     args: "codex",
-    onChanged: 2,
   },
-  { event: "SubagentStart", script: "log-subagent.sh", args: "start", onChanged: 0 },
-  { event: "SubagentStop", script: "log-subagent.sh", args: "stop", onChanged: 0 },
+  { event: "SubagentStart", script: "log-subagent.sh", args: "start" },
+  { event: "SubagentStop", script: "log-subagent.sh", args: "stop" },
 ];
 
 async function sha256(bytes: BufferSource): Promise<string> {

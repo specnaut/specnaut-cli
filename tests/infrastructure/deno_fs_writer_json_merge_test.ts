@@ -18,7 +18,7 @@ const hooks = (command: string) => ({
 
 const PLUGINS = { enabledPlugins: { "acme@acme-marketplace": true } };
 const guard = (hash: string) =>
-  codexHookCommand({ script: "guard-merge.sh", args: "codex", onChanged: 2 }, hash.repeat(64));
+  codexHookCommand({ script: "guard-merge.sh", args: "codex" }, hash.repeat(64));
 
 function bundle(flavor: "claude-settings" | "codex-hooks", dest: string): Bundle {
   const content = JSON.stringify({ ...hooks(guard("b")), ...PLUGINS });

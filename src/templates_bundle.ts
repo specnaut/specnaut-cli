@@ -24021,18 +24021,20 @@ prompts cost more tokens and drift out of relevance.
       content: `# shellcheck shell=bash disable=SC2034,SC2016
 # (SC2034: GUARD_*/P_* are read by the sourcing guard. SC2016: the single-
 # quoted strings are jq programs; \`\$v\` is a jq variable.)
-# Sourced prelude of every Specnaut guard — the one home of "how a guard
-# fails" (spec 036, plan § 5, FR-015).
+# Sourced prelude of every Specnaut guard - the one home of "how a guard ends"
+# (spec 036, plan § 5; cli#859).
 #
-# Claude Code and Codex both let a tool call through on any exit other than 2,
-# so a guard that crashes, meets a payload it cannot parse, or runs without jq
-# would allow by failing. Here every such path — the ERR trap, a bad payload, a
-# missing jq, an unknown shape — ends in exit 2 with the reason on stderr. A
-# guard allows only by calling guard_allow. Git runs as read-only plumbing
-# (§ 11 F10): --no-pager, GIT_OPTIONAL_LOCKS=0, fsmonitor off, expansions
-# quoted, no eval.
+# Claude Code and Codex both refuse a tool call on exit 2 alone. Only a real
+# violation refuses: guard_deny, the one exit 2, its message saying what to do
+# instead. A guard that cannot run - jq missing, a payload it cannot read, a
+# check that crashed - lets the call through with ONE warning line naming the
+# cause (guard_skip, exit 0): nothing an unattended agent can do repairs a
+# missing tool, and a refusal there left it stopped. The ERR trap and the EXIT
+# net end every other path the same way. guard_allow is the silent allow. Git
+# runs as read-only plumbing (§ 11 F10): --no-pager, GIT_OPTIONAL_LOCKS=0,
+# fsmonitor off, expansions quoted, no eval.
 #
-# Usage: \`. "\$HOOK_DIR/_guard.sh" || { …; exit 2; }\`, then
+# Usage: \`[ -f "\$HOOK_DIR/_guard.sh" ] || { …; exit 0; }; . "\$HOOK_DIR/_guard.sh"\`, then
 # \`guard_init <guard-name> "\$@" [field…]\` (\$1 = harness: claude | codex). It
 # reads stdin once and parses it in ONE jq call (a spawn costs tens of ms, and
 # a guard runs on every tool call), setting GUARD_HARNESS, GUARD_CWD (payload
@@ -24046,38 +24048,46 @@ set -f          # words are split on purpose below, never globbed
 export LC_ALL=C # byte-wise string ops: fast, and case folding stays ASCII
 export GIT_OPTIONAL_LOCKS=0 GIT_PAGER=cat PAGER=cat
 
-# GUARD_FAIL_CODE: the approval writer sets 0 after sourcing — not a guard, an
-# exit 2 there would block the user's prompt or keep a Claude turn from stopping.
-GUARD_NAME=hook GUARD_FAIL_CODE=2 GUARD_ROOT="" GUARD_JQ_CRLF=0 GUARD_ALLOWED=0
+GUARD_NAME=hook GUARD_ROOT="" GUARD_JQ_CRLF=0 GUARD_VERDICT=""
 
-guard_fail() { printf 'specnaut %s: %s\\n' "\$GUARD_NAME" "\$1" >&2; exit "\$GUARD_FAIL_CODE"; }
+# guard_deny <message> - a real violation: the ONLY exit 2. The message says
+# what to do instead.
+guard_deny() { printf 'specnaut %s: %s\\n' "\$GUARD_NAME" "\$1" >&2; GUARD_VERDICT=deny; exit 2; }
 
-# _guard_err <status> <line> — the ERR trap. set -E carries it into every
-# \`\$(…)\` and subshell; there it only leaves, with the failing command's own
-# status, for the caller to judge: \`\$(git config --get alias.x)\` exiting 1
-# means "no such alias". A caller that does not handle it fails in this
-# shell, where the trap refuses. Refusing inside the substitution turned every
-# such 1 into the fail code — cmd_git read each git subcommand outside its
-# list as an alias it cannot follow — and printed a crash above a deny (cli#711).
+# guard_allow - the silent allow.
+guard_allow() { GUARD_VERDICT=allow; exit 0; }
+
+# guard_skip <cause> - the guard could not run: one line on stderr, then the
+# call goes through. A cause can quote the payload, so its line breaks become
+# spaces: the warning stays one line.
+guard_skip() {
+  local m=\${1//\$'\\n'/ }
+  printf 'specnaut %s: skipped, the call goes ahead: %s\\n' "\$GUARD_NAME" "\${m//\$'\\r'/ }" >&2
+  GUARD_VERDICT=allow
+  exit 0
+}
+
+# _guard_err <status> <line> <command> - the ERR trap. set -E carries it into
+# every \`\$(…)\` and subshell; there it only leaves, with the failing command's
+# own status, for the caller to judge: \`\$(git config --get alias.x)\` exiting 1
+# means "no such alias". A caller that does not handle it fails in this shell,
+# where the trap skips. Judging inside the substitution turned every such 1
+# into a verdict and printed a crash above a deny (cli#711).
 _guard_err() {
   if [ "\${BASH_SUBSHELL:-0}" -gt 0 ]; then exit "\$1"; fi
-  guard_fail "unexpected error at line \$2 — refusing rather than allowing"
+  guard_skip "unexpected error (status \$1) at line \$2: \${3:0:120}"
 }
-trap '_guard_err \$? \$LINENO' ERR
+trap '_guard_err \$? \$LINENO "\$BASH_COMMAND"' ERR
 
-# guard_allow — the ONLY way a guard lets a call through.
-guard_allow() { GUARD_ALLOWED=1; exit 0; }
-
-# The net under the ERR trap. A \`set -u\` abort skips the ERR trap and exits 1
-# — "allow" to both harnesses — and under bash 3.2 (macOS's /bin/bash) with
-# \`set -e\` it even exits 0, the EXIT trap seeing \$? = 0. So a 0 counts only
-# when guard_allow said so; every other status becomes the fail code.
+# The net under the ERR trap. A \`set -u\` abort skips the ERR trap and exits 1,
+# and under bash 3.2 (macOS's /bin/bash) with \`set -e\` it even exits 0, the
+# EXIT trap seeing \$? = 0. So an exit stands only as the verdict that chose
+# it - 0 from guard_allow or guard_skip, 2 from guard_deny - and any other ends
+# as a skip: a stray 2 is a crash, never a refusal.
 _guard_exit() {
   local rc=\$?
-  if [ "\$rc" = "\$GUARD_FAIL_CODE" ]; then return 0; fi
-  if [ "\$rc" = 0 ] && [ "\$GUARD_ALLOWED" = 1 ]; then return 0; fi
-  printf 'specnaut %s: unexpected exit %s — refusing rather than allowing\\n' "\$GUARD_NAME" "\$rc" >&2
-  exit "\$GUARD_FAIL_CODE"
+  case \$GUARD_VERDICT:\$rc in allow:0 | deny:2) return 0 ;; esac
+  guard_skip "unexpected exit \$rc"
 }
 trap _guard_exit EXIT
 
@@ -24100,10 +24110,10 @@ guard_init() {
   GUARD_NAME=\$1
   case "\${2:-}" in
     claude | codex) GUARD_HARNESS=\$2 ;;
-    *) guard_fail "first argument must be the harness (claude or codex), got '\${2:-}'" ;;
+    *) guard_skip "first argument must be the harness (claude or codex), got '\${2:-}' - run specnaut upgrade to restore the registration" ;;
   esac
   command -v jq >/dev/null 2>&1 \\
-    || guard_fail "jq is required and is not on PATH — install jq; until then this hook refuses"
+    || guard_skip "jq is not on PATH - install jq to turn this check back on"
   GUARD_INPUT=\$(cat)
   for spec in .cwd .tool_name .session_id .turn_id .permission_mode .hook_event_name .agent_id "\${@:3}"; do
     _guard_expr "\$spec"
@@ -24111,7 +24121,7 @@ guard_init() {
   done
   out=\$(printf '%s' "\$GUARD_INPUT" | jq -j "if type != \\"object\\" then error(\\"not an object\\") else
     [ \$prog ] | map(gsub(\\"\\\\u001e\\"; \\" \\")) | join(\\"\\\\u001e\\") + \\"\\\\u001e\\\\n.\\" end" 2>/dev/null) \\
-    || guard_fail "the payload is not JSON, or not of the shape this hook reads — refusing"
+    || guard_skip "the payload is not JSON, or not of the shape this hook reads"
   # The sentinel's \\n measures jq on this very call: a native Windows jq.exe
   # writes stdout in text mode, every \\n as \\r\\n — a \\r at the end of each
   # line of a command, in each heredoc delimiter. Undone only when measured.
@@ -24121,13 +24131,13 @@ guard_init() {
   GF=(\$out)
   IFS=\$' \\t\\n' # bash 3.2 joins "\${a[@]:n}" with spaces under an IFS without one
   [ "\${#GF[@]}" = \$((8 + \$# - 2)) ] && [ "\${GF[\${#GF[@]} - 1]}" = \$'\\n.' ] \\
-    || guard_fail "the payload did not parse into the fields this hook reads — refusing"
+    || guard_skip "the payload did not parse into the fields this hook reads"
   GUARD_CWD=\${GF[0]} P_TOOL=\${GF[1]} P_SESSION=\${GF[2]} P_TURN=\${GF[3]} P_MODE=\${GF[4]} P_EVENT=\${GF[5]} P_AGENT=\${GF[6]}
   GF=("\${GF[@]:7}")
   unset 'GF[\${#GF[@]}-1]' # the sentinel
   [ -n "\$GUARD_CWD" ] || GUARD_CWD=\$PWD
   guard_path GUARD_CWD "\$GUARD_CWD"
-  case \$GUARD_CWD in /*) ;; *) guard_fail "payload cwd '\$GUARD_CWD' is not absolute" ;; esac
+  case \$GUARD_CWD in /*) ;; *) guard_skip "the payload cwd '\$GUARD_CWD' is not absolute" ;; esac
 }
 
 # guard_jq <jq args…> — jq for every read after guard_init: undoes the \\r\\n
@@ -24144,7 +24154,7 @@ guard_jq() {
 # guard_path <var> <path> — <path> as this shell opens and compares it. A
 # Windows harness sends \`C:\\a\\b\`: never absolute to a POSIX test, so every
 # guard refused every call. Under Git Bash, MSYS or Cygwin, \`\\\` becomes \`/\` and
-# a drive path goes through cygpath (no cygpath: the ERR trap refuses).
+# a drive path goes through cygpath (no cygpath: the ERR trap skips).
 # Elsewhere kept byte for byte: on POSIX a \`\\\` is a filename character.
 guard_path() {
   local _gp=\$2 # not \`p\`: printf -v would set this local, not the caller's p
@@ -24201,8 +24211,9 @@ guard_git() { git --no-pager -c core.fsmonitor=false "\$@"; }
 
 # paths_of_edit <file_path> <notebook_path> <patch> — EDIT_PATHS: the files
 # this Edit/Write/MultiEdit/NotebookEdit or apply_patch call names, read from
-# the payload fields the caller passes. Any other tool is refused; so is an
-# edit from which no path can be read. Call it as a plain statement, never
+# the payload fields the caller passes. Any other tool, or an edit from which
+# no path can be read, is this hook unable to run: skipped with a warning
+# (cli#859). Call it as a plain statement, never
 # under \`||\` or \`if\`: either would switch \`set -e\` and the ERR trap off inside.
 paths_of_edit() {
   local re_file re_move line p
@@ -24222,10 +24233,10 @@ paths_of_edit() {
         if [ -n "\$p" ]; then EDIT_PATHS+=("\$p"); fi
       done <<<"\$3"
       shopt -u nocasematch ;;
-    *) guard_fail "expected an edit, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
+    *) guard_skip "expected an edit, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
   esac
   if [ \${#EDIT_PATHS[@]} = 0 ] || [ -z "\${EDIT_PATHS[0]}" ]; then
-    guard_fail "could not read the file path this \$P_TOOL edits — refusing an edit it cannot check"
+    guard_skip "could not read the file path this \$P_TOOL edits"
   fi
 }
 
@@ -24311,34 +24322,39 @@ _paths_names_at() {
 # _agents.txt beside this script, generated from the manifest. An agent file
 # alone is not proof: the user's own agents live there too, and FR-003 never
 # touches them. A name that is not a plain token cannot be checked, so with an
-# override set it is refused (§ 11 F9); so is a missing list. No name is the
-# harness's default agent: never ours.
+# override set it is refused (§ 11 F9). A missing list is this hook unable to
+# run: the dispatch goes through with a warning (cli#859, _guard.sh). No name
+# is the harness's default agent: never ours.
 #
 # Usage: guard-dispatch-model.sh <claude|codex>   (payload on stdin)
 case \${BASH_SOURCE[0]} in */*) HOOK_DIR=\${BASH_SOURCE[0]%/*} ;; *) HOOK_DIR=. ;; esac
+[ -f "\$HOOK_DIR/_guard.sh" ] || {
+  echo "specnaut: \$HOOK_DIR/_guard.sh is missing, so guard-dispatch-model did not run and the call goes ahead - run specnaut upgrade to restore it" >&2
+  exit 0
+}
 # shellcheck source=_guard.sh
-. "\$HOOK_DIR/_guard.sh" || { echo "specnaut: \$HOOK_DIR/_guard.sh is missing — refusing" >&2; exit 2; }
+. "\$HOOK_DIR/_guard.sh"
 guard_init guard-dispatch-model "\${1:-}" \\
   .tool_input.subagent_type .tool_input.agent_type any:.tool_input.model any:.tool_input.reasoning_effort
 
 case "\$GUARD_HARNESS:\$P_TOOL" in
   claude:Agent | claude:Task) name=\${GF[0]} override=\${GF[2]} ;;
   codex:spawn_agent) name=\${GF[1]} override=\${GF[2]}\${GF[3]} ;;
-  *) guard_fail "expected an agent dispatch, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
+  *) guard_skip "expected an agent dispatch, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
 esac
 [ -n "\$override" ] || guard_allow
 [ -n "\$name" ] || guard_allow
 [[ \$name =~ ^[A-Za-z0-9:_-]+\$ ]] \\
-  || guard_fail "the agent name '\$name' is not a plain name, so it cannot be checked — dispatch it without a model override"
+  || guard_deny "the agent name '\$name' is not a plain name, so it cannot be checked - dispatch it without a model override"
 
 agent=\${name##*:}
 [ -f "\$HOOK_DIR/_agents.txt" ] \\
-  || guard_fail "\$HOOK_DIR/_agents.txt is missing, so '\$agent' cannot be checked — dispatch it without a model override"
+  || guard_skip "\$HOOK_DIR/_agents.txt is missing, so '\$agent' was not checked - run specnaut upgrade to restore it"
 # tr: a CRLF checkout (Windows, core.autocrlf) would otherwise match nothing,
 # and an unmatched Specnaut agent is allowed its override.
 tr -d '\\r' <"\$HOOK_DIR/_agents.txt" | grep -qxF -- "\$agent" || guard_allow
 
-guard_fail "'\$agent' is a Specnaut agent: it runs on the model its definition declares, and a dispatch may not choose another tier. Dispatch it again without model or reasoning_effort."
+guard_deny "'\$agent' is a Specnaut agent: it runs on the model its definition declares, and a dispatch may not choose another tier. Dispatch it again without model or reasoning_effort."
 `,
       executable: true,
     },
@@ -24348,15 +24364,25 @@ guard_fail "'\$agent' is a Specnaut agent: it runs on the model its definition d
 # .specnaut/installed.lock, which \`specnaut upgrade\` owns. Nothing else is gated.
 #
 # Decided by identity, never by text (§ 11 F5) — see _paths.sh, which reads
-# the paths an edit names and resolves them; a patch from which no path can be
-# read is refused.
+# the paths an edit names and resolves them. A patch from which no path can be
+# read, like every other way this hook cannot run, lets the edit through with
+# a warning (cli#859, _guard.sh); only the lock is refused.
 #
 # Usage: protect-generated.sh <claude|codex>   (payload on stdin)
 case \${BASH_SOURCE[0]} in */*) HOOK_DIR=\${BASH_SOURCE[0]%/*} ;; *) HOOK_DIR=. ;; esac
+[ -f "\$HOOK_DIR/_guard.sh" ] || {
+  echo "specnaut: \$HOOK_DIR/_guard.sh is missing, so protect-generated did not run and the call goes ahead - run specnaut upgrade to restore it" >&2
+  exit 0
+}
 # shellcheck source=_guard.sh
-. "\$HOOK_DIR/_guard.sh" || { echo "specnaut: \$HOOK_DIR/_guard.sh is missing — refusing" >&2; exit 2; }
+. "\$HOOK_DIR/_guard.sh"
+GUARD_NAME=protect-generated # before guard_init: a skip below names this guard
+# Checked before sourcing: a \`.\` of a missing file ends the shell under bash's
+# POSIX rules, with no line to say why.
+[ -f "\$HOOK_DIR/_paths.sh" ] \\
+  || guard_skip "_paths.sh is missing beside protect-generated.sh - run specnaut upgrade to restore it"
 # shellcheck source=_paths.sh
-. "\$HOOK_DIR/_paths.sh" || guard_fail "_paths.sh is missing beside protect-generated.sh"
+. "\$HOOK_DIR/_paths.sh"
 guard_init protect-generated "\${1:-}" .tool_input.file_path .tool_input.notebook_path lines:.tool_input.command
 
 paths_of_edit "\${GF[0]}" "\${GF[1]}" "\${GF[2]}"
@@ -24365,7 +24391,7 @@ guard_root
 for p in "\${EDIT_PATHS[@]}"; do
   t=\$(paths_norm "\$p")
   if paths_names "\$t" .specnaut/installed.lock; then
-    guard_fail "denied: \$p is .specnaut/installed.lock. .specnaut/installed.lock is generated by \\\`specnaut init\\\` / \\\`specnaut upgrade\\\`. Manual edits will be overwritten by the next upgrade. If you need to change the recorded harness or backend, re-run \\\`specnaut upgrade\\\` instead."
+    guard_deny "denied: \$p is .specnaut/installed.lock. .specnaut/installed.lock is generated by \\\`specnaut init\\\` / \\\`specnaut upgrade\\\`. Manual edits will be overwritten by the next upgrade. If you need to change the recorded harness or backend, re-run \\\`specnaut upgrade\\\` instead."
   fi
 done
 guard_allow
@@ -24543,11 +24569,11 @@ specnaut-guide
     ".specnaut/hooks/SHA256SUMS": {
       content: `e51a8a1291eb7e2e5a5a21122b971ee78c5392d4dbbabd28798f8f89df9ca08a  .gitattributes
 7a9b8bd4ecba4a1f8bfdece11124399c2e5811d17c42f07cdd60a3c7fe3346ea  _agents.txt
-40643b49524d4c5b46e21d56c4e264e041a8ffe3792ceff65088130a2f02d0d1  _guard.sh
-b2859eca33343d90825e83dfbdeae2652ea8e72185c024024c63716e72f65535  _paths.sh
-28d13e1fbd696f79036cc1f94c3fd6aa68f4f862f0dd5f6d32191ad05392534f  guard-dispatch-model.sh
+4d393d2482cab749ca74f9d2cac7f839e85fc244d7736b5c596d121b809bbe30  _guard.sh
+02e47e86c6eeaf4b5e4959a40ead121b6091fead65dad0715d20019db0257a15  _paths.sh
+312cee0d0581f06ca07176c9e763c1896c869831c2778de1f78caedb19dfcc34  guard-dispatch-model.sh
 3364feb0f3a7892224b67e4f857bb6c085456da98c892d7199c4bbd10f122f8b  log-subagent.sh
-7c17434897ce70458a8acdd313dd76152c8d008e75cceac36faedc4bb9799fc3  protect-generated.sh
+62d7b869a313849dc825361d3a0786ccf7d82ecd97ec51c13f8fe1a9ceceb320  protect-generated.sh
 `,
       executable: false,
     },
@@ -24745,28 +24771,33 @@ exit 0
 # honours CDPATH and GLOBIGNORE, which no hook reaches: each \`cd\` is given an absolute folder or
 # \`.\`, and none expands a file name. It is given the session's PATH back: a hook that looks a
 # program up cleans it itself, so it can name an entry it drops, and the others run their own
-# commands on it as before. With no bash left once the PATH is cleaned, the call is refused (exit 2).
+# commands on it as before. With no bash left once the PATH is cleaned, the hook does not run.
+#
+# A launcher that cannot start the hook lets the call through (cli#859): it says why on one line
+# and exits 0, never the 2 Claude Code stops a call on. Nothing an unattended agent can do repairs
+# the PATH it was started with, and a refusal here stopped every edit and dispatch of the session.
+# The bash it would not start still never runs; only the hook it starts may refuse.
 unset -f cd pwd command test echo printf read true false local 2>/dev/null
 command unset -f '[' 2>/dev/null || :
-refuse() {
-  echo "run-hook: \$1" >&2
-  exit 2
+skip() {
+  echo "run-hook: the hook did not run, the call goes ahead: \$1" >&2
+  exit 0
 }
 lib=\${0%/*}
 [ "\$lib" != "\$0" ] || lib=.
-[ -f "\$lib/_clean-path.sh" ] || refuse "cannot read \$lib/_clean-path.sh"
+[ -f "\$lib/_clean-path.sh" ] || skip "cannot read \$lib/_clean-path.sh - run specnaut upgrade to restore it"
 # shellcheck source-path=SCRIPTDIR source=_clean-path.sh
 . "\$lib/_clean-path.sh"
-dir=\$(cd "\${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && pwd -P) || refuse "cannot enter the project folder"
+dir=\$(cd "\${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && pwd -P) || skip "cannot enter the project folder"
 tree_top "\$dir"
 top=\${top:-\$dir}
 given=\${PATH-} had=\${PATH+yes}
 clean_path
 if ! resolve_cmd bash; then
-  [ -z "\$why" ] || refuse "PATH REFUSED: \$why"
+  [ -z "\$why" ] || skip "PATH REFUSED: \$why"
   [ -z "\$dropped" ] ||
-    refuse "PATH REFUSED: \$dropped - start the session from a shell without that entry"
-  refuse "no bash on the PATH"
+    skip "PATH REFUSED: \$dropped - start the session from a shell without that entry"
+  skip "no bash on the PATH"
 fi
 if [ "\$had" = yes ]; then PATH=\$given; else unset PATH; fi
 exec "\$cmd" -p "\$@"
@@ -24779,18 +24810,20 @@ exec "\$cmd" -p "\$@"
       content: `# shellcheck shell=bash disable=SC2034,SC2016
 # (SC2034: GUARD_*/P_* are read by the sourcing guard. SC2016: the single-
 # quoted strings are jq programs; \`\$v\` is a jq variable.)
-# Sourced prelude of every Specnaut guard — the one home of "how a guard
-# fails" (spec 036, plan § 5, FR-015).
+# Sourced prelude of every Specnaut guard - the one home of "how a guard ends"
+# (spec 036, plan § 5; cli#859).
 #
-# Claude Code and Codex both let a tool call through on any exit other than 2,
-# so a guard that crashes, meets a payload it cannot parse, or runs without jq
-# would allow by failing. Here every such path — the ERR trap, a bad payload, a
-# missing jq, an unknown shape — ends in exit 2 with the reason on stderr. A
-# guard allows only by calling guard_allow. Git runs as read-only plumbing
-# (§ 11 F10): --no-pager, GIT_OPTIONAL_LOCKS=0, fsmonitor off, expansions
-# quoted, no eval.
+# Claude Code and Codex both refuse a tool call on exit 2 alone. Only a real
+# violation refuses: guard_deny, the one exit 2, its message saying what to do
+# instead. A guard that cannot run - jq missing, a payload it cannot read, a
+# check that crashed - lets the call through with ONE warning line naming the
+# cause (guard_skip, exit 0): nothing an unattended agent can do repairs a
+# missing tool, and a refusal there left it stopped. The ERR trap and the EXIT
+# net end every other path the same way. guard_allow is the silent allow. Git
+# runs as read-only plumbing (§ 11 F10): --no-pager, GIT_OPTIONAL_LOCKS=0,
+# fsmonitor off, expansions quoted, no eval.
 #
-# Usage: \`. "\$HOOK_DIR/_guard.sh" || { …; exit 2; }\`, then
+# Usage: \`[ -f "\$HOOK_DIR/_guard.sh" ] || { …; exit 0; }; . "\$HOOK_DIR/_guard.sh"\`, then
 # \`guard_init <guard-name> "\$@" [field…]\` (\$1 = harness: claude | codex). It
 # reads stdin once and parses it in ONE jq call (a spawn costs tens of ms, and
 # a guard runs on every tool call), setting GUARD_HARNESS, GUARD_CWD (payload
@@ -24804,38 +24837,46 @@ set -f          # words are split on purpose below, never globbed
 export LC_ALL=C # byte-wise string ops: fast, and case folding stays ASCII
 export GIT_OPTIONAL_LOCKS=0 GIT_PAGER=cat PAGER=cat
 
-# GUARD_FAIL_CODE: the approval writer sets 0 after sourcing — not a guard, an
-# exit 2 there would block the user's prompt or keep a Claude turn from stopping.
-GUARD_NAME=hook GUARD_FAIL_CODE=2 GUARD_ROOT="" GUARD_JQ_CRLF=0 GUARD_ALLOWED=0
+GUARD_NAME=hook GUARD_ROOT="" GUARD_JQ_CRLF=0 GUARD_VERDICT=""
 
-guard_fail() { printf 'specnaut %s: %s\\n' "\$GUARD_NAME" "\$1" >&2; exit "\$GUARD_FAIL_CODE"; }
+# guard_deny <message> - a real violation: the ONLY exit 2. The message says
+# what to do instead.
+guard_deny() { printf 'specnaut %s: %s\\n' "\$GUARD_NAME" "\$1" >&2; GUARD_VERDICT=deny; exit 2; }
 
-# _guard_err <status> <line> — the ERR trap. set -E carries it into every
-# \`\$(…)\` and subshell; there it only leaves, with the failing command's own
-# status, for the caller to judge: \`\$(git config --get alias.x)\` exiting 1
-# means "no such alias". A caller that does not handle it fails in this
-# shell, where the trap refuses. Refusing inside the substitution turned every
-# such 1 into the fail code — cmd_git read each git subcommand outside its
-# list as an alias it cannot follow — and printed a crash above a deny (cli#711).
+# guard_allow - the silent allow.
+guard_allow() { GUARD_VERDICT=allow; exit 0; }
+
+# guard_skip <cause> - the guard could not run: one line on stderr, then the
+# call goes through. A cause can quote the payload, so its line breaks become
+# spaces: the warning stays one line.
+guard_skip() {
+  local m=\${1//\$'\\n'/ }
+  printf 'specnaut %s: skipped, the call goes ahead: %s\\n' "\$GUARD_NAME" "\${m//\$'\\r'/ }" >&2
+  GUARD_VERDICT=allow
+  exit 0
+}
+
+# _guard_err <status> <line> <command> - the ERR trap. set -E carries it into
+# every \`\$(…)\` and subshell; there it only leaves, with the failing command's
+# own status, for the caller to judge: \`\$(git config --get alias.x)\` exiting 1
+# means "no such alias". A caller that does not handle it fails in this shell,
+# where the trap skips. Judging inside the substitution turned every such 1
+# into a verdict and printed a crash above a deny (cli#711).
 _guard_err() {
   if [ "\${BASH_SUBSHELL:-0}" -gt 0 ]; then exit "\$1"; fi
-  guard_fail "unexpected error at line \$2 — refusing rather than allowing"
+  guard_skip "unexpected error (status \$1) at line \$2: \${3:0:120}"
 }
-trap '_guard_err \$? \$LINENO' ERR
+trap '_guard_err \$? \$LINENO "\$BASH_COMMAND"' ERR
 
-# guard_allow — the ONLY way a guard lets a call through.
-guard_allow() { GUARD_ALLOWED=1; exit 0; }
-
-# The net under the ERR trap. A \`set -u\` abort skips the ERR trap and exits 1
-# — "allow" to both harnesses — and under bash 3.2 (macOS's /bin/bash) with
-# \`set -e\` it even exits 0, the EXIT trap seeing \$? = 0. So a 0 counts only
-# when guard_allow said so; every other status becomes the fail code.
+# The net under the ERR trap. A \`set -u\` abort skips the ERR trap and exits 1,
+# and under bash 3.2 (macOS's /bin/bash) with \`set -e\` it even exits 0, the
+# EXIT trap seeing \$? = 0. So an exit stands only as the verdict that chose
+# it - 0 from guard_allow or guard_skip, 2 from guard_deny - and any other ends
+# as a skip: a stray 2 is a crash, never a refusal.
 _guard_exit() {
   local rc=\$?
-  if [ "\$rc" = "\$GUARD_FAIL_CODE" ]; then return 0; fi
-  if [ "\$rc" = 0 ] && [ "\$GUARD_ALLOWED" = 1 ]; then return 0; fi
-  printf 'specnaut %s: unexpected exit %s — refusing rather than allowing\\n' "\$GUARD_NAME" "\$rc" >&2
-  exit "\$GUARD_FAIL_CODE"
+  case \$GUARD_VERDICT:\$rc in allow:0 | deny:2) return 0 ;; esac
+  guard_skip "unexpected exit \$rc"
 }
 trap _guard_exit EXIT
 
@@ -24858,10 +24899,10 @@ guard_init() {
   GUARD_NAME=\$1
   case "\${2:-}" in
     claude | codex) GUARD_HARNESS=\$2 ;;
-    *) guard_fail "first argument must be the harness (claude or codex), got '\${2:-}'" ;;
+    *) guard_skip "first argument must be the harness (claude or codex), got '\${2:-}' - run specnaut upgrade to restore the registration" ;;
   esac
   command -v jq >/dev/null 2>&1 \\
-    || guard_fail "jq is required and is not on PATH — install jq; until then this hook refuses"
+    || guard_skip "jq is not on PATH - install jq to turn this check back on"
   GUARD_INPUT=\$(cat)
   for spec in .cwd .tool_name .session_id .turn_id .permission_mode .hook_event_name .agent_id "\${@:3}"; do
     _guard_expr "\$spec"
@@ -24869,7 +24910,7 @@ guard_init() {
   done
   out=\$(printf '%s' "\$GUARD_INPUT" | jq -j "if type != \\"object\\" then error(\\"not an object\\") else
     [ \$prog ] | map(gsub(\\"\\\\u001e\\"; \\" \\")) | join(\\"\\\\u001e\\") + \\"\\\\u001e\\\\n.\\" end" 2>/dev/null) \\
-    || guard_fail "the payload is not JSON, or not of the shape this hook reads — refusing"
+    || guard_skip "the payload is not JSON, or not of the shape this hook reads"
   # The sentinel's \\n measures jq on this very call: a native Windows jq.exe
   # writes stdout in text mode, every \\n as \\r\\n — a \\r at the end of each
   # line of a command, in each heredoc delimiter. Undone only when measured.
@@ -24879,13 +24920,13 @@ guard_init() {
   GF=(\$out)
   IFS=\$' \\t\\n' # bash 3.2 joins "\${a[@]:n}" with spaces under an IFS without one
   [ "\${#GF[@]}" = \$((8 + \$# - 2)) ] && [ "\${GF[\${#GF[@]} - 1]}" = \$'\\n.' ] \\
-    || guard_fail "the payload did not parse into the fields this hook reads — refusing"
+    || guard_skip "the payload did not parse into the fields this hook reads"
   GUARD_CWD=\${GF[0]} P_TOOL=\${GF[1]} P_SESSION=\${GF[2]} P_TURN=\${GF[3]} P_MODE=\${GF[4]} P_EVENT=\${GF[5]} P_AGENT=\${GF[6]}
   GF=("\${GF[@]:7}")
   unset 'GF[\${#GF[@]}-1]' # the sentinel
   [ -n "\$GUARD_CWD" ] || GUARD_CWD=\$PWD
   guard_path GUARD_CWD "\$GUARD_CWD"
-  case \$GUARD_CWD in /*) ;; *) guard_fail "payload cwd '\$GUARD_CWD' is not absolute" ;; esac
+  case \$GUARD_CWD in /*) ;; *) guard_skip "the payload cwd '\$GUARD_CWD' is not absolute" ;; esac
 }
 
 # guard_jq <jq args…> — jq for every read after guard_init: undoes the \\r\\n
@@ -24902,7 +24943,7 @@ guard_jq() {
 # guard_path <var> <path> — <path> as this shell opens and compares it. A
 # Windows harness sends \`C:\\a\\b\`: never absolute to a POSIX test, so every
 # guard refused every call. Under Git Bash, MSYS or Cygwin, \`\\\` becomes \`/\` and
-# a drive path goes through cygpath (no cygpath: the ERR trap refuses).
+# a drive path goes through cygpath (no cygpath: the ERR trap skips).
 # Elsewhere kept byte for byte: on POSIX a \`\\\` is a filename character.
 guard_path() {
   local _gp=\$2 # not \`p\`: printf -v would set this local, not the caller's p
@@ -24959,8 +25000,9 @@ guard_git() { git --no-pager -c core.fsmonitor=false "\$@"; }
 
 # paths_of_edit <file_path> <notebook_path> <patch> — EDIT_PATHS: the files
 # this Edit/Write/MultiEdit/NotebookEdit or apply_patch call names, read from
-# the payload fields the caller passes. Any other tool is refused; so is an
-# edit from which no path can be read. Call it as a plain statement, never
+# the payload fields the caller passes. Any other tool, or an edit from which
+# no path can be read, is this hook unable to run: skipped with a warning
+# (cli#859). Call it as a plain statement, never
 # under \`||\` or \`if\`: either would switch \`set -e\` and the ERR trap off inside.
 paths_of_edit() {
   local re_file re_move line p
@@ -24980,10 +25022,10 @@ paths_of_edit() {
         if [ -n "\$p" ]; then EDIT_PATHS+=("\$p"); fi
       done <<<"\$3"
       shopt -u nocasematch ;;
-    *) guard_fail "expected an edit, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
+    *) guard_skip "expected an edit, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
   esac
   if [ \${#EDIT_PATHS[@]} = 0 ] || [ -z "\${EDIT_PATHS[0]}" ]; then
-    guard_fail "could not read the file path this \$P_TOOL edits — refusing an edit it cannot check"
+    guard_skip "could not read the file path this \$P_TOOL edits"
   fi
 }
 
@@ -25069,34 +25111,39 @@ _paths_names_at() {
 # _agents.txt beside this script, generated from the manifest. An agent file
 # alone is not proof: the user's own agents live there too, and FR-003 never
 # touches them. A name that is not a plain token cannot be checked, so with an
-# override set it is refused (§ 11 F9); so is a missing list. No name is the
-# harness's default agent: never ours.
+# override set it is refused (§ 11 F9). A missing list is this hook unable to
+# run: the dispatch goes through with a warning (cli#859, _guard.sh). No name
+# is the harness's default agent: never ours.
 #
 # Usage: guard-dispatch-model.sh <claude|codex>   (payload on stdin)
 case \${BASH_SOURCE[0]} in */*) HOOK_DIR=\${BASH_SOURCE[0]%/*} ;; *) HOOK_DIR=. ;; esac
+[ -f "\$HOOK_DIR/_guard.sh" ] || {
+  echo "specnaut: \$HOOK_DIR/_guard.sh is missing, so guard-dispatch-model did not run and the call goes ahead - run specnaut upgrade to restore it" >&2
+  exit 0
+}
 # shellcheck source=_guard.sh
-. "\$HOOK_DIR/_guard.sh" || { echo "specnaut: \$HOOK_DIR/_guard.sh is missing — refusing" >&2; exit 2; }
+. "\$HOOK_DIR/_guard.sh"
 guard_init guard-dispatch-model "\${1:-}" \\
   .tool_input.subagent_type .tool_input.agent_type any:.tool_input.model any:.tool_input.reasoning_effort
 
 case "\$GUARD_HARNESS:\$P_TOOL" in
   claude:Agent | claude:Task) name=\${GF[0]} override=\${GF[2]} ;;
   codex:spawn_agent) name=\${GF[1]} override=\${GF[2]}\${GF[3]} ;;
-  *) guard_fail "expected an agent dispatch, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
+  *) guard_skip "expected an agent dispatch, got tool '\$P_TOOL' on \$GUARD_HARNESS" ;;
 esac
 [ -n "\$override" ] || guard_allow
 [ -n "\$name" ] || guard_allow
 [[ \$name =~ ^[A-Za-z0-9:_-]+\$ ]] \\
-  || guard_fail "the agent name '\$name' is not a plain name, so it cannot be checked — dispatch it without a model override"
+  || guard_deny "the agent name '\$name' is not a plain name, so it cannot be checked - dispatch it without a model override"
 
 agent=\${name##*:}
 [ -f "\$HOOK_DIR/_agents.txt" ] \\
-  || guard_fail "\$HOOK_DIR/_agents.txt is missing, so '\$agent' cannot be checked — dispatch it without a model override"
+  || guard_skip "\$HOOK_DIR/_agents.txt is missing, so '\$agent' was not checked - run specnaut upgrade to restore it"
 # tr: a CRLF checkout (Windows, core.autocrlf) would otherwise match nothing,
 # and an unmatched Specnaut agent is allowed its override.
 tr -d '\\r' <"\$HOOK_DIR/_agents.txt" | grep -qxF -- "\$agent" || guard_allow
 
-guard_fail "'\$agent' is a Specnaut agent: it runs on the model its definition declares, and a dispatch may not choose another tier. Dispatch it again without model or reasoning_effort."
+guard_deny "'\$agent' is a Specnaut agent: it runs on the model its definition declares, and a dispatch may not choose another tier. Dispatch it again without model or reasoning_effort."
 `,
       executable: true,
     },
@@ -25106,15 +25153,25 @@ guard_fail "'\$agent' is a Specnaut agent: it runs on the model its definition d
 # .specnaut/installed.lock, which \`specnaut upgrade\` owns. Nothing else is gated.
 #
 # Decided by identity, never by text (§ 11 F5) — see _paths.sh, which reads
-# the paths an edit names and resolves them; a patch from which no path can be
-# read is refused.
+# the paths an edit names and resolves them. A patch from which no path can be
+# read, like every other way this hook cannot run, lets the edit through with
+# a warning (cli#859, _guard.sh); only the lock is refused.
 #
 # Usage: protect-generated.sh <claude|codex>   (payload on stdin)
 case \${BASH_SOURCE[0]} in */*) HOOK_DIR=\${BASH_SOURCE[0]%/*} ;; *) HOOK_DIR=. ;; esac
+[ -f "\$HOOK_DIR/_guard.sh" ] || {
+  echo "specnaut: \$HOOK_DIR/_guard.sh is missing, so protect-generated did not run and the call goes ahead - run specnaut upgrade to restore it" >&2
+  exit 0
+}
 # shellcheck source=_guard.sh
-. "\$HOOK_DIR/_guard.sh" || { echo "specnaut: \$HOOK_DIR/_guard.sh is missing — refusing" >&2; exit 2; }
+. "\$HOOK_DIR/_guard.sh"
+GUARD_NAME=protect-generated # before guard_init: a skip below names this guard
+# Checked before sourcing: a \`.\` of a missing file ends the shell under bash's
+# POSIX rules, with no line to say why.
+[ -f "\$HOOK_DIR/_paths.sh" ] \\
+  || guard_skip "_paths.sh is missing beside protect-generated.sh - run specnaut upgrade to restore it"
 # shellcheck source=_paths.sh
-. "\$HOOK_DIR/_paths.sh" || guard_fail "_paths.sh is missing beside protect-generated.sh"
+. "\$HOOK_DIR/_paths.sh"
 guard_init protect-generated "\${1:-}" .tool_input.file_path .tool_input.notebook_path lines:.tool_input.command
 
 paths_of_edit "\${GF[0]}" "\${GF[1]}" "\${GF[2]}"
@@ -25123,7 +25180,7 @@ guard_root
 for p in "\${EDIT_PATHS[@]}"; do
   t=\$(paths_norm "\$p")
   if paths_names "\$t" .specnaut/installed.lock; then
-    guard_fail "denied: \$p is .specnaut/installed.lock. .specnaut/installed.lock is generated by \\\`specnaut init\\\` / \\\`specnaut upgrade\\\`. Manual edits will be overwritten by the next upgrade. If you need to change the recorded harness or backend, re-run \\\`specnaut upgrade\\\` instead."
+    guard_deny "denied: \$p is .specnaut/installed.lock. .specnaut/installed.lock is generated by \\\`specnaut init\\\` / \\\`specnaut upgrade\\\`. Manual edits will be overwritten by the next upgrade. If you need to change the recorded harness or backend, re-run \\\`specnaut upgrade\\\` instead."
   fi
 done
 guard_allow
@@ -25301,11 +25358,11 @@ specnaut-guide
     ".specnaut/hooks/SHA256SUMS": {
       content: `e51a8a1291eb7e2e5a5a21122b971ee78c5392d4dbbabd28798f8f89df9ca08a  .gitattributes
 7a9b8bd4ecba4a1f8bfdece11124399c2e5811d17c42f07cdd60a3c7fe3346ea  _agents.txt
-40643b49524d4c5b46e21d56c4e264e041a8ffe3792ceff65088130a2f02d0d1  _guard.sh
-b2859eca33343d90825e83dfbdeae2652ea8e72185c024024c63716e72f65535  _paths.sh
-28d13e1fbd696f79036cc1f94c3fd6aa68f4f862f0dd5f6d32191ad05392534f  guard-dispatch-model.sh
+4d393d2482cab749ca74f9d2cac7f839e85fc244d7736b5c596d121b809bbe30  _guard.sh
+02e47e86c6eeaf4b5e4959a40ead121b6091fead65dad0715d20019db0257a15  _paths.sh
+312cee0d0581f06ca07176c9e763c1896c869831c2778de1f78caedb19dfcc34  guard-dispatch-model.sh
 3364feb0f3a7892224b67e4f857bb6c085456da98c892d7199c4bbd10f122f8b  log-subagent.sh
-7c17434897ce70458a8acdd313dd76152c8d008e75cceac36faedc4bb9799fc3  protect-generated.sh
+62d7b869a313849dc825361d3a0786ccf7d82ecd97ec51c13f8fe1a9ceceb320  protect-generated.sh
 `,
       executable: false,
     },
@@ -25326,7 +25383,7 @@ b2859eca33343d90825e83dfbdeae2652ea8e72185c024024c63716e72f65535  _paths.sh
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) < \\"\$r/.specnaut/hooks/SHA256SUMS\\" 2>/dev/null | cut -c1-64)\\" = \\"1f418a8c9295bdbaa4cdf4fd7047eeff0809b506c0269c40f46d0ec9f5781f75\\" ] && (cd \\"\$r/.specnaut/hooks\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) && exec bash \\"\$r/.specnaut/hooks/protect-generated.sh\\" codex; echo \\"specnaut: .specnaut/hooks changed since it was trusted — run specnaut upgrade, then /hooks\\" >&2; exit 2",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; s=\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$h/SHA256SUMS\\" | cut -c1-64); [ \\"\$s\\" = \\"1a2e46369d32e5aa5fdb7c8cdc60a334010d81cbe9ca0a9e1d8f864c6606f75f\\" ] && (cd \\"\$h\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) 2>/dev/null && exec bash \\"\$r/.specnaut/hooks/protect-generated.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"1a2e46369d32e5aa5fdb7c8cdc60a334010d81cbe9ca0a9e1d8f864c6606f75f\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$n\\" | cut -c1-64)\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -25336,7 +25393,7 @@ b2859eca33343d90825e83dfbdeae2652ea8e72185c024024c63716e72f65535  _paths.sh
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) < \\"\$r/.specnaut/hooks/SHA256SUMS\\" 2>/dev/null | cut -c1-64)\\" = \\"1f418a8c9295bdbaa4cdf4fd7047eeff0809b506c0269c40f46d0ec9f5781f75\\" ] && (cd \\"\$r/.specnaut/hooks\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) && exec bash \\"\$r/.specnaut/hooks/guard-dispatch-model.sh\\" codex; echo \\"specnaut: .specnaut/hooks changed since it was trusted — run specnaut upgrade, then /hooks\\" >&2; exit 2",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; s=\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$h/SHA256SUMS\\" | cut -c1-64); [ \\"\$s\\" = \\"1a2e46369d32e5aa5fdb7c8cdc60a334010d81cbe9ca0a9e1d8f864c6606f75f\\" ] && (cd \\"\$h\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) 2>/dev/null && exec bash \\"\$r/.specnaut/hooks/guard-dispatch-model.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"1a2e46369d32e5aa5fdb7c8cdc60a334010d81cbe9ca0a9e1d8f864c6606f75f\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$n\\" | cut -c1-64)\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -25347,7 +25404,7 @@ b2859eca33343d90825e83dfbdeae2652ea8e72185c024024c63716e72f65535  _paths.sh
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) < \\"\$r/.specnaut/hooks/SHA256SUMS\\" 2>/dev/null | cut -c1-64)\\" = \\"1f418a8c9295bdbaa4cdf4fd7047eeff0809b506c0269c40f46d0ec9f5781f75\\" ] && (cd \\"\$r/.specnaut/hooks\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) && exec bash \\"\$r/.specnaut/hooks/log-subagent.sh\\" start; echo \\"specnaut: .specnaut/hooks changed since it was trusted — run specnaut upgrade, then /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; s=\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$h/SHA256SUMS\\" | cut -c1-64); [ \\"\$s\\" = \\"1a2e46369d32e5aa5fdb7c8cdc60a334010d81cbe9ca0a9e1d8f864c6606f75f\\" ] && (cd \\"\$h\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) 2>/dev/null && exec bash \\"\$r/.specnaut/hooks/log-subagent.sh\\" start; f=SHA256SUMS; [ \\"\$s\\" = \\"1a2e46369d32e5aa5fdb7c8cdc60a334010d81cbe9ca0a9e1d8f864c6606f75f\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$n\\" | cut -c1-64)\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -25358,7 +25415,7 @@ b2859eca33343d90825e83dfbdeae2652ea8e72185c024024c63716e72f65535  _paths.sh
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) < \\"\$r/.specnaut/hooks/SHA256SUMS\\" 2>/dev/null | cut -c1-64)\\" = \\"1f418a8c9295bdbaa4cdf4fd7047eeff0809b506c0269c40f46d0ec9f5781f75\\" ] && (cd \\"\$r/.specnaut/hooks\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) && exec bash \\"\$r/.specnaut/hooks/log-subagent.sh\\" stop; echo \\"specnaut: .specnaut/hooks changed since it was trusted — run specnaut upgrade, then /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; s=\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$h/SHA256SUMS\\" | cut -c1-64); [ \\"\$s\\" = \\"1a2e46369d32e5aa5fdb7c8cdc60a334010d81cbe9ca0a9e1d8f864c6606f75f\\" ] && (cd \\"\$h\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) 2>/dev/null && exec bash \\"\$r/.specnaut/hooks/log-subagent.sh\\" stop; f=SHA256SUMS; [ \\"\$s\\" = \\"1a2e46369d32e5aa5fdb7c8cdc60a334010d81cbe9ca0a9e1d8f864c6606f75f\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$n\\" | cut -c1-64)\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]

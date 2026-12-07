@@ -47,7 +47,7 @@ export async function printHookTrustNote(
   for (const dest of kept) {
     if (!hookTrustCovers(trust, dest)) continue;
     console.log(yellow(
-      `⚠ ${dest} is customized: ${harness.displayName} will refuse to run any ` +
+      `⚠ ${dest} is customized: ${harness.displayName} will skip every ` +
         "Specnaut hook until the folder matches its SHA256SUMS again " +
         "(`specnaut upgrade --force` restores it).",
     ));

@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertMatch, assertRejects } from "@std/assert";
 import { join } from "@std/path";
 import { CODEX_REGISTRATIONS, generate, readIfPresent } from "../../scripts/gen-hooks.ts";
 import { codexHookCommand as codexCommand } from "../../src/domain/hook_command.ts";
@@ -10,8 +10,17 @@ import { feed } from "./resolve_verifier_fixture.ts";
  * Measured: Codex trusts the definition, never the script). Three things must
  * hold for that to be worth anything: the committed files are what the
  * generator makes, the merge recognises every command as Specnaut's, and a
- * changed folder is refused rather than run.
+ * changed folder is never run. It does not stop the call either (cli#859): the
+ * command says which file changed and how to restore it, and exits 0.
  */
+
+/** The warning a Codex command prints for `file`, up to the repair it names. */
+const skipped = (file: string) =>
+  new RegExp(
+    `^specnaut: \\.specnaut/hooks/${file.replace(".", "\\.")} is missing or changed since Codex ` +
+      "trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade " +
+      "\\(--force if you edited it\\), then trust the hooks again in /hooks\n$",
+  );
 
 Deno.test("gen-hooks: the committed _agents.txt, SHA256SUMS and Codex hooks.json are current", async () => {
   const stale: string[] = [];
@@ -61,7 +70,7 @@ async function run(command: string, cwd: string): Promise<{ code: number; stderr
   return { code: out.code, stderr: new TextDecoder().decode(out.stderr) };
 }
 
-Deno.test("gen-hooks: a Codex command runs an intact folder and refuses a changed one", async () => {
+Deno.test("gen-hooks: a Codex command runs an intact folder, and skips a changed one naming the file", async () => {
   const repo = await Deno.makeTempDir({ prefix: "gen-hooks-" });
   try {
     await new Deno.Command("git", { args: ["init", "-q"], cwd: repo }).output();
@@ -72,7 +81,7 @@ Deno.test("gen-hooks: a Codex command runs an intact folder and refuses a change
     const sums = await sumsOf(hooks, ["probe.sh"]);
     await Deno.writeTextFile(join(hooks, "SHA256SUMS"), sums);
     const guard = codexCommand(
-      { script: "probe.sh", args: "codex", onChanged: 2 },
+      { script: "probe.sh", args: "codex" },
       await hex(new TextEncoder().encode(sums)),
     );
 
@@ -81,18 +90,25 @@ Deno.test("gen-hooks: a Codex command runs an intact folder and refuses a change
 
     await Deno.writeTextFile(join(hooks, "probe.sh"), "echo ran >&2; exit 0\n# edited\n");
     const changed = await run(guard, join(repo, "sub"));
-    assertEquals(changed.code, 2);
-    assertEquals(changed.stderr.includes("run specnaut upgrade"), true);
-    assertEquals(changed.stderr.includes("ran"), false, "a changed folder runs nothing");
+    assertEquals(changed.code, 0, "a changed folder does not stop the call");
+    assertMatch(changed.stderr, skipped("probe.sh"), "it names the file, and runs nothing");
+
+    await Deno.remove(join(hooks, "probe.sh"));
+    assertMatch((await run(guard, join(repo, "sub"))).stderr, skipped("probe.sh"), "deleted");
+
+    await Deno.writeTextFile(join(hooks, "SHA256SUMS"), sums + "# edited\n");
+    const sumsEdited = await run(guard, join(repo, "sub"));
+    assertEquals(sumsEdited.code, 0);
+    assertMatch(sumsEdited.stderr, skipped("SHA256SUMS"));
   } finally {
     await Deno.remove(repo, { recursive: true });
   }
 });
 
-Deno.test("gen-hooks: a project without SHA256SUMS refuses rather than run an outer project's hooks", async () => {
+Deno.test("gen-hooks: a project without SHA256SUMS runs nothing, never an outer project's hooks", async () => {
   // A project nested in another one: the outer is intact, the inner's
   // `.specnaut/hooks/` lost its SHA256SUMS. The walk must stop at the inner
-  // folder and refuse — never climb to the outer and run ITS scripts here.
+  // folder and skip — never climb to the outer and run ITS scripts here.
   const outer = await Deno.makeTempDir({ prefix: "gen-hooks-nested-" });
   try {
     const outerHooks = join(outer, ".specnaut", "hooks");
@@ -104,16 +120,15 @@ Deno.test("gen-hooks: a project without SHA256SUMS refuses rather than run an ou
     const sums = await sumsOf(outerHooks, ["probe.sh"]);
     await Deno.writeTextFile(join(outerHooks, "SHA256SUMS"), sums);
     const guard = codexCommand(
-      { script: "probe.sh", args: "codex", onChanged: 2 },
+      { script: "probe.sh", args: "codex" },
       await hex(new TextEncoder().encode(sums)),
     );
 
     const own = await run(guard, outer);
     assertEquals([own.code, own.stderr.trim()], [0, "RAN-OUTER"], "the outer runs its own hooks");
     const nested = await run(guard, inner);
-    assertEquals(nested.code, 2);
-    assertEquals(nested.stderr.includes("run specnaut upgrade"), true);
-    assertEquals(nested.stderr.includes("RAN-"), false, `ran a script: ${nested.stderr}`);
+    assertEquals(nested.code, 0);
+    assertMatch(nested.stderr, skipped("SHA256SUMS"), "ran no script");
   } finally {
     await Deno.remove(outer, { recursive: true });
   }
@@ -131,7 +146,7 @@ for (
   ] as const
 ) {
   Deno.test({
-    name: `gen-hooks: ${what} at an inner project's .specnaut/hooks refuses, never climbs`,
+    name: `gen-hooks: ${what} at an inner project's .specnaut/hooks skips, never climbs`,
     // Making a link needs a privilege Windows runners may not grant.
     ignore: what === "a dangling link" && Deno.build.os === "windows",
     fn: async () => {
@@ -146,15 +161,14 @@ for (
         const sums = await sumsOf(outerHooks, ["probe.sh"]);
         await Deno.writeTextFile(join(outerHooks, "SHA256SUMS"), sums);
         const guard = codexCommand(
-          { script: "probe.sh", args: "codex", onChanged: 2 },
+          { script: "probe.sh", args: "codex" },
           await hex(new TextEncoder().encode(sums)),
         );
         const own = await run(guard, outer);
         assertEquals([own.code, own.stderr.trim()], [0, "RAN-OUTER"], "the outer runs its own");
         const nested = await run(guard, inner);
-        assertEquals(nested.code, 2);
-        assertEquals(nested.stderr.includes("run specnaut upgrade"), true, nested.stderr);
-        assertEquals(nested.stderr.includes("RAN-"), false, `ran a script: ${nested.stderr}`);
+        assertEquals(nested.code, 0);
+        assertMatch(nested.stderr, skipped("SHA256SUMS"), "ran no script");
       } finally {
         await Deno.remove(outer, { recursive: true });
       }

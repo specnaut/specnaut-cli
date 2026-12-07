@@ -16,28 +16,33 @@
 # honours CDPATH and GLOBIGNORE, which no hook reaches: each `cd` is given an absolute folder or
 # `.`, and none expands a file name. It is given the session's PATH back: a hook that looks a
 # program up cleans it itself, so it can name an entry it drops, and the others run their own
-# commands on it as before. With no bash left once the PATH is cleaned, the call is refused (exit 2).
+# commands on it as before. With no bash left once the PATH is cleaned, the hook does not run.
+#
+# A launcher that cannot start the hook lets the call through (cli#859): it says why on one line
+# and exits 0, never the 2 Claude Code stops a call on. Nothing an unattended agent can do repairs
+# the PATH it was started with, and a refusal here stopped every edit and dispatch of the session.
+# The bash it would not start still never runs; only the hook it starts may refuse.
 unset -f cd pwd command test echo printf read true false local 2>/dev/null
 command unset -f '[' 2>/dev/null || :
-refuse() {
-  echo "run-hook: $1" >&2
-  exit 2
+skip() {
+  echo "run-hook: the hook did not run, the call goes ahead: $1" >&2
+  exit 0
 }
 lib=${0%/*}
 [ "$lib" != "$0" ] || lib=.
-[ -f "$lib/_clean-path.sh" ] || refuse "cannot read $lib/_clean-path.sh"
+[ -f "$lib/_clean-path.sh" ] || skip "cannot read $lib/_clean-path.sh - run specnaut upgrade to restore it"
 # shellcheck source-path=SCRIPTDIR source=_clean-path.sh
 . "$lib/_clean-path.sh"
-dir=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && pwd -P) || refuse "cannot enter the project folder"
+dir=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && pwd -P) || skip "cannot enter the project folder"
 tree_top "$dir"
 top=${top:-$dir}
 given=${PATH-} had=${PATH+yes}
 clean_path
 if ! resolve_cmd bash; then
-  [ -z "$why" ] || refuse "PATH REFUSED: $why"
+  [ -z "$why" ] || skip "PATH REFUSED: $why"
   [ -z "$dropped" ] ||
-    refuse "PATH REFUSED: $dropped - start the session from a shell without that entry"
-  refuse "no bash on the PATH"
+    skip "PATH REFUSED: $dropped - start the session from a shell without that entry"
+  skip "no bash on the PATH"
 fi
 if [ "$had" = yes ]; then PATH=$given; else unset PATH; fi
 exec "$cmd" -p "$@"

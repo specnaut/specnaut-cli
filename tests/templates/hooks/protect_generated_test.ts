@@ -15,14 +15,15 @@ import { makeRepo, payload, pool, type Run, runHook, sandbox } from "./hook_sand
 type Want = "allow" | "deny";
 
 /**
- * What only this hook's own rules print. A crash exits 2 too, so an exit code
- * alone would read a guard that never reached its rule as a deny (cli#711).
+ * What only this hook's own rules print. An exit code alone would read a guard
+ * that never reached its rule as a decision (cli#711): an allow is silent, and
+ * a guard that could not run exits 0 with a warning (cli#859).
  */
 const REFUSAL = /^specnaut protect-generated: denied: .+ is \.specnaut\/installed\.lock\./;
 
 function verdict(r: Run): string {
   if (r.code === 2 && REFUSAL.test(r.stderr)) return "deny";
-  if (r.code === 0 && r.stdout === "") return "allow";
+  if (r.code === 0 && r.stdout === "" && r.stderr === "") return "allow";
   return `exit ${r.code}: ${r.stdout} ${r.stderr}`;
 }
 
