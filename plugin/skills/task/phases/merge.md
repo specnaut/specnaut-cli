@@ -78,11 +78,17 @@ and what they found goes into the report (Output).
    - **Exit 14 — standalone**: run the full tier (**The full tier**, below), then load
      `phases/merge-squash.md` — **Squash by scope**.
    - **Exit 12** — the history does not read back to the board: fix it on the branch. **3** — the
-     base is unknown: stop and say so. **15** — the history could not be read: stop and say so.
-     **2** — usage: fix the call.
+     base is unknown — and **15** — the history could not be read: re-read the base from origin
+     (`git -c core.hooksPath=/dev/null fetch origin <base>`, then `git -c core.hooksPath=/dev/null
+     remote set-head origin --auto`) and run `epic-status.sh` once more; a second failure stops on
+     the branch, the report naming the exit, what was tried and its result. **2** — usage: fix the
+     call.
    - **Exit 16** — the range is empty but `.specnaut/feature.json` links an epic whose commits have
-     landed (a re-run after the base moved): **stop** and say so — never squash, never close from
-     here; the `CHILD` lines cannot be read back. A range holding any commit never reads 16.
+     landed (a re-run after the base moved): go to the closeout: `phases/merge-close.md` § Re-entry
+     for that epic, which reads what shipped with `epic-status.sh --landed`. A published base with
+     no marker linking it has nothing left to close: say so. The `CHILD` lines cannot be read back
+     from the range, so never squash and never land from here. A range holding any commit never
+     reads 16.
    - **Exit 0 — an epic**: do **not** squash: run the full tier (**The full tier**, below), then
      load `phases/epic-fixups.md` and fold. Do not merge past a failed fold.
 

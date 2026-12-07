@@ -102,6 +102,13 @@ landed again. Other commits found on the base are kept on a branch and reported,
 finishing fails twice, the report says so and the new work starts from origin's base. `/task resume`
 is unchanged.
 
+### An epic merge no longer stops when the branch history can't be read
+
+Run `specnaut upgrade`; nothing else needs a hand. When `epic-status.sh` cannot find the base
+(exit 3) or read the branch history (exit 15), the merge now reloads the base from origin and tries
+once more. When the epic already landed (exit 16), it moves on to closing the epic instead of
+stopping.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

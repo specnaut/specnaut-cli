@@ -588,7 +588,7 @@ quote it and stop.
 | :--- | :--- | :--- |
 | 0 | folded | merge |
 | 2 | usage, or \`--verify\` given a sha that is not the \`PRE\` the stopped fold printed | re-run \`--verify\` with that \`PRE\` sha — never \`HEAD\`, never another |
-| 3 | the base is unknown, \`epic-status.sh\` could not read the branch, or the rebase failed without stopping (nothing folded, nothing recorded) | stop and say so |
+| 3 | the base is unknown, \`epic-status.sh\` could not read the branch, or the rebase failed without stopping (nothing folded, nothing recorded) | run \`epic-status.sh\` alone for its exit. \`epic-status.sh\` 16: the closeout, as \`phases/merge.md\` step 1 maps it. Otherwise re-read the base from origin (\`git -c core.hooksPath=/dev/null fetch origin <base>\`, then \`git -c core.hooksPath=/dev/null remote set-head origin --auto\`) and fold once more: nothing was folded or recorded; a second exit 3 stops, the report naming what was tried and its result |
 | 13 | the rebase stopped on a conflict — or, on \`--verify\`, is still in progress — or, on a plain run, a stopped fold awaits \`--verify <pre>\` (it names the sha) | resolve it, \`git -c core.hooksPath=/dev/null rebase --continue\` (check it exits 0), then \`fold-fixups.sh --verify <PRE sha>\` — the checks run against the tree recorded before the fold. Never a plain re-run: only a passing \`--verify\` spends the record |
 | 10 | the tree moved | stop: a fold that changes the tree is a rewrite. The record stays, so a plain run is refused (13) — the fold is not retried over a moved tree |
 | 11 | the worktree is not clean | untracked output belongs in the child's commit or \`.gitignore\`; a modified file means something still holds the tree — stop it first |
@@ -1306,11 +1306,17 @@ and what they found goes into the report (Output).
    - **Exit 14 — standalone**: run the full tier (**The full tier**, below), then load
      \`phases/merge-squash.md\` — **Squash by scope**.
    - **Exit 12** — the history does not read back to the board: fix it on the branch. **3** — the
-     base is unknown: stop and say so. **15** — the history could not be read: stop and say so.
-     **2** — usage: fix the call.
+     base is unknown — and **15** — the history could not be read: re-read the base from origin
+     (\`git -c core.hooksPath=/dev/null fetch origin <base>\`, then \`git -c core.hooksPath=/dev/null
+     remote set-head origin --auto\`) and run \`epic-status.sh\` once more; a second failure stops on
+     the branch, the report naming the exit, what was tried and its result. **2** — usage: fix the
+     call.
    - **Exit 16** — the range is empty but \`.specnaut/feature.json\` links an epic whose commits have
-     landed (a re-run after the base moved): **stop** and say so — never squash, never close from
-     here; the \`CHILD\` lines cannot be read back. A range holding any commit never reads 16.
+     landed (a re-run after the base moved): go to the closeout: \`phases/merge-close.md\` § Re-entry
+     for that epic, which reads what shipped with \`epic-status.sh --landed\`. A published base with
+     no marker linking it has nothing left to close: say so. The \`CHILD\` lines cannot be read back
+     from the range, so never squash and never land from here. A range holding any commit never
+     reads 16.
    - **Exit 0 — an epic**: do **not** squash: run the full tier (**The full tier**, below), then
      load \`phases/epic-fixups.md\` and fold. Do not merge past a failed fold.
 
