@@ -101,3 +101,23 @@ Deno.test("lfs-push.sh: a failing status is 12, never a clean tree", shimmed, as
     await sb.cleanup();
   }
 });
+
+Deno.test(
+  "lfs-push.sh: an upload that fails once is tried again and pushes (cli#861)",
+  shimmed,
+  async () => {
+    const sb = await lfsBranch();
+    try {
+      const once = join(sb.root, "dropped");
+      const log = join(sb.root, "git.log");
+      const flaky = `[ -e '${once}' ] && exit 0; : >'${once}'; echo 'connection reset' >&2; exit 2`;
+      const r = await sb.scriptWithGit(lfsShim(log, "git-lfs/3.0.0", flaky), "lfs-push.sh");
+      assertEquals(r.code, 0, r.stderr);
+      assertStringIncludes(r.stdout, "LFS pushed");
+      const pushes = (await calls(log)).filter((c) => c.startsWith("lfs push origin "));
+      assertEquals(pushes.length, 2, pushes.join("\n"));
+    } finally {
+      await sb.cleanup();
+    }
+  },
+);

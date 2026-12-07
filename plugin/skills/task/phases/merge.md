@@ -13,8 +13,10 @@ $ARGUMENTS
 - `$ARGUMENTS` may carry, in any order: **`--pr`** — deliver through a pull request instead of a
   local merge; **`--no-close`** — merge and push but leave the backlog item open (a feature
   delivered across several branches, on every branch but the last).
-- The base branch is the one `bash .specnaut/scripts/bash/base-branch.sh` prints. A non-zero exit
-  means it is unknown: stop and say so — never assume `main`.
+- The base branch is the one `bash .specnaut/scripts/bash/base-branch.sh` prints; never assume `main`.
+  A non-zero exit means it is unknown: re-read it from origin (`git -c
+  core.hooksPath=/dev/null remote set-head origin --auto`) and run the script again; a second
+  failure stops, the report naming both tries.
 
 ## The default is a local merge. `--pr` is the opt-in.
 
@@ -99,8 +101,8 @@ and what they found goes into the report (Output).
    runs nothing: say so, and that the last review's test run is the latest the suite ran.
 2. **`--pr` only** — once step 0 has shown the branch's diff, push the branch
    (`bash .specnaut/scripts/bash/lfs-push.sh && git -c core.hooksPath=/dev/null push -u origin <branch>`).
-   A non-zero exit of `lfs-push.sh` stops before the push: 17 is step 4's row, any other is quoted
-   and the phase stops on the branch. Then open the pull request against the base, name any issue its
+   A non-zero exit of `lfs-push.sh` is repaired before the push, by step 4's row of the same
+   number (2: commit what dirties the tree, or check out the branch), under the same rule. Then open the pull request against the base, name any issue its
    body references that `gh pr view <n> --json closingIssuesReferences` omits, report the PR URL,
    run step 5 and step 6, and **stop**: nothing has merged, so the item stays open. After the PR
    lands, `/task resume <n>` settles it. Never use the forge's "Squash and merge": it collapses
@@ -119,23 +121,27 @@ and what they found goes into the report (Output).
    step 0 says.
 4. **Read its exit** — this table maps every exit `land-feature.sh`'s header lists; an exit it does
    not list is a finding: quote it and stop on the branch. A row that rebases runs step 0 right
-   after its `git rebase`, before anything else.
+   after its `git rebase`, before anything else. **A refusal is repaired, then the landing runs
+   again**: the script already applies the repairs that are mechanical and safe (it asks origin
+   twice, drops an unsafe PATH entry, parks the local base's own commits). Each exit gets at most
+   two repairs, counted across the run: the same exit after its second repair stops on the branch,
+   and the report names the exit, each repair tried and its result.
 
    | Exit | Meaning | What you do |
    | :--- | :--- | :--- |
    | 0 | landed and pushed | step 5 |
    | 2 | not on a feature branch | `git -c core.hooksPath=/dev/null checkout <branch>`, land again |
-   | 3 | the base is unknown, or origin does not confirm it as its default | stop and say so, quoting its line — never land on a guessed branch |
+   | 3 | the base is unknown, or origin does not confirm it as its default | re-read the base from origin: `git -c core.hooksPath=/dev/null remote set-head origin --auto`, then `base-branch.sh`. The same base → land again. Another → this phase starts over at step 0 against it: what it judged was judged against the old one. Never land on a guessed branch |
    | 4 | the tree is dirty | commit, or stop whoever holds it |
    | 5 | behind `origin/<base>` | `git -c core.hooksPath=/dev/null rebase refs/remotes/origin/<base>`. Applies cleanly → step 0 at once, then re-run the gates — on the epic path, re-run `epic-status.sh` too and replace the kept `CHILD`/`EPIC` lines, whose shas the rebase changed — and land again. A conflict → `git -c core.hooksPath=/dev/null rebase --abort`, and the branch goes back to `review` — a resolution is a change nobody reviewed |
-   | 6 | the local base holds commits origin lacks (printed: `origin/<base>..<base>`) | **stop on that fact**, quoting the range: they are someone's work. Nothing was rebased or pushed, and the phase does not rebase |
+   | 6 | the local base holds commits origin lacks, and `park-base.sh` could not put them aside (its line names why) | another worktree holds the base, or both `specnaut/unpushed-*` names hold other commits: never touch that worktree or those branches — report its path, and the run goes on with what does not depend on it, as the intake gate's rule says (`phases/auto-chain.md`). Nothing was rebased or pushed. A `PARKED` line on a landing names the branch that keeps the base's own commits and how it was chosen (`REFUSED-LANDING`, `POINTS-AT`, `NEW`): report it |
    | 7 | the push was rejected | quote the remote's message — never `--force`. A rule refused it (protected base, hook): run step 5, then stop and say so. Origin moved: `git -c core.hooksPath=/dev/null checkout <branch>`, `git -c core.hooksPath=/dev/null branch -f <base> refs/remotes/origin/<base>` (the local base holds only this branch's fast-forward), land again — exit 5 follows and its row applies. The close does not run until a landing pushes |
    | 9 | `HEAD` is not the base | the landing stands — it was pushed. Say so, `git -c core.hooksPath=/dev/null checkout <base>`, then step 5 runs: the person who asked must be back where they work |
    | 10 | nothing to land | the branch has no commit origin lacks: say so — nothing merged, nothing to close |
    | 11 | landed and pushed; the branch would not delete with `-d` | the landing stands: step 5 runs. Report the branch that stayed |
-   | 12 | an unexpected git failure before the push | quote it and stop: nothing was pushed |
-   | 13 | the PATH holds an empty, relative or in-repository entry, or no repository holds the working folder (`PATH REFUSED`) | quote it and stop: start the session from a shell without that entry. Nothing moved |
-   | 17 | the git-lfs objects could not be pushed first; its `LFS` line names why | quote that line and stop on the branch: nothing moved, nothing was pushed. `LFS CONFIG CHANGED`: show the `.lfsconfig` diff it names — a legitimate change is pushed or landed by hand, never by this phase. `LFS UNAVAILABLE`, `LFS TOO OLD`: install or upgrade git-lfs, then run the step again. `LFS PUSH FAILED`: say what its output names |
+   | 12 | an unexpected git failure before the push | nothing was pushed: quote it and land again. A lock file or a worktree it names belongs to whoever holds it: never delete or change it |
+   | 13 | no repository holds the working folder, or no git or bash is left once the PATH's unsafe entries are dropped (`PATH REFUSED`) | `cd` to the project's folder, or put git's own folder first on the PATH, then land again. Nothing moved |
+   | 17 | the git-lfs objects could not be pushed first; its `LFS` line names why | nothing moved, nothing was pushed. `LFS UNAVAILABLE`, `LFS TOO OLD`: install or upgrade git-lfs with the system's package manager, then land again. `LFS PUSH FAILED` (the upload already failed twice): fix what its output names — credentials, a quota, the network — then land again. `LFS CONFIG CHANGED`: the branch's `.lfsconfig` change is set aside, since it decides where the objects and the credentials go: restore the base's copy on the branch, as step 1 fixes a failure, run step 1's squash or fold and step 0 again, land, and name the change in the report as not landed |
 
 5. **Settle the card** — the one place this phase decides where the linked item's card goes.
    The item is `.specnaut/feature.json`'s `linked_issue`,

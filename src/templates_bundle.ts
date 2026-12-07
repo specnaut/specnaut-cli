@@ -1238,8 +1238,10 @@ Read \`docs/constitution.md\` before anything else: it is this project's binding
 - \`\$ARGUMENTS\` may carry, in any order: **\`--pr\`** — deliver through a pull request instead of a
   local merge; **\`--no-close\`** — merge and push but leave the backlog item open (a feature
   delivered across several branches, on every branch but the last).
-- The base branch is the one \`bash .specnaut/scripts/bash/base-branch.sh\` prints. A non-zero exit
-  means it is unknown: stop and say so — never assume \`main\`.
+- The base branch is the one \`bash .specnaut/scripts/bash/base-branch.sh\` prints; never assume \`main\`.
+  A non-zero exit means it is unknown: re-read it from origin (\`git -c
+  core.hooksPath=/dev/null remote set-head origin --auto\`) and run the script again; a second
+  failure stops, the report naming both tries.
 
 ## The default is a local merge. \`--pr\` is the opt-in.
 
@@ -1324,8 +1326,8 @@ and what they found goes into the report (Output).
    runs nothing: say so, and that the last review's test run is the latest the suite ran.
 2. **\`--pr\` only** — once step 0 has shown the branch's diff, push the branch
    (\`bash .specnaut/scripts/bash/lfs-push.sh && git -c core.hooksPath=/dev/null push -u origin <branch>\`).
-   A non-zero exit of \`lfs-push.sh\` stops before the push: 17 is step 4's row, any other is quoted
-   and the phase stops on the branch. Then open the pull request against the base, name any issue its
+   A non-zero exit of \`lfs-push.sh\` is repaired before the push, by step 4's row of the same
+   number (2: commit what dirties the tree, or check out the branch), under the same rule. Then open the pull request against the base, name any issue its
    body references that \`gh pr view <n> --json closingIssuesReferences\` omits, report the PR URL,
    run step 5 and step 6, and **stop**: nothing has merged, so the item stays open. After the PR
    lands, \`/task resume <n>\` settles it. Never use the forge's "Squash and merge": it collapses
@@ -1344,23 +1346,27 @@ and what they found goes into the report (Output).
    step 0 says.
 4. **Read its exit** — this table maps every exit \`land-feature.sh\`'s header lists; an exit it does
    not list is a finding: quote it and stop on the branch. A row that rebases runs step 0 right
-   after its \`git rebase\`, before anything else.
+   after its \`git rebase\`, before anything else. **A refusal is repaired, then the landing runs
+   again**: the script already applies the repairs that are mechanical and safe (it asks origin
+   twice, drops an unsafe PATH entry, parks the local base's own commits). Each exit gets at most
+   two repairs, counted across the run: the same exit after its second repair stops on the branch,
+   and the report names the exit, each repair tried and its result.
 
    | Exit | Meaning | What you do |
    | :--- | :--- | :--- |
    | 0 | landed and pushed | step 5 |
    | 2 | not on a feature branch | \`git -c core.hooksPath=/dev/null checkout <branch>\`, land again |
-   | 3 | the base is unknown, or origin does not confirm it as its default | stop and say so, quoting its line — never land on a guessed branch |
+   | 3 | the base is unknown, or origin does not confirm it as its default | re-read the base from origin: \`git -c core.hooksPath=/dev/null remote set-head origin --auto\`, then \`base-branch.sh\`. The same base → land again. Another → this phase starts over at step 0 against it: what it judged was judged against the old one. Never land on a guessed branch |
    | 4 | the tree is dirty | commit, or stop whoever holds it |
    | 5 | behind \`origin/<base>\` | \`git -c core.hooksPath=/dev/null rebase refs/remotes/origin/<base>\`. Applies cleanly → step 0 at once, then re-run the gates — on the epic path, re-run \`epic-status.sh\` too and replace the kept \`CHILD\`/\`EPIC\` lines, whose shas the rebase changed — and land again. A conflict → \`git -c core.hooksPath=/dev/null rebase --abort\`, and the branch goes back to \`review\` — a resolution is a change nobody reviewed |
-   | 6 | the local base holds commits origin lacks (printed: \`origin/<base>..<base>\`) | **stop on that fact**, quoting the range: they are someone's work. Nothing was rebased or pushed, and the phase does not rebase |
+   | 6 | the local base holds commits origin lacks, and \`park-base.sh\` could not put them aside (its line names why) | another worktree holds the base, or both \`specnaut/unpushed-*\` names hold other commits: never touch that worktree or those branches — report its path, and the run goes on with what does not depend on it, as the intake gate's rule says (\`phases/auto-chain.md\`). Nothing was rebased or pushed. A \`PARKED\` line on a landing names the branch that keeps the base's own commits and how it was chosen (\`REFUSED-LANDING\`, \`POINTS-AT\`, \`NEW\`): report it |
    | 7 | the push was rejected | quote the remote's message — never \`--force\`. A rule refused it (protected base, hook): run step 5, then stop and say so. Origin moved: \`git -c core.hooksPath=/dev/null checkout <branch>\`, \`git -c core.hooksPath=/dev/null branch -f <base> refs/remotes/origin/<base>\` (the local base holds only this branch's fast-forward), land again — exit 5 follows and its row applies. The close does not run until a landing pushes |
    | 9 | \`HEAD\` is not the base | the landing stands — it was pushed. Say so, \`git -c core.hooksPath=/dev/null checkout <base>\`, then step 5 runs: the person who asked must be back where they work |
    | 10 | nothing to land | the branch has no commit origin lacks: say so — nothing merged, nothing to close |
    | 11 | landed and pushed; the branch would not delete with \`-d\` | the landing stands: step 5 runs. Report the branch that stayed |
-   | 12 | an unexpected git failure before the push | quote it and stop: nothing was pushed |
-   | 13 | the PATH holds an empty, relative or in-repository entry, or no repository holds the working folder (\`PATH REFUSED\`) | quote it and stop: start the session from a shell without that entry. Nothing moved |
-   | 17 | the git-lfs objects could not be pushed first; its \`LFS\` line names why | quote that line and stop on the branch: nothing moved, nothing was pushed. \`LFS CONFIG CHANGED\`: show the \`.lfsconfig\` diff it names — a legitimate change is pushed or landed by hand, never by this phase. \`LFS UNAVAILABLE\`, \`LFS TOO OLD\`: install or upgrade git-lfs, then run the step again. \`LFS PUSH FAILED\`: say what its output names |
+   | 12 | an unexpected git failure before the push | nothing was pushed: quote it and land again. A lock file or a worktree it names belongs to whoever holds it: never delete or change it |
+   | 13 | no repository holds the working folder, or no git or bash is left once the PATH's unsafe entries are dropped (\`PATH REFUSED\`) | \`cd\` to the project's folder, or put git's own folder first on the PATH, then land again. Nothing moved |
+   | 17 | the git-lfs objects could not be pushed first; its \`LFS\` line names why | nothing moved, nothing was pushed. \`LFS UNAVAILABLE\`, \`LFS TOO OLD\`: install or upgrade git-lfs with the system's package manager, then land again. \`LFS PUSH FAILED\` (the upload already failed twice): fix what its output names — credentials, a quota, the network — then land again. \`LFS CONFIG CHANGED\`: the branch's \`.lfsconfig\` change is set aside, since it decides where the objects and the credentials go: restore the base's copy on the branch, as step 1 fixes a failure, run step 1's squash or fold and step 0 again, land, and name the change in the report as not landed |
 
 5. **Settle the card** — the one place this phase decides where the linked item's card goes.
    The item is \`.specnaut/feature.json\`'s \`linked_issue\`,
@@ -21629,34 +21635,44 @@ echo "fold-fixups: folded — tree unchanged, worktree clean, one commit per chi
 # In order: HEAD is a branch other than the base, and the tree is clean;
 # \`origin/<base>\` is fetched, origin confirms <base> is its default branch,
 # and the branch contains it and holds at least one commit origin lacks; HEAD's
-# git-lfs objects are pushed (lfs-push.sh); the base is checked out and
-# fast-forwarded to HEAD's commit; the base is pushed with an
+# git-lfs objects are pushed (lfs-push.sh); a local base holding commits origin
+# lacks is put back on origin's, those commits kept on a branch (park-base.sh);
+# the base is checked out and fast-forwarded to HEAD's commit; the base is pushed with an
 # explicit refspec and never its tags; the merged branch is deleted with \`-d\`;
 # HEAD is verified to be the base. No git hook runs at any step. The base is
 # base-branch.sh's — local-only, so origin is asked here, on the path that
 # already talks to it — never an argument. Reaching it is the instruction to
 # land: it reads no mode.
 #
-# Prints \`LANDED <base> <first>..<last> <n> commit(s)\` once the push landed.
+# Prints \`LANDED <base> <first>..<last> <n> commit(s)\` once the push landed,
+# after park-base.sh's \`PARKED ...\` line when it put commits aside.
+#
+# A repair that is mechanical and safe is applied here, never left to a stop
+# (cli#861): a fetch or an ls-remote that fails is asked once more; a PATH entry
+# that could supply a command from the tree is dropped (_hooks_off.sh); the
+# local base's own commits are parked. phases/merge.md maps the repair of every
+# exit that is left.
 #
 # Exit — the full table; phases/merge.md maps each one:
 #   0  landed and pushed
 #   2  usage, or not on a feature branch
-#   3  base unknown, or origin does not confirm it: the fetch failed, or
-#      \`ls-remote --symref origin HEAD\` failed or names anything but
+#   3  base unknown, or origin does not confirm it: the fetch failed twice,
+#      or \`ls-remote --symref origin HEAD\` failed twice or names anything but
 #      exactly refs/heads/<base>
 #   4  the tree is dirty
 #   5  behind origin/<base>
-#   6  the local <base> has commits origin/<base> lacks — printed as
-#      \`origin/<base>..<base>\`; nothing rebased, nothing pushed
+#   6  the local <base> has commits origin/<base> lacks and park-base.sh could
+#      not put them aside (its line names why), or the base still would not
+#      fast-forward; nothing rebased, nothing pushed
 #   7  the push was rejected (the merge stays on the local base; nothing is
-#      retried, never forced)
+#      retried, never forced), recorded as refs/specnaut/refused/<branch> at
+#      the commit, which park-base.sh reads; a landing that pushes deletes it
 #   9  HEAD is not the base afterwards
 #   10 nothing to land: the branch has no commit origin/<base> lacks
 #   11 landed and pushed, but the branch would not delete with -d (it stays)
 #   12 an unexpected git failure before the push, named on stderr
-#   13 the PATH holds an empty, relative or in-repository entry, or no
-#      repository holds the working folder (PATH REFUSED, naming it). Nothing
+#   13 no repository holds the working folder, or no git or bash is left on
+#      the PATH once its unsafe entries are dropped (PATH REFUSED). Nothing
 #      moved
 #   17 HEAD's git-lfs objects could not be pushed first (lfs-push.sh: its LFS
 #      line names why). Nothing moved; the git push never ran
@@ -21677,7 +21693,7 @@ here=\$(CDPATH="" cd "\${here:-/}" && pwd)
 # shellcheck source=./_hooks_off.sh
 . "\$here/_hooks_off.sh" land-feature
 # Before the first command looked up on the PATH: \`bash\` below is one.
-refuse_unsafe_path landed
+clean_unsafe_path landed
 
 if [ \$# -gt 0 ]; then
   echo "usage: land-feature.sh" >&2
@@ -21700,13 +21716,29 @@ if [ -n "\$dirty" ]; then
   exit 4
 fi
 
-if ! GIT_TERMINAL_PROMPT=0 git fetch --quiet origin "refs/heads/\$base:refs/remotes/origin/\$base"; then
-  echo "land-feature: could not fetch \$base from origin — offline, or origin has no \$base" >&2
+# Each read of origin is asked twice before it is exit 3: a dropped connection is the usual cause,
+# and asking again changes nothing else.
+fetched=0
+for _ in 1 2; do
+  if GIT_TERMINAL_PROMPT=0 git fetch --quiet origin "refs/heads/\$base:refs/remotes/origin/\$base"; then
+    fetched=1
+    break
+  fi
+done
+if [ "\$fetched" = 0 ]; then
+  echo "land-feature: could not fetch \$base from origin, twice - offline, or origin has no \$base" >&2
   exit 3
 fi
 # An exact match, never a tail one: \`main\` must not pass for \`refs/heads/team/main\`.
-if ! answer=\$(GIT_TERMINAL_PROMPT=0 git ls-remote --symref origin HEAD); then
-  echo "land-feature: origin could not be asked for its default branch (git ls-remote --symref origin HEAD failed)" >&2
+asked=0
+for _ in 1 2; do
+  if answer=\$(GIT_TERMINAL_PROMPT=0 git ls-remote --symref origin HEAD); then
+    asked=1
+    break
+  fi
+done
+if [ "\$asked" = 0 ]; then
+  echo "land-feature: origin could not be asked for its default branch, twice (git ls-remote --symref origin HEAD failed)" >&2
   exit 3
 fi
 default=\$(printf '%s\\n' "\$answer" | awk '\$1 == "ref:" && \$3 == "HEAD" { print \$2; exit }')
@@ -21741,6 +21773,24 @@ case \$rc in
     ;;
 esac
 
+# The local base's own commits go aside before it moves: fast-forwarded over, they would be
+# pushed with this branch; left, the fast-forward is refused. Kept on a branch, never pushed.
+# A branch that already contains the local base carries them in its own range, which was judged
+# with it: nothing to put aside then.
+rc=0 parked="PARK none"
+if ! git merge-base --is-ancestor "refs/heads/\$base" HEAD 2>/dev/null; then
+  parked=\$(bash "\$here/park-base.sh") || rc=\$?
+fi
+case \$rc in
+  0) ;;
+  12) exit 12 ;;
+  *)
+    echo "land-feature: the local \$base holds commits origin/\$base lacks, and park-base.sh could not put them aside (exit \$rc) - nothing was pushed" >&2
+    exit 6
+    ;;
+esac
+[ "\$parked" = "PARK none" ] || printf '%s\\n' "\$parked"
+
 git checkout --quiet "\$base"
 # The commit read above, never the branch's name: a ref that moved since would land unchecked. A base that already contained it and more stays where it is: it holds
 # commits origin lacks.
@@ -21748,16 +21798,22 @@ if ! git merge --quiet --ff-only "\$land" || [ "\$(git rev-parse HEAD)" != "\$la
   git checkout --quiet "\$branch"
   echo "land-feature: the local \$base has commits origin/\$base lacks (origin/\$base..\$base):" >&2
   git --no-pager log --format='  %h %s' "refs/remotes/origin/\$base..refs/heads/\$base" >&2
-  echo "land-feature: \$base cannot fast-forward to \$branch. Nothing was rebased or pushed — those commits are someone's work; stop on them" >&2
+  echo "land-feature: \$base cannot fast-forward to \$branch. Nothing was rebased or pushed - park-base.sh puts those commits aside; land again" >&2
   exit 6
 fi
 if ! out=\$(git -c push.followTags=false push --quiet --no-follow-tags origin "refs/heads/\$base:refs/heads/\$base" 2>&1); then
   printf '%s\\n' "\$out" >&2
-  echo "land-feature: the push was rejected — the merge stays on the local \$base — never --force; phases/merge.md maps the recovery" >&2
+  # Recorded, so the intake gate tells this landing from any branch that holds the same commits
+  # (park-base.sh's REFUSED-LANDING): a ref under refs/specnaut/, which no push sends.
+  git update-ref "refs/specnaut/refused/\$branch" "\$land" ||
+    echo "land-feature: could not record refs/specnaut/refused/\$branch" >&2
+  echo "land-feature: the push was rejected - the merge stays on the local \$base - never --force; phases/merge.md maps the recovery" >&2
   exit 7
 fi
 # The push landed: from here on nothing reads as a failed landing.
 trap - ERR
+# A record of an earlier refusal of this branch's push is spent.
+git update-ref -d "refs/specnaut/refused/\$branch" 2>/dev/null || true
 deleted=1
 git branch --quiet -d "\$branch" || deleted=0
 now=\$(git symbolic-ref --quiet --short HEAD || true)
@@ -21802,10 +21858,10 @@ fi
 #   2  usage, or <commit> is not HEAD on a clean tree
 #   3  the base is unknown
 #   12 an unexpected git failure, named on stderr
-#   13 the PATH holds an entry _hooks_off.sh refuses, or no repository holds the working folder
-#      (PATH REFUSED)
+#   13 no repository holds the working folder, or no git or bash is left once _hooks_off.sh drops
+#      the PATH's unsafe entries (PATH REFUSED)
 #   17 the objects could not be pushed, so the commits must not be: LFS UNAVAILABLE, LFS TOO OLD,
-#      LFS CONFIG CHANGED or LFS PUSH FAILED, named on stderr
+#      LFS CONFIG CHANGED or LFS PUSH FAILED (the upload failed twice), named on stderr
 #
 # Usage: lfs-push.sh [<commit sha>]
 set -Eeuo pipefail
@@ -21819,7 +21875,7 @@ here=\$(CDPATH="" cd "\${here:-/}" && pwd)
 # shellcheck source=./_hooks_off.sh
 . "\$here/_hooks_off.sh" lfs-push
 # git-lfs and git are looked up on it.
-refuse_unsafe_path pushed
+clean_unsafe_path pushed
 
 refuse() {
   echo "lfs-push: \$1 - \$2. Nothing was pushed" >&2
@@ -21889,12 +21945,17 @@ redact_urls() {
 # The upload, an incomplete push refused: a \`-c\` outranks every file git-lfs reads its config from.
 # Its output is printed redacted; it runs, as every git here does, without the trace and debug
 # variables _hooks_off.sh cleared, which would print the Authorization header no redaction sees.
+# A failed upload is tried once more before it is refused (cli#861): a push of objects origin
+# already holds sends nothing again, and a dropped connection is the usual cause.
 push_objects() {
-  local out
-  if ! out=\$(GIT_TERMINAL_PROMPT=0 git -c lfs.allowincompletepush=false lfs push origin "\$c" 2>&1); then
+  local out try
+  for try in 1 2; do
+    if out=\$(GIT_TERMINAL_PROMPT=0 git -c lfs.allowincompletepush=false lfs push origin "\$c" 2>&1); then
+      return 0
+    fi
     printf '%s\\n' "\$out" | redact_urls >&2
-    refuse "LFS PUSH FAILED" "git lfs push origin \${c:0:12} failed"
-  fi
+  done
+  refuse "LFS PUSH FAILED" "git lfs push origin \${c:0:12} failed twice"
 }
 
 if [ \$# -gt 1 ] || { [ \$# -eq 1 ] && ! [[ \$1 =~ ^[0-9a-f]{40}([0-9a-f]{24})?\$ ]]; }; then
@@ -21935,12 +21996,139 @@ echo "LFS pushed \${c:0:12}"
   {
     category: "spec-root",
     name: "specify",
+    suffix: "scripts/bash/park-base.sh",
+    content: `#!/usr/bin/env bash
+# Puts the local base back on origin's when it holds commits origin lacks (cli#861) - the one home
+# of that repair. land-feature.sh runs it before it fast-forwards the base, and the intake gate
+# (phases/auto-chain.md) before new work starts: landed over, those commits would be pushed with
+# another branch; built on, they would ride into new work. Nothing is lost and nothing is pushed:
+# a local branch other than the base pointing at the base's tip keeps them, else a new branch,
+# specnaut/unpushed-<sha12> (the full sha when that name holds another commit). A branch that only
+# contains the tip is never chosen: it holds work of its own. Offline: origin/<base> is what was
+# last fetched. No git hook runs (_hooks_off.sh).
+#
+# Prints \`PARK none\` when the local base holds nothing origin lacks, or there is no local base;
+# else \`PARKED <base> <sha12> <n> commit(s) on <branch> <class>\`, <branch> the one that keeps them
+# and <class> how it was chosen - the intake gate (phases/auto-chain.md) lands REFUSED-LANDING
+# alone, and reports the others:
+#   REFUSED-LANDING  the branch land-feature.sh fast-forwarded the base to and could not push: it
+#                    recorded refs/specnaut/refused/<branch> at this tip
+#   POINTS-AT        another branch pointing at the tip, with no such record
+#   NEW              no branch pointed at it: specnaut/unpushed-<sha>, made here
+#
+# Exit:
+#   0  parked, or nothing to park
+#   2  usage
+#   3  the base is unknown, or refs/remotes/origin/<base> is not here
+#   4  HEAD is the base and the tree is dirty: uncommitted work may rest on those commits
+#   6  they could not be put aside - the base is checked out in another worktree (its path
+#      named on stderr), or both specnaut/unpushed- names hold other commits; the base unmoved
+#   12 an unexpected git failure, named on stderr
+#   13 PATH REFUSED (_hooks_off.sh)
+#
+# Usage: park-base.sh
+set -Eeuo pipefail
+export GIT_OPTIONAL_LOCKS=0
+here=\${BASH_SOURCE[0]}
+# Git Bash runs a script by its Windows path too (C:\\...\\bash\\<name>.sh): cut at the last \`/\` or \`\\\`.
+case \$here in *[/\\\\]*) here=\${here%[/\\\\]*} ;; *) here=. ;; esac
+here=\$(CDPATH="" cd "\${here:-/}" && pwd)
+# land-feature.sh's prologue, for its reason: every git call runs no hook, a failure is exit 12.
+# shellcheck source=./_hooks_off.sh
+. "\$here/_hooks_off.sh" park-base
+clean_unsafe_path moved
+
+if [ \$# -gt 0 ]; then
+  echo "usage: park-base.sh" >&2
+  exit 2
+fi
+base=\$(bash "\$here/base-branch.sh") || exit 3
+origin=refs/remotes/origin/\$base
+if ! git rev-parse --verify --quiet "\$origin^{commit}" >/dev/null; then
+  echo "park-base: no \$origin here - fetch it: git -c core.hooksPath=/dev/null fetch origin \$base" >&2
+  exit 3
+fi
+if ! tip=\$(git rev-parse --verify --quiet "refs/heads/\$base^{commit}"); then
+  echo "PARK none"
+  exit 0
+fi
+n=\$(git rev-list --count "\$origin..\$tip")
+if [ "\$n" -eq 0 ]; then
+  echo "PARK none"
+  exit 0
+fi
+on=\$(git symbolic-ref --quiet --short HEAD || true)
+if [ "\$on" = "\$base" ]; then
+  dirty=\$(git status --porcelain)
+  if [ -n "\$dirty" ]; then
+    echo "park-base: HEAD is \$base and the tree is dirty - commit or stash that work, then run it again. Nothing moved" >&2
+    exit 4
+  fi
+fi
+
+# The branch that keeps them: one pointing at the tip, under a name a report can show - the one
+# whose refused push was recorded first.
+keeper="" class="" made=0
+refs=\$(git for-each-ref --points-at "\$tip" --format='%(refname)' refs/heads)
+while IFS= read -r ref; do
+  [ -n "\$ref" ] && [ "\$ref" != "refs/heads/\$base" ] || continue
+  [[ \$ref =~ ^refs/heads/[A-Za-z0-9][A-Za-z0-9._/-]*\$ ]] && [[ \$ref != *..* ]] || continue
+  name=\${ref#refs/heads/}
+  rec=\$(git rev-parse --verify --quiet "refs/specnaut/refused/\$name^{commit}" || true)
+  if [ "\$rec" = "\$tip" ]; then
+    keeper=\$name class=REFUSED-LANDING
+    break
+  fi
+  [ -n "\$keeper" ] || keeper=\$name class=POINTS-AT
+done <<<"\$refs"
+if [ -z "\$keeper" ]; then
+  class=NEW
+  for keeper in "specnaut/unpushed-\${tip:0:12}" "specnaut/unpushed-\$tip"; do
+    have=\$(git rev-parse --verify --quiet "refs/heads/\$keeper^{commit}" || true)
+    if [ -z "\$have" ]; then
+      git branch --quiet "\$keeper" "\$tip"
+      made=1
+      break
+    fi
+    [ "\$have" != "\$tip" ] || break
+    keeper=""
+  done
+  if [ -z "\$keeper" ]; then
+    echo "park-base: specnaut/unpushed-\${tip:0:12} and specnaut/unpushed-\$tip both hold other commits - nothing moved" >&2
+    exit 6
+  fi
+fi
+
+# reset --keep on the checked-out base: its tree is clean, and the commits are on the keeper.
+if [ "\$on" = "\$base" ]; then
+  moved=\$(git reset --quiet --keep "\$origin" 2>&1) && ok=1 || ok=0
+else
+  moved=\$(git branch --quiet -f "\$base" "\$origin" 2>&1) && ok=1 || ok=0
+fi
+if [ "\$ok" = 0 ]; then
+  printf '%s\\n' "\$moved" >&2
+  [ "\$made" = 0 ] || git branch --quiet -D "\$keeper"
+  # Another worktree's checkout is never touched: its path is named for the report.
+  wt=\$(git worktree list --porcelain 2>/dev/null |
+    awk -v b="branch refs/heads/\$base" '/^worktree / { w = substr(\$0, 10) } \$0 == b { print w; exit }' || true)
+  echo "park-base: \$base could not be moved to \$origin\${wt:+ - the worktree at \$wt holds it}. It is left as it is, and so is that worktree. Nothing moved" >&2
+  exit 6
+fi
+printf 'PARKED %s %s %s commit(s) on %s %s\\n' "\$base" "\${tip:0:12}" "\$n" "\$keeper" "\$class"
+`,
+    executable: true,
+    backend: null,
+    skipIfExists: false,
+  },
+  {
+    category: "spec-root",
+    name: "specify",
     suffix: "scripts/bash/_hooks_off.sh",
     content: `# shellcheck shell=bash
 # _hooks_off.sh <name> - the prologue land-feature.sh and lfs-push.sh share (cli#806). Sourced,
 # never run, under the caller's \`set -Eeuo pipefail\`, and before the rest of the caller: an alias
 # applies only to lines bash parses after it is defined, and both callers call git. <name> is the
-# caller's, into \`me\`: what it, the ERR trap and refuse_unsafe_path print starts with it.
+# caller's, into \`me\`: what it, the ERR trap and clean_unsafe_path print starts with it.
 
 # Every git call of the caller runs no hook: the branch being landed could commit hooks and a
 # repository-relative core.hooksPath naming them, and the caller fetches, checks out, merges and
@@ -21984,24 +22172,36 @@ trap 'unexpected \$? "\$BASH_COMMAND"' ERR
 
 # The PATH, judged before the first command it names runs - \`bash\`, \`git\` and \`specnaut\` are all
 # looked up on it. An empty or a relative entry is searched from the working folder, and an entry
-# in the tree finds what the branch put there, so either can supply any command: the first one is
-# refused by name. Builtins only, git included: it is one of those commands. The Claude Code
-# hooks hold the PATH to the same rule.
+# in the tree finds what the branch put there, so either can supply any command: each one is
+# dropped from this run's PATH, named on stderr (cli#861). Dropping it gives the guarantee a
+# refusal gave, and the landing goes on: the launcher of the Claude Code hooks drops the same
+# entries (_clean-path.sh). Builtins only, git included: it is one of those commands. With no
+# repository holding the working folder there is nothing to judge an entry against, and with no
+# git or no bash left on the kept entries nothing can run: both are refused (13).
 # \$1 is what the caller did not do when it refuses: \`landed\`, \`pushed\`.
-refuse_unsafe_path() {
-  local rest=\${PATH-}: e top why
+clean_unsafe_path() {
+  local rest=\${PATH-}: e top why kept=""
   tree_top "\$(pwd -P)"
   if [ -z "\$top" ]; then
-    echo "\$me: PATH REFUSED: no repository holds the working folder, so its PATH cannot be judged against one - nothing was \$1" >&2
+    echo "\$me: PATH REFUSED: no repository holds the working folder, so its PATH cannot be judged against one - run it from the project's folder. Nothing was \$1" >&2
     exit 13
   fi
   while [ -n "\$rest" ]; do
     e=\${rest%%:*}
     rest=\${rest#*:}
-    entry_unsafe "\$e" || continue
-    echo "\$me: PATH REFUSED: entry '\$e' \$why - start the session from a shell without that entry. Nothing was \$1" >&2
-    exit 13
+    if entry_unsafe "\$e"; then
+      echo "\$me: PATH CLEANED: entry '\$e' \$why - dropped from this run's PATH" >&2
+      continue
+    fi
+    kept=\${kept:+\$kept:}\$e
   done
+  # An empty PATH is searched from the working folder: with nothing kept, one that finds nothing.
+  PATH=\${kept:-/dev/null}
+  hash -r
+  if ! type -P git >/dev/null || ! type -P bash >/dev/null; then
+    echo "\$me: PATH REFUSED: no git or no bash is left on the PATH once its unsafe entries are dropped - nothing was \$1" >&2
+    exit 13
+  fi
 }
 
 # The top of the tree \$1 is in, into \`top\`: the nearest folder at or above it holding a \`.git\`
@@ -25130,7 +25330,7 @@ specnaut-guide
 # settings.json runs with bash. An empty or a relative entry is searched from the working folder,
 # and an entry in the tree finds what a branch put there, so either could supply \`bash\` itself.
 # The launcher drops such entries rather than refuse: it runs before every call of every session,
-# and removal gives the same guarantee. The rule of refuse_unsafe_path in _hooks_off.sh; one test
+# and removal gives the same guarantee. The rule of clean_unsafe_path in _hooks_off.sh; one test
 # holds both to the same functions.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
 # POSIX sh and \`local\`, so the /bin/sh that runs the launcher reads it as bash does; an assignment

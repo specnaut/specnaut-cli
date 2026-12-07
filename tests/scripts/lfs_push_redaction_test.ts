@@ -54,7 +54,11 @@ Deno.test(
         const rest = url.slice(url.indexOf("://") + 3).includes("/") ? "/<redacted>" : "";
         return `denied: ${scheme}://${host}${rest} (retry)`;
       });
-      assertEquals(r.stderr.split("\n").filter((l) => l.startsWith("denied: ")), expected);
+      // Once per try: the upload is tried twice before it is refused (cli#861).
+      assertEquals(r.stderr.split("\n").filter((l) => l.startsWith("denied: ")), [
+        ...expected,
+        ...expected,
+      ]);
     } finally {
       await sb.cleanup();
     }
@@ -105,7 +109,11 @@ Deno.test(
       const seen = async (env: Record<string, string>) => {
         const r = await sb.scriptWithGitEnv(env, shim, "lfs-push.sh");
         assertEquals(r.code, 17, r.stderr);
-        return r.stderr.split("\n").filter((l) => l.startsWith("seen: "));
+        const lines = r.stderr.split("\n").filter((l) => l.startsWith("seen: "));
+        // The upload is tried twice (cli#861), and both tries see the same GODEBUG.
+        assertEquals(lines.length, 2, r.stderr);
+        assertEquals(lines[0], lines[1]);
+        return lines.slice(1);
       };
       const GODEBUG = "madvdontneed=1,http2debug=2,x509sha1=1,,xhttp2debug=1,http2client=0";
       assertEquals(await seen({ GODEBUG }), ["seen: madvdontneed=1,x509sha1=1,http2client=0"]);

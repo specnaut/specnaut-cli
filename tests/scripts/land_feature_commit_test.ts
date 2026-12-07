@@ -34,20 +34,24 @@ Deno.test("a branch that moves after the judgement still lands the judged commit
   }
 });
 
-Deno.test("a local base that already holds the branch and more is 6: nothing pushed", async () => {
+Deno.test("a local base that holds the branch and more lands the branch, the rest parked", async () => {
+  // cli#861: what was exit 6 is repaired in the script; the extra commit is kept, never pushed.
   const sb = await featureBranch();
   try {
-    const before = await git(sb.remote, "rev-parse", "main");
+    const head = await git(sb.work, "rev-parse", "feature");
     await git(sb.work, "checkout", "--quiet", "main");
     await git(sb.work, "merge", "--quiet", "--ff-only", "feature");
     const extra = await sb.commit("l", "l\n", "chore: local only");
     await git(sb.work, "checkout", "--quiet", "feature");
     const r = await sb.script("land-feature.sh");
-    assertEquals(r.code, 6, r.stderr);
-    assertStringIncludes(r.stderr, "chore: local only");
-    assertEquals(await git(sb.remote, "rev-parse", "main"), before);
-    assertEquals(await git(sb.work, "rev-parse", "main"), extra);
-    assertEquals(await git(sb.work, "symbolic-ref", "--short", "HEAD"), "feature");
+    assertEquals(r.code, 0, r.stderr);
+    const keeper = `specnaut/unpushed-${extra.slice(0, 12)}`;
+    assertStringIncludes(
+      r.stdout,
+      `PARKED main ${extra.slice(0, 12)} 2 commit(s) on ${keeper} NEW`,
+    );
+    assertEquals(await git(sb.remote, "rev-parse", "main"), head);
+    assertEquals(await git(sb.work, "rev-parse", keeper), extra);
   } finally {
     await sb.cleanup();
   }

@@ -114,29 +114,6 @@ Deno.test("every merge script finds base-branch.sh when run by bare name from it
   }
 });
 
-Deno.test("a local base ahead of origin is 6: the range is printed, nothing is rebased or pushed", async () => {
-  // By the fast-forward the branch already contains origin/<base>, so exit 6
-  // can only mean the local base holds commits origin lacks — a fact to stop on.
-  const sb = await sandbox();
-  try {
-    const local = await sb.commit("l", "l\n", "chore: local only");
-    await git(sb.work, "switch", "--quiet", "-c", "feature", "origin/main");
-    const head = await sb.commit("f", "x\n", "feat(7): a feature");
-    const before = await git(sb.remote, "rev-parse", "main");
-    const r = await sb.script("land-feature.sh");
-    assertEquals(r.code, 6, r.stderr);
-    assertStringIncludes(r.stderr, "origin/main..main");
-    assertStringIncludes(r.stderr, local.slice(0, 7));
-    assertStringIncludes(r.stderr, "chore: local only");
-    assertEquals(await git(sb.work, "symbolic-ref", "--short", "HEAD"), "feature");
-    assertEquals(await git(sb.work, "rev-parse", "HEAD"), head, "the branch was rewritten");
-    assertEquals(await git(sb.work, "rev-parse", "main"), local);
-    assertEquals(await git(sb.remote, "rev-parse", "main"), before);
-  } finally {
-    await sb.cleanup();
-  }
-});
-
 Deno.test("a branch with nothing origin lacks is 10, never a LANDED of 0 commits", async () => {
   const sb = await sandbox();
   try {

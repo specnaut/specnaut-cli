@@ -3,7 +3,7 @@ import { hermetic, run } from "./git_sandbox.ts";
 import { ifMissing, type Layout, type Shells } from "./resolve_verifier_layout.ts";
 
 /**
- * The PATH rule as the landing runs it: `refuse_unsafe_path` of `_hooks_off.sh`, which
+ * The PATH rule as the landing runs it: `clean_unsafe_path` of `_hooks_off.sh`, which
  * `land-feature.sh` and `lfs-push.sh` source, run as a snippet and as `land-feature.sh` itself.
  * One table of PATHs runs both, in the layout of resolve_verifier_layout.ts; `_clean-path.sh`,
  * which the launcher of the Claude Code hooks sources, holds the same functions
@@ -15,11 +15,14 @@ const at = (path: string) => fromFileUrl(new URL(path, TEMPLATES));
 export const BASH_DIR = at("core/specnaut/scripts/bash/");
 export const HOOKS = at("harness-specific/claude/hooks/");
 
-/** The PATH rule as land-feature.sh runs it: its shell options and `_hooks_off.sh` first. */
+/**
+ * The PATH rule as land-feature.sh runs it: its shell options and `_hooks_off.sh` first. Past the
+ * rule it answers with the PATH the rule kept, which is what every later command is looked up on.
+ */
 const LAND = `set -Eeuo pipefail
 . '${join(BASH_DIR, "_hooks_off.sh")}' land-feature
-refuse_unsafe_path landed
-sn=passed`;
+clean_unsafe_path landed
+sn="passed $PATH"`;
 
 /**
  * A stub's answer: the file that ran and the PATH it was given; or a refusal and the exit it came

@@ -2,7 +2,7 @@
 # _hooks_off.sh <name> - the prologue land-feature.sh and lfs-push.sh share (cli#806). Sourced,
 # never run, under the caller's `set -Eeuo pipefail`, and before the rest of the caller: an alias
 # applies only to lines bash parses after it is defined, and both callers call git. <name> is the
-# caller's, into `me`: what it, the ERR trap and refuse_unsafe_path print starts with it.
+# caller's, into `me`: what it, the ERR trap and clean_unsafe_path print starts with it.
 
 # Every git call of the caller runs no hook: the branch being landed could commit hooks and a
 # repository-relative core.hooksPath naming them, and the caller fetches, checks out, merges and
@@ -46,24 +46,36 @@ trap 'unexpected $? "$BASH_COMMAND"' ERR
 
 # The PATH, judged before the first command it names runs - `bash`, `git` and `specnaut` are all
 # looked up on it. An empty or a relative entry is searched from the working folder, and an entry
-# in the tree finds what the branch put there, so either can supply any command: the first one is
-# refused by name. Builtins only, git included: it is one of those commands. The Claude Code
-# hooks hold the PATH to the same rule.
+# in the tree finds what the branch put there, so either can supply any command: each one is
+# dropped from this run's PATH, named on stderr (cli#861). Dropping it gives the guarantee a
+# refusal gave, and the landing goes on: the launcher of the Claude Code hooks drops the same
+# entries (_clean-path.sh). Builtins only, git included: it is one of those commands. With no
+# repository holding the working folder there is nothing to judge an entry against, and with no
+# git or no bash left on the kept entries nothing can run: both are refused (13).
 # $1 is what the caller did not do when it refuses: `landed`, `pushed`.
-refuse_unsafe_path() {
-  local rest=${PATH-}: e top why
+clean_unsafe_path() {
+  local rest=${PATH-}: e top why kept=""
   tree_top "$(pwd -P)"
   if [ -z "$top" ]; then
-    echo "$me: PATH REFUSED: no repository holds the working folder, so its PATH cannot be judged against one - nothing was $1" >&2
+    echo "$me: PATH REFUSED: no repository holds the working folder, so its PATH cannot be judged against one - run it from the project's folder. Nothing was $1" >&2
     exit 13
   fi
   while [ -n "$rest" ]; do
     e=${rest%%:*}
     rest=${rest#*:}
-    entry_unsafe "$e" || continue
-    echo "$me: PATH REFUSED: entry '$e' $why - start the session from a shell without that entry. Nothing was $1" >&2
-    exit 13
+    if entry_unsafe "$e"; then
+      echo "$me: PATH CLEANED: entry '$e' $why - dropped from this run's PATH" >&2
+      continue
+    fi
+    kept=${kept:+$kept:}$e
   done
+  # An empty PATH is searched from the working folder: with nothing kept, one that finds nothing.
+  PATH=${kept:-/dev/null}
+  hash -r
+  if ! type -P git >/dev/null || ! type -P bash >/dev/null; then
+    echo "$me: PATH REFUSED: no git or no bash is left on the PATH once its unsafe entries are dropped - nothing was $1" >&2
+    exit 13
+  fi
 }
 
 # The top of the tree $1 is in, into `top`: the nearest folder at or above it holding a `.git`

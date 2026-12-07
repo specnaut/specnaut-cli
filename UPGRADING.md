@@ -84,6 +84,15 @@ report lists each changed file. `merge: manual` asks as before. The mode comes f
 started from or origin's current base says `manual`, the merge asks. A branch that changes
 `.specnaut/scripts/` always asks.
 
+### Every landing refusal comes with a repair
+
+Run `specnaut upgrade`; nothing else needs a hand. Each refusal from `land-feature.sh` now names a
+repair: the merge applies it and lands again, and it stops only when the same repair has failed
+twice. Some repairs happen inside the scripts. An unsafe `PATH` entry is dropped instead of refused.
+A failed fetch or upload is retried once. Commits on your local base that origin lacks are moved to
+a branch (`specnaut/unpushed-<sha>`, or a branch that points at them), and are never pushed with
+another branch's landing.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

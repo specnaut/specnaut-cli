@@ -3,7 +3,7 @@
 # settings.json runs with bash. An empty or a relative entry is searched from the working folder,
 # and an entry in the tree finds what a branch put there, so either could supply `bash` itself.
 # The launcher drops such entries rather than refuse: it runs before every call of every session,
-# and removal gives the same guarantee. The rule of refuse_unsafe_path in _hooks_off.sh; one test
+# and removal gives the same guarantee. The rule of clean_unsafe_path in _hooks_off.sh; one test
 # holds both to the same functions.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
 # POSIX sh and `local`, so the /bin/sh that runs the launcher reads it as bash does; an assignment

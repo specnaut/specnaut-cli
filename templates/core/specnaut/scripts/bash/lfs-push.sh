@@ -21,10 +21,10 @@
 #   2  usage, or <commit> is not HEAD on a clean tree
 #   3  the base is unknown
 #   12 an unexpected git failure, named on stderr
-#   13 the PATH holds an entry _hooks_off.sh refuses, or no repository holds the working folder
-#      (PATH REFUSED)
+#   13 no repository holds the working folder, or no git or bash is left once _hooks_off.sh drops
+#      the PATH's unsafe entries (PATH REFUSED)
 #   17 the objects could not be pushed, so the commits must not be: LFS UNAVAILABLE, LFS TOO OLD,
-#      LFS CONFIG CHANGED or LFS PUSH FAILED, named on stderr
+#      LFS CONFIG CHANGED or LFS PUSH FAILED (the upload failed twice), named on stderr
 #
 # Usage: lfs-push.sh [<commit sha>]
 set -Eeuo pipefail
@@ -38,7 +38,7 @@ here=$(CDPATH="" cd "${here:-/}" && pwd)
 # shellcheck source=./_hooks_off.sh
 . "$here/_hooks_off.sh" lfs-push
 # git-lfs and git are looked up on it.
-refuse_unsafe_path pushed
+clean_unsafe_path pushed
 
 refuse() {
   echo "lfs-push: $1 - $2. Nothing was pushed" >&2
@@ -108,12 +108,17 @@ redact_urls() {
 # The upload, an incomplete push refused: a `-c` outranks every file git-lfs reads its config from.
 # Its output is printed redacted; it runs, as every git here does, without the trace and debug
 # variables _hooks_off.sh cleared, which would print the Authorization header no redaction sees.
+# A failed upload is tried once more before it is refused (cli#861): a push of objects origin
+# already holds sends nothing again, and a dropped connection is the usual cause.
 push_objects() {
-  local out
-  if ! out=$(GIT_TERMINAL_PROMPT=0 git -c lfs.allowincompletepush=false lfs push origin "$c" 2>&1); then
+  local out try
+  for try in 1 2; do
+    if out=$(GIT_TERMINAL_PROMPT=0 git -c lfs.allowincompletepush=false lfs push origin "$c" 2>&1); then
+      return 0
+    fi
     printf '%s\n' "$out" | redact_urls >&2
-    refuse "LFS PUSH FAILED" "git lfs push origin ${c:0:12} failed"
-  fi
+  done
+  refuse "LFS PUSH FAILED" "git lfs push origin ${c:0:12} failed twice"
 }
 
 if [ $# -gt 1 ] || { [ $# -eq 1 ] && ! [[ $1 =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; }; then

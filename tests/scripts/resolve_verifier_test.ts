@@ -7,35 +7,32 @@ import { type Case, NO_TOP, table } from "./resolve_verifier_table.ts";
 
 /**
  * The rule that judges the PATH before anything runs has two spellings that cannot share code:
- * `refuse_unsafe_path` of `_hooks_off.sh`, which `land-feature.sh` and `lfs-push.sh` source, and
+ * `clean_unsafe_path` of `_hooks_off.sh`, which `land-feature.sh` and `lfs-push.sh` source, and
  * `_clean-path.sh`, which the launcher of the Claude Code hooks sources. One table of PATHs runs
  * the landing's, and each case must get the same answer from the snippet and the script; the
  * launcher's holds the same functions (below).
  *
  * A PATH entry that is empty, relative, holds a `.` or `..`, or sits in the tree can supply any
- * command the scripts look up, and the branch being landed can put one there. The landing refuses
- * such a PATH, naming its first entry.
+ * command the scripts look up, and the branch being landed can put one there. The landing drops
+ * such an entry, naming it, and goes on with the PATH it kept (cli#861): no command it supplied runs.
  * The binary drops the same entries from the PATH it starts git with (`git_path.ts`): the last test
  * holds its predicate to the same table.
  */
 
-/** The exit a spelling refuses with. */
-const REFUSES_WITH: Record<string, number> = {
-  land: 13,
-  landScript: 13,
-};
+/** The landing's refusal once every entry is dropped, as the fixture reads it. */
+const NOTHING_LEFT = "git or no bash is left on the PATH once its unsafe entries are dropped";
 
 /**
- * What `spelling` must answer: a bad entry refused by name; else the snippet goes past the PATH,
- * and the script goes on into work the table does not set up, so its answer is not held.
+ * What `spelling` must answer: the snippet goes past the PATH with every entry but the bad one, in
+ * order; the script goes on into work the table does not set up, so its answer is not held.
  */
 function expected(c: Case, spelling: string): Answer | undefined {
   if (c.want?.[spelling]) return c.want[spelling];
-  if (c.bad) {
-    const [i, why] = c.bad;
-    return { refused: why, entry: c.entries[i], exit: REFUSES_WITH[spelling] };
-  }
-  return spelling === "land" ? { resolved: "passed" } : undefined;
+  if (spelling !== "land") return undefined;
+  const kept = c.entries.filter((_, i) => i !== c.bad?.[0]);
+  // Nothing kept is no git and no bash to run: still a refusal.
+  if (kept.length === 0) return { refused: NOTHING_LEFT, exit: 13 };
+  return { resolved: `passed ${kept.join(":")}` };
 }
 
 Deno.test({

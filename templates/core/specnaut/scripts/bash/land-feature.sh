@@ -6,34 +6,44 @@
 # In order: HEAD is a branch other than the base, and the tree is clean;
 # `origin/<base>` is fetched, origin confirms <base> is its default branch,
 # and the branch contains it and holds at least one commit origin lacks; HEAD's
-# git-lfs objects are pushed (lfs-push.sh); the base is checked out and
-# fast-forwarded to HEAD's commit; the base is pushed with an
+# git-lfs objects are pushed (lfs-push.sh); a local base holding commits origin
+# lacks is put back on origin's, those commits kept on a branch (park-base.sh);
+# the base is checked out and fast-forwarded to HEAD's commit; the base is pushed with an
 # explicit refspec and never its tags; the merged branch is deleted with `-d`;
 # HEAD is verified to be the base. No git hook runs at any step. The base is
 # base-branch.sh's — local-only, so origin is asked here, on the path that
 # already talks to it — never an argument. Reaching it is the instruction to
 # land: it reads no mode.
 #
-# Prints `LANDED <base> <first>..<last> <n> commit(s)` once the push landed.
+# Prints `LANDED <base> <first>..<last> <n> commit(s)` once the push landed,
+# after park-base.sh's `PARKED ...` line when it put commits aside.
+#
+# A repair that is mechanical and safe is applied here, never left to a stop
+# (cli#861): a fetch or an ls-remote that fails is asked once more; a PATH entry
+# that could supply a command from the tree is dropped (_hooks_off.sh); the
+# local base's own commits are parked. phases/merge.md maps the repair of every
+# exit that is left.
 #
 # Exit — the full table; phases/merge.md maps each one:
 #   0  landed and pushed
 #   2  usage, or not on a feature branch
-#   3  base unknown, or origin does not confirm it: the fetch failed, or
-#      `ls-remote --symref origin HEAD` failed or names anything but
+#   3  base unknown, or origin does not confirm it: the fetch failed twice,
+#      or `ls-remote --symref origin HEAD` failed twice or names anything but
 #      exactly refs/heads/<base>
 #   4  the tree is dirty
 #   5  behind origin/<base>
-#   6  the local <base> has commits origin/<base> lacks — printed as
-#      `origin/<base>..<base>`; nothing rebased, nothing pushed
+#   6  the local <base> has commits origin/<base> lacks and park-base.sh could
+#      not put them aside (its line names why), or the base still would not
+#      fast-forward; nothing rebased, nothing pushed
 #   7  the push was rejected (the merge stays on the local base; nothing is
-#      retried, never forced)
+#      retried, never forced), recorded as refs/specnaut/refused/<branch> at
+#      the commit, which park-base.sh reads; a landing that pushes deletes it
 #   9  HEAD is not the base afterwards
 #   10 nothing to land: the branch has no commit origin/<base> lacks
 #   11 landed and pushed, but the branch would not delete with -d (it stays)
 #   12 an unexpected git failure before the push, named on stderr
-#   13 the PATH holds an empty, relative or in-repository entry, or no
-#      repository holds the working folder (PATH REFUSED, naming it). Nothing
+#   13 no repository holds the working folder, or no git or bash is left on
+#      the PATH once its unsafe entries are dropped (PATH REFUSED). Nothing
 #      moved
 #   17 HEAD's git-lfs objects could not be pushed first (lfs-push.sh: its LFS
 #      line names why). Nothing moved; the git push never ran
@@ -54,7 +64,7 @@ here=$(CDPATH="" cd "${here:-/}" && pwd)
 # shellcheck source=./_hooks_off.sh
 . "$here/_hooks_off.sh" land-feature
 # Before the first command looked up on the PATH: `bash` below is one.
-refuse_unsafe_path landed
+clean_unsafe_path landed
 
 if [ $# -gt 0 ]; then
   echo "usage: land-feature.sh" >&2
@@ -77,13 +87,29 @@ if [ -n "$dirty" ]; then
   exit 4
 fi
 
-if ! GIT_TERMINAL_PROMPT=0 git fetch --quiet origin "refs/heads/$base:refs/remotes/origin/$base"; then
-  echo "land-feature: could not fetch $base from origin — offline, or origin has no $base" >&2
+# Each read of origin is asked twice before it is exit 3: a dropped connection is the usual cause,
+# and asking again changes nothing else.
+fetched=0
+for _ in 1 2; do
+  if GIT_TERMINAL_PROMPT=0 git fetch --quiet origin "refs/heads/$base:refs/remotes/origin/$base"; then
+    fetched=1
+    break
+  fi
+done
+if [ "$fetched" = 0 ]; then
+  echo "land-feature: could not fetch $base from origin, twice - offline, or origin has no $base" >&2
   exit 3
 fi
 # An exact match, never a tail one: `main` must not pass for `refs/heads/team/main`.
-if ! answer=$(GIT_TERMINAL_PROMPT=0 git ls-remote --symref origin HEAD); then
-  echo "land-feature: origin could not be asked for its default branch (git ls-remote --symref origin HEAD failed)" >&2
+asked=0
+for _ in 1 2; do
+  if answer=$(GIT_TERMINAL_PROMPT=0 git ls-remote --symref origin HEAD); then
+    asked=1
+    break
+  fi
+done
+if [ "$asked" = 0 ]; then
+  echo "land-feature: origin could not be asked for its default branch, twice (git ls-remote --symref origin HEAD failed)" >&2
   exit 3
 fi
 default=$(printf '%s\n' "$answer" | awk '$1 == "ref:" && $3 == "HEAD" { print $2; exit }')
@@ -118,6 +144,24 @@ case $rc in
     ;;
 esac
 
+# The local base's own commits go aside before it moves: fast-forwarded over, they would be
+# pushed with this branch; left, the fast-forward is refused. Kept on a branch, never pushed.
+# A branch that already contains the local base carries them in its own range, which was judged
+# with it: nothing to put aside then.
+rc=0 parked="PARK none"
+if ! git merge-base --is-ancestor "refs/heads/$base" HEAD 2>/dev/null; then
+  parked=$(bash "$here/park-base.sh") || rc=$?
+fi
+case $rc in
+  0) ;;
+  12) exit 12 ;;
+  *)
+    echo "land-feature: the local $base holds commits origin/$base lacks, and park-base.sh could not put them aside (exit $rc) - nothing was pushed" >&2
+    exit 6
+    ;;
+esac
+[ "$parked" = "PARK none" ] || printf '%s\n' "$parked"
+
 git checkout --quiet "$base"
 # The commit read above, never the branch's name: a ref that moved since would land unchecked. A base that already contained it and more stays where it is: it holds
 # commits origin lacks.
@@ -125,16 +169,22 @@ if ! git merge --quiet --ff-only "$land" || [ "$(git rev-parse HEAD)" != "$land"
   git checkout --quiet "$branch"
   echo "land-feature: the local $base has commits origin/$base lacks (origin/$base..$base):" >&2
   git --no-pager log --format='  %h %s' "refs/remotes/origin/$base..refs/heads/$base" >&2
-  echo "land-feature: $base cannot fast-forward to $branch. Nothing was rebased or pushed — those commits are someone's work; stop on them" >&2
+  echo "land-feature: $base cannot fast-forward to $branch. Nothing was rebased or pushed - park-base.sh puts those commits aside; land again" >&2
   exit 6
 fi
 if ! out=$(git -c push.followTags=false push --quiet --no-follow-tags origin "refs/heads/$base:refs/heads/$base" 2>&1); then
   printf '%s\n' "$out" >&2
-  echo "land-feature: the push was rejected — the merge stays on the local $base — never --force; phases/merge.md maps the recovery" >&2
+  # Recorded, so the intake gate tells this landing from any branch that holds the same commits
+  # (park-base.sh's REFUSED-LANDING): a ref under refs/specnaut/, which no push sends.
+  git update-ref "refs/specnaut/refused/$branch" "$land" ||
+    echo "land-feature: could not record refs/specnaut/refused/$branch" >&2
+  echo "land-feature: the push was rejected - the merge stays on the local $base - never --force; phases/merge.md maps the recovery" >&2
   exit 7
 fi
 # The push landed: from here on nothing reads as a failed landing.
 trap - ERR
+# A record of an earlier refusal of this branch's push is spent.
+git update-ref -d "refs/specnaut/refused/$branch" 2>/dev/null || true
 deleted=1
 git branch --quiet -d "$branch" || deleted=0
 now=$(git symbolic-ref --quiet --short HEAD || true)

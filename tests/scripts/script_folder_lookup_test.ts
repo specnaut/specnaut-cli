@@ -2,11 +2,12 @@ import { assert, assertEquals } from "@std/assert";
 import { scriptSource } from "./backend_scripts_fixture.ts";
 
 /**
- * land-feature.sh and lfs-push.sh find their own folder with builtins, before any helper can be
- * sourced, so the lookup is a copy in each; this holds the copies equal, from `here=` to the `cd`.
+ * land-feature.sh, lfs-push.sh and park-base.sh find their own folder with builtins, before any
+ * helper can be sourced, so the lookup is a copy in each; this holds the copies equal, from `here=`
+ * to the `cd`.
  */
 
-const SCRIPTS = ["land-feature.sh", "lfs-push.sh"];
+const SCRIPTS = ["land-feature.sh", "lfs-push.sh", "park-base.sh"];
 
 async function lookup(name: string): Promise<string[]> {
   const path = scriptSource(`../../../specnaut/scripts/bash/${name}`);
