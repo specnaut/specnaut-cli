@@ -32,7 +32,7 @@ GUARD_NAME=hook GUARD_ROOT="" GUARD_JQ_CRLF=0 GUARD_VERDICT=""
 
 # guard_deny <message> - a real violation: the ONLY exit 2. The message says
 # what to do instead.
-guard_deny() { printf 'specnaut %s: %s\n' "$GUARD_NAME" "$1" >&2; GUARD_VERDICT=deny; exit 2; }
+guard_deny() { GUARD_VERDICT=deny; printf 'specnaut %s: %s\n' "$GUARD_NAME" "$1" >&2 || :; exit 2; }
 
 # guard_allow - the silent allow.
 guard_allow() { GUARD_VERDICT=allow; exit 0; }

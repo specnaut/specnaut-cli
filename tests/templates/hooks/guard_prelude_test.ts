@@ -91,6 +91,9 @@ Deno.test("a crash, a set -u abort or a stray exit 2 lets the call through; guar
     assertSkipped(await probe(sb, "exit 2"), "hook", /unexpected exit 2$/m, "stray 2");
     const deny = await probe(sb, 'guard_deny "use the other door"');
     assertEquals([deny.code, deny.stderr], [2, "specnaut hook: use the other door\n"]);
+    // A deny whose message cannot be written still refuses: the verdict is set first.
+    const mute = await probe(sb, 'exec 2>&-; guard_deny "use the other door"');
+    assertEquals(mute.code, 2, mute.stderr);
   } finally {
     await sb.cleanup();
   }
