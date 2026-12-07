@@ -9,7 +9,13 @@ import { CORE_BUNDLE } from "../../src/templates_bundle.ts";
  * Each text is read as prose: a comment marker opening a line (`#`, `//`) is dropped and every
  * whitespace run folded, so a phrase a YAML or shell comment wrapped over two lines still matches.
  */
-const STALE = ["stop 1", "mandatory stop", "approve the plan", "stops at most once"];
+const STALE = [
+  "stop 1",
+  "mandatory stop",
+  "approve the plan",
+  "stops at most once",
+  "stopped on a question",
+];
 
 const prose = (text: string) =>
   text.replace(/^[ \t]*(#|\/\/)[ \t]?/gm, "").replace(/\s+/g, " ").toLowerCase();

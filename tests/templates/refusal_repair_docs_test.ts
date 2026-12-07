@@ -39,6 +39,12 @@ Deno.test("each phase that runs a spec-folder script points at the rule", () => 
   const close = flat(phase("merge-close").content);
   assertStringIncludes(close, "bash .specnaut/scripts/bash/remove-spec.sh <branch> <n>");
   assertStringIncludes(close, `stops here, reported with both attempts (${POINTER})`);
+  // A refused push that conflicts is repaired: the removal commit dropped, the script run again.
+  assertStringIncludes(
+    close,
+    "a conflict: `git -c core.hooksPath=/dev/null rebase --abort`, drop the removal commit",
+  );
+  assertStringIncludes(close, "the base the pull fetched — and run the script again.");
   assert(!close.includes("report it unpushed"), "merge-close.md leaves a refused push unpushed");
 });
 

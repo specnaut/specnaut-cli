@@ -10,8 +10,8 @@ whether the chain goes on.
 
 <!-- BEGIN: spec-backend=local -->
 - `IDLE`, and the working tree's `.specnaut/feature.json` links the item, read as `resume.md` § 1
-  item 5 reads it: a plan that
-  stopped on a question. It is an adopted plan, re-entered in place; skip step 2.
+  item 5 reads it: a plan whose
+  run was interrupted. It is an adopted plan, re-entered in place; skip step 2.
 - `ACTIVE`: adopt the item's branch as `resume.md` § 1 item 4 and § 3 do; a failed check stops and
   names it. If its `feature.json` links the item's parent epic, run step 2, which reuses the epic's
   branch; otherwise skip step 2.
@@ -29,7 +29,7 @@ amendment pushed over a stale cache overwrites every tab.
 
 - `IDLE` with no plan, or `LANDED` with the item open: a new plan, or the next slice. Step 2 runs.
 - `LANDED` with the item closed: a plan that runs alone (`phases/auto-chain.md`). Step 2 runs.
-- `IDLE` with a plan: one that stopped on a question. It is an adopted plan; skip step 2.
+- `IDLE` with a plan: one whose run was interrupted. It is an adopted plan; skip step 2.
 - `ACTIVE`: adopt `<task>`'s branch as `resume.md` § 1 item 4 and § 3 do; a failed check stops and
   names it. It is an adopted plan; skip step 2. A plan changed since it was approved, by
   `implement`'s `plan_blob` rule, is an open question at step 7.

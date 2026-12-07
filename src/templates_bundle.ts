@@ -274,13 +274,13 @@ Report, in order:
 1. the decided design, with what was rejected and why — a report, not a vote;
 2. both audits' findings, separately, and what was done with each;
 3. **each open product question, decided** — business rules, thresholds, what happens to existing
-   data, scope, the base branch, breaking a public surface, a new external service or vendor: take
-   the most reasonable assumption, deciding first the one that settles the most others, and write
-   it in \`plan.md\` as \`assumed: <answer>\` with its date; never a call \`product-owner.md\`'s "What
-   you decide" lists;
-4. **set aside, never assumed** — a part that is irreversible or destructive: deleting or rewriting
-   existing data, a spend (a paid service, a purchase, a recurring cost). It is not built; \`plan.md\`
-   names it, and everything else ships;
+   data, scope, the base branch, a new external service or vendor, breaking a public surface (a
+   revert undoes it until a release publishes it): take the most reasonable assumption, the one
+   settling the most others first, and write it in \`plan.md\` as \`assumed: <answer>\` with its date;
+   never a call \`product-owner.md\`'s "What you decide" lists;
+4. **set aside, never assumed** — a part that is irreversible or destructive, and any question 3
+   lists that is one too: deleting or rewriting existing data, a spend (a paid service, a purchase,
+   a recurring cost). It is not built; \`plan.md\` names it, and everything else ships;
 5. anything you decided yourself, one line each, those calls included.
 
 The run's final report repeats 3 and 4. With nothing open, report 1, 2 and 5 and go on.
@@ -332,8 +332,8 @@ whether the chain goes on.
 
 <!-- BEGIN: spec-backend=local -->
 - \`IDLE\`, and the working tree's \`.specnaut/feature.json\` links the item, read as \`resume.md\` § 1
-  item 5 reads it: a plan that
-  stopped on a question. It is an adopted plan, re-entered in place; skip step 2.
+  item 5 reads it: a plan whose
+  run was interrupted. It is an adopted plan, re-entered in place; skip step 2.
 - \`ACTIVE\`: adopt the item's branch as \`resume.md\` § 1 item 4 and § 3 do; a failed check stops and
   names it. If its \`feature.json\` links the item's parent epic, run step 2, which reuses the epic's
   branch; otherwise skip step 2.
@@ -351,7 +351,7 @@ amendment pushed over a stale cache overwrites every tab.
 
 - \`IDLE\` with no plan, or \`LANDED\` with the item open: a new plan, or the next slice. Step 2 runs.
 - \`LANDED\` with the item closed: a plan that runs alone (\`phases/auto-chain.md\`). Step 2 runs.
-- \`IDLE\` with a plan: one that stopped on a question. It is an adopted plan; skip step 2.
+- \`IDLE\` with a plan: one whose run was interrupted. It is an adopted plan; skip step 2.
 - \`ACTIVE\`: adopt \`<task>\`'s branch as \`resume.md\` § 1 item 4 and § 3 do; a failed check stops and
   names it. It is an adopted plan; skip step 2. A plan changed since it was approved, by
   \`implement\`'s \`plan_blob\` rule, is an open question at step 7.

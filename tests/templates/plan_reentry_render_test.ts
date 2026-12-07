@@ -58,7 +58,7 @@ const CLOUD_PLAN = [
   "So an `IDLE` child of an `ACTIVE` epic continues on the epic's branch.",
   // cli#732: the stale-cache fallback is read by its exit code, never by its warning text.
   "Any non-zero exit stops here — exit 6 too, Cloud unreachable and an older cache reused",
-  "`IDLE` with a plan: one that stopped on a question. It is an adopted plan; skip step 2.",
+  "`IDLE` with a plan: one whose run was interrupted. It is an adopted plan; skip step 2.",
   "`ACTIVE`: adopt `<task>`'s branch as `resume.md` § 1 item 4 and § 3 do; a failed check stops and names it. It is an adopted plan; skip step 2.",
   "A plan changed since it was approved, by `implement`'s `plan_blob` rule, is an open question at step 7.",
   "It runs once, here, before the run ends or hands off.",

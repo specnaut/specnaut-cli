@@ -162,13 +162,13 @@ Report, in order:
 1. the decided design, with what was rejected and why — a report, not a vote;
 2. both audits' findings, separately, and what was done with each;
 3. **each open product question, decided** — business rules, thresholds, what happens to existing
-   data, scope, the base branch, breaking a public surface, a new external service or vendor: take
-   the most reasonable assumption, deciding first the one that settles the most others, and write
-   it in `plan.md` as `assumed: <answer>` with its date; never a call `product-owner.md`'s "What
-   you decide" lists;
-4. **set aside, never assumed** — a part that is irreversible or destructive: deleting or rewriting
-   existing data, a spend (a paid service, a purchase, a recurring cost). It is not built; `plan.md`
-   names it, and everything else ships;
+   data, scope, the base branch, a new external service or vendor, breaking a public surface (a
+   revert undoes it until a release publishes it): take the most reasonable assumption, the one
+   settling the most others first, and write it in `plan.md` as `assumed: <answer>` with its date;
+   never a call `product-owner.md`'s "What you decide" lists;
+4. **set aside, never assumed** — a part that is irreversible or destructive, and any question 3
+   lists that is one too: deleting or rewriting existing data, a spend (a paid service, a purchase,
+   a recurring cost). It is not built; `plan.md` names it, and everything else ships;
 5. anything you decided yourself, one line each, those calls included.
 
 The run's final report repeats 3 and 4. With nothing open, report 1, 2 and 5 and go on.

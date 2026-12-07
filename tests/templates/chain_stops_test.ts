@@ -127,6 +127,9 @@ Deno.test("the plan report decides every open question and asks none (cli#869)",
   // Only the irreversible or destructive part is held back, and the rest still ships.
   assertStringIncludes(content, "**set aside, never assumed** — a part that is irreversible or");
   assertStringIncludes(content, "everything else ships");
+  // A question both lists match is set aside, and a breaking change says why it is no such part.
+  assertStringIncludes(content, "and any question 3 lists that is one too");
+  assertStringIncludes(content, "breaking a public surface (a revert undoes it until a release");
   assertStringIncludes(content, "The run's final report repeats 3 and 4.");
   assert(!content.includes("The plan stop"), "plan.md still names a plan stop");
   // Discovery still needs an acceptance check.
