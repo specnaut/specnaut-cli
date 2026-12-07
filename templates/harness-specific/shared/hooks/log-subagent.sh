@@ -138,8 +138,9 @@ if [ "$HAVE_JQ" = "1" ] && [ "$EVENT" = "stop" ]; then
 
   # FILED_COUNT, recorded only when as many well-formed `FILED:` lines back it
   # (review-findings-contract, #876): `<SEVERITY> <file>:<line> — <reason> — <ticket>`, the ticket
-  # field opening on `#<n>` or `[#<n>`. Whether the reason is one of the four, and the ticket on the
-  # session's filed list, is the review session's check; the hook checks only the shape.
+  # field opening on `#<n>` or a Cloud `<KEY>-<n>` (backlog-reference-contract), linked or not.
+  # Whether the reason is one of the four, and the ticket on the session's filed list, is the
+  # review session's check; the hook checks only the shape.
   claim=$(field_value "$REVIEW_SEG" "FILED_COUNT" "[0-9]+")
   if [[ $claim =~ ^[0-9]{1,6}$ ]]; then
     entries=$(printf '%s\n' "$REVIEW_SEG" | grep -iE '^[[:space:]]*FILED:' |
@@ -148,7 +149,7 @@ if [ "$HAVE_JQ" = "1" ] && [ "$EVENT" = "stop" ]; then
     backed=$(printf '%s' "$entries" | awk -F ' — ' '
       { head = toupper($1); sub(/^[ \t]*FILED:[ \t]*/, "", head) }
       NF >= 3 && head ~ /^(CRITICAL|HIGH|MEDIUM|LOW)[ \t]+[^ \t]+:[0-9]+[ \t]*$/ &&
-        $2 ~ /[^ \t]/ && $3 ~ /^\[?#[0-9]+/ { n++ }
+        $2 ~ /[^ \t]/ && $3 ~ /^\[?(#[0-9]+|[A-Z][A-Z0-9]*-[0-9]+)/ { n++ }
       END { print n + 0 }')
     if [ "$total" = "$backed" ] && [ "$total" -eq "$((10#$claim))" ]; then FILED=$((10#$claim)); fi
   fi

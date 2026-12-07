@@ -179,8 +179,9 @@ one only with `EVIDENCE`), and `EVIDENCE` is the union of the seats'.
 
 **Dominance rule:** `REVIEW_VERDICT` is `fail` if **any** seat reported `fail` or
 `SEATS_REPORTED < SEATS_EXPECTED`; else `needs_followup` if any seat reported `needs_followup`; else
-`pass`. The counts, `FILED_COUNT` among them, are per-seat sums, and `FILED` carries every seat's
-lines.
+`pass`. The counts are per-seat sums. An audit files nothing: its `FILED_COUNT` is `0` and
+`FILED: none`, and any seat's `FILED:` line counts open at its stated severity, in the seat's
+verdict too (`phases/review-seats.md` § Which block counts).
 
 You may persist a multi-seat report at `docs/specnaut/audits/YYYY-MM-DD-audit.md` — the only write
 this verb ever makes; the audited code is never touched.

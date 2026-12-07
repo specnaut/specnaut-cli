@@ -102,7 +102,7 @@ Deno.test("#876: the review's FILED comes from the session's list and stays out 
   assertStringIncludes(text, "FILED: <one line per entry on the session's filed list | none>");
   assert(!text.includes("FILED_COUNT: <integer — summed"), "FILED_COUNT is summed from the seats");
   assert(!text.includes("every seat's FILED: lines"), "FILED is built from the seats' lines");
-  const rule = text.slice(text.lastIndexOf("`REVIEW_VERDICT: pass` only when"));
+  const rule = text.slice(text.lastIndexOf("Written after the fix loop"));
   assertStringIncludes(rule, "open findings only");
   assertStringIncludes(rule, "review-findings-contract");
   // A re-dispatched seat can only move a finding it is told was filed.
@@ -122,6 +122,14 @@ Deno.test("#876: the session owns the filed list; a seat's FILED line is checked
   );
   assertStringIncludes(text, "counts open at its stated severity");
   assertStringIncludes(text, "`REFUSED FILED: <seat> <file>:<line>`");
+  // The harm exception reaches the list itself, not only the contract.
+  const list = text.slice(text.indexOf("## Which block counts"), text.indexOf("## Required seats"));
+  assertStringIncludes(list, "less any that would hurt someone (`review-findings-contract`)");
+  const rule = text.slice(text.lastIndexOf("Written after the fix loop"));
+  assertStringIncludes(
+    rule,
+    "a filed one only in `FILED_COUNT`, unless it would hurt someone (`review-findings-contract`)",
+  );
   const dedup = text.slice(text.indexOf("## De-duplication"), text.indexOf("## Your own checking"));
   assertStringIncludes(
     dedup,
@@ -129,8 +137,17 @@ Deno.test("#876: the session owns the filed list; a seat's FILED line is checked
   );
 });
 
-Deno.test("#876: an audit sums FILED_COUNT per seat like every other count", async () => {
+Deno.test("#876: an audit files nothing, so a seat's FILED line counts open", async () => {
   const text = await read(AUDIT);
   const rule = text.slice(text.indexOf("Dominance rule:"));
-  assertStringIncludes(rule, "The counts, `FILED_COUNT` among them, are per-seat sums");
+  assertStringIncludes(rule, "An audit files nothing: its `FILED_COUNT` is `0` and `FILED: none`");
+  assertStringIncludes(rule, "any seat's `FILED:` line counts open at its stated severity");
+  assertStringIncludes(rule, "`phases/review-seats.md` § Which block counts");
+  assert(!rule.includes("carries every seat's lines"), "an audit takes the seats' FILED lines");
+});
+
+Deno.test("#876: the contract says where the reason ends and the ticket begins", async () => {
+  const section = await read(CONTRACT);
+  assertStringIncludes(section, "The reason holds no ` — `");
+  assertStringIncludes(section, "the ticket reference opens the field after it");
 });

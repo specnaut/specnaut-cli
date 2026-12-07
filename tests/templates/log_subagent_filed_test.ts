@@ -78,11 +78,24 @@ function block(
 
 const FILED_HIGH = "HIGH src/a.ts:12 — migration — [#42 — Move the store](https://example.com/42)";
 
-Deno.test("#876: one well-formed FILED line records filed_count 1", async () => {
+Deno.test("#876: each well-formed FILED line counts towards filed_count", async () => {
   // HIGH_COUNT 0 with the HIGH filed: the contract's arithmetic makes this block `pass`.
   assertEquals((await record(block("pass", 0, [FILED_HIGH]))).filed_count, 1);
   const short = "LOW src/a.ts:3 — larger than the task — #7";
   assertEquals((await record(block("pass", 0, [FILED_HIGH, short]))).filed_count, 2);
+});
+
+Deno.test("#876: a Cloud reference counts as the ticket, linked or not", async () => {
+  // backlog-reference-contract: Cloud writes `<project_key>-<n>`, linked by the task's url or not.
+  const linked =
+    "HIGH src/a.ts:12 — migration — [CLOUD-42 — Move the store](https://app.example.com/t/CLOUD-42)";
+  const bare = "MEDIUM src/b.ts:3 — migration — CLOUD-7 — Split the store";
+  assertEquals((await record(block("pass", 0, [linked, bare]))).filed_count, 2);
+  for (
+    const bad of ["HIGH src/a.ts:12 — migration — CLOUD — x", "HIGH src/a.ts:12 — m — cloud-7"]
+  ) {
+    assert(!("filed_count" in await record(block("pass", 0, [bad]))), `recorded: ${bad}`);
+  }
 });
 
 Deno.test("#876: FILED_COUNT 0 with FILED: none records filed_count 0", async () => {

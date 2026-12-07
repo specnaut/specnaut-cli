@@ -68,7 +68,8 @@ RECOMMENDATION: <one sentence — what the next actor should do>
   to a ticket for one of the four reasons in the `task` skill's `phases/review.md` § 🔒 Route by
   the cost of the FIX counts in `FILED_COUNT` instead, with one `FILED:` line: its severity, its
   location, the reason that holds in that section's words, and its ticket reference
-  (`backlog-reference-contract`).
+  (`backlog-reference-contract`). The reason holds no ` — `; the ticket reference opens the field
+  after it, so a linked or titled reference may carry its own.
   `FILED_COUNT` equals the number of those lines; with none, `FILED_COUNT: 0` and `FILED: none`.
 - **A finding that would hurt a user, a maintainer or the data counts open even when filed**: it
   stays in its severity count, never on a `FILED:` line. Harm, not its label or its ticket, decides
