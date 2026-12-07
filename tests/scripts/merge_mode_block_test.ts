@@ -12,9 +12,10 @@ import { git, run, type Sandbox, sandbox } from "./git_sandbox.ts";
 const WF = ".specnaut/workflow.yml";
 
 const BLOCK = await (async () => {
-  const doc = await Deno.readTextFile(
+  // A Windows checkout may hold CRLF: the block is read as the doc's text, LF.
+  const doc = (await Deno.readTextFile(
     new URL("../../templates/core/skills/task/phases/auto-chain.md", import.meta.url),
-  );
+  )).replaceAll("\r\n", "\n");
   const at = doc.indexOf("**The branch does not choose its own");
   assert(at >= 0, "auto-chain.md lost the rule that the branch does not choose its mode");
   const open = doc.indexOf("```bash\n", at);

@@ -20964,7 +20964,10 @@ decide() {
   esac
 }
 
-g() { git --no-pager -c core.fsmonitor=false -C "\$root" "\$@"; }
+# git runs from the project's folder, never with -C: under MSYS_NO_PATHCONV, Git Bash would hand
+# git.exe the POSIX spelling of \$root (/c/...), a path it cannot open.
+cd "\$root"
+g() { git --no-pager -c core.fsmonitor=false "\$@"; }
 mode="" note=""
 if [ "\${#ats[@]}" -eq 0 ]; then
   v=""
