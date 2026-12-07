@@ -31,6 +31,8 @@ CRITICAL_COUNT: <integer>
 HIGH_COUNT: <integer>
 MEDIUM_COUNT: <integer>
 LOW_COUNT: <integer>
+FILED_COUNT: <integer>
+FILED: <SEVERITY> <file>:<line> — <reason> — <ticket reference>
 TOP_ISSUES: <one sentence, or up to 5 lines | none>
 RECOMMENDATION: <one sentence — what the next actor should do>
 ```
@@ -57,6 +59,26 @@ RECOMMENDATION: <one sentence — what the next actor should do>
   whatever parses the run. Observed: an aggregated review counting correctly, with
   `SEATS_EXPECTED` / `SEATS_REPORTED` / `EVIDENCE` in a sentence underneath.
 - Verdict and counts must never contradict.
+
+## Open findings decide; filed findings are counted apart
+
+- **The four severity counts are the findings still open in the branch** — neither fixed in it
+  nor filed. They alone decide the verdict, by the rules above.
+- **A filed finding leaves its severity count**, unless it would hurt someone (below). One routed
+  to a ticket for one of the four reasons in the `task` skill's `phases/review.md` § 🔒 Route by
+  the cost of the FIX counts in `FILED_COUNT` instead, with one `FILED:` line: its severity, its
+  location, the reason that holds in that section's words, and its ticket reference
+  (`backlog-reference-contract`).
+  `FILED_COUNT` equals the number of those lines; with none, `FILED_COUNT: 0` and `FILED: none`.
+- **A finding that would hurt a user, a maintainer or the data counts open even when filed**: it
+  stays in its severity count, never on a `FILED:` line. Harm, not its label or its ticket, decides
+  whether it blocks the merge (`phases/review.md` § 🔒 Route by the cost of the FIX, “Report harm,
+  not labels”).
+- **A seat files nothing.** It puts a finding on a `FILED:` line only when its brief names that
+  finding's ticket and reason; everything else it found is open.
+- **A `FILED:` line missing its reason or its ticket reference is refused**, and so is one whose
+  reason that section does not name: the finding counts open, in its severity. An unfiled HIGH is
+  still `fail`.
 
 ## `EVIDENCE` — what a clean verdict has to name
 

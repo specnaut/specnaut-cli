@@ -51,6 +51,10 @@ const SCHEMA_MARKERS: Record<string, string[]> = {
     "Verdict and counts must never contradict.",
     "EVIDENCE",
     "A clean report whose `EVIDENCE` is **absent, empty, or `NONE`** is `NOT RUN`.",
+    // #876: a filed finding is counted apart from the counts that decide the verdict.
+    "FILED_COUNT: <integer>",
+    "**The four severity counts are the findings still open in the branch**",
+    "**A `FILED:` line missing its reason or its ticket reference is refused**",
   ],
 };
 

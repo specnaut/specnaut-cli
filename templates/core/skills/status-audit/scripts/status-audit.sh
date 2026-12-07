@@ -16,7 +16,8 @@
 #     in through `--arg`, and is checked against the id charset first;
 #   - event / state / done_criteria_met / verdicts are checked against their
 #     enums, agent / session / handoff_target against `^[A-Za-z0-9:_.-]{1,64}$`,
-#     ts against ISO-8601; anything else prints as `invalid` and is counted;
+#     ts against ISO-8601, filed_count against a whole number; anything else
+#     prints as `invalid` and is counted, and an invalid filed_count is never summed;
 #   - every printed value is stripped of C0/C1 controls, U+2028/U+2029, the
 #     bidi overrides U+202A–U+202E / U+2066–U+2069 and the invisible marks
 #     (LRM/RLM, ALM, zero-width, U+FEFF, tags), and capped at 64 characters.
@@ -92,6 +93,10 @@ def tsv:
   elif type == "string"
     and test("\\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z\\z") then .
   else "invalid" end;
+def countv:
+  if . == null then "unknown"
+  elif type == "number" and . >= 0 and . == floor and . <= 999999 then .
+  else "invalid" end;
 
 def norm($i):
   { i: $i,
@@ -103,7 +108,8 @@ def norm($i):
     done: (.done_criteria_met | enumv(["yes","no"])),
     handoff: (.handoff_target | idv),
     review: (.review_verdict | enumv(["pass","fail","needs_followup"])),
-    qa: (.qa_verdict | enumv(["pass","fail","blocked"])) }
+    qa: (.qa_verdict | enumv(["pass","fail","blocked"])),
+    filed: (.filed_count | countv) }
   # An entry with no valid ts sorts first, so it is never "latest" by accident.
   | .key = (if .ts == "unknown" or .ts == "invalid" then "" else .ts end);
 
@@ -120,7 +126,7 @@ def withinvalid(f): (map(select(f == "invalid")) | length) as $n
     [$raw | to_entries[] | (.key) as $i | [.value | fromjson?]
       | if length == 1 and (.[0] | type) == "object" then (.[0] | norm($i)) else empty end] as $all
     | (($raw | length) - ($all | length)) as $skipped
-    | ([$all[] | (.ts, .event, .session, .agent, .state, .done, .handoff, .review, .qa)
+    | ([$all[] | (.ts, .event, .session, .agent, .state, .done, .handoff, .review, .qa, .filed)
         | select(. == "invalid")] | length) as $invalid
     | (if $scope == "latest" then {label: "latest (whole ledger)", e: $all}
        elif any($all[]; .agent == $scope) then
@@ -160,7 +166,9 @@ def withinvalid(f): (map(select(f == "invalid")) | length) as $n
          | rows("  \(.agent | clean) → \(.handoff | clean) · session \(.session | clean) · no later entry for \(.handoff | clean)")),
         "7. Verdict summary",
         ($sc.e | "  review_verdict: \(counts(["pass","fail","needs_followup"]; .review))\(withinvalid(.review))"),
-        ($sc.e | "  qa_verdict: \(counts(["pass","fail","blocked"]; .qa))\(withinvalid(.qa))")
+        ($sc.e | "  qa_verdict: \(counts(["pass","fail","blocked"]; .qa))\(withinvalid(.qa))"),
+        ($sc.e | map(.filed | numbers) as $f
+         | "  filed_count: \($f | add // 0) across \($f | length) review(s)\(withinvalid(.filed))")
       ] | join("\n")
   end
 JQ

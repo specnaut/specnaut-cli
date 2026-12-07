@@ -70,6 +70,7 @@ DONE_MET=""
 HANDOFF=""
 REVIEW=""
 QA=""
+FILED=""
 if [ "$HAVE_JQ" = "1" ] && [ "$EVENT" = "stop" ]; then
   # The agent's final message — where the end-of-turn contract blocks live — is
   # carried under `.last_assistant_message` in the real SubagentStop payload
@@ -90,13 +91,16 @@ if [ "$HAVE_JQ" = "1" ] && [ "$EVENT" = "stop" ]; then
   # captures the text from a header line up to (but excluding) the next
   # all-caps block header — the headers being WORKFLOW STATUS / REVIEW SUMMARY
   # / QA SUMMARY.
+  # Only the LAST block under a header is kept: a seat quoting a file under review emits an
+  # earlier, block-shaped string, and its own block comes after its findings (#876).
   segment() {
-    # $1 = header to capture from. Emits the block body (header included) up to
-    # the next recognised block header.
+    # $1 = header to capture from. Emits the last such block (header included) up
+    # to the next recognised block header.
     printf '%s' "$OUTPUT" | awk -v hdr="$1" '
-      $0 ~ ("^[[:space:]]*" hdr "[[:space:]]*$") { capture=1; print; next }
+      $0 ~ ("^[[:space:]]*" hdr "[[:space:]]*$") { capture=1; buf=$0; next }
       capture && /^[[:space:]]*(WORKFLOW STATUS|REVIEW SUMMARY|QA SUMMARY)[[:space:]]*$/ { capture=0 }
-      capture { print }
+      capture { buf = buf "\n" $0 }
+      END { if (buf != "") print buf }
     '
   }
 
@@ -131,6 +135,23 @@ if [ "$HAVE_JQ" = "1" ] && [ "$EVENT" = "stop" ]; then
   # of the other name in the wrong block can't cross-contaminate.
   REVIEW=$(field_value "$REVIEW_SEG" "REVIEW_VERDICT" "(pass|fail|needs_followup)")
   QA=$(field_value "$QA_SEG" "QA_VERDICT" "(pass|fail|blocked)")
+
+  # FILED_COUNT, recorded only when as many well-formed `FILED:` lines back it
+  # (review-findings-contract, #876): `<SEVERITY> <file>:<line> — <reason> — <ticket>`, the ticket
+  # field opening on `#<n>` or `[#<n>`. Whether the reason is one of the four, and the ticket on the
+  # session's filed list, is the review session's check; the hook checks only the shape.
+  claim=$(field_value "$REVIEW_SEG" "FILED_COUNT" "[0-9]+")
+  if [[ $claim =~ ^[0-9]{1,6}$ ]]; then
+    entries=$(printf '%s\n' "$REVIEW_SEG" | grep -iE '^[[:space:]]*FILED:' |
+      grep -viE '^[[:space:]]*FILED:[[:space:]]*none[[:space:]]*$' || true)
+    total=$(printf '%s' "$entries" | grep -c . || true)
+    backed=$(printf '%s' "$entries" | awk -F ' — ' '
+      { head = toupper($1); sub(/^[ \t]*FILED:[ \t]*/, "", head) }
+      NF >= 3 && head ~ /^(CRITICAL|HIGH|MEDIUM|LOW)[ \t]+[^ \t]+:[0-9]+[ \t]*$/ &&
+        $2 ~ /[^ \t]/ && $3 ~ /^\[?#[0-9]+/ { n++ }
+      END { print n + 0 }')
+    if [ "$total" = "$backed" ] && [ "$total" -eq "$((10#$claim))" ]; then FILED=$((10#$claim)); fi
+  fi
 fi
 
 # Compose the line with jq so every field is quoted/escaped correctly and a
@@ -152,6 +173,7 @@ if [ "$HAVE_JQ" = "1" ]; then
     [ -n "$HANDOFF" ] && { JQ_ARGS+=(--arg handoff_target "$HANDOFF"); JQ_FILTER+=' + {handoff_target: $handoff_target}'; }
     [ -n "$REVIEW" ] && { JQ_ARGS+=(--arg review_verdict "$REVIEW"); JQ_FILTER+=' + {review_verdict: $review_verdict}'; }
     [ -n "$QA" ] && { JQ_ARGS+=(--arg qa_verdict "$QA"); JQ_FILTER+=' + {qa_verdict: $qa_verdict}'; }
+    [ -n "$FILED" ] && { JQ_ARGS+=(--argjson filed_count "$FILED"); JQ_FILTER+=' + {filed_count: $filed_count}'; }
   }
   jq -nc "${JQ_ARGS[@]}" "$JQ_FILTER" >> "$LOG_FILE"
 else

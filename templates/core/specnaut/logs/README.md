@@ -41,7 +41,7 @@ inside those blocks are UPPERCASE (`STATE:`, `DONE_CRITERIA_MET:`,
 `HANDOFF_TARGET:`, `REVIEW_VERDICT:`, `QA_VERDICT:`) and are matched
 case-insensitively. Each key is present **only** when parsed — never emitted
 empty, never with a garbage value. An absent key means the field was not present
-in the output.
+in the output, or, for `filed_count`, that its `FILED:` lines were not well-formed.
 
 | Field               | Type   | Source block / field             | Allowed values                                                                  |
 | ------------------- | ------ | -------------------------------- | ------------------------------------------------------------------------------- |
@@ -50,6 +50,7 @@ in the output.
 | `handoff_target`    | string | `WORKFLOW STATUS` › `HANDOFF_TARGET`    | an agent name, or `none`                                                        |
 | `review_verdict`    | string | `REVIEW SUMMARY` › `REVIEW_VERDICT`     | `pass` · `fail` · `needs_followup`                                              |
 | `qa_verdict`        | string | `QA SUMMARY` › `QA_VERDICT`             | `pass` · `fail` · `blocked`                                                     |
+| `filed_count`       | number | `REVIEW SUMMARY` › `FILED_COUNT`        | a whole number, recorded only when as many well-formed `FILED:` lines (`review-findings-contract`) back it; the reason and the ticket are checked by the review session, not here |
 
 ## Examples
 
