@@ -50,8 +50,6 @@ reviews that seat's part itself and labels it `session review`; the review's `SE
 names the seat, and its verdict is `needs_followup` at best, never `pass`. The merge proceeds on the
 combined findings. Before, a missing seat stopped an unattended run before the merge.
 
-## 10.1.0 → next release
-
 ### A spec-folder script that refuses names its repair
 
 Run `specnaut upgrade`; nothing else is needed. `create-new-feature.sh`, `check-prerequisites.sh`
