@@ -20464,7 +20464,7 @@ if [ -n "\$EPIC_ISSUE" ] && [ "\$HAS_GIT" = true ]; then
     _cur=\$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
     # Read as "no branch yet", a failed lookup would mint the epic a second branch.
     EPIC_BRANCH=\$(bash "\$SCRIPT_DIR/epic-branch.sh" "\$EPIC_ISSUE") || {
-        >&2 echo "Error: the epic branch lookup failed (exit \$?). Repair: exit 1, install jq; exit 4, keep the branch it lists with the newest commit and archive each other one (git tag specnaut-archive/<b> <b> && git branch -D <b>); then run this again."
+        >&2 echo "Error: the epic branch lookup failed (exit \$?). Repair: exit 1, install jq, then run this again; exit 4, archive each branch it lists whose tip another listed branch contains (git merge-base --is-ancestor <b> <other>; then git tag specnaut-archive/<b> <b> && git branch -D <b>) and run this again; branches that diverge are reported, each with git log --oneline <other>..<b>, and none is picked."
         exit 1
     }
     if [ -n "\$EPIC_BRANCH" ]; then

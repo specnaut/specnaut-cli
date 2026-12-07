@@ -31,11 +31,13 @@ for (const runner of RUNNERS) {
       assertStringIncludes(out, "005-epic 006-epic-again");
       // cli#734: the script says the lookup failed.
       assertStringIncludes(out, "the epic branch lookup failed (exit 4)");
-      // cli#867: the refusal names its repair, which the plan applies before it runs again.
+      // cli#867: the refusal names its repair. Only a branch another listed branch already contains is
+      // archived; two that diverge are listed with their own commits, never picked between.
       assertStringIncludes(
         out,
-        "Repair: exit 1, install jq; exit 4, keep the branch it lists with the newest commit",
+        "exit 4, archive each branch it lists whose tip another listed branch contains (git merge-base --is-ancestor <b> <other>; then git tag specnaut-archive/<b> <b> && git branch -D <b>) and run this again; branches that diverge are reported, each with git log --oneline <other>..<b>, and none is picked",
       );
+      assert(!out.includes("newest"), "the repair picks a branch by its date");
       assertEquals(await r.head(), "main", "no branch was picked, none created");
     });
   });
