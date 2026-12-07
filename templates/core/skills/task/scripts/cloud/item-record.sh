@@ -17,14 +17,19 @@
 #   comments     CANNOT be read: the API accepts a comment (`POST /comments`) but serves none back. Passed as null, so a task the
 #                groom left with a clarification reads "comments unreadable" —
 #                the only outcome this backend can prove is the ready column.
-#   state, closed_reason
-#                CANNOT be read: a task carries no closed state or close reason
-#                (`Done` is a column). Passed as open / "".
+#   state        closed when the task sits in the done column — the last by
+#                `order`, as the **columns** row names it — open otherwise.
+#                Columns with no number `order`, or none, name no done column:
+#                the task is not read, never guessed open
+#   closed_reason
+#                the task's `closeReason` (`completed`, `not_planned`) on a
+#                closed task; "" on an open one, even one carrying a reason a
+#                caller sent without the move
 #
 # Usage: item-record.sh <number>...
 # Output: one JSON object per line, in the order given — or nothing at all:
 # exit 2 when an argument is not a task number or a task cannot be fetched
-# (API error, no such task, not authenticated).
+# (API error, no such task, not authenticated, columns naming no done column).
 set -euo pipefail
 
 here=$(dirname "$0")
@@ -59,7 +64,10 @@ record() {
   printf '%s\n%s\n' "$COLS" "$resp" | jq_lf -n -c -e --arg item "$1" '
     input as $cols | input as $resp
     | ([$cols.columns[]? | { (.id): .name }] | add // {}) as $names
+    | ($cols.columns // [] | if length > 0 and all(.[]; (.order | type) == "number")
+        then max_by(.order).id else error("no done column") end) as $done
     | ($resp.task // error("no such task")) as $t
+    | ($t.columnId != null and $t.columnId == $done) as $closed
     | def one($v): [$v | select(. != null and . != "") | tostring | ascii_upcase];
     { item: $item,
       title: ($t.title // ""),
@@ -73,8 +81,8 @@ record() {
       priorities: one($t.priority),
       status: ($names[$t.columnId // ""] // ""),
       comments: null,
-      state: "open",
-      closed_reason: "" }
+      state: (if $closed then "closed" else "open" end),
+      closed_reason: (if $closed then $t.closeReason // "" else "" end) }
   '
 }
 

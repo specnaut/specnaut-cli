@@ -51,6 +51,11 @@ export const CLOUD = {
     hasMore: false,
     cursor: "c42",
   },
+  /** The tasks' columns: `c9`, the last by `order`, is the done one. */
+  columns: {
+    ok: true,
+    columns: [{ id: "c1", order: 1, name: "Ready" }, { id: "c9", order: 9, name: "Done" }],
+  },
   labels: {
     ok: true,
     labels: [{ id: "L1", name: "bug" }, { id: "L2", name: "ui" }],

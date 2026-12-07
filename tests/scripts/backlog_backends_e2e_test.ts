@@ -457,7 +457,7 @@ Deno.test("cloud create: the plan's labels are sent by the label row right after
     );
     assertStringIncludes(
       cloudSection,
-      "A second label line for the same task replaces the first, a create's labels included, rather than adding to it",
+      "so two lines for one task, a create's labels included, add up",
     );
     await ok(
       p,
@@ -484,7 +484,7 @@ Deno.test("cloud create: the plan's labels are sent by the label row right after
       "set -o pipefail; " + fill(
         documented(
           "cloud",
-          `bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' | jq --arg k <key> --slurpfile l <l> '.labels as $all | $l[0] as $x | {projectKey: $k, number: $x.target, labelIds: [$x.labels[] as $w | first($all[] | select(.name == $w) | .id) // error("no label \\($w)")]}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`,
+          `{ bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' && bash .specnaut/scripts/backlog/request.sh GET "/tasks?projectKey={project}&number=$(jq -j .target <l>)"; } | jq -n --arg k <key> --slurpfile l <l> 'input as $all | input as $read | $l[0] as $x | ($read.task.labelIds // []) as $has | [$x.labels[] as $w | first($all.labels[] | select(.name == $w) | .id) // error("no label \\($w)")] as $add | {projectKey: $k, number: $x.target, labelIds: ($has + ($add - $has))}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`,
         ),
         v,
       ),

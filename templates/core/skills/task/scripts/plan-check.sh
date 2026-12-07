@@ -40,8 +40,7 @@
 #   labels    an array of names, or one string of comma-separated names, the spaces
 #             around each dropped; each matches [A-Za-z0-9 :._-]+ and is a line of
 #             <d>/labels.txt, the backend's **labels** command's output; on GitLab, none
-#             holds `::`, a scoped label the rows set themselves. On Cloud a
-#             `label` line targets a ref: the task's whole set is replaced
+#             holds `::`, a scoped label the rows set themselves
 # An issue number, and a create's number (--number): require_issue_number's rule, zeros
 # dropped then [1-9][0-9]{0,9}; a JSON number written as digits only. An identifier, --id
 # and columns.json's ids: [A-Za-z0-9_-]+, each order a number. A refused value is never
@@ -223,9 +222,7 @@ PROGRAM='
             elif listed == null then no("labels"; "no labels.txt: save the **labels** command'\''s output there")
             elif (listed as $all | $names | all(IN($all[])) | not)
               then no("labels"; "a name the **labels** command does not list")
-            else empty end),
-        (select(cloud and $l.op == "label" and ($l.target | is_ref | not))
-          | no("target"; "on Cloud, a label line targets a task this run created, by its ref"))
+            else empty end)
       ) // null
       end;
 

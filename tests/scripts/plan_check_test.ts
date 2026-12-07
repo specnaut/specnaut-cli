@@ -190,7 +190,7 @@ Deno.test("plan-check.sh --columns prints the columns once every id is checked, 
     assertEquals([bad.code, bad.stdout], [1, ""]);
   }));
 
-Deno.test("plan-check.sh on Cloud: a move needs a listed column other than the done one, and a label line a ref", () =>
+Deno.test("plan-check.sh on Cloud: a move needs a listed column other than the done one; a label line any task", () =>
   inProject("cloud", async (p) => {
     const lines = [
       { op: "move", target: 5, status: "Ready" },
@@ -214,7 +214,7 @@ Deno.test("plan-check.sh on Cloud: a move needs a listed column other than the d
       "OK 1 move",
       "REFUSED 2 status: not a column of the board (Backlog, Ready, In review)",
       "OK 3 close",
-      "REFUSED 4 target: on Cloud, a label line targets a task this run created, by its ref",
+      "OK 4 label",
       "OK 5 create",
       "OK 6 label waits for @a",
     ]);

@@ -84,15 +84,15 @@ case "$1 \${2:-}" in
   "api -X") echo '{"iid":5,"web_url":"https://gitlab.example.com/acme/my-app/-/issues/5"}' ;;
   *) echo '{}' ;;
 esac`,
-  // cloud_curl hands the Authorization header on stdin and reads the status
-  // code from the last line (-w '\\n%{http_code}'). A task read's body is
-  // FAKE_OLD_BODY; an empty one is left out, as Cloud omits an unset key.
+  // request.sh hands the Authorization header on stdin and reads the status code from the last
+  // line (-w '\\n%{http_code}'). A task read's body is FAKE_OLD_BODY; Cloud omits an empty one.
   curl: `${LOG}
 cat >/dev/null
 url=""
 for a in "$@"; do case $a in http*) url=$a ;; esac; done
 case $url in
   *'/activity?'*) ans='${JSON.stringify(CLOUD.activity)}' ;;
+  *'/columns?'*) ans='${JSON.stringify(CLOUD.columns)}' ;;
   *'/labels?'*) ans='${JSON.stringify(CLOUD.labels)}' ;;
   *'/tasks?'*'&number='*) ans=$(MSYS2_ARG_CONV_EXCL='*' jq -cn --argjson t '${TASK}' --arg b "\${FAKE_OLD_BODY-}" 'if $b == "" then $t else $t | .task.body = $b end') ;;
   *'/tasks?'*) ans='${JSON.stringify(CLOUD.tasks)}' ;;

@@ -2280,7 +2280,7 @@ PATH. \`<key>\` is \`project_key\`.
 | **create** | \`jq --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: \$k, title: (\$t \\| rtrimstr("\\n")), body: \$b} + (if .parent then {parentNumber: .parent} else {} end)' <l> > <d>/req.json\`, then \`bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json \\| jq .task.number \\| bash .specnaut/scripts/backlog/plan-check.sh --number <l>\`, which prints the number, checked, and binds the line's \`ref\`. A create with \`labels\`: **label** right after it, with the same \`<l>\`, which now holds the number |
 | **edit** | title: \`jq --arg k <key> --rawfile t <d>/title.txt '{projectKey: \$k, number: .target, title: (\$t \\| rtrimstr("\\n"))}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. Append, the old body never printed and the combined body scanned: \`set -o pipefail && bash .specnaut/scripts/backlog/request.sh GET "/tasks?projectKey={project}&number=\$(jq -j .target <l>)" \\| jq -r '.task.body // ""' \\| tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh --no-clean <d>/body.md)" = CLEAN ] && jq --arg k <key> --rawfile b <d>/body.md '{projectKey: \$k, number: .target, body: \$b}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. \`set -o pipefail\` is the row's own: a failed read must fail it, never send the new text as the whole body. \`tr -d '\\r'\` drops every CR of the old body, not only the one a Windows \`jq\` adds: the body's own CRLF becomes LF, and a bare CR is deleted, joining the text either side. That is the decision, as the scan refuses any CR; \`jq_lf\`, by contrast, drops only the CR \`jq\` added |
 | **classify** | \`Priority\`, \`Size\`, \`IssueType\`: \`jq --arg k <key> '{projectKey: \$k, number: .target, ({Priority: "priority", Size: "size", IssueType: "type"}[.axis]): (.value \\| ascii_downcase)}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`; the date and estimate axes do not exist here: say so |
-| **labels**, **label** | **labels**: \`bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' \\| jq -r '.labels[].name'\` — at most 100: past them, a name is refused. **label**: \`bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' \\| jq --arg k <key> --slurpfile l <l> '.labels as \$all \\| \$l[0] as \$x \\| {projectKey: \$k, number: \$x.target, labelIds: [\$x.labels[] as \$w \\| first(\$all[] \\| select(.name == \$w) \\| .id) // error("no label \\(\$w)")]}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` — a name **labels** does not list fails it, nothing sent. The line applies only on a task this run created: \`labelIds\` is the task's whole set and a read returns none, so on any other task the line would drop the labels it has: \`plan-check.sh\` refuses it unless it targets a \`ref\`. A second label line for the same task replaces the first, a create's labels included, rather than adding to it: put every label the task gets on one line |
+| **labels**, **label** | **labels**: \`bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' \\| jq -r '.labels[].name'\` — at most 100: past them, a name is refused. **label**, the task's labels read and the line's added to them: \`set -o pipefail && { bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' && bash .specnaut/scripts/backlog/request.sh GET "/tasks?projectKey={project}&number=\$(jq -j .target <l>)"; } \\| jq -n --arg k <key> --slurpfile l <l> 'input as \$all \\| input as \$read \\| \$l[0] as \$x \\| (\$read.task.labelIds // []) as \$has \\| [\$x.labels[] as \$w \\| first(\$all.labels[] \\| select(.name == \$w) \\| .id) // error("no label \\(\$w)")] as \$add \\| {projectKey: \$k, number: \$x.target, labelIds: (\$has + (\$add - \$has))}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` — \`labelIds\` is the task's whole set, so the row sends the set the read returned with the line's labels added: a label the line does not name is kept. A name **labels** does not list, or a task that cannot be read, fails it, nothing sent. Each line reads the set the last one left, so two lines for one task, a create's labels included, add up |
 | **link** | \`jq --arg k <key> '{projectKey: \$k, number: .target, parentNumber: .parent}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` — one level only: a parent that is itself a child is refused |
 | **comment** | \`jq --arg k <key> --rawfile b <d>/comment.md '{projectKey: \$k, number: .target, body: \$b}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh POST /comments < <d>/req.json >/dev/null\` |
 | **move** | \`jq --arg k <key> '{projectKey: \$k, number: .target, status}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` |
@@ -6583,8 +6583,7 @@ exit 0
 #   labels    an array of names, or one string of comma-separated names, the spaces
 #             around each dropped; each matches [A-Za-z0-9 :._-]+ and is a line of
 #             <d>/labels.txt, the backend's **labels** command's output; on GitLab, none
-#             holds \`::\`, a scoped label the rows set themselves. On Cloud a
-#             \`label\` line targets a ref: the task's whole set is replaced
+#             holds \`::\`, a scoped label the rows set themselves
 # An issue number, and a create's number (--number): require_issue_number's rule, zeros
 # dropped then [1-9][0-9]{0,9}; a JSON number written as digits only. An identifier, --id
 # and columns.json's ids: [A-Za-z0-9_-]+, each order a number. A refused value is never
@@ -6766,9 +6765,7 @@ PROGRAM='
             elif listed == null then no("labels"; "no labels.txt: save the **labels** command'\\''s output there")
             elif (listed as \$all | \$names | all(IN(\$all[])) | not)
               then no("labels"; "a name the **labels** command does not list")
-            else empty end),
-        (select(cloud and \$l.op == "label" and (\$l.target | is_ref | not))
-          | no("target"; "on Cloud, a label line targets a task this run created, by its ref"))
+            else empty end)
       ) // null
       end;
 
@@ -7421,8 +7418,7 @@ exit 0
 #   labels    an array of names, or one string of comma-separated names, the spaces
 #             around each dropped; each matches [A-Za-z0-9 :._-]+ and is a line of
 #             <d>/labels.txt, the backend's **labels** command's output; on GitLab, none
-#             holds \`::\`, a scoped label the rows set themselves. On Cloud a
-#             \`label\` line targets a ref: the task's whole set is replaced
+#             holds \`::\`, a scoped label the rows set themselves
 # An issue number, and a create's number (--number): require_issue_number's rule, zeros
 # dropped then [1-9][0-9]{0,9}; a JSON number written as digits only. An identifier, --id
 # and columns.json's ids: [A-Za-z0-9_-]+, each order a number. A refused value is never
@@ -7604,9 +7600,7 @@ PROGRAM='
             elif listed == null then no("labels"; "no labels.txt: save the **labels** command'\\''s output there")
             elif (listed as \$all | \$names | all(IN(\$all[])) | not)
               then no("labels"; "a name the **labels** command does not list")
-            else empty end),
-        (select(cloud and \$l.op == "label" and (\$l.target | is_ref | not))
-          | no("target"; "on Cloud, a label line targets a task this run created, by its ref"))
+            else empty end)
       ) // null
       end;
 
@@ -8387,8 +8381,7 @@ exit 0
 #   labels    an array of names, or one string of comma-separated names, the spaces
 #             around each dropped; each matches [A-Za-z0-9 :._-]+ and is a line of
 #             <d>/labels.txt, the backend's **labels** command's output; on GitLab, none
-#             holds \`::\`, a scoped label the rows set themselves. On Cloud a
-#             \`label\` line targets a ref: the task's whole set is replaced
+#             holds \`::\`, a scoped label the rows set themselves
 # An issue number, and a create's number (--number): require_issue_number's rule, zeros
 # dropped then [1-9][0-9]{0,9}; a JSON number written as digits only. An identifier, --id
 # and columns.json's ids: [A-Za-z0-9_-]+, each order a number. A refused value is never
@@ -8570,9 +8563,7 @@ PROGRAM='
             elif listed == null then no("labels"; "no labels.txt: save the **labels** command'\\''s output there")
             elif (listed as \$all | \$names | all(IN(\$all[])) | not)
               then no("labels"; "a name the **labels** command does not list")
-            else empty end),
-        (select(cloud and \$l.op == "label" and (\$l.target | is_ref | not))
-          | no("target"; "on Cloud, a label line targets a task this run created, by its ref"))
+            else empty end)
       ) // null
       end;
 
@@ -9287,8 +9278,7 @@ exit 0
 #   labels    an array of names, or one string of comma-separated names, the spaces
 #             around each dropped; each matches [A-Za-z0-9 :._-]+ and is a line of
 #             <d>/labels.txt, the backend's **labels** command's output; on GitLab, none
-#             holds \`::\`, a scoped label the rows set themselves. On Cloud a
-#             \`label\` line targets a ref: the task's whole set is replaced
+#             holds \`::\`, a scoped label the rows set themselves
 # An issue number, and a create's number (--number): require_issue_number's rule, zeros
 # dropped then [1-9][0-9]{0,9}; a JSON number written as digits only. An identifier, --id
 # and columns.json's ids: [A-Za-z0-9_-]+, each order a number. A refused value is never
@@ -9470,9 +9460,7 @@ PROGRAM='
             elif listed == null then no("labels"; "no labels.txt: save the **labels** command'\\''s output there")
             elif (listed as \$all | \$names | all(IN(\$all[])) | not)
               then no("labels"; "a name the **labels** command does not list")
-            else empty end),
-        (select(cloud and \$l.op == "label" and (\$l.target | is_ref | not))
-          | no("target"; "on Cloud, a label line targets a task this run created, by its ref"))
+            else empty end)
       ) // null
       end;
 
@@ -9766,14 +9754,19 @@ ISSUE_TEXT_JQ='
 #   comments     CANNOT be read: the API accepts a comment (\`POST /comments\`) but serves none back. Passed as null, so a task the
 #                groom left with a clarification reads "comments unreadable" —
 #                the only outcome this backend can prove is the ready column.
-#   state, closed_reason
-#                CANNOT be read: a task carries no closed state or close reason
-#                (\`Done\` is a column). Passed as open / "".
+#   state        closed when the task sits in the done column — the last by
+#                \`order\`, as the **columns** row names it — open otherwise.
+#                Columns with no number \`order\`, or none, name no done column:
+#                the task is not read, never guessed open
+#   closed_reason
+#                the task's \`closeReason\` (\`completed\`, \`not_planned\`) on a
+#                closed task; "" on an open one, even one carrying a reason a
+#                caller sent without the move
 #
 # Usage: item-record.sh <number>...
 # Output: one JSON object per line, in the order given — or nothing at all:
 # exit 2 when an argument is not a task number or a task cannot be fetched
-# (API error, no such task, not authenticated).
+# (API error, no such task, not authenticated, columns naming no done column).
 set -euo pipefail
 
 here=\$(dirname "\$0")
@@ -9808,7 +9801,10 @@ record() {
   printf '%s\\n%s\\n' "\$COLS" "\$resp" | jq_lf -n -c -e --arg item "\$1" '
     input as \$cols | input as \$resp
     | ([\$cols.columns[]? | { (.id): .name }] | add // {}) as \$names
+    | (\$cols.columns // [] | if length > 0 and all(.[]; (.order | type) == "number")
+        then max_by(.order).id else error("no done column") end) as \$done
     | (\$resp.task // error("no such task")) as \$t
+    | (\$t.columnId != null and \$t.columnId == \$done) as \$closed
     | def one(\$v): [\$v | select(. != null and . != "") | tostring | ascii_upcase];
     { item: \$item,
       title: (\$t.title // ""),
@@ -9822,8 +9818,8 @@ record() {
       priorities: one(\$t.priority),
       status: (\$names[\$t.columnId // ""] // ""),
       comments: null,
-      state: "open",
-      closed_reason: "" }
+      state: (if \$closed then "closed" else "open" end),
+      closed_reason: (if \$closed then \$t.closeReason // "" else "" end) }
   '
 }
 
