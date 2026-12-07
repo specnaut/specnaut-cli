@@ -52,33 +52,34 @@
 #       usage error
 set -uo pipefail
 
+# Every refusal leaves here, with what measured nothing and the repair for that cause (#864).
+refuse() { # <exit> <why> <repair>
+  printf '%s\n' "size-ratchet: $2" "  repair: $3, then run the check again" >&2
+  exit "$1"
+}
+
 # Sourced before the `cd` below: the script's own directory may be relative.
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "$here/_config.sh" && . "$here/_c_quoted.sh" && . "$here/_size_ratchet_args.sh" &&
-  . "$here/_size_exempt.sh"; } || {
-  printf '%s\n' "size-ratchet: _config.sh, _config_utf8.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
-  printf '%s\n' "  repair: run specnaut upgrade to restore them, then run the check again" >&2
-  exit 3
-}
+  . "$here/_size_exempt.sh"; } ||
+  refuse 3 "_config.sh, _config_utf8.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" \
+    "run specnaut upgrade to restore them"
 size_ratchet_options "$@"
 
-REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  printf '%s\n' "size-ratchet: not inside a git work tree" >&2
-  exit 3
-}
-cd -- "$REPO_ROOT" || exit 3
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" ||
+  refuse 3 "not inside a git work tree" "run it from inside the project's git work tree"
+cd -- "$REPO_ROOT" ||
+  refuse 3 "cannot enter $(c_quoted "$REPO_ROOT")" "give your user read and search permission on that folder"
 size_ratchet_since_id
 CONSTITUTION="$CONFIG_CONSTITUTION"
 LOCK=".specnaut/installed.lock"
 
 # The limits, defaults filled in: `<unit> <target> <ceiling> <source>` and
 # `exempt <glob>` lines. Captured before it is split, so its exit 2 is seen.
-limits="$(config_size_limits "$CONFIG_SIZE_LIMITS")" || {
-  printf '%s\n' "size-ratchet: $CONFIG_SIZE_LIMITS: $limits" >&2
-  printf '%s\n' "  repair: correct $CONFIG_SIZE_LIMITS where named above, by the grammar in .specnaut/memory/size-limits.md (The config file), then run the check again" >&2
-  exit 2
-}
+limits="$(config_size_limits "$CONFIG_SIZE_LIMITS")" ||
+  refuse 2 "$CONFIG_SIZE_LIMITS: $limits" \
+    "correct $CONFIG_SIZE_LIMITS where named above, by the grammar in .specnaut/memory/size-limits.md (The config file)"
 while read -r unit rest; do
   case "$unit" in
     file) read -r target ceiling source_label <<<"$rest" ;;

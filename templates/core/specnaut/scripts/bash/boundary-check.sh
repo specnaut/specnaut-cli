@@ -45,26 +45,27 @@
 set -uo pipefail
 
 NAME=boundary-check
-# Exit 2 measured nothing: the refusal names its repair, so the caller can mend it and run again.
-fail() {
-  printf '%s\n' "$NAME: $*" >&2
-  printf '%s\n' "  repair: fix what the line above names - a config line by the grammar in .specnaut/scripts/bash/_config.sh, a missing helper with specnaut upgrade - then run the check again" >&2
+# Exit 2 measured nothing: each refusal names the repair for its own cause, so the caller can mend
+# it and run the check again (#864). The repair comes first, so no call can leave it out.
+fail() { # <repair> <why>
+  printf '%s\n' "$NAME: $2" "  repair: $1, then run the check again" >&2
   exit 2
 }
 skip() { printf '%s\n' "$NAME: skipped — $*"; exit 4; }
 
-usage() { fail "usage: boundary-check.sh"; }
+usage() { fail "run it with no argument" "usage: boundary-check.sh"; }
 
 # Sourced before the `cd` below: the script's own directory may be relative.
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "$here/_config.sh" && . "$here/_c_quoted.sh"; } ||
-  fail "_config.sh, _config_utf8.sh or _c_quoted.sh is missing beside the script"
+  fail "run specnaut upgrade to restore them" "_config.sh, _config_utf8.sh or _c_quoted.sh is missing beside the script"
 # Every GIT_* variable a hook or a caller exported names another view of the repository
 # (GIT_DIR, GIT_INDEX_FILE, alternates): each is dropped, and one that cannot be is a refusal.
-names="$(compgen -e)" || fail "the environment cannot be listed"
+names="$(compgen -e)" || fail "run it again from a plain shell" "the environment cannot be listed"
 while IFS= read -r name; do
-  case "$name" in GIT_*) unset "$name" || fail "an inherited GIT_* variable cannot be dropped" ;; esac
+  case "$name" in GIT_*) unset "$name" ||
+      fail "run it from a shell where no GIT_* variable is read-only" "an inherited GIT_* variable cannot be dropped" ;; esac
 done <<<"$names"
 # Bytes, not characters: under a locale that cannot decode a byte, no `.` of a pattern
 # matches it, and an import spelled around it goes unreported.
@@ -72,13 +73,15 @@ export LC_ALL=C
 
 [ "$#" -eq 0 ] || usage
 
-REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || fail "not inside a git work tree"
-cd -- "$REPO_ROOT" || fail "cannot enter $(c_quoted "$REPO_ROOT")"
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" ||
+  fail "run it from inside the project's git work tree" "not inside a git work tree"
+cd -- "$REPO_ROOT" ||
+  fail "give your user read and search permission on that folder" "cannot enter $(c_quoted "$REPO_ROOT")"
 
 config_present "$CONFIG_BOUNDARIES" || skip "no $CONFIG_BOUNDARIES"
 # Captured before it is split, so its exit 2 is seen.
 records="$(config_parse "$CONFIG_BOUNDARIES" "" "domain forbid exempt")" ||
-  fail "$CONFIG_BOUNDARIES: $records"
+  fail "correct that line by the grammar in .specnaut/scripts/bash/_config.sh" "$CONFIG_BOUNDARIES: $records"
 
 domains=() domain_lines=() patterns=() exempt=()
 while IFS=$'\t' read -r kind n key value; do
@@ -91,7 +94,8 @@ while IFS=$'\t' read -r kind n key value; do
       # name the entry instead. Exit 1 is "no match", which is fine here.
       grep -E -q -e "$value" </dev/null 2>/dev/null
       [ "$?" -le 1 ] ||
-        fail "$CONFIG_BOUNDARIES: line $n: forbid: '$(c_quoted "$value")' is not an extended regular expression"
+        fail "rewrite that pattern as an extended regular expression, as grep -E reads it" \
+          "$CONFIG_BOUNDARIES: line $n: forbid: '$(c_quoted "$value")' is not an extended regular expression"
       patterns+=("$value")
       ;;
   esac
@@ -104,7 +108,8 @@ is_exempt() { config_exempt "$1" ${exempt[@]+"${exempt[@]}"}; }
 
 # `ls-files -z` output holds NULs, which no bash variable can, and a process
 # substitution's exit status is lost on bash 3.2 — so it goes through a file.
-work="$(mktemp -d "${TMPDIR:-/tmp}/boundary-check.XXXXXX")" || fail "cannot create a temporary folder"
+work="$(mktemp -d "${TMPDIR:-/tmp}/boundary-check.XXXXXX")" ||
+  fail "set TMPDIR to a folder you can write to" "cannot create a temporary folder"
 listing="$work/listing" blob="$work/blob"
 trap 'rm -rf -- "$work"' EXIT
 
@@ -116,7 +121,8 @@ files=() objects=() tracked=0
 for i in "${!domains[@]}"; do
   domain="${domains[$i]}"
   err="$(list_domain "$domain" 2>&1 >"$listing")" ||
-    fail "$CONFIG_BOUNDARIES: line ${domain_lines[$i]}: domain: '$(c_quoted "$domain")' cannot be listed — $(c_quoted "${err%%$'\n'*}")"
+    fail "correct or remove that domain: path, which must name a folder inside the repository" \
+      "$CONFIG_BOUNDARIES: line ${domain_lines[$i]}: domain: '$(c_quoted "$domain")' cannot be listed - $(c_quoted "${err%%$'\n'*}")"
   found=0 prev=""
   # Each record: `<mode> <object> <stage>\t<path>` from the index. A conflicted path comes
   # once per stage, adjacent, and all its stages are one work tree file: it is checked
@@ -156,21 +162,24 @@ violations=()
 for i in "${!files[@]}"; do
   file="${files[$i]}" src="${files[$i]}"
   if [ ! -e "$file" ] || linked_on_the_way "$file"; then
-    git cat-file blob "${objects[$i]}" >"$blob" || fail "$(c_quoted "$file"): git could not read its blob"
+    git cat-file blob "${objects[$i]}" >"$blob" ||
+      fail "restore that file in the work tree, or repair the object store" "$(c_quoted "$file"): git could not read its blob"
     src="$blob"
   fi
   # One pass with every pattern; only a file that matches is read again, per
   # pattern, to say which one. -a: a file holding a NUL is read as text, never skipped.
   grep -E -a -q "${grep_args[@]}" -- "$src" 2>/dev/null
   status=$?
-  [ "$status" -le 1 ] || fail "$(c_quoted "$file"): grep could not read it (exit $status)"
+  [ "$status" -le 1 ] ||
+    fail "make it a regular file your user can read" "$(c_quoted "$file"): grep could not read it (exit $status)"
   [ "$status" = 0 ] || continue
   shown="$(c_quoted "$file")"
   for pat in "${patterns[@]}"; do
     # Only the line numbers: a line's own bytes, a NUL among them, never reach a variable.
     hits="$(grep -E -a -n -e "$pat" -- "$src" 2>/dev/null | cut -d: -f1)"
     status=$?
-    [ "$status" -le 1 ] || fail "$shown: grep could not read it (exit $status)"
+    [ "$status" -le 1 ] ||
+      fail "make it a regular file your user can read" "$shown: grep could not read it (exit $status)"
     while IFS= read -r hit; do
       [ -n "$hit" ] && violations+=("$shown:$hit: $(c_quoted "$pat")")
     done <<<"$hits"

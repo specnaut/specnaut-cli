@@ -6,10 +6,11 @@
 # size_ratchet_options <args...> - sets SINCE and REPORT; any other argument is a usage error
 #   (exit 3).
 # size_ratchet_since_id - resolves --since to a commit id in SINCE_ID, or exits 3.
+# Both refuse through size-ratchet.sh's `refuse`, which names the repair.
 
 SINCE="" SINCE_ID="" REPORT=0
 
-usage() { printf '%s\n' "usage: size-ratchet.sh [--since <ref>] [--report]" >&2; exit 3; }
+usage() { refuse 3 "usage: size-ratchet.sh [--since <ref>] [--report]" "pass only --since <ref> and --report"; }
 
 size_ratchet_options() {
   while [ "$#" -gt 0 ]; do
@@ -25,6 +26,6 @@ size_ratchet_options() {
 size_ratchet_since_id() {
   [ -n "$SINCE" ] || return 0
   SINCE_ID="$(git rev-parse --verify -q --end-of-options "$SINCE^{commit}")" && return 0
-  printf '%s\n' "size-ratchet: not a commit: $SINCE" >&2
-  exit 3
+  refuse 3 "not a commit: $(c_quoted "$SINCE")" \
+    "name a commit this repository holds, such as the merge base with the base branch"
 }

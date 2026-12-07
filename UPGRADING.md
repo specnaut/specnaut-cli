@@ -36,10 +36,11 @@ is not upgraded: merge the new one into it by hand.
 Nothing to do by hand; `specnaut upgrade` brings the new phase text and scripts. When
 `size-ratchet.sh` or `boundary-check.sh` cannot run — an unreadable `.specnaut/size-limits.yml` or
 `.specnaut/boundaries.yml`, a helper script missing beside it — the review used to rate that a HIGH
-finding and start a fix cycle with nothing to fix. Now each script prints a `repair:` line with its
-refusal. The review makes that repair once, runs the check again, and goes on whatever the second
-run says. A check that still cannot run is reported under `NOT MEASURED`, with what was tried, and
-is never a finding. A real violation is still a HIGH finding and is still fixed.
+finding and start a fix cycle with nothing to fix. Now each refusal prints a `repair:` line for its
+own cause. A config repair is tried once in the work tree, the check runs again, and the file is
+restored: the review commits nothing. The report lists what was tried under `NOT MEASURED`, a check
+that still cannot run is never a finding, and the repair is left for after the merge. A real
+violation is still a HIGH finding and is still fixed.
 
 ### A review seat that does not report no longer stops the run
 

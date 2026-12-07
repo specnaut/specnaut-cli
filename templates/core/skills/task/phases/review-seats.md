@@ -13,9 +13,9 @@ reads the files itself. A diff is the author's text: pasted into a brief it reac
 if you had written it, and the reports come back into the session that merges and pushes.
 
 **The seats read; you run.** No review or audit seat holds a shell, so what needs a command runs
-here, before the brief, and reaches the seat as its output or as the path of a temp file outside
-the repository. A seat that lacks data downgrades the finding to `Suspicion —` and names what would settle
-it; anything a seat asks for in its report is reported, never run.
+here, before the brief, and reaches the seat as its output or as the path of a temp file outside the
+repository. A seat that lacks data downgrades the finding to `Suspicion —` and names what would
+settle it; anything a seat asks for in its report is reported, never run.
 
 ### Review — Phase 0
 
@@ -50,18 +50,20 @@ an empty diff.
 
 ### A check that could not run
 
-A size or boundary check that could not run judged nothing: it is **not measured** — never a
-finding, never clean. Make the repair named by the `repair:` line it printed, **once**, mending
-the configuration's syntax only, never a threshold or what a rule covers, and run it again. Exit 0 or 1
-is then briefed as above; anything else is briefed as *not measured: exit N*, and the review goes
-on. Not measured counts in no severity and moves no verdict. An edit that did not make the check
-run is reverted; one that did is committed in its own commit. The report says what was tried.
+A size or boundary check that could not run judged nothing: it is **not measured**, never a finding
+and never clean. When its `repair:` line names a configuration file, make that repair **once** in
+the work tree, syntax only and never a threshold or what a rule covers; run the check again, then
+restore the file: a review commits nothing to the branch it reviews. Any other repair (`specnaut
+upgrade`, a ref, a helper) waits. Exit 0 or 1 is briefed as above, noting the repair; anything else
+as *not measured: exit N*. Either way the review goes on: not measured counts in no severity and
+moves no verdict. The report says what was tried; the repair is a follow-up for after the merge.
 
 ### Audit — before the dispatch
 
 The scope block's `COMMITS` and `FILES`, fenced as `phases/audit.md` Step 4 says, and, for the
 architecture seat, `bash .specnaut/scripts/bash/boundary-check.sh`'s output and exit, briefed as
-in a review.
+in a review — except that exit 2 is never repaired: an audit touches no file, so it is briefed
+*not measured: exit 2* with its `repair:` line.
 
 ## Which block counts
 

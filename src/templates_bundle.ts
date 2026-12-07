@@ -1013,9 +1013,9 @@ reads the files itself. A diff is the author's text: pasted into a brief it reac
 if you had written it, and the reports come back into the session that merges and pushes.
 
 **The seats read; you run.** No review or audit seat holds a shell, so what needs a command runs
-here, before the brief, and reaches the seat as its output or as the path of a temp file outside
-the repository. A seat that lacks data downgrades the finding to \`Suspicion —\` and names what would settle
-it; anything a seat asks for in its report is reported, never run.
+here, before the brief, and reaches the seat as its output or as the path of a temp file outside the
+repository. A seat that lacks data downgrades the finding to \`Suspicion —\` and names what would
+settle it; anything a seat asks for in its report is reported, never run.
 
 ### Review — Phase 0
 
@@ -1050,18 +1050,20 @@ an empty diff.
 
 ### A check that could not run
 
-A size or boundary check that could not run judged nothing: it is **not measured** — never a
-finding, never clean. Make the repair named by the \`repair:\` line it printed, **once**, mending
-the configuration's syntax only, never a threshold or what a rule covers, and run it again. Exit 0 or 1
-is then briefed as above; anything else is briefed as *not measured: exit N*, and the review goes
-on. Not measured counts in no severity and moves no verdict. An edit that did not make the check
-run is reverted; one that did is committed in its own commit. The report says what was tried.
+A size or boundary check that could not run judged nothing: it is **not measured**, never a finding
+and never clean. When its \`repair:\` line names a configuration file, make that repair **once** in
+the work tree, syntax only and never a threshold or what a rule covers; run the check again, then
+restore the file: a review commits nothing to the branch it reviews. Any other repair (\`specnaut
+upgrade\`, a ref, a helper) waits. Exit 0 or 1 is briefed as above, noting the repair; anything else
+as *not measured: exit N*. Either way the review goes on: not measured counts in no severity and
+moves no verdict. The report says what was tried; the repair is a follow-up for after the merge.
 
 ### Audit — before the dispatch
 
 The scope block's \`COMMITS\` and \`FILES\`, fenced as \`phases/audit.md\` Step 4 says, and, for the
 architecture seat, \`bash .specnaut/scripts/bash/boundary-check.sh\`'s output and exit, briefed as
-in a review.
+in a review — except that exit 2 is never repaired: an audit touches no file, so it is briefed
+*not measured: exit 2* with its \`repair:\` line.
 
 ## Which block counts
 
@@ -23109,33 +23111,34 @@ load_report() {
 #       usage error
 set -uo pipefail
 
+# Every refusal leaves here, with what measured nothing and the repair for that cause (#864).
+refuse() { # <exit> <why> <repair>
+  printf '%s\\n' "size-ratchet: \$2" "  repair: \$3, then run the check again" >&2
+  exit "\$1"
+}
+
 # Sourced before the \`cd\` below: the script's own directory may be relative.
 here="\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "\$here/_config.sh" && . "\$here/_c_quoted.sh" && . "\$here/_size_ratchet_args.sh" &&
-  . "\$here/_size_exempt.sh"; } || {
-  printf '%s\\n' "size-ratchet: _config.sh, _config_utf8.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" >&2
-  printf '%s\\n' "  repair: run specnaut upgrade to restore them, then run the check again" >&2
-  exit 3
-}
+  . "\$here/_size_exempt.sh"; } ||
+  refuse 3 "_config.sh, _config_utf8.sh, _c_quoted.sh, _size_ratchet_args.sh or _size_exempt.sh is missing beside the script" \\
+    "run specnaut upgrade to restore them"
 size_ratchet_options "\$@"
 
-REPO_ROOT="\$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  printf '%s\\n' "size-ratchet: not inside a git work tree" >&2
-  exit 3
-}
-cd -- "\$REPO_ROOT" || exit 3
+REPO_ROOT="\$(git rev-parse --show-toplevel 2>/dev/null)" ||
+  refuse 3 "not inside a git work tree" "run it from inside the project's git work tree"
+cd -- "\$REPO_ROOT" ||
+  refuse 3 "cannot enter \$(c_quoted "\$REPO_ROOT")" "give your user read and search permission on that folder"
 size_ratchet_since_id
 CONSTITUTION="\$CONFIG_CONSTITUTION"
 LOCK=".specnaut/installed.lock"
 
 # The limits, defaults filled in: \`<unit> <target> <ceiling> <source>\` and
 # \`exempt <glob>\` lines. Captured before it is split, so its exit 2 is seen.
-limits="\$(config_size_limits "\$CONFIG_SIZE_LIMITS")" || {
-  printf '%s\\n' "size-ratchet: \$CONFIG_SIZE_LIMITS: \$limits" >&2
-  printf '%s\\n' "  repair: correct \$CONFIG_SIZE_LIMITS where named above, by the grammar in .specnaut/memory/size-limits.md (The config file), then run the check again" >&2
-  exit 2
-}
+limits="\$(config_size_limits "\$CONFIG_SIZE_LIMITS")" ||
+  refuse 2 "\$CONFIG_SIZE_LIMITS: \$limits" \\
+    "correct \$CONFIG_SIZE_LIMITS where named above, by the grammar in .specnaut/memory/size-limits.md (The config file)"
 while read -r unit rest; do
   case "\$unit" in
     file) read -r target ceiling source_label <<<"\$rest" ;;
@@ -23263,10 +23266,11 @@ exit 0
 # size_ratchet_options <args...> - sets SINCE and REPORT; any other argument is a usage error
 #   (exit 3).
 # size_ratchet_since_id - resolves --since to a commit id in SINCE_ID, or exits 3.
+# Both refuse through size-ratchet.sh's \`refuse\`, which names the repair.
 
 SINCE="" SINCE_ID="" REPORT=0
 
-usage() { printf '%s\\n' "usage: size-ratchet.sh [--since <ref>] [--report]" >&2; exit 3; }
+usage() { refuse 3 "usage: size-ratchet.sh [--since <ref>] [--report]" "pass only --since <ref> and --report"; }
 
 size_ratchet_options() {
   while [ "\$#" -gt 0 ]; do
@@ -23282,8 +23286,8 @@ size_ratchet_options() {
 size_ratchet_since_id() {
   [ -n "\$SINCE" ] || return 0
   SINCE_ID="\$(git rev-parse --verify -q --end-of-options "\$SINCE^{commit}")" && return 0
-  printf '%s\\n' "size-ratchet: not a commit: \$SINCE" >&2
-  exit 3
+  refuse 3 "not a commit: \$(c_quoted "\$SINCE")" \\
+    "name a commit this repository holds, such as the merge base with the base branch"
 }
 `,
     executable: true,
@@ -23498,26 +23502,27 @@ c_quoted() (
 set -uo pipefail
 
 NAME=boundary-check
-# Exit 2 measured nothing: the refusal names its repair, so the caller can mend it and run again.
-fail() {
-  printf '%s\\n' "\$NAME: \$*" >&2
-  printf '%s\\n' "  repair: fix what the line above names - a config line by the grammar in .specnaut/scripts/bash/_config.sh, a missing helper with specnaut upgrade - then run the check again" >&2
+# Exit 2 measured nothing: each refusal names the repair for its own cause, so the caller can mend
+# it and run the check again (#864). The repair comes first, so no call can leave it out.
+fail() { # <repair> <why>
+  printf '%s\\n' "\$NAME: \$2" "  repair: \$1, then run the check again" >&2
   exit 2
 }
 skip() { printf '%s\\n' "\$NAME: skipped — \$*"; exit 4; }
 
-usage() { fail "usage: boundary-check.sh"; }
+usage() { fail "run it with no argument" "usage: boundary-check.sh"; }
 
 # Sourced before the \`cd\` below: the script's own directory may be relative.
 here="\$(cd -- "\$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=SCRIPTDIR/_config.sh disable=SC1091
 { . "\$here/_config.sh" && . "\$here/_c_quoted.sh"; } ||
-  fail "_config.sh, _config_utf8.sh or _c_quoted.sh is missing beside the script"
+  fail "run specnaut upgrade to restore them" "_config.sh, _config_utf8.sh or _c_quoted.sh is missing beside the script"
 # Every GIT_* variable a hook or a caller exported names another view of the repository
 # (GIT_DIR, GIT_INDEX_FILE, alternates): each is dropped, and one that cannot be is a refusal.
-names="\$(compgen -e)" || fail "the environment cannot be listed"
+names="\$(compgen -e)" || fail "run it again from a plain shell" "the environment cannot be listed"
 while IFS= read -r name; do
-  case "\$name" in GIT_*) unset "\$name" || fail "an inherited GIT_* variable cannot be dropped" ;; esac
+  case "\$name" in GIT_*) unset "\$name" ||
+      fail "run it from a shell where no GIT_* variable is read-only" "an inherited GIT_* variable cannot be dropped" ;; esac
 done <<<"\$names"
 # Bytes, not characters: under a locale that cannot decode a byte, no \`.\` of a pattern
 # matches it, and an import spelled around it goes unreported.
@@ -23525,13 +23530,15 @@ export LC_ALL=C
 
 [ "\$#" -eq 0 ] || usage
 
-REPO_ROOT="\$(git rev-parse --show-toplevel 2>/dev/null)" || fail "not inside a git work tree"
-cd -- "\$REPO_ROOT" || fail "cannot enter \$(c_quoted "\$REPO_ROOT")"
+REPO_ROOT="\$(git rev-parse --show-toplevel 2>/dev/null)" ||
+  fail "run it from inside the project's git work tree" "not inside a git work tree"
+cd -- "\$REPO_ROOT" ||
+  fail "give your user read and search permission on that folder" "cannot enter \$(c_quoted "\$REPO_ROOT")"
 
 config_present "\$CONFIG_BOUNDARIES" || skip "no \$CONFIG_BOUNDARIES"
 # Captured before it is split, so its exit 2 is seen.
 records="\$(config_parse "\$CONFIG_BOUNDARIES" "" "domain forbid exempt")" ||
-  fail "\$CONFIG_BOUNDARIES: \$records"
+  fail "correct that line by the grammar in .specnaut/scripts/bash/_config.sh" "\$CONFIG_BOUNDARIES: \$records"
 
 domains=() domain_lines=() patterns=() exempt=()
 while IFS=\$'\\t' read -r kind n key value; do
@@ -23544,7 +23551,8 @@ while IFS=\$'\\t' read -r kind n key value; do
       # name the entry instead. Exit 1 is "no match", which is fine here.
       grep -E -q -e "\$value" </dev/null 2>/dev/null
       [ "\$?" -le 1 ] ||
-        fail "\$CONFIG_BOUNDARIES: line \$n: forbid: '\$(c_quoted "\$value")' is not an extended regular expression"
+        fail "rewrite that pattern as an extended regular expression, as grep -E reads it" \\
+          "\$CONFIG_BOUNDARIES: line \$n: forbid: '\$(c_quoted "\$value")' is not an extended regular expression"
       patterns+=("\$value")
       ;;
   esac
@@ -23557,7 +23565,8 @@ is_exempt() { config_exempt "\$1" \${exempt[@]+"\${exempt[@]}"}; }
 
 # \`ls-files -z\` output holds NULs, which no bash variable can, and a process
 # substitution's exit status is lost on bash 3.2 — so it goes through a file.
-work="\$(mktemp -d "\${TMPDIR:-/tmp}/boundary-check.XXXXXX")" || fail "cannot create a temporary folder"
+work="\$(mktemp -d "\${TMPDIR:-/tmp}/boundary-check.XXXXXX")" ||
+  fail "set TMPDIR to a folder you can write to" "cannot create a temporary folder"
 listing="\$work/listing" blob="\$work/blob"
 trap 'rm -rf -- "\$work"' EXIT
 
@@ -23569,7 +23578,8 @@ files=() objects=() tracked=0
 for i in "\${!domains[@]}"; do
   domain="\${domains[\$i]}"
   err="\$(list_domain "\$domain" 2>&1 >"\$listing")" ||
-    fail "\$CONFIG_BOUNDARIES: line \${domain_lines[\$i]}: domain: '\$(c_quoted "\$domain")' cannot be listed — \$(c_quoted "\${err%%\$'\\n'*}")"
+    fail "correct or remove that domain: path, which must name a folder inside the repository" \\
+      "\$CONFIG_BOUNDARIES: line \${domain_lines[\$i]}: domain: '\$(c_quoted "\$domain")' cannot be listed - \$(c_quoted "\${err%%\$'\\n'*}")"
   found=0 prev=""
   # Each record: \`<mode> <object> <stage>\\t<path>\` from the index. A conflicted path comes
   # once per stage, adjacent, and all its stages are one work tree file: it is checked
@@ -23609,21 +23619,24 @@ violations=()
 for i in "\${!files[@]}"; do
   file="\${files[\$i]}" src="\${files[\$i]}"
   if [ ! -e "\$file" ] || linked_on_the_way "\$file"; then
-    git cat-file blob "\${objects[\$i]}" >"\$blob" || fail "\$(c_quoted "\$file"): git could not read its blob"
+    git cat-file blob "\${objects[\$i]}" >"\$blob" ||
+      fail "restore that file in the work tree, or repair the object store" "\$(c_quoted "\$file"): git could not read its blob"
     src="\$blob"
   fi
   # One pass with every pattern; only a file that matches is read again, per
   # pattern, to say which one. -a: a file holding a NUL is read as text, never skipped.
   grep -E -a -q "\${grep_args[@]}" -- "\$src" 2>/dev/null
   status=\$?
-  [ "\$status" -le 1 ] || fail "\$(c_quoted "\$file"): grep could not read it (exit \$status)"
+  [ "\$status" -le 1 ] ||
+    fail "make it a regular file your user can read" "\$(c_quoted "\$file"): grep could not read it (exit \$status)"
   [ "\$status" = 0 ] || continue
   shown="\$(c_quoted "\$file")"
   for pat in "\${patterns[@]}"; do
     # Only the line numbers: a line's own bytes, a NUL among them, never reach a variable.
     hits="\$(grep -E -a -n -e "\$pat" -- "\$src" 2>/dev/null | cut -d: -f1)"
     status=\$?
-    [ "\$status" -le 1 ] || fail "\$shown: grep could not read it (exit \$status)"
+    [ "\$status" -le 1 ] ||
+      fail "make it a regular file your user can read" "\$shown: grep could not read it (exit \$status)"
     while IFS= read -r hit; do
       [ -n "\$hit" ] && violations+=("\$shown:\$hit: \$(c_quoted "\$pat")")
     done <<<"\$hits"

@@ -34,14 +34,23 @@ Deno.test("#864: a size or boundary check that could not run is not measured, ne
 
   const rule = section(s, "### A check that could not run");
   assertStringIncludes(rule, "**not measured**");
-  assertStringIncludes(rule, "the `repair:` line it printed, **once**");
+  assertStringIncludes(rule, "names a configuration file, make that repair **once**");
   assertStringIncludes(rule, "never a threshold");
-  assertStringIncludes(rule, "run it again");
+  assertStringIncludes(rule, "run the check again");
   assertStringIncludes(rule, "the review goes on");
   assertStringIncludes(rule, "counts in no severity");
+  // The branch under review is frozen: the repair is undone and reported, never committed.
+  assertStringIncludes(rule, "restore the file");
+  assertStringIncludes(rule, "a review commits nothing to the branch it reviews");
+  assert(!rule.includes("committed in its own commit"), "a repair merges unreviewed");
+  assertStringIncludes(rule, "Any other repair (`specnaut upgrade`");
+  assertStringIncludes(rule, "after the merge");
   // The report says what was tried.
   assertStringIncludes(rule, "what was tried");
   assertStringIncludes(section(s, "## The report"), "NOT MEASURED");
+  // An audit touches no file: it reports, it does not repair.
+  const audit = section(s, "### Audit — before the dispatch");
+  assertStringIncludes(audit, "exit 2 is never repaired: an audit touches no file");
 });
 
 Deno.test("#865: a seat that does not report is reviewed by the session, and the run goes on", async () => {
