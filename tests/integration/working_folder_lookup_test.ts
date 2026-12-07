@@ -24,7 +24,11 @@ async function plantedIn(name: string, fn: (f: Folders) => Promise<void>): Promi
   const tmp = await Deno.realPath(await Deno.makeTempDir({ prefix: "working-folder-" }));
   const f = { repo: join(tmp, "repo"), outside: join(tmp, "outside") };
   try {
-    await Deno.mkdir(join(f.repo, ".git"), { recursive: true });
+    // A `.git` git would open (HEAD, objects/, refs/) ends the tree at `repo`, whatever a folder
+    // above the temp folder holds: an empty `.git` would send the tree's top up past `outside`.
+    await Deno.mkdir(join(f.repo, ".git", "objects"), { recursive: true });
+    await Deno.mkdir(join(f.repo, ".git", "refs"));
+    await Deno.writeTextFile(join(f.repo, ".git", "HEAD"), "ref: refs/heads/main\n");
     await Deno.mkdir(f.outside);
     await plantGit(f.repo, join(tmp, "fired"), name);
     await withPath([f.outside], () => fn(f));
