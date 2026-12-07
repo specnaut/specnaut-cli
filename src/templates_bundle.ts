@@ -634,7 +634,7 @@ chosen this file. Re-entry differs only where it says.
 
      \`\`\`bash
      d=\$(mktemp -d) && chmod 700 "\$d" && printf 'Shipped in %s.\\n' "<shipped>" >"\$d/close.md"
-     bash .specnaut/scripts/backlog/secret-scan.sh "\$d/close.md"
+     [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh "\$d/close.md")" = CLEAN ]
      \`\`\`
 
      \`<shipped>\` is \`<first>..<last>\` from \`land-feature.sh\`'s \`LANDED\` line, matching
@@ -2064,8 +2064,9 @@ Line by line, in order:
 - **Text goes through a scanned file.** Make one work directory per run, \`d=\$(mktemp -d) && chmod
   700 "\$d" && echo "\$d"\`, and use the literal path it prints (a shell variable does not outlive its
   Bash call). Write each title, body, appended text or comment verbatim, with the Write tool, to
-  its own file there, then run \`bash .specnaut/scripts/backlog/secret-scan.sh <file>\` on it. Send
-  that file and nothing else: a body as \`--body-file <file>\` (or the backend's file form below), a
+  its own file there, then run \`bash .specnaut/scripts/backlog/secret-scan.sh <file>\` on it: clean
+  is exit 0 **and** \`CLEAN\`, the last line it prints — never the exit alone. Send that file and
+  nothing else: a body as \`--body-file <file>\` (or the backend's file form below), a
   title as \`"\$(cat <file>)"\`. Never pass text inline.
 - **Exit 1 of the scan** (\`REFUSED <class>\`): that line is not applied. Hand the class back to the
   product owner and take its corrected plan from step 3. \`secret\`: the credential-like value is
@@ -2073,7 +2074,7 @@ Line by line, in order:
   and CRLF line endings are removed. \`quick-action\`: no line may open with \`/\` and a letter.
   Never encode, split or reformat a value to get it past the scan. An append's combined body
   refused when its new text passed: the old body is at fault — post the text as a **comment**
-  instead, and say so. **Exit 2**: stop; the scan did not run.
+  instead, and say so. **Exit 2, or no \`CLEAN\`**: stop; the scan did not run.
 - **\`close\`** runs the backend's **open children** command first; any number printed: do not
   close, name the open children. Children close before their epic.
 - **A failure** stops the run: report the line and the command's error. The lines before it
@@ -2124,7 +2125,7 @@ numbers). \`gh\` needs the \`project\` scope: on a 404 from \`gh project\`, \`gh
 | **list** | \`gh issue list --repo <repo> --state open --limit 200 --json number,projectItems --jq '.[] \\| select(.projectItems \\| length > 0) \\| "#\\(.number)  \\(.projectItems[0].status.name // "-")"'\` |
 | **column** | \`gh project item-list <N> --owner <owner> --format json --limit 1000 \\| jq --arg c '<column>' '.items[] \\| select(.status == \$c) \\| .content.number'\` |
 | **create** | \`gh issue create --repo <repo> --title "\$(cat <d>/title.txt)" --body-file <d>/body.md [--label '<a>,<b>']\` prints the issue URL, whose last segment is the number; then \`bash .specnaut/scripts/backlog/set-status.sh <n> Backlog\`, which puts it on the board. A \`parent\`: **link** next |
-| **edit** | title: \`gh issue edit <n> --repo <repo> --title "\$(cat <d>/title.txt)"\`. Append, the old body never printed and the combined body scanned: \`gh issue view <n> --repo <repo> --json body --jq .body > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && gh issue edit <n> --repo <repo> --body-file <d>/body.md\` |
+| **edit** | title: \`gh issue edit <n> --repo <repo> --title "\$(cat <d>/title.txt)"\`. Append, the old body never printed and the combined body scanned: \`gh issue view <n> --repo <repo> --json body --jq .body > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && gh issue edit <n> --repo <repo> --body-file <d>/body.md\` |
 | **comment** | \`gh issue comment <n> --repo <repo> --body-file <d>/comment.md\` |
 | **move** | \`bash .specnaut/scripts/backlog/set-status.sh <n> '<column>'\` — its header has the exits; 3: the issue has no card on the project, say so |
 | **classify** | \`Priority\`, \`Size\`: \`bash .specnaut/scripts/backlog/set-status.sh <n> '<value>' --field '<axis>'\`; exit 1 (no such field): the label \`'priority:<value>'\` / \`'size:<value>'\` instead (**label**), and say so — never both. \`IssueType\`: \`gh api -X PATCH repos/<repo>/issues/<n> -f type='<value>' --jq .number\`. \`StartDate\`, \`TargetDate\`, \`Estimate\`: only when \`gh project field-list <N> --owner <owner> --format json\` lists the field; then \`gh project item-edit --id <item> --project-id <project> --field-id <field> --date '<value>'\` (\`--number\` for \`Estimate\`), with \`<item>\` from \`gh project item-add <N> --owner <owner> --url https://github.com/<repo>/issues/<n> --format json --jq .id\` and \`<project>\` from \`gh project view <N> --owner <owner> --format json --jq .id\`. No field: say nothing |
@@ -2168,7 +2169,7 @@ jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: (\$t | rtrimstr
 | **list** | \`glab api "projects/<path>/issues?state=opened&per_page=100" --paginate \\| jq -r '.[] \\| "#\\(.iid)  \\(([.labels[] \\| select(startswith("Status::"))][0] // "Status::-") \\| ltrimstr("Status::"))"'\` |
 | **column** | \`glab api "projects/<path>/issues?state=opened&labels=Status::<col>&per_page=100" --paginate \\| jq '.[].iid'\`, \`<col>\` the column with each space as \`%20\` |
 | **create** | the command above; it prints the number. A \`parent\`: **link** next |
-| **edit** | the same form, \`-X PUT "projects/<path>/issues/<n>"\`, with \`{title}\` alone. Append, the old body never printed and the combined body scanned: \`glab api "projects/<path>/issues/<n>" \\| jq -r '.description // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && jq -n --rawfile b <d>/body.md '{description: \$b}' \\| glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - \\| jq .iid\` |
+| **edit** | the same form, \`-X PUT "projects/<path>/issues/<n>"\`, with \`{title}\` alone. Append, the old body never printed and the combined body scanned: \`glab api "projects/<path>/issues/<n>" \\| jq -r '.description // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && jq -n --rawfile b <d>/body.md '{description: \$b}' \\| glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - \\| jq .iid\` |
 | **comment** | \`jq -n --rawfile b <d>/comment.md '{body: \$b}' \\| glab api -X POST "projects/<path>/issues/<n>/notes" -H "Content-Type: application/json" --input - \\| jq .id\` |
 | **move** | \`glab issue update <n> --repo <p> --label 'Status::<column>' >/dev/null\` |
 | **classify** | \`--label 'priority::<value>'\`, \`'size::<value>'\`, \`'type::<value>'\`; the date and estimate axes do not exist here: say so |
@@ -2205,7 +2206,7 @@ PATH. \`<key>\` is \`project_key\`.
 | **list** | \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \\| jq -r '.tasks[] \\| "#\\(.number)  \\(.columnId)"'\`, each column id named from **columns** |
 | **column** | \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \\| jq --arg c '<column id>' '.tasks[] \\| select(.columnId == \$c) \\| .number'\`, the id from **columns** |
 | **create** | \`jq -n --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: \$k, title: (\$t \\| rtrimstr("\\n")), body: \$b}' > <d>/req.json\` (plus \`parentNumber\` for a child), then \`bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json \\| jq .task.number\` |
-| **edit** | title: \`jq -n --arg k <key> --argjson n <n> --rawfile t <d>/title.txt '{projectKey: \$k, number: \$n, title: (\$t \\| rtrimstr("\\n"))}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. Append, the old body never printed and the combined body scanned: \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \\| jq -r '.task.body // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: \$k, number: \$n, body: \$b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` |
+| **edit** | title: \`jq -n --arg k <key> --argjson n <n> --rawfile t <d>/title.txt '{projectKey: \$k, number: \$n, title: (\$t \\| rtrimstr("\\n"))}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. Append, the old body never printed and the combined body scanned: \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \\| jq -r '.task.body // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: \$k, number: \$n, body: \$b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` |
 | **classify** | \`<f>\` is \`priority\`, \`size\` or \`type\` for \`Priority\`, \`Size\`, \`IssueType\`: \`jq -n --arg k <key> --argjson n <n> --arg f '<f>' --arg v '<value>' '{projectKey: \$k, number: \$n, (\$f): (\$v \\| ascii_downcase)}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`; the date and estimate axes do not exist here: say so |
 | **labels**, **label** | **labels**: \`bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' \\| jq -r '.labels[].name'\` — at most 100: past them, a name is refused. **label**: \`bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' \\| jq --arg k <key> --argjson n <n> --arg l '<a>,<b>' '.labels as \$all \\| {projectKey: \$k, number: \$n, labelIds: [\$l \\| split(",")[] as \$w \\| first(\$all[] \\| select(.name == \$w) \\| .id) // error("no label \\(\$w)")]}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` — a name **labels** does not list stops it, nothing sent. \`labelIds\` is the task's whole set and a read returns none: the line's labels **replace** the task's; say so |
 | **link** | \`jq -n --arg k <key> --argjson n <n> --argjson p <parent> '{projectKey: \$k, number: \$n, parentNumber: \$p}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` — one level only: a parent that is itself a child is refused |
@@ -6225,6 +6226,9 @@ To run a single verb only: \`/task plan --manual "Add OAuth2 login"\`. To see th
 #   quick-action  a line opening with \`/\` and a letter, unless \`.specnaut/installed.lock\`
 #                 names the backend as github, local or cloud: GitLab runs such a
 #                 line as a command with the writer's token
+# Clean: exit 0 and \`CLEAN\`, the last line on stdout, printed only once every
+# check has returned. A caller sends on that line, never on the exit alone: an
+# exit status of 0 by itself does not show that the checks ran.
 # Exit: 0 clean · 1 refused · 2 usage, an unreadable file, or a scan that could
 # not run — no verdict, neither clean nor refused. Never 0 unscanned.
 set -uo pipefail
@@ -6270,6 +6274,7 @@ if quick_actions_on; then
   esac
 fi
 scan_hard "\$text"
+echo CLEAN
 exit 0
 `,
     executable: true,
@@ -6642,6 +6647,9 @@ require_issue_number() {
 #   quick-action  a line opening with \`/\` and a letter, unless \`.specnaut/installed.lock\`
 #                 names the backend as github, local or cloud: GitLab runs such a
 #                 line as a command with the writer's token
+# Clean: exit 0 and \`CLEAN\`, the last line on stdout, printed only once every
+# check has returned. A caller sends on that line, never on the exit alone: an
+# exit status of 0 by itself does not show that the checks ran.
 # Exit: 0 clean · 1 refused · 2 usage, an unreadable file, or a scan that could
 # not run — no verdict, neither clean nor refused. Never 0 unscanned.
 set -uo pipefail
@@ -6687,6 +6695,7 @@ if quick_actions_on; then
   esac
 fi
 scan_hard "\$text"
+echo CLEAN
 exit 0
 `,
     executable: true,
@@ -7180,6 +7189,9 @@ echo "SET #\$NUM \$FIELD \$OPTION"
 #   quick-action  a line opening with \`/\` and a letter, unless \`.specnaut/installed.lock\`
 #                 names the backend as github, local or cloud: GitLab runs such a
 #                 line as a command with the writer's token
+# Clean: exit 0 and \`CLEAN\`, the last line on stdout, printed only once every
+# check has returned. A caller sends on that line, never on the exit alone: an
+# exit status of 0 by itself does not show that the checks ran.
 # Exit: 0 clean · 1 refused · 2 usage, an unreadable file, or a scan that could
 # not run — no verdict, neither clean nor refused. Never 0 unscanned.
 set -uo pipefail
@@ -7225,6 +7237,7 @@ if quick_actions_on; then
   esac
 fi
 scan_hard "\$text"
+echo CLEAN
 exit 0
 `,
     executable: true,
@@ -7659,6 +7672,9 @@ require_issue_number() {
 #   quick-action  a line opening with \`/\` and a letter, unless \`.specnaut/installed.lock\`
 #                 names the backend as github, local or cloud: GitLab runs such a
 #                 line as a command with the writer's token
+# Clean: exit 0 and \`CLEAN\`, the last line on stdout, printed only once every
+# check has returned. A caller sends on that line, never on the exit alone: an
+# exit status of 0 by itself does not show that the checks ran.
 # Exit: 0 clean · 1 refused · 2 usage, an unreadable file, or a scan that could
 # not run — no verdict, neither clean nor refused. Never 0 unscanned.
 set -uo pipefail
@@ -7704,6 +7720,7 @@ if quick_actions_on; then
   esac
 fi
 scan_hard "\$text"
+echo CLEAN
 exit 0
 `,
     executable: true,

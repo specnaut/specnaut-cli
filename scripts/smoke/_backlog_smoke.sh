@@ -43,7 +43,7 @@ backlog_smoke_common() {
     "out=\$(bash .specnaut/scripts/backlog/secret-scan.sh '$d/secret.md' 2>&1); [ \$? = 1 ] && [ \"\$out\" = 'REFUSED secret' ]"
   check "an HTML comment is refused as hidden" \
     "! bash .specnaut/scripts/backlog/secret-scan.sh '$d/hidden.md'"
-  check "clean text passes" "bash .specnaut/scripts/backlog/secret-scan.sh '$d/clean.md'"
+  check "clean text passes, said CLEAN" "[ \"\$(bash .specnaut/scripts/backlog/secret-scan.sh '$d/clean.md')\" = CLEAN ]"
   if [ "$backend" = gitlab ]; then
     check "a quick action is refused on gitlab" \
       "out=\$(bash .specnaut/scripts/backlog/secret-scan.sh '$d/quick.md' 2>&1); [ \"\$out\" = 'REFUSED quick-action' ]"

@@ -33,7 +33,7 @@ chosen this file. Re-entry differs only where it says.
 
      ```bash
      d=$(mktemp -d) && chmod 700 "$d" && printf 'Shipped in %s.\n' "<shipped>" >"$d/close.md"
-     bash .specnaut/scripts/backlog/secret-scan.sh "$d/close.md"
+     [ "$(bash .specnaut/scripts/backlog/secret-scan.sh "$d/close.md")" = CLEAN ]
      ```
 
      `<shipped>` is `<first>..<last>` from `land-feature.sh`'s `LANDED` line, matching

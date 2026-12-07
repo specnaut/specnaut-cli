@@ -14,6 +14,9 @@
 #   quick-action  a line opening with `/` and a letter, unless `.specnaut/installed.lock`
 #                 names the backend as github, local or cloud: GitLab runs such a
 #                 line as a command with the writer's token
+# Clean: exit 0 and `CLEAN`, the last line on stdout, printed only once every
+# check has returned. A caller sends on that line, never on the exit alone: an
+# exit status of 0 by itself does not show that the checks ran.
 # Exit: 0 clean · 1 refused · 2 usage, an unreadable file, or a scan that could
 # not run — no verdict, neither clean nor refused. Never 0 unscanned.
 set -uo pipefail
@@ -59,4 +62,5 @@ if quick_actions_on; then
   esac
 fi
 scan_hard "$text"
+echo CLEAN
 exit 0

@@ -39,13 +39,13 @@ export function fill(command: string, values: Record<string, string>): string {
   return out;
 }
 
-/** Writes each file into the work directory `d` and requires the secret scan to pass it. */
+/** Writes each file into the work directory `d` and requires the secret scan to pass it: exit 0 and its `CLEAN` line. */
 export async function scanned(p: Project, d: string, files: Record<string, string>): Promise<void> {
   await Deno.mkdir(`${p.dir}/${d}`, { recursive: true });
   for (const [name, text] of Object.entries(files)) {
     await p.write(`${d}/${name}`, text);
     const scan = await p.run("secret-scan.sh", [`${d}/${name}`]);
-    assertEquals(scan.code, 0, `${name}: ${scan.stderr}`);
+    assertEquals([scan.code, scan.stdout], [0, "CLEAN\n"], `${name}: ${scan.stderr}`);
   }
 }
 

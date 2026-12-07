@@ -70,6 +70,20 @@ Deno.test("secret-scan.sh names the class of every refused sample, and passes cl
   }
 });
 
+Deno.test("secret-scan.sh's clean verdict is the CLEAN line it prints last, and a refusal prints none", async () => {
+  const p = await project("github");
+  try {
+    await p.write("clean.md", CLEAN_BODY);
+    await p.write("hidden.md", HIDDEN_SAMPLES[0]);
+    const clean = await p.run("secret-scan.sh", ["clean.md"]);
+    assertEquals([clean.code, clean.stdout], [0, "CLEAN\n"], clean.stderr);
+    const refused = await p.run("secret-scan.sh", ["hidden.md"]);
+    assertEquals([refused.code, refused.stdout], [1, ""], refused.stderr);
+  } finally {
+    await p.cleanup();
+  }
+});
+
 Deno.test("secret-scan.sh refuses a quick action on GitLab, or when the backend cannot be read, and nowhere else", async () => {
   const texts = [
     "Done.\n/close\n",

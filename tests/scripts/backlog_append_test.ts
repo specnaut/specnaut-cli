@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { project } from "./backlog_tracker_fixture.ts";
+import { type Project, project } from "./backlog_tracker_fixture.ts";
 import { documented, fill, scanned } from "./backlog_doc.ts";
 
 /**
@@ -11,17 +11,23 @@ import { documented, fill, scanned } from "./backlog_doc.ts";
 const APPEND = "More detail.\n";
 
 const GITHUB =
-  "gh issue view <n> --repo <repo> --json body --jq .body > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && gh issue edit <n> --repo <repo> --body-file <d>/body.md";
+  'gh issue view <n> --repo <repo> --json body --jq .body > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && gh issue edit <n> --repo <repo> --body-file <d>/body.md';
 const GITLAB =
-  `glab api "projects/<path>/issues/<n>" | jq -r '.description // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && jq -n --rawfile b <d>/body.md '{description: $b}' | glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - | jq .iid`;
+  `glab api "projects/<path>/issues/<n>" | jq -r '.description // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && jq -n --rawfile b <d>/body.md '{description: $b}' | glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - | jq .iid`;
 
 const CLOUD =
-  `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' | jq -r '.task.body // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: $k, number: $n, body: $b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`;
+  `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' | jq -r '.task.body // ""' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: $k, number: $n, body: $b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`;
 
-const run = async (backend: "github" | "gitlab" | "cloud", command: string, oldBody: string) => {
+const run = async (
+  backend: "github" | "gitlab" | "cloud",
+  command: string,
+  oldBody: string,
+  prepare?: (p: Project) => Promise<void>,
+) => {
   const p = await project(backend);
   try {
     await scanned(p, "work", { "append.md": APPEND });
+    await prepare?.(p);
     const v = {
       "<repo>": "acme/my-app",
       "<path>": "acme%2Fmy-app",
@@ -109,5 +115,29 @@ Deno.test("gitlab append: an old body of several lines reaches old.md with no CR
     assertEquals(JSON.parse(r.bodies[0]), { description: `${old}\n${APPEND}` });
   } finally {
     await p.cleanup();
+  }
+});
+
+Deno.test("an append is sent only on the scan's CLEAN line: an empty or cut-short scanner sends nothing", async () => {
+  const scanner = ".specnaut/scripts/backlog/secret-scan.sh";
+  const cuts: [string, (t: string) => string][] = [
+    ["empty", () => ""],
+    ["cut before its final scan_hard", (t) => t.slice(0, t.lastIndexOf('scan_hard "$text"'))],
+  ];
+  const cases = [
+    ["github", GITHUB, "issue\tedit"],
+    ["gitlab", GITLAB, "-X\tPUT"],
+    ["cloud", CLOUD, "PATCH"],
+  ] as const;
+  for (const [backend, command, send] of cases) {
+    for (const [name, cut] of cuts) {
+      const r = await run(backend, command, "Old body.", async (p) => {
+        const whole = await p.read(scanner);
+        assert(whole.includes('scan_hard "$text"'), "the scanner has no final scan_hard to cut");
+        await p.write(scanner, cut(whole));
+      });
+      assert(r.code !== 0, `${backend}, ${name}: exit ${r.code}`);
+      assert(!r.calls.includes(send), `${backend}, ${name}: ${r.calls}`);
+    }
   }
 });
