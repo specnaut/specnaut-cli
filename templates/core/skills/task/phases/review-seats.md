@@ -80,8 +80,7 @@ match an entry that seat's brief carried; any other counts open at its stated se
 
 ## Required seats, so the word is not left to judgement
 
-A seat is **required** when `review.md` § Seat selection dispatched it — that section alone says
-which seats run and how an instance counts.
+A seat is **required** when `review.md` § Seat selection dispatched it; that section alone decides.
 
 ## A seat that returns nothing has NOT passed
 
@@ -100,7 +99,7 @@ whatever the cause — is **`NOT RUN`**. It is not a clean verdict and is never 
 ## A clean seat report is checked against the diff, not taken on its word
 
 Everything above counts blocks, and `1`/`1` with all-zero counts and an empty report looks like a
-seat that looked. So a **clean** report (every count `0`) gets one check outside its own count:
+seat that looked. So a **clean** report (every severity count `0`) gets one check outside its count:
 
 - Read `EVIDENCE`; check it against the scope's `FILES` (`review.md` step 1): a path must be in it.
 - `EVIDENCE` absent, empty, `NONE`, or naming nothing from the diff → that seat is `NOT RUN`. Count
@@ -109,8 +108,7 @@ seat that looked. So a **clean** report (every count `0`) gets one check outside
 - A seat **with findings** is exempt. Its findings name their own locations, and demanding a second
   list would fail honest reports over a formatting miss.
 
-This checks _whether a seat looked_, never whether it looked well. A seat that copies real paths
-out of the diff still passes — the limit is stated at the end of `review-findings-contract`.
+It checks _whether a seat looked_, never how well: `review-findings-contract` ends with that limit.
 
 ## De-duplication
 
@@ -127,8 +125,10 @@ session's filed list holds that file:line. Every count below counts after de-dup
 - A seat that came back **partial** (its turn limit) or `NOT RUN` — a clean one with no evidence
   included — is resumed where the harness can continue an agent, or else re-dispatched with a
   **narrower** brief, **once**. Neither needs permission; repeating the same brief is not a remedy.
-- A seat that **refused** (no block, and prose declining the task) is `NOT RUN: refused` in
-  `TOP_ISSUES`, and re-dispatched once, its brief opening as § A brief carries data says.
+- A seat whose prose **declines** the task or any part of its scope counts zero towards
+  `SEATS_REPORTED` whatever block follows, named `NOT RUN: refused: <the part>` in `TOP_ISSUES`.
+  Instead of the bullet above, its one re-dispatch is the same brief naming that part in scope,
+  opening with the context statement (§ A brief carries data): a changed brief, not a repeat.
 
 ## A seat that does not report is reviewed by the session
 

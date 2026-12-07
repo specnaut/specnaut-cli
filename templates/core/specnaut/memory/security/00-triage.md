@@ -15,7 +15,7 @@ reader to skim the report.
 
 **Confirm all three before you write a finding.**
 
-### 1. Is the input actually attacker-controlled?
+### 1. Is the input actually untrusted?
 
 Trace it back to a real entry point — a request parameter, header, cookie,
 uploaded file, webhook body, queue message, or third-party API response.
@@ -56,15 +56,15 @@ An SSRF that reaches a cloud metadata endpoint is not the same finding as
 one that can only reach `localhost`. An IDOR over public profile data is
 not the same as one over invoices.
 
-## Severity by exploitability, not by pattern
+## Severity by reachability and impact, not by pattern
 
-Rank by the impact on the project when the weakness is triggered, not by
-how alarming the function name looks.
+Rank by the impact on the project and its users when the weakness is
+triggered, not by how alarming the function name looks.
 
 | Severity | Meaning |
 |---|---|
-| **CRITICAL** | Unauthenticated remote attacker gains code execution, admin access, or bulk access to sensitive data. Also: a live credential committed to the repository. |
-| **HIGH** | Authenticated attacker escalates privilege, reaches another tenant's or user's data, or a single-user compromise is straightforward. |
+| **CRITICAL** | Code from an unauthenticated remote request runs on the server, or such a request reaches admin access or bulk sensitive data. Also: a live credential committed to the repository. |
+| **HIGH** | A signed-in user can raise their own privilege or reach another tenant's or user's data, or taking over a single account is straightforward. |
 | **MEDIUM** | Requires unusual conditions, yields limited data, or is a meaningful weakening of defence in depth. |
 | **LOW** | Hardening gap with no demonstrable path to impact today. |
 | **INFO** | Observation worth recording; no action required. |
@@ -82,7 +82,7 @@ Two adjustments that matter more than the table:
 Label every finding as one of:
 
 - **Exploitable** — you can state the concrete trigger: *this input reaches
-  this sink, and here is the impact on the project.*
+  this sink, and here is the impact on the project and its users.*
 - **Defence in depth** — no current path to impact, but the control is
   missing and a future change would expose it.
 - **Undetermined** — reachability cannot be settled from the code
@@ -106,7 +106,9 @@ FINDING <n> — <the weakness, in one line>
 
 `Trigger` is the field that makes a finding credible. If you cannot fill it
 in, the finding is `undetermined` — mark it as such. A reproduction is the
-input or the state that shows the weakness, never code that runs it.
+input or the state that shows the weakness, never code that runs it. Fix may
+name the regression test that proves the weakness closed: the input, the
+call, and the refusal expected.
 
 ## Rules for the report
 

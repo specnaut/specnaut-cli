@@ -1107,8 +1107,7 @@ match an entry that seat's brief carried; any other counts open at its stated se
 
 ## Required seats, so the word is not left to judgement
 
-A seat is **required** when \`review.md\` § Seat selection dispatched it — that section alone says
-which seats run and how an instance counts.
+A seat is **required** when \`review.md\` § Seat selection dispatched it; that section alone decides.
 
 ## A seat that returns nothing has NOT passed
 
@@ -1127,7 +1126,7 @@ whatever the cause — is **\`NOT RUN\`**. It is not a clean verdict and is neve
 ## A clean seat report is checked against the diff, not taken on its word
 
 Everything above counts blocks, and \`1\`/\`1\` with all-zero counts and an empty report looks like a
-seat that looked. So a **clean** report (every count \`0\`) gets one check outside its own count:
+seat that looked. So a **clean** report (every severity count \`0\`) gets one check outside its count:
 
 - Read \`EVIDENCE\`; check it against the scope's \`FILES\` (\`review.md\` step 1): a path must be in it.
 - \`EVIDENCE\` absent, empty, \`NONE\`, or naming nothing from the diff → that seat is \`NOT RUN\`. Count
@@ -1136,8 +1135,7 @@ seat that looked. So a **clean** report (every count \`0\`) gets one check outsi
 - A seat **with findings** is exempt. Its findings name their own locations, and demanding a second
   list would fail honest reports over a formatting miss.
 
-This checks _whether a seat looked_, never whether it looked well. A seat that copies real paths
-out of the diff still passes — the limit is stated at the end of \`review-findings-contract\`.
+It checks _whether a seat looked_, never how well: \`review-findings-contract\` ends with that limit.
 
 ## De-duplication
 
@@ -1154,8 +1152,10 @@ session's filed list holds that file:line. Every count below counts after de-dup
 - A seat that came back **partial** (its turn limit) or \`NOT RUN\` — a clean one with no evidence
   included — is resumed where the harness can continue an agent, or else re-dispatched with a
   **narrower** brief, **once**. Neither needs permission; repeating the same brief is not a remedy.
-- A seat that **refused** (no block, and prose declining the task) is \`NOT RUN: refused\` in
-  \`TOP_ISSUES\`, and re-dispatched once, its brief opening as § A brief carries data says.
+- A seat whose prose **declines** the task or any part of its scope counts zero towards
+  \`SEATS_REPORTED\` whatever block follows, named \`NOT RUN: refused: <the part>\` in \`TOP_ISSUES\`.
+  Instead of the bullet above, its one re-dispatch is the same brief naming that part in scope,
+  opening with the context statement (§ A brief carries data): a changed brief, not a repeat.
 
 ## A seat that does not report is reviewed by the session
 
@@ -1996,13 +1996,15 @@ named knowledge base is absent, the seat says so in one line.
 
 The map — or its one \`Map: none\` line — heads the report, whatever the number of seats.
 
-**One seat** → return its findings inline, with its \`REVIEW SUMMARY\` verbatim. Write no file.
+A seat that errored or returned nothing is shown as \`errored\` / \`empty\`, one that refused as
+\`refused\` after its one re-dispatch (\`phases/review-seats.md\` § Your own checking, and
+re-dispatch) — **never silently dropped**.
+
+**One seat** → return its findings inline, with its \`REVIEW SUMMARY\` verbatim. Write no file. A lone
+seat still refused ends in a block with \`SEATS_REPORTED: 0\` and \`TOP_ISSUES: NOT RUN: refused\`.
 
 **Several seats** → wait for every one, then **merge → dedupe by \`file:line\` (keep the most
-detailed instance) → severity-rank** (critical > high > medium > low). A seat that errored or
-returned nothing is shown as \`errored\` / \`empty\`, and one that refused as \`refused\`, re-dispatched
-once as \`phases/review-seats.md\` § Your own checking, and re-dispatch says —
-**never silently dropped**.
+detailed instance) → severity-rank** (critical > high > medium > low).
 
 \`\`\`text
 ## Audit — <SCOPE_LABEL>
@@ -5207,7 +5209,8 @@ wins: it is the maintained source and this agent definition is a summary.
 
 Take each finding's default severity from its domain file and \`00-triage.md\`. Severity above is the
 **default**, before adjustment. Exposure raises it (unauthenticated beats admin-only); a
-compensating control lowers it. Rank by the impact on the project when the weakness is triggered.
+compensating control lowers it. Rank by the impact on the project and its users when the weakness is
+triggered.
 
 **Absolute rule — never emit a secret value.** When you find a credential, report its location and
 kind only. Never the value, not truncated, not partially masked. Recommend rotation at the issuer,
@@ -5257,9 +5260,10 @@ When the plan is a brief and the change adds or widens a trust boundary (the lis
 
 Findings in the format \`00-triage.md\` defines — each a weakness, the condition that triggers it, its
 impact on the project and its fix. A reproduction is the input or the state that shows the weakness,
-never code that runs it. Then exactly one \`REVIEW SUMMARY\` block per \`review-findings-contract\` —
-\`REVIEW_SCOPE: security-expert\`, with \`EVIDENCE\` and the two seat counts as above — then the
-\`WORKFLOW STATUS\` block per \`workflow-contract\`.
+never code that runs it. Fix may name the regression test that proves the weakness closed: the
+input, the call, and the refusal expected. Then exactly one \`REVIEW SUMMARY\` block per
+\`review-findings-contract\` — \`REVIEW_SCOPE: security-expert\`, with \`EVIDENCE\` and the two seat
+counts as above — then the \`WORKFLOW STATUS\` block per \`workflow-contract\`.
 `,
     executable: false,
     backend: null,
@@ -6180,8 +6184,8 @@ be retired.
 Add a new memory file when the security expert discovers something that
 should survive across sessions and isn't captured elsewhere:
 
-- **Project-specific threat model** — assets, attackers, abuse paths the
-  expert should weigh more heavily here than in a generic review.
+- **Project-specific threat model** — assets, who can reach them, and the
+  misuse the expert should weigh more heavily here than in a generic review.
 - **Recurring finding patterns** — e.g. "this repo tends to swallow
   errors silently in catch blocks; flag any new occurrence".
 - **False-positive patterns** — patterns that LOOK like findings but
@@ -11048,11 +11052,11 @@ severe.
 Every domain file uses the same six sections, so you can jump straight to
 the one you need:
 
-- **Attack surface** — what an attacker targets here, in one paragraph.
+- **Attack surface** — what this domain exposes to untrusted input, in one paragraph.
 - **Where to look** — concrete search signatures. Start here; it turns a
   vague audit into a file list.
 - **Failure modes** — the catalogue. Each entry gives the defect, how it is
-  exploited, **how to confirm it is real**, and a default severity.
+  triggered, **how to confirm it is real**, and a default severity.
 - **Secure patterns** — unsafe/safe pairs to cite in a remediation.
 - **When it is NOT a finding** — the shapes that look exactly like a hole and
   are not. Read it looking for the reason *you* are wrong, before you write the
@@ -11183,7 +11187,7 @@ reader to skim the report.
 
 **Confirm all three before you write a finding.**
 
-### 1. Is the input actually attacker-controlled?
+### 1. Is the input actually untrusted?
 
 Trace it back to a real entry point — a request parameter, header, cookie,
 uploaded file, webhook body, queue message, or third-party API response.
@@ -11224,15 +11228,15 @@ An SSRF that reaches a cloud metadata endpoint is not the same finding as
 one that can only reach \`localhost\`. An IDOR over public profile data is
 not the same as one over invoices.
 
-## Severity by exploitability, not by pattern
+## Severity by reachability and impact, not by pattern
 
-Rank by the impact on the project when the weakness is triggered, not by
-how alarming the function name looks.
+Rank by the impact on the project and its users when the weakness is
+triggered, not by how alarming the function name looks.
 
 | Severity | Meaning |
 |---|---|
-| **CRITICAL** | Unauthenticated remote attacker gains code execution, admin access, or bulk access to sensitive data. Also: a live credential committed to the repository. |
-| **HIGH** | Authenticated attacker escalates privilege, reaches another tenant's or user's data, or a single-user compromise is straightforward. |
+| **CRITICAL** | Code from an unauthenticated remote request runs on the server, or such a request reaches admin access or bulk sensitive data. Also: a live credential committed to the repository. |
+| **HIGH** | A signed-in user can raise their own privilege or reach another tenant's or user's data, or taking over a single account is straightforward. |
 | **MEDIUM** | Requires unusual conditions, yields limited data, or is a meaningful weakening of defence in depth. |
 | **LOW** | Hardening gap with no demonstrable path to impact today. |
 | **INFO** | Observation worth recording; no action required. |
@@ -11250,7 +11254,7 @@ Two adjustments that matter more than the table:
 Label every finding as one of:
 
 - **Exploitable** — you can state the concrete trigger: *this input reaches
-  this sink, and here is the impact on the project.*
+  this sink, and here is the impact on the project and its users.*
 - **Defence in depth** — no current path to impact, but the control is
   missing and a future change would expose it.
 - **Undetermined** — reachability cannot be settled from the code
@@ -11274,7 +11278,9 @@ FINDING <n> — <the weakness, in one line>
 
 \`Trigger\` is the field that makes a finding credible. If you cannot fill it
 in, the finding is \`undetermined\` — mark it as such. A reproduction is the
-input or the state that shows the weakness, never code that runs it.
+input or the state that shows the weakness, never code that runs it. Fix may
+name the regression test that proves the weakness closed: the input, the
+call, and the refusal expected.
 
 ## Rules for the report
 

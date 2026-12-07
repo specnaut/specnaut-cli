@@ -67,7 +67,8 @@ wins: it is the maintained source and this agent definition is a summary.
 
 Take each finding's default severity from its domain file and `00-triage.md`. Severity above is the
 **default**, before adjustment. Exposure raises it (unauthenticated beats admin-only); a
-compensating control lowers it. Rank by the impact on the project when the weakness is triggered.
+compensating control lowers it. Rank by the impact on the project and its users when the weakness is
+triggered.
 
 **Absolute rule — never emit a secret value.** When you find a credential, report its location and
 kind only. Never the value, not truncated, not partially masked. Recommend rotation at the issuer,
@@ -117,6 +118,7 @@ When the plan is a brief and the change adds or widens a trust boundary (the lis
 
 Findings in the format `00-triage.md` defines — each a weakness, the condition that triggers it, its
 impact on the project and its fix. A reproduction is the input or the state that shows the weakness,
-never code that runs it. Then exactly one `REVIEW SUMMARY` block per `review-findings-contract` —
-`REVIEW_SCOPE: security-expert`, with `EVIDENCE` and the two seat counts as above — then the
-`WORKFLOW STATUS` block per `workflow-contract`.
+never code that runs it. Fix may name the regression test that proves the weakness closed: the
+input, the call, and the refusal expected. Then exactly one `REVIEW SUMMARY` block per
+`review-findings-contract` — `REVIEW_SCOPE: security-expert`, with `EVIDENCE` and the two seat
+counts as above — then the `WORKFLOW STATUS` block per `workflow-contract`.

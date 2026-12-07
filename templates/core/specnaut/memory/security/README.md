@@ -37,11 +37,11 @@ severe.
 Every domain file uses the same six sections, so you can jump straight to
 the one you need:
 
-- **Attack surface** — what an attacker targets here, in one paragraph.
+- **Attack surface** — what this domain exposes to untrusted input, in one paragraph.
 - **Where to look** — concrete search signatures. Start here; it turns a
   vague audit into a file list.
 - **Failure modes** — the catalogue. Each entry gives the defect, how it is
-  exploited, **how to confirm it is real**, and a default severity.
+  triggered, **how to confirm it is real**, and a default severity.
 - **Secure patterns** — unsafe/safe pairs to cite in a remediation.
 - **When it is NOT a finding** — the shapes that look exactly like a hole and
   are not. Read it looking for the reason *you* are wrong, before you write the

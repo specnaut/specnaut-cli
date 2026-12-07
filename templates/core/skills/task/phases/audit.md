@@ -147,13 +147,15 @@ named knowledge base is absent, the seat says so in one line.
 
 The map — or its one `Map: none` line — heads the report, whatever the number of seats.
 
-**One seat** → return its findings inline, with its `REVIEW SUMMARY` verbatim. Write no file.
+A seat that errored or returned nothing is shown as `errored` / `empty`, one that refused as
+`refused` after its one re-dispatch (`phases/review-seats.md` § Your own checking, and
+re-dispatch) — **never silently dropped**.
+
+**One seat** → return its findings inline, with its `REVIEW SUMMARY` verbatim. Write no file. A lone
+seat still refused ends in a block with `SEATS_REPORTED: 0` and `TOP_ISSUES: NOT RUN: refused`.
 
 **Several seats** → wait for every one, then **merge → dedupe by `file:line` (keep the most
-detailed instance) → severity-rank** (critical > high > medium > low). A seat that errored or
-returned nothing is shown as `errored` / `empty`, and one that refused as `refused`, re-dispatched
-once as `phases/review-seats.md` § Your own checking, and re-dispatch says —
-**never silently dropped**.
+detailed instance) → severity-rank** (critical > high > medium > low).
 
 ```text
 ## Audit — <SCOPE_LABEL>

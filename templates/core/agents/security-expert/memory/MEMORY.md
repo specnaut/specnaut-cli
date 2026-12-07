@@ -15,8 +15,8 @@ be retired.
 Add a new memory file when the security expert discovers something that
 should survive across sessions and isn't captured elsewhere:
 
-- **Project-specific threat model** — assets, attackers, abuse paths the
-  expert should weigh more heavily here than in a generic review.
+- **Project-specific threat model** — assets, who can reach them, and the
+  misuse the expert should weigh more heavily here than in a generic review.
 - **Recurring finding patterns** — e.g. "this repo tends to swallow
   errors silently in catch blocks; flag any new occurrence".
 - **False-positive patterns** — patterns that LOOK like findings but

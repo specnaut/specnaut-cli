@@ -103,7 +103,7 @@ Deno.test("triage gate defines the severity rubric and finding format", () => {
     assertStringIncludes(triage, severity);
   }
   // The reachability gate is the whole point of the file.
-  assertStringIncludes(triage, "attacker-controlled");
+  assertStringIncludes(triage, "Is the input actually untrusted?");
   assertStringIncludes(triage, "FINDING");
   // Never leak a secret value, even in a finding.
   assertStringIncludes(triage, "Never include a real secret value");
