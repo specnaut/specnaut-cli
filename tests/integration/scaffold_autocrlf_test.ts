@@ -103,10 +103,12 @@ async function projectBeforeTheRule(parent: string): Promise<string> {
   return project;
 }
 
-/** Every file directly in `dir`. */
-async function filesIn(dir: string): Promise<string[]> {
+/** Every script directly in `dir`: the files the rule names, and the shell would stop on a CR in. */
+async function scriptsIn(dir: string): Promise<string[]> {
   const out: string[] = [];
-  for await (const e of Deno.readDir(dir)) if (e.isFile) out.push(join(dir, e.name));
+  for await (const e of Deno.readDir(dir)) {
+    if (e.isFile && e.name.endsWith(".sh")) out.push(join(dir, e.name));
+  }
   return out;
 }
 
@@ -135,7 +137,7 @@ Deno.test("a scaffolded project cloned under core.autocrlf=true keeps its hooks 
     assertStringIncludes(await Deno.readTextFile(join(clone, "AGENTS.md")), "\r\n");
     const crlf: string[] = [];
     for (const dir of [".claude/hooks", ".claude/scripts"]) {
-      for (const file of await filesIn(join(clone, dir))) {
+      for (const file of await scriptsIn(join(clone, dir))) {
         if ((await Deno.readTextFile(file)).includes("\r")) crlf.push(file);
       }
     }

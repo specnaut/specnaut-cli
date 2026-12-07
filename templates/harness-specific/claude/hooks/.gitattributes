@@ -1,7 +1,9 @@
-# Specnaut's scripts in this folder are run by /bin/sh and bash, which stop on
-# the first CR: a CRLF checkout (core.autocrlf on Windows) would stop every
-# hook Claude Code starts here. They are checked out with LF on every platform,
-# and a file an editor saved with CRLF is committed with LF. This rule covers
-# this folder only and outranks the project's root .gitattributes here; Specnaut
-# never edits the root one.
-* text=auto eol=lf
+# Specnaut's scripts in .claude/hooks/ and .claude/scripts/ are run by /bin/sh
+# and bash, which stop on the first CR: a CRLF checkout (core.autocrlf on
+# Windows) would stop every hook Claude Code starts and every script it runs
+# from these two folders. They are checked out with LF on every platform, and
+# one an editor saved with CRLF is committed with LF. Only `.sh` is named, the
+# one type Specnaut ships here: a file of the project's own in this folder keeps
+# what the project's root .gitattributes says. This rule covers this folder
+# only and outranks the root one here; Specnaut never edits the root one.
+*.sh text eol=lf
