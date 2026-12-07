@@ -1,6 +1,16 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { type Backend, localItem, project, TRACKER_TEXT } from "./backlog_tracker_fixture.ts";
-import { DOC, documented, fill, flat, ok, planned, scanned, section } from "./backlog_doc.ts";
+import {
+  CLOUD_LABEL,
+  DOC,
+  documented,
+  fill,
+  flat,
+  ok,
+  planned,
+  scanned,
+  section,
+} from "./backlog_doc.ts";
 
 /**
  * cli#846 — each backend adds, moves and closes an item with the commands the
@@ -479,21 +489,9 @@ Deno.test("cloud create: the plan's labels are sent by the label row right after
         v,
       ),
     );
-    const label = await ok(
-      p,
-      "set -o pipefail; " + fill(
-        documented(
-          "cloud",
-          `{ bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' && bash .specnaut/scripts/backlog/request.sh GET "/tasks?projectKey={project}&number=$(jq -j .target <l>)"; } | jq -n --arg k <key> --slurpfile l <l> 'input as $all | input as $read | $l[0] as $x | ($read.task.labelIds // []) as $has | [$x.labels[] as $w | first($all.labels[] | select(.name == $w) | .id) // error("no label \\($w)")] as $add | {projectKey: $k, number: $x.target, labelIds: ($has + ($add - $has))}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`,
-        ),
-        v,
-      ),
-    );
-    assertEquals(JSON.parse(label.bodies[0]), {
-      projectKey: "K",
-      number: 5,
-      labelIds: ["L2", "L1"],
-    });
+    const label = await ok(p, fill(documented("cloud", CLOUD_LABEL), v));
+    const sent = JSON.parse(label.bodies[0]);
+    assertEquals(sent, { projectKey: "K", number: 5, labelIds: ["L2", "L1"] });
   } finally {
     await p.cleanup();
   }

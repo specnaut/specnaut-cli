@@ -19,13 +19,8 @@ const COLUMNS = {
   ],
 };
 
-/** A Cloud project whose `curl` answers `/columns` and a task read from the files a test writes. */
-async function withCloud(fn: (p: Project) => Promise<void>): Promise<void> {
-  const p = await gitProject("cloud");
-  try {
-    await p.write(
-      "bin/curl",
-      `#!/usr/bin/env bash
+/** The `curl` a test's project runs: `/columns` and a task read answered from the files it writes. */
+const CURL = `#!/usr/bin/env bash
 cat >/dev/null
 url=""
 for a in "$@"; do case $a in http*) url=$a ;; esac; done
@@ -35,8 +30,13 @@ case $url in
   *) exit 22 ;;
 esac
 printf '%s\\n200' "$(cat "$FAKE_ROOT/$f")"
-`,
-    );
+`;
+
+/** A Cloud project running `CURL`, its columns `COLUMNS`, for the length of `fn`. */
+async function withCloud(fn: (p: Project) => Promise<void>): Promise<void> {
+  const p = await gitProject("cloud");
+  try {
+    await p.write("bin/curl", CURL);
     await p.write("columns.json", JSON.stringify(COLUMNS));
     await fn(p);
   } finally {

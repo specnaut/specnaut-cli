@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { type Project, project } from "./backlog_tracker_fixture.ts";
-import { documented, fill, ok, planned } from "./backlog_doc.ts";
+import { CLOUD_LABEL as LABEL, documented, fill, ok, planned } from "./backlog_doc.ts";
 
 /**
  * cli#875 — a Cloud task read returns its `labelIds`, the whole set a `PATCH /api/v1/tasks`
@@ -12,23 +12,14 @@ import { documented, fill, ok, planned } from "./backlog_doc.ts";
  */
 
 const REQ = "bash .specnaut/scripts/backlog/request.sh";
-const LABEL =
-  `set -o pipefail && { ${REQ} GET '/labels?projectKey={project}' && ${REQ} GET "/tasks?projectKey={project}&number=$(jq -j .target <l>)"; } | jq -n --arg k <key> --slurpfile l <l> 'input as $all | input as $read | $l[0] as $x | ($read.task.labelIds // []) as $has | [$x.labels[] as $w | first($all.labels[] | select(.name == $w) | .id) // error("no label \\($w)")] as $add | {projectKey: $k, number: $x.target, labelIds: ($has + ($add - $has))}' > <d>/req.json && ${REQ} PATCH /tasks < <d>/req.json >/dev/null`;
 const V = { "<key>": "K", "<d>": "work" };
 
 /**
- * A Cloud project whose `curl` answers a task read from `task.json` and, on a PATCH, writes the
- * `labelIds` it was sent back into it; every call but a read goes on to the fixture's stand-in,
- * which logs it. No `task.json`: the read fails, as for a task the API does not know.
+ * The `curl` a test's project runs: a task read is answered from `task.json`, and a PATCH writes
+ * the `labelIds` it was sent back into it; every call but a read goes on to the fixture's
+ * stand-in, which logs it. No `task.json`: the read fails, as for a task the API does not know.
  */
-async function withCloud(fn: (p: Project) => Promise<void>): Promise<void> {
-  const p = await project("cloud");
-  try {
-    await Deno.mkdir(`${p.dir}/work`);
-    await Deno.rename(`${p.dir}/bin/curl`, `${p.dir}/bin/curl-base`);
-    await p.write(
-      "bin/curl",
-      `#!/usr/bin/env bash
+const CURL = `#!/usr/bin/env bash
 url="" body="" prev=""
 for a in "$@"; do case $a in http*) url=$a ;; esac; [ "$prev" != --data-binary ] || body=\${a#@}; prev=$a; done
 t=$FAKE_ROOT/task.json
@@ -38,8 +29,15 @@ case $url in
     mv "$t.new" "$t"; } || exit 1 ;;
 esac
 exec bash "$FAKE_ROOT/bin/curl-base" "$@"
-`,
-    );
+`;
+
+/** A Cloud project with its work directory and `CURL`, for the length of `fn`. */
+async function withCloud(fn: (p: Project) => Promise<void>): Promise<void> {
+  const p = await project("cloud");
+  try {
+    await Deno.mkdir(`${p.dir}/work`);
+    await Deno.rename(`${p.dir}/bin/curl`, `${p.dir}/bin/curl-base`);
+    await p.write("bin/curl", CURL);
     await fn(p);
   } finally {
     await p.cleanup();

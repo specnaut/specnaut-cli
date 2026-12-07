@@ -56,34 +56,37 @@ if ! COLS=$(bash "$here/request.sh" GET "/columns?projectKey={project}"); then
   exit 2
 fi
 
+# One task's record, from the columns answer and the task read, in that order.
+# shellcheck disable=SC2016  # jq program.
+RECORD='
+  input as $cols | input as $resp
+  | ([$cols.columns[]? | { (.id): .name }] | add // {}) as $names
+  | ($cols.columns // [] | if length > 0 and all(.[]; (.order | type) == "number")
+      then max_by(.order).id else error("no done column") end) as $done
+  | ($resp.task // error("no such task")) as $t
+  | ($t.columnId != null and $t.columnId == $done) as $closed
+  | def one($v): [$v | select(. != null and . != "") | tostring | ascii_upcase];
+  { item: $item,
+    title: ($t.title // ""),
+    created: ($t.createdAt // null),
+    url: ($t.url // null),
+    body: ($t.body // ""),
+    author: null,
+    association: null,
+    by_viewer: null,
+    sizes: one($t.size),
+    priorities: one($t.priority),
+    status: ($names[$t.columnId // ""] // ""),
+    comments: null,
+    state: (if $closed then "closed" else "open" end),
+    closed_reason: (if $closed then $t.closeReason // "" else "" end) }
+'
+
 # One task → one record on stdout. Fails (non-zero) when it cannot be read.
 record() {
   local resp
   resp=$(bash "$here/request.sh" GET "/tasks?projectKey={project}&number=$1") || return 1
-  # shellcheck disable=SC2016  # jq program.
-  printf '%s\n%s\n' "$COLS" "$resp" | jq_lf -n -c -e --arg item "$1" '
-    input as $cols | input as $resp
-    | ([$cols.columns[]? | { (.id): .name }] | add // {}) as $names
-    | ($cols.columns // [] | if length > 0 and all(.[]; (.order | type) == "number")
-        then max_by(.order).id else error("no done column") end) as $done
-    | ($resp.task // error("no such task")) as $t
-    | ($t.columnId != null and $t.columnId == $done) as $closed
-    | def one($v): [$v | select(. != null and . != "") | tostring | ascii_upcase];
-    { item: $item,
-      title: ($t.title // ""),
-      created: ($t.createdAt // null),
-      url: ($t.url // null),
-      body: ($t.body // ""),
-      author: null,
-      association: null,
-      by_viewer: null,
-      sizes: one($t.size),
-      priorities: one($t.priority),
-      status: ($names[$t.columnId // ""] // ""),
-      comments: null,
-      state: (if $closed then "closed" else "open" end),
-      closed_reason: (if $closed then $t.closeReason // "" else "" end) }
-  '
+  printf '%s\n%s\n' "$COLS" "$resp" | jq_lf -n -c -e --arg item "$1" "$RECORD"
 }
 
 RECORDS=""

@@ -11,6 +11,11 @@ export const DOC = await Deno.readTextFile(
   fromFileUrl(new URL("../../templates/core/skills/task/backlog.md", import.meta.url)),
 );
 
+const REQ = "bash .specnaut/scripts/backlog/request.sh";
+/** The Cloud **label** row, as the Cloud section writes it: one home for every test that runs it. */
+export const CLOUD_LABEL =
+  `set -o pipefail && { ${REQ} GET '/labels?projectKey={project}' && ${REQ} GET "/tasks?projectKey={project}&number=$(jq -j .target <l>)"; } | jq -n --arg k <key> --slurpfile l <l> 'input as $all | input as $read | $l[0] as $x | ($read.task.labelIds // []) as $has | [$x.labels[] as $w | first($all.labels[] | select(.name == $w) | .id) // error("no label \\($w)")] as $add | {projectKey: $k, number: $x.target, labelIds: ($has + ($add - $has))}' > <d>/req.json && ${REQ} PATCH /tasks < <d>/req.json >/dev/null`;
+
 /** The doc's text as a table cell or a wrapped line reads: `\|` is `|`, any run of blanks one space. */
 export const flat = (t: string) => t.replaceAll("\\|", "|").replace(/\s+/g, " ");
 
