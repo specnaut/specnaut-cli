@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
 import { type Project, project } from "./backlog_tracker_fixture.ts";
-import { documented, fill, scanned } from "./backlog_doc.ts";
+import { documented, fill, planned, scanned } from "./backlog_doc.ts";
 import { writeCrlfJq } from "./crlf_jq.ts";
 
 /**
@@ -12,17 +12,23 @@ import { writeCrlfJq } from "./crlf_jq.ts";
  */
 
 const APPEND = "More detail.\n";
-const V = { "<repo>": "acme/my-app", "<path>": "acme%2Fmy-app", "<key>": "K", "<n>": "5" };
+const V = {
+  "<repo>": "acme/my-app",
+  "<path>": "acme%2Fmy-app",
+  "<key>": "K",
+  "<l>": "work/line-1.json",
+};
+const T = '"$(jq -j .target <l>)"';
 const SCAN =
   '[ "$(bash .specnaut/scripts/backlog/secret-scan.sh --no-clean <d>/body.md)" = CLEAN ]';
 
 const GITHUB =
-  `set -o pipefail && gh issue view <n> --repo <repo> --json body --jq .body | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && gh issue edit <n> --repo <repo> --body-file <d>/body.md`;
+  `set -o pipefail && gh issue view ${T} --repo <repo> --json body --jq .body | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && gh issue edit ${T} --repo <repo> --body-file <d>/body.md`;
 const GITLAB =
-  `set -o pipefail && glab api "projects/<path>/issues/<n>" | jq -r '.description // ""' | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && jq -n --rawfile b <d>/body.md '{description: $b}' | glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - | jq .iid`;
+  `set -o pipefail && glab api "projects/<path>/issues/$(jq -j .target <l>)" | jq -r '.description // ""' | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && jq -n --rawfile b <d>/body.md '{description: $b}' | glab api -X PUT "projects/<path>/issues/$(jq -j .target <l>)" -H "Content-Type: application/json" --input - | jq .iid`;
 
 const CLOUD =
-  `set -o pipefail && bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' | jq -r '.task.body // ""' | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: $k, number: $n, body: $b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`;
+  `set -o pipefail && bash .specnaut/scripts/backlog/request.sh GET "/tasks?projectKey={project}&number=$(jq -j .target <l>)" | jq -r '.task.body // ""' | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && jq --arg k <key> --rawfile b <d>/body.md '{projectKey: $k, number: .target, body: $b}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`;
 
 /**
  * Runs a documented append row in a fresh project, after `before` (a PATH change) and with no
@@ -38,6 +44,7 @@ const run = async (
   const p = await project(backend);
   try {
     await scanned(p, "work", { "append.md": APPEND });
+    await planned(p, "work", [{ op: "edit", target: 5, append: APPEND }]);
     await prepare?.(p);
     const r = await p.sh(before + fill(documented(backend, command), { ...V, "<d>": "work" }), {
       FAKE_OLD_BODY: oldBody,

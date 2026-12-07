@@ -41,6 +41,7 @@ SURFACES=(
   # cli#846: the shared scripts every backend installs beside its own, each
   # run by the four backend smokes through backlog_smoke_common.
   'templates/core/skills/task/scripts/secret-scan.sh|smoke-backlog-local.sh smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-cloud.sh|backlog-shared-body'
+  'templates/core/skills/task/scripts/plan-check.sh|smoke-backlog-local.sh smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-cloud.sh|backlog-shared-body'
   'templates/core/skills/task/scripts/read-items.sh|smoke-backlog-local.sh|backlog-shared-body'
   'templates/core/skills/task/scripts/_issue_text.sh|smoke-backlog-local.sh|backlog-shared-body'
   'templates/core/skills/status-audit/scripts/*|smoke-features.sh smoke-contracts.sh|skill-script'

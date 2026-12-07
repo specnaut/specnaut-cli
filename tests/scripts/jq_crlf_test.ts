@@ -145,8 +145,11 @@ Deno.test("spec scripts: the feature directory from feature.json carries no \\r"
 
 // --- the sweep -----------------------------------------------------------------
 
+/** The shared backlog scripts that read jq: installed beside each backend's, they source the spec family's helper. */
+const SHARED = ["plan-check.sh", "read-items.sh"].map((f) => join(BOARD, f));
+
 async function familyScripts(): Promise<string[]> {
-  const files: string[] = [];
+  const files: string[] = [...SHARED];
   for (const dir of [SPEC, ...BACKENDS.map((b) => join(BOARD, b))]) {
     for await (const e of Deno.readDir(dir)) {
       if (e.name.endsWith(".sh")) files.push(join(dir, e.name));

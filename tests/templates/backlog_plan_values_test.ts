@@ -4,10 +4,10 @@ import { flat } from "./task_docs.ts";
 
 /**
  * A `BACKLOG PLAN` line is written by the product owner, which read issue text: every value it
- * carries is untrusted until checked. `task/backlog.md` "Applying a plan" therefore holds each
- * non-text value to an allowed set before it reaches a command, and passes it single-quoted. These
- * tests pin that rule and that no command row interpolates a plan value inside double quotes,
- * where a shell would still expand it.
+ * carries is untrusted until checked. `task/backlog.md` "Applying a plan" therefore runs
+ * `plan-check.sh` on the plan before any command, and every row reads a value from the line it
+ * checked. These tests pin that rule, and that no row of a plan operation takes a value the
+ * session would type in. What the script admits is `tests/scripts/plan_check_test.ts`'s.
  */
 
 const entry = CORE_BUNDLE.find((e) =>
@@ -22,26 +22,44 @@ function applying(): string {
   return flat(DOC.slice(start, end < 0 ? undefined : end));
 }
 
-Deno.test("applying a plan allowlists every value before it reaches a command", () => {
+Deno.test("applying a plan checks every value with plan-check.sh before a command reads it", () => {
   const s = applying();
   for (
     const rule of [
-      "**Values.**",
-      "`status` is a column of the board, never the done one",
-      "`axis` and `value` are from the sets in the plan's table",
-      "`reason` is `completed` or `not_planned`",
-      "each label is one the repository's **labels** command lists and matches `^[A-Za-z0-9 :._-]+$`",
-      "Each value is passed single-quoted",
-      "A value outside its set: skip the line and say so",
+      "**Values are checked by a script, never by reading.**",
+      "run `bash .specnaut/scripts/backlog/plan-check.sh <d>`",
+      "judged the plan only when `PLAN CHECKED` is its last line",
+      "Apply a line only on its `OK <k>` line, from the file it wrote, `<d>/line-<k>.json`: `<l>` below.",
+      "Every row reads a plan value from `<l>` with `jq`",
+      "Never correct, escape or guess a value.",
+      "typed into a command only once `plan-check.sh --id` printed it back",
     ]
   ) assertStringIncludes(s, rule);
 });
 
-Deno.test("no command row puts a plan value inside double quotes", () => {
-  const rows = DOC.split("\n").filter((l) => l.startsWith("| **"));
-  assert(rows.length >= 20, "the sweep found too few command rows");
-  const doubled = rows.filter((l) => /"<(column|value|a|axis|reason)>"/.test(l));
-  assertEquals(doubled, []);
+/** The operations a plan line applies, by the bold name in the first cell of their row. */
+const PLAN_OP =
+  /^\| [^|]*\*\*(create|edit|comment|move|classify|label|link|open children|close)\*\*/;
+
+/** The rows of the three tracker backends, whose commands the session runs. */
+function trackerRows(): string[] {
+  return ["github", "gitlab", "cloud"].flatMap((b) => {
+    const start = DOC.indexOf(`<!-- BEGIN: backend=${b} -->`);
+    const end = DOC.indexOf(`<!-- END: backend=${b} -->`);
+    assert(start >= 0 && end > start, `missing backend section: ${b}`);
+    return DOC.slice(start, end).split("\n").filter((l) => PLAN_OP.test(l));
+  });
+}
+
+Deno.test("no row of a plan operation takes a value the session types in: each reads it from <l>", () => {
+  const rows = trackerRows();
+  assertEquals(rows.length, 27, "nine plan rows in each tracker backend");
+  const typed = rows.filter((l) => /<(n|column|value|axis|parent|a|f|reason|done column)>/.test(l));
+  assertEquals(typed, []);
+  // The GitLab create row points at its code block above, which reads <l> itself.
+  assertEquals(rows.filter((l) => !l.includes("<l>")).map((l) => l.slice(0, 30)), [
+    "| **create** | the command abo",
+  ]);
 });
 
 Deno.test("each tracker backend names how its labels are listed", () => {
@@ -59,7 +77,10 @@ Deno.test("each tracker backend names how its labels are listed", () => {
 Deno.test("every command spells its script's path: no shell variable outlives the call that set it", () => {
   const vars = DOC.split("\n").filter((l) => /`[A-Z]=|\$[A-Z]\b/.test(l));
   assertEquals(vars, []);
-  assertStringIncludes(DOC, "bash .specnaut/scripts/backlog/set-status.sh <n> '<column>'");
+  assertStringIncludes(
+    DOC,
+    'bash .specnaut/scripts/backlog/set-status.sh "$(jq -j .target <l>)" "$(jq -j .status <l>)"',
+  );
   assertStringIncludes(
     DOC,
     "bash .specnaut/scripts/backlog/request.sh GET '/columns?projectKey={project}'",
@@ -93,4 +114,18 @@ Deno.test("the scan's two failures are told apart by what it prints, not by an e
 Deno.test("every pattern in backlog.md sits on one line inside its code span", () => {
   const split = [...DOC.matchAll(/`\^[^`]*`/g)].map((m) => m[0]).filter((s) => s.includes("\n"));
   assertEquals(split, []);
+});
+
+Deno.test("the GitHub link row checks the sub-issue id it reads before it sends it", () => {
+  assertStringIncludes(
+    DOC,
+    `-F sub_issue_id="$(gh api "repos/<repo>/issues/$(jq -j .target <l>)" --jq .id \\| bash .specnaut/scripts/backlog/plan-check.sh --id)"`,
+  );
+});
+
+Deno.test("on Cloud the columns answer is saved before the check, whatever the lines carry", () => {
+  assertStringIncludes(
+    applying(),
+    "On Cloud, first save the **columns** answer to `<d>/columns.json` (its row does).",
+  );
 });

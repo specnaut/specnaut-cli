@@ -25,7 +25,7 @@ check "backlog-config.yml carries repo and project_number" \
 backlog_smoke_common github _config.sh set-status.sh
 
 check "the read and the scan this backend runs ship beside its scripts" \
-  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
+  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/plan-check.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
 check "groom-report.md reports the columns and every failed move" \
   'grep -qF "Columns:    intake=" .claude/skills/task/groom-report.md && grep -qF "<the failed move'"'"'s error>" .claude/skills/task/groom-report.md'
 
@@ -33,7 +33,7 @@ echo
 echo "═══ cli#846  github: backlog.md names the commands, set-status.sh the option ids ═══"
 check "backlog.md creates with --body-file and closes before it moves" \
   'grep -qF "gh issue create --repo <repo> --title \"\$(cat <d>/title.txt)\" --body-file <d>/body.md" .claude/skills/task/backlog.md &&
-   grep -qF "gh issue close <n> --repo <repo> --reason completed" .claude/skills/task/backlog.md'
+   grep -qF "gh issue close \"\$(jq -j .target <l>)\" --repo <repo> --reason" .claude/skills/task/backlog.md'
 check "backlog.md closes the issue rather than only moving the card" \
   'grep -qF "**Closing** — close the issue (don'"'"'t just move to Done)." .claude/skills/task/backlog.md'
 mkdir -p .smoke-bin

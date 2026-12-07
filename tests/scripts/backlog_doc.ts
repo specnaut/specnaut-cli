@@ -55,3 +55,23 @@ export async function ok(p: Project, command: string) {
   assertEquals(r.code, 0, `${command}\n${r.stdout}${r.stderr}`);
   return r;
 }
+
+/**
+ * Writes the plan (and its side files) into the work directory `d` and checks it with
+ * `plan-check.sh`, requiring every line `OK` and `PLAN CHECKED` last: the rows then read line `k`
+ * from `<d>/line-<k>.json`, the file `backlog.md` calls `<l>`.
+ */
+export async function planned(
+  p: Project,
+  d: string,
+  lines: Record<string, unknown>[],
+  files: Record<string, string> = {},
+): Promise<void> {
+  await Deno.mkdir(`${p.dir}/${d}`, { recursive: true });
+  for (const [name, text] of Object.entries(files)) await p.write(`${d}/${name}`, text);
+  await p.write(`${d}/plan.jsonl`, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  const r = await p.run("plan-check.sh", [d]);
+  const out = r.stdout.replaceAll("\r", "").split("\n").filter((l) => l);
+  assertEquals([r.code, out.at(-1)], [0, "PLAN CHECKED"], r.stdout + r.stderr);
+  for (const l of out.slice(0, -1)) assert(l.startsWith("OK "), l);
+}

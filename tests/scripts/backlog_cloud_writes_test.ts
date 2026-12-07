@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { type Project, project } from "./backlog_tracker_fixture.ts";
-import { DOC, documented, fill, flat, ok, scanned, section } from "./backlog_doc.ts";
+import { documented, fill, flat, ok, planned, scanned, section } from "./backlog_doc.ts";
 
 /**
  * cli#851 — the Cloud task update (`PATCH /api/v1/tasks`) takes a title, a body, the three
@@ -8,14 +8,21 @@ import { DOC, documented, fill, flat, ok, scanned, section } from "./backlog_doc
  * `backlog.md`'s Cloud section edits, classifies, labels, links and closes not-planned through it.
  * Each command is found word for word in that section, then run against the stand-in `curl` of
  * `backlog_tracker_fixture.ts`: what a test reads back is the JSON body that reached the API.
+ * Every value comes from the plan line `plan-check.sh` passed, `<l>`, never from the row itself.
  */
 
 const REQ = "bash .specnaut/scripts/backlog/request.sh";
 const PATCH = `> <d>/req.json && ${REQ} PATCH /tasks < <d>/req.json >/dev/null`;
-const V = { "<key>": "K", "<d>": "work", "<n>": "5" };
+const V = { "<key>": "K", "<d>": "work", "<l>": "work/line-1.json" };
 
-/** Runs the Cloud section's `command`, filled with `values`, and returns what it sent. */
-async function send(p: Project, command: string, values: Record<string, string> = {}) {
+/** Checks the one-line plan `line`, runs the Cloud section's `command` on it, returns what it sent. */
+async function send(
+  p: Project,
+  command: string,
+  line: Record<string, unknown>,
+  values: Record<string, string> = {},
+) {
+  await planned(p, "work", [line], { "labels.txt": "bug\nui\n" });
   const r = await ok(
     p,
     "set -o pipefail; " + fill(documented("cloud", command), { ...V, ...values }),
@@ -42,7 +49,8 @@ Deno.test("cloud edit: a new title is sent from its scanned file", () =>
     await scanned(p, "work", { "title.txt": "Export to CSV\n" });
     const sent = await send(
       p,
-      `jq -n --arg k <key> --argjson n <n> --rawfile t <d>/title.txt '{projectKey: $k, number: $n, title: ($t | rtrimstr("\\n"))}' ${PATCH}`,
+      `jq --arg k <key> --rawfile t <d>/title.txt '{projectKey: $k, number: .target, title: ($t | rtrimstr("\\n"))}' <l> ${PATCH}`,
+      { op: "edit", target: 5, title: "Export to CSV" },
     );
     assertEquals(sent, { projectKey: "K", number: 5, title: "Export to CSV" });
   }));
@@ -50,21 +58,37 @@ Deno.test("cloud edit: a new title is sent from its scanned file", () =>
 Deno.test("cloud classify: Priority, Size and IssueType reach the API as its lower-case fields", () =>
   withCloud(async (p) => {
     const classify =
-      `jq -n --arg k <key> --argjson n <n> --arg f '<f>' --arg v '<value>' '{projectKey: $k, number: $n, ($f): ($v | ascii_downcase)}' ${PATCH}`;
+      `jq --arg k <key> '{projectKey: $k, number: .target, ({Priority: "priority", Size: "size", IssueType: "type"}[.axis]): (.value | ascii_downcase)}' <l> ${PATCH}`;
     for (
-      const [f, value, wire] of [["priority", "P1", "p1"], ["size", "XL", "xl"], [
-        "type",
+      const [axis, value, f, wire] of [["Priority", "P1", "priority", "p1"], [
+        "Size",
+        "XL",
+        "size",
+        "xl",
+      ], [
+        "IssueType",
         "Bug",
+        "type",
         "bug",
       ]]
     ) {
-      const sent = await send(p, classify, { "<f>": f, "<value>": value });
+      const sent = await send(p, classify, { op: "classify", target: 5, axis, value });
       assertEquals(sent, { projectKey: "K", number: 5, [f]: wire });
     }
   }));
 
 const LABEL =
-  `${REQ} GET '/labels?projectKey={project}' | jq --arg k <key> --argjson n <n> --arg l '<a>,<b>' '.labels as $all | {projectKey: $k, number: $n, labelIds: [$l | split(",")[] | sub("^ +"; "") | sub(" +$"; "") as $w | first($all[] | select(.name == $w) | .id) // error("no label \\($w)")]}' ${PATCH}`;
+  `${REQ} GET '/labels?projectKey={project}' | jq --arg k <key> --slurpfile l <l> '.labels as $all | $l[0] as $x | {projectKey: $k, number: $x.target, labelIds: [$x.labels[] as $w | first($all[] | select(.name == $w) | .id) // error("no label \\($w)")]}' ${PATCH}`;
+
+/** A label line on the task the line before it created, its number bound as the create's. */
+async function labelled(p: Project, labels: unknown) {
+  await planned(p, "work", [{ op: "create", ref: "@new", title: "T" }, {
+    op: "label",
+    target: "@new",
+    labels,
+  }], { "labels.txt": "bug\nui\nwontfix\n" });
+  await ok(p, "echo 5 | bash .specnaut/scripts/backlog/plan-check.sh --number work/line-1.json");
+}
 
 Deno.test("cloud labels: the names the project lists, never an id", () =>
   withCloud(async (p) => {
@@ -79,9 +103,13 @@ Deno.test("cloud labels: the names the project lists, never an id", () =>
 
 Deno.test("cloud label: each name is sent as the id GET /labels gives it, the whole set at once", () =>
   withCloud(async (p) => {
-    for (const names of ["ui,bug", "ui, bug", " ui ,  bug "]) {
-      const sent = await send(p, LABEL, { "<a>,<b>": names });
-      assertEquals(sent, { projectKey: "K", number: 5, labelIds: ["L2", "L1"] }, names);
+    for (const names of [["ui", "bug"], "ui, bug", " ui ,  bug "]) {
+      await labelled(p, names);
+      const r = await ok(
+        p,
+        "set -o pipefail; " + fill(documented("cloud", LABEL), { ...V, "<l>": "work/line-2.json" }),
+      );
+      assertEquals(JSON.parse(r.bodies[0]), { projectKey: "K", number: 5, labelIds: ["L2", "L1"] });
     }
   }));
 
@@ -93,17 +121,15 @@ Deno.test("cloud label: each name is sent as the id GET /labels gives it, the wh
 Deno.test("cloud label: the line applies only to a task this run created", () => {
   assertStringIncludes(
     flat(section("cloud")),
-    "only on a task this run created: `labelIds` is the task's whole set and a read returns none, so on any other task the line would drop the labels it has: skip it and say so",
+    "only on a task this run created: `labelIds` is the task's whole set and a read returns none, so on any other task the line would drop the labels it has: `plan-check.sh` refuses it unless it targets a `ref`",
   );
 });
 
 Deno.test("cloud label: a name the project does not list stops the line, and nothing is sent", () =>
   withCloud(async (p) => {
+    await labelled(p, ["bug", "wontfix"]);
     const r = await p.sh(
-      "set -o pipefail; " + fill(documented("cloud", LABEL), {
-        ...V,
-        "<a>,<b>": "bug,wontfix",
-      }),
+      "set -o pipefail; " + fill(documented("cloud", LABEL), { ...V, "<l>": "work/line-2.json" }),
     );
     assert(r.code !== 0, "an unknown label was accepted");
     assertStringIncludes(r.stderr, "no label wontfix");
@@ -115,8 +141,8 @@ Deno.test("cloud link: the child names its parent by number", () =>
   withCloud(async (p) => {
     const sent = await send(
       p,
-      `jq -n --arg k <key> --argjson n <n> --argjson p <parent> '{projectKey: $k, number: $n, parentNumber: $p}' ${PATCH}`,
-      { "<parent>": "2" },
+      `jq --arg k <key> '{projectKey: $k, number: .target, parentNumber: .parent}' <l> ${PATCH}`,
+      { op: "link", target: 5, parent: "2" },
     );
     assertEquals(sent, { projectKey: "K", number: 5, parentNumber: 2 });
   }));
@@ -124,69 +150,16 @@ Deno.test("cloud link: the child names its parent by number", () =>
 Deno.test("cloud close: the move to the done column carries its reason, not planned included", () =>
   withCloud(async (p) => {
     const close =
-      `jq -n --arg k <key> --argjson n <n> --arg s '<done column>' --arg r '<reason>' '{projectKey: $k, number: $n, status: $s, closeReason: $r}' ${PATCH}`;
+      `jq --arg k <key> --slurpfile c <d>/columns.json '{projectKey: $k, number: .target, status: ($c[0].columns | max_by(.order) | .name), closeReason: .reason}' <l> ${PATCH}`;
+    await p.write(
+      "work/columns.json",
+      JSON.stringify({
+        ok: true,
+        columns: [{ id: "c1", order: 1, name: "Ready" }, { id: "c9", order: 9, name: "Done" }],
+      }),
+    );
     for (const reason of ["not_planned", "completed"]) {
-      const sent = await send(p, close, { "<done column>": "Done", "<reason>": reason });
+      const sent = await send(p, close, { op: "close", target: 5, reason });
       assertEquals(sent, { projectKey: "K", number: 5, status: "Done", closeReason: reason });
     }
-  }));
-
-/**
- * A plan value reaches these rows unquoted (`--argjson p <parent>`) or between single quotes
- * (`--arg s '<column>'`), so it is held to its set before any command is built: the session
- * applies `backlog.md`'s **Values** rule. This test applies the pattern that rule writes for each
- * value, as written there, and runs a row only for a value it admits — so a pattern loosened in
- * the doc, or a rule that is gone, turns it red.
- */
-function rule(subject: string): RegExp {
-  const at = flat(DOC).indexOf("**Values.**");
-  assert(at >= 0, "backlog.md lost its Values rule");
-  const values = flat(DOC).slice(at, flat(DOC).indexOf("- **Text", at));
-  const from = values.indexOf(subject);
-  assert(from >= 0, `the Values rule does not name ${subject}`);
-  const pattern = values.slice(from).match(/`(\^[^`]+\$)`/);
-  assert(pattern, `the Values rule gives ${subject} no pattern`);
-  return new RegExp(pattern[1]);
-}
-
-Deno.test("cloud link, move and close: a parent that is not a number, or a column name outside the label set, reaches no command", () =>
-  withCloud(async (p) => {
-    const number = rule("`target` and `parent`");
-    const column = rule("a Cloud column name");
-    const link =
-      `jq -n --arg k <key> --argjson n <n> --argjson p <parent> '{projectKey: $k, number: $n, parentNumber: $p}' ${PATCH}`;
-    const move =
-      `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' ${PATCH}`;
-    const close =
-      `jq -n --arg k <key> --argjson n <n> --arg s '<done column>' --arg r '<reason>' '{projectKey: $k, number: $n, status: $s, closeReason: $r}' ${PATCH}`;
-    const plan: [string, string, string, RegExp][] = [
-      [link, "<parent>", "2", number],
-      [link, "<parent>", "2, 3", number],
-      [link, "<parent>", "@epic", number],
-      [move, "<column>", "In review", column],
-      [move, "<column>", "Won't fix", column],
-      [close, "<done column>", "Done", column],
-      [close, "<done column>", "Won't do", column],
-    ];
-    const skipped: string[] = [];
-    const sent: string[] = [];
-    for (const [row, key, value, allowed] of plan) {
-      if (!allowed.test(value)) {
-        skipped.push(value);
-        continue;
-      }
-      const command = fill(documented("cloud", row), {
-        ...V,
-        "<reason>": "completed",
-        [key]: value,
-      });
-      const r = await p.sh("set -o pipefail; " + command);
-      sent.push(...r.bodies);
-    }
-    assertEquals(skipped, [plan[1][2], plan[2][2], plan[4][2], plan[6][2]]);
-    assertEquals(sent.map((b) => JSON.parse(b)), [
-      { projectKey: "K", number: 5, parentNumber: 2 },
-      { projectKey: "K", number: 5, status: "In review" },
-      { projectKey: "K", number: 5, status: "Done", closeReason: "completed" },
-    ]);
   }));

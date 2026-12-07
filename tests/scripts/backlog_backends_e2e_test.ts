@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { type Backend, project, TRACKER_TEXT } from "./backlog_tracker_fixture.ts";
-import { DOC, documented, fill, flat, ok, scanned, section } from "./backlog_doc.ts";
+import { type Backend, localItem, project, TRACKER_TEXT } from "./backlog_tracker_fixture.ts";
+import { DOC, documented, fill, flat, ok, planned, scanned, section } from "./backlog_doc.ts";
 
 /**
  * cli#846 — each backend adds, moves and closes an item with the commands the
@@ -12,6 +12,23 @@ import { DOC, documented, fill, flat, ok, scanned, section } from "./backlog_doc
  */
 
 const TITLE = "Add the export button\n";
+const T = '"$(jq -j .target <l>)"';
+/** The plan every tracker test applies: a create, then a move and a close of what it created. */
+const PLAN = [
+  { op: "create", ref: "@new", title: "Add the export button" },
+  { op: "move", target: "@new", status: "Ready" },
+  { op: "close", target: "@new", reason: "completed" },
+];
+/** A Cloud board, as its columns answer gives it: the last by order is the done one. */
+const COLUMNS = {
+  ok: true,
+  columns: [
+    { id: "c1", order: 1, name: "Backlog" },
+    { id: "c2", order: 2, name: "Ready" },
+    { id: "c9", order: 9, name: "Done" },
+  ],
+};
+const NUMBER = " | bash .specnaut/scripts/backlog/plan-check.sh --number <l>";
 const BODY = "## Why\n\nUsers export by hand.\n";
 
 Deno.test("github: add, move and close an item with backlog.md's commands", async () => {
@@ -19,41 +36,43 @@ Deno.test("github: add, move and close an item with backlog.md's commands", asyn
   const v = { "<repo>": "acme/my-app", "<d>": "work" };
   try {
     await scanned(p, "work", { "title.txt": TITLE, "body.md": BODY });
+    await planned(p, "work", PLAN);
+    const gh =
+      'gh issue create --repo <repo> --title "$(cat <d>/title.txt)" --body-file <d>/body.md';
+    documented("github", NUMBER);
     const create = await ok(
       p,
-      fill(
-        documented(
-          "github",
-          'gh issue create --repo <repo> --title "$(cat <d>/title.txt)" --body-file <d>/body.md',
-        ),
-        v,
-      ),
+      "set -o pipefail; " +
+        fill(documented("github", gh) + NUMBER, { ...v, "<l>": "work/line-1.json" }),
     );
-    const n = create.stdout.trim().split("/").pop()!;
-    assertEquals(n, "5");
+    assertEquals(create.stdout.trim(), "5");
     assertStringIncludes(
       create.calls,
       "gh\tissue\tcreate\t--repo\tacme/my-app\t--title\tAdd the export button\t--body-file\twork/body.md",
     );
     assertStringIncludes(create.raw, BODY);
 
-    const status = (column: string) =>
-      fill(documented("github", "bash .specnaut/scripts/backlog/set-status.sh <n> '<column>'"), {
-        ...v,
-        "<n>": n,
-        "<column>": column,
-      });
+    const at = (k: number) => ({ ...v, "<l>": `work/line-${k}.json` });
     const placed = await ok(
       p,
-      fill(documented("github", "bash .specnaut/scripts/backlog/set-status.sh <n> Backlog"), {
-        ...v,
-        "<n>": n,
-      }),
+      fill(
+        documented("github", `bash .specnaut/scripts/backlog/set-status.sh ${T} Backlog`),
+        at(1),
+      ),
     );
     assertStringIncludes(placed.calls, "--single-select-option-id\tO_BACKLOG");
     assertStringIncludes(placed.stdout, "SET #5 Status Backlog");
 
-    const moved = await ok(p, status("Ready"));
+    const moved = await ok(
+      p,
+      fill(
+        documented(
+          "github",
+          `bash .specnaut/scripts/backlog/set-status.sh ${T} "$(jq -j .status <l>)"`,
+        ),
+        at(2),
+      ),
+    );
     assertStringIncludes(
       moved.calls,
       "gh\tproject\titem-add\t7\t--owner\tacme\t--url\thttps://github.com/acme/my-app/issues/5",
@@ -65,10 +84,13 @@ Deno.test("github: add, move and close an item with backlog.md's commands", asyn
 
     const closed = await ok(
       p,
-      fill(documented("github", "gh issue close <n> --repo <repo> --reason completed"), {
-        ...v,
-        "<n>": n,
-      }),
+      fill(
+        documented(
+          "github",
+          `gh issue close ${T} --repo <repo> --reason "$(jq -j 'if .reason == "not_planned" then "not planned" else "completed" end' <l>)"`,
+        ),
+        at(3),
+      ),
     );
     assertStringIncludes(
       closed.calls,
@@ -76,10 +98,7 @@ Deno.test("github: add, move and close an item with backlog.md's commands", asyn
     );
     const done = await ok(
       p,
-      fill(documented("github", "bash .specnaut/scripts/backlog/set-status.sh <n> Done"), {
-        ...v,
-        "<n>": n,
-      }),
+      fill(documented("github", `bash .specnaut/scripts/backlog/set-status.sh ${T} Done`), at(3)),
     );
     assertStringIncludes(done.calls, "--single-select-option-id\tO_DONE");
   } finally {
@@ -120,14 +139,15 @@ Deno.test("gitlab: add, move and close an item with backlog.md's commands", asyn
   const v = { "<p>": "acme/my-app", "<path>": "acme%2Fmy-app", "<d>": "work" };
   try {
     await scanned(p, "work", { "title.txt": TITLE, "body.md": BODY });
+    await planned(p, "work", PLAN);
     const create = await ok(
       p,
-      fill(
+      "set -o pipefail; " + fill(
         documented(
           "gitlab",
-          `jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\\n")), description: $b, labels: "Status::Backlog"}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input - | jq .iid`,
+          `jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\\n")), description: $b, labels: "Status::Backlog"}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input - | jq .iid${NUMBER}`,
         ),
-        v,
+        { ...v, "<l>": "work/line-1.json" },
       ),
     );
     assertStringIncludes(create.calls, "glab\tapi\t-X\tPOST\tprojects/acme%2Fmy-app/issues");
@@ -136,27 +156,34 @@ Deno.test("gitlab: add, move and close an item with backlog.md's commands", asyn
       description: BODY,
       labels: "Status::Backlog",
     });
-    const n = create.stdout.trim();
-    assertEquals(n, "5");
+    assertEquals(create.stdout.trim(), "5");
 
     const moved = await ok(
       p,
-      fill(documented("gitlab", "glab issue update <n> --repo <p> --label 'Status::<column>'"), {
-        ...v,
-        "<n>": n,
-        "<column>": "Ready",
-      }),
+      fill(
+        documented(
+          "gitlab",
+          `glab issue update ${T} --repo <p> --label "Status::$(jq -j .status <l>)"`,
+        ),
+        { ...v, "<l>": "work/line-2.json" },
+      ),
     );
     assertStringIncludes(
       moved.calls,
       "glab\tissue\tupdate\t5\t--repo\tacme/my-app\t--label\tStatus::Ready",
     );
 
-    const closed = await ok(
-      p,
-      fill(documented("gitlab", "glab issue close <n> --repo <p>"), { ...v, "<n>": n }),
-    );
+    const at3 = { ...v, "<l>": "work/line-3.json" };
+    const closed = await ok(p, fill(documented("gitlab", `glab issue close ${T} --repo <p>`), at3));
     assertStringIncludes(closed.calls, "glab\tissue\tclose\t5\t--repo\tacme/my-app");
+    const done = await ok(
+      p,
+      fill(documented("gitlab", `glab issue update ${T} --repo <p> --label 'Status::Done'`), at3),
+    );
+    assertStringIncludes(
+      done.calls,
+      "glab\tissue\tupdate\t5\t--repo\tacme/my-app\t--label\tStatus::Done",
+    );
   } finally {
     await p.cleanup();
   }
@@ -207,24 +234,26 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
   const v = { "<key>": "K", "<d>": "work" };
   try {
     await scanned(p, "work", { "title.txt": TITLE, "body.md": BODY });
+    await planned(p, "work", PLAN, { "columns.json": JSON.stringify(COLUMNS) });
+    const at = (k: number) => ({ ...v, "<l>": `work/line-${k}.json` });
     await ok(
       p,
       fill(
         documented(
           "cloud",
-          `jq -n --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: $k, title: ($t | rtrimstr("\\n")), body: $b}' > <d>/req.json`,
+          `jq --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: $k, title: ($t | rtrimstr("\\n")), body: $b} + (if .parent then {parentNumber: .parent} else {} end)' <l> > <d>/req.json`,
         ),
-        v,
+        at(1),
       ),
     );
     const create = await ok(
       p,
-      fill(
+      "set -o pipefail; " + fill(
         documented(
           "cloud",
-          "bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json | jq .task.number",
+          `bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json | jq .task.number${NUMBER}`,
         ),
-        v,
+        at(1),
       ),
     );
     assertEquals(JSON.parse(create.bodies[0]), {
@@ -233,22 +262,38 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
       body: BODY,
     });
     assertStringIncludes(create.calls, "http://127.0.0.1:9/api/v1/tasks");
-    const n = create.stdout.trim();
-    assertEquals(n, "5");
+    assertEquals(create.stdout.trim(), "5");
 
-    const move = (column: string) =>
+    const PATCH =
+      "> <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null";
+    const moved = await ok(
+      p,
       fill(
         documented(
           "cloud",
-          `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`,
+          `jq --arg k <key> '{projectKey: $k, number: .target, status}' <l> ${PATCH}`,
         ),
-        { ...v, "<n>": n, "<column>": column },
-      );
-    const moved = await ok(p, move("Ready"));
+        at(2),
+      ),
+    );
     assertEquals(JSON.parse(moved.bodies[0]), { projectKey: "K", number: 5, status: "Ready" });
-    // A close is the move to the board's last column.
-    const closed = await ok(p, move("Done"));
-    assertEquals(JSON.parse(closed.bodies[0]).status, "Done");
+    // A close is the move to the board's last column, by the name columns.json gives it.
+    const closed = await ok(
+      p,
+      fill(
+        documented(
+          "cloud",
+          `jq --arg k <key> --slurpfile c <d>/columns.json '{projectKey: $k, number: .target, status: ($c[0].columns | max_by(.order) | .name), closeReason: .reason}' <l> ${PATCH}`,
+        ),
+        at(3),
+      ),
+    );
+    assertEquals(JSON.parse(closed.bodies[0]), {
+      projectKey: "K",
+      number: 5,
+      status: "Done",
+      closeReason: "completed",
+    });
     for (const r of [create, moved, closed]) {
       assert(!r.calls.includes("tok-fixture"), r.calls);
       assert(!r.stdout.includes("tok-fixture") && !r.stderr.includes("tok-fixture"));
@@ -267,6 +312,8 @@ async function reads(backend: Backend, v: Record<string, string>, cases: [string
   assertStringIncludes(flat(DOC), "a command that pipes into `jq` runs after `set -o pipefail`");
   const p = await project(backend);
   try {
+    // The open-children rows read the close line's target from its checked file.
+    await p.write("line.json", '{"op":"close","target":2,"reason":"completed"}\n');
     for (const [command, expected] of cases) {
       const r = await ok(p, "set -o pipefail; " + fill(documented(backend, command), v));
       assert(!r.stdout.includes(TRACKER_TEXT), `${command} printed tracker text:\n${r.stdout}`);
@@ -288,10 +335,10 @@ Deno.test("github: list prints number and column, never a title", async () => {
 });
 
 Deno.test("gitlab: list and the reads print numbers and columns past one page, never a title", async () => {
-  const v = { "<path>": "acme%2Fmy-app", "<n>": "2", "<col>": "In%20progress" };
+  const v = { "<path>": "acme%2Fmy-app", "<l>": "line.json", "<col>": "In%20progress" };
   await reads("gitlab", v, [
     [
-      `glab api "projects/<path>/issues?state=opened&labels=parent::%23<n>&per_page=100" --paginate | jq '.[].iid'`,
+      `glab api "projects/<path>/issues?state=opened&labels=parent::%23$(jq -j .target <l>)&per_page=100" --paginate | jq '.[].iid'`,
       "5\n105\n",
     ],
     [
@@ -308,7 +355,7 @@ Deno.test("gitlab: list and the reads print numbers and columns past one page, n
 
 Deno.test("cloud: list, column, open children, parent and activity print numbers and ids, never a title", async () => {
   const req = "bash .specnaut/scripts/backlog/request.sh";
-  await reads("cloud", { "<n>": "2", "<column id>": "c1", "<done id>": "c9" }, [
+  await reads("cloud", { "<n>": "2", "<l>": "line.json", "<column id>": "c1", "<done id>": "c9" }, [
     [
       String
         .raw`${req} GET '/tasks?projectKey={project}' | jq -r '.tasks[] | "#\(.number)  \(.columnId)"'`,
@@ -319,7 +366,7 @@ Deno.test("cloud: list, column, open children, parent and activity print numbers
       "5\n",
     ],
     [
-      `${req} GET '/tasks?projectKey={project}&parentNumber=<n>' | jq --arg done '<done id>' '.tasks[] | select(.columnId != $done) | .number'`,
+      `${req} GET "/tasks?projectKey={project}&parentNumber=$(jq -j .target <l>)" | jq --arg done '<done id>' '.tasks[] | select(.columnId != $done) | .number'`,
       "5\n",
     ],
     [
@@ -332,4 +379,37 @@ Deno.test("cloud: list, column, open children, parent and activity print numbers
       "moved #5 Ready -> Done\ncursor c42 hasMore false\n",
     ],
   ]);
+});
+
+/**
+ * The local backend writes files instead of running a tracker, and a line naming a create's ref
+ * still waits for that create's number: the local create binds it through `plan-check.sh
+ * --number`, as every tracker create does, and each value a row writes comes from `<l>`.
+ */
+Deno.test("local: a create binds its number, and the move waiting for its ref then applies", async () => {
+  const p = await project("local");
+  try {
+    await p.write(".specnaut/backlog/004-old.md", localItem("004", "Old"));
+    await planned(p, "work", [
+      { op: "create", ref: "@new", title: "T" },
+      { op: "move", target: "@new", status: "Ready" },
+    ]);
+    const bind =
+      `n=$(( $(ls .specnaut/backlog | sed -n 's/^\\([0-9][0-9]*\\)-.*/\\1/p' | sort -n | tail -n 1 | sed 's/^0*//') + 1 )) && echo "$n" | bash .specnaut/scripts/backlog/plan-check.sh --number <l>`;
+    const r = await ok(p, fill(documented("local", bind), { "<l>": "work/line-1.json" }));
+    assertEquals(r.stdout.trim(), "5");
+    assertEquals(JSON.parse(await p.read("work/line-2.json")), {
+      op: "move",
+      target: 5,
+      status: "Ready",
+    });
+    const status = await ok(p, fill("jq -r .status <l>", { "<l>": "work/line-2.json" }));
+    assertEquals(status.stdout.replaceAll("\r", ""), "Ready\n");
+    assertStringIncludes(
+      flat(section("local")),
+      "Each value a row writes is read from `<l>` with `jq -r`",
+    );
+  } finally {
+    await p.cleanup();
+  }
 });

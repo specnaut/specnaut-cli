@@ -24,7 +24,7 @@ check "backlog-config.yml carries host and project_id" \
 backlog_smoke_common gitlab _config.sh
 
 check "the read and the scan this backend runs ship beside its scripts" \
-  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
+  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/plan-check.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
 
 echo
 echo "═══ cli#846  gitlab: backlog.md names the commands ═══"
@@ -32,8 +32,8 @@ check "the create sends its JSON on stdin, built from the scanned files" \
   'grep -qF "jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md" .claude/skills/task/backlog.md &&
    grep -qF "glab api -X POST \"projects/<path>/issues\" -H \"Content-Type: application/json\" --input -" .claude/skills/task/backlog.md'
 check "a move is the Status:: scoped label, a close closes the issue" \
-  'grep -qF "glab issue update <n> --repo <p> --label '"'"'Status::<column>'"'"'" .claude/skills/task/backlog.md &&
-   grep -qF "glab issue close <n> --repo <p>" .claude/skills/task/backlog.md'
+  'grep -qF "glab issue update \"\$(jq -j .target <l>)\" --repo <p> --label \"Status::\$(jq -j .status <l>)\"" .claude/skills/task/backlog.md &&
+   grep -qF "glab issue close \"\$(jq -j .target <l>)\" --repo <p>" .claude/skills/task/backlog.md'
 check "LABELS.md names glab label create" 'grep -qF "glab label create" .specnaut/LABELS.md'
 
 echo

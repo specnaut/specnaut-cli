@@ -59,7 +59,7 @@ Deno.test("init --backlog local renders the local backlog skill", async () => {
     assertEquals(await exists(join(parent, "demo/.specnaut/backlog.md")), true);
 
     // Local backend: the read and the scan, the writes are file edits (cli#846)
-    for (const kept of ["read-items.sh", "item-record.sh", "secret-scan.sh"]) {
+    for (const kept of ["read-items.sh", "item-record.sh", "secret-scan.sh", "plan-check.sh"]) {
       assertEquals(
         await exists(join(parent, `demo/.specnaut/scripts/backlog/${kept}`)),
         true,
@@ -117,7 +117,15 @@ Deno.test("init --backlog github renders the github skill + writes config stub",
     assertEquals(skill.includes("@modelcontextprotocol/server-github"), false);
 
     // GitHub's kept scripts present, no per-operation script
-    for (const kept of ["_config.sh", "set-status.sh", "read-items.sh", "secret-scan.sh"]) {
+    for (
+      const kept of [
+        "_config.sh",
+        "set-status.sh",
+        "read-items.sh",
+        "secret-scan.sh",
+        "plan-check.sh",
+      ]
+    ) {
       assertEquals(
         await exists(join(parent, `demo/.specnaut/scripts/backlog/${kept}`)),
         true,
@@ -215,10 +223,18 @@ Deno.test("init --backlog gitlab renders the gitlab skill + writes config stub",
     assertStringIncludes(skill, "Backend: GitLab Issues + scoped Status labels");
     assertEquals(skill.includes("Backend: local Markdown"), false);
     assertEquals(skill.includes("Backend: GitHub"), false);
-    assertStringIncludes(skill, "glab issue close <n> --repo <p>"); // the commands live in the doc (cli#846)
+    assertStringIncludes(skill, 'glab issue close "$(jq -j .target <l>)" --repo <p>'); // the commands live in the doc (cli#846)
 
     // GitLab's kept scripts present, no per-operation script
-    for (const kept of ["_config.sh", "item-record.sh", "read-items.sh", "secret-scan.sh"]) {
+    for (
+      const kept of [
+        "_config.sh",
+        "item-record.sh",
+        "read-items.sh",
+        "secret-scan.sh",
+        "plan-check.sh",
+      ]
+    ) {
       assertEquals(
         await exists(join(parent, `demo/.specnaut/scripts/backlog/${kept}`)),
         true,

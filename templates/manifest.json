@@ -327,6 +327,14 @@
     },
     {
       "category": "backlog-script",
+      "name": "plan-check",
+      "suffix": "plan-check.sh",
+      "source": "core/skills/task/scripts/plan-check.sh",
+      "executable": true,
+      "backend": "local"
+    },
+    {
+      "category": "backlog-script",
       "name": "read-items",
       "suffix": "read-items.sh",
       "source": "core/skills/task/scripts/read-items.sh",
@@ -362,6 +370,14 @@
       "name": "secret-scan",
       "suffix": "secret-scan.sh",
       "source": "core/skills/task/scripts/secret-scan.sh",
+      "executable": true,
+      "backend": "github"
+    },
+    {
+      "category": "backlog-script",
+      "name": "plan-check",
+      "suffix": "plan-check.sh",
+      "source": "core/skills/task/scripts/plan-check.sh",
       "executable": true,
       "backend": "github"
     },
@@ -415,6 +431,14 @@
     },
     {
       "category": "backlog-script",
+      "name": "plan-check",
+      "suffix": "plan-check.sh",
+      "source": "core/skills/task/scripts/plan-check.sh",
+      "executable": true,
+      "backend": "gitlab"
+    },
+    {
+      "category": "backlog-script",
       "name": "read-items",
       "suffix": "read-items.sh",
       "source": "core/skills/task/scripts/read-items.sh",
@@ -450,6 +474,14 @@
       "name": "secret-scan",
       "suffix": "secret-scan.sh",
       "source": "core/skills/task/scripts/secret-scan.sh",
+      "executable": true,
+      "backend": "cloud"
+    },
+    {
+      "category": "backlog-script",
+      "name": "plan-check",
+      "suffix": "plan-check.sh",
+      "source": "core/skills/task/scripts/plan-check.sh",
       "executable": true,
       "backend": "cloud"
     },

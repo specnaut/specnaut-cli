@@ -15,7 +15,7 @@ smoke_scaffold "$NAME"
 backlog_smoke_common local _config.sh
 
 check "the read and the scan this backend runs ship beside its scripts" \
-  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
+  '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/plan-check.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
 
 echo
 echo "═══ cli#846  local: create, move and close are file edits, read back by read-items.sh ═══"

@@ -22,7 +22,7 @@ backlog_smoke_common() {
   check "backlog.md renders the $backend section and no other, no marker left" \
     "grep -q 'Backend: ' .claude/skills/task/backlog.md && [ \"\$(grep -c '^## Backend: ' .claude/skills/task/backlog.md)\" = 1 ] &&
      ! grep -q 'BEGIN: backend=' .claude/skills/task/backlog.md"
-  for s in secret-scan.sh read-items.sh _issue_text.sh item-record.sh "$@"; do
+  for s in secret-scan.sh plan-check.sh read-items.sh _issue_text.sh item-record.sh "$@"; do
     check "$s installed + executable" "[ -x .specnaut/scripts/backlog/$s ]"
   done
   for s in $RETIRED_BACKLOG_SCRIPTS; do
@@ -54,6 +54,16 @@ backlog_smoke_common() {
     check "a line opening with / passes on $backend, which runs no quick action" \
       "bash .specnaut/scripts/backlog/secret-scan.sh '$d/quick.md'"
   fi
+  echo
+  echo "═══ $backend: plan-check.sh checks plan values with a script ═══"
+  printf '%s\n' '{"op":"move","target":5,"status":"Ready"}' '{"op":"move","target":"5; x","status":"Ready"}' >"$d/plan.jsonl"
+  check "a value in its set is written for the rows, one outside it refused, the plan judged to the end" \
+    "bash .specnaut/scripts/backlog/plan-check.sh '$d' >'$d/verdicts'; [ \$? = 1 ] &&
+     grep -qx 'OK 1 move' '$d/verdicts' && grep -q '^REFUSED 2 target: ' '$d/verdicts' &&
+     [ \"\$(tail -n 1 '$d/verdicts')\" = 'PLAN CHECKED' ] &&
+     [ -f '$d/line-1.json' ] && [ ! -e '$d/line-2.json' ]"
+  check "backlog.md checks plan values with plan-check.sh" \
+    'grep -qF "bash .specnaut/scripts/backlog/plan-check.sh <d>" .claude/skills/task/backlog.md'
   check "backlog.md sends every text through a scanned file" \
     'grep -qF "Text goes through a scanned file." .claude/skills/task/backlog.md &&
      grep -qF ".specnaut/scripts/backlog/secret-scan.sh <file>" .claude/skills/task/backlog.md'
