@@ -248,7 +248,7 @@ check "backlog.md gains an Epics & sub-tasks section" \
 check "backlog.md creates a child with a parent" \
   'grep -qF "A child is a \`create\` with a \`parent\`" .claude/skills/task/backlog.md'
 check "backlog.md gates a close on the open children" \
-  'grep -qF "**close** runs **open children**" .claude/skills/task/backlog.md'
+  'grep -qF "**open children** command first; any number printed: do not" .claude/skills/task/backlog.md'
 
 echo
 echo "═══ #251  auto-chain — chain mechanics file present ═══"
