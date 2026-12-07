@@ -17,23 +17,26 @@ export const HOOKS = at("harness-specific/claude/hooks/");
 
 /**
  * The PATH rule as land-feature.sh runs it: its shell options and `_hooks_off.sh` first. Past the
- * rule it answers with the PATH the rule kept, which is what every later command is looked up on.
+ * rule, in the folder it started in, it answers with the PATH the rule kept, which is what every
+ * later command is looked up on.
  */
 const LAND = `set -Eeuo pipefail
+w=$(pwd -P)
 . '${join(BASH_DIR, "_hooks_off.sh")}' land-feature
 clean_unsafe_path landed
-sn="passed $PATH"`;
+[ "$(pwd -P)" != "$w" ] || sn="passed $PATH"`;
 
 /**
  * The same rule as the hooks run it: `_clean-path.sh` sourced by `sh`, as the launcher sources it,
- * the top taken from the working folder; past the rule it answers with the PATH the rule kept.
+ * the top taken from the working folder; past the rule, in that folder, it answers with the PATH
+ * the rule kept.
  */
 const HOOKS_RULE = `. '${join(HOOKS, "_clean-path.sh")}'
 d=$(pwd -P)
 tree_top "$d"
 top=\${top:-$d}
 clean_path
-sn="passed $PATH"`;
+[ "$(pwd -P)" != "$d" ] || sn="passed $PATH"`;
 
 /**
  * A stub's answer: the file that ran and the PATH it was given; or a refusal and the exit it came

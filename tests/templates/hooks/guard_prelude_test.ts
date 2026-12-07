@@ -168,3 +168,24 @@ Deno.test("a guard refuses on the fields its decision reads, whatever type the o
     await sb.cleanup();
   }
 });
+
+Deno.test("a guard whose _clean-path.sh is missing lets the call through, saying so on one line", async () => {
+  const sb = await sandbox();
+  try {
+    const repo = await makeRepo(sb);
+    const bare = join(sb.dir, "bare");
+    await Deno.mkdir(bare);
+    for (const f of ["guard-dispatch-model.sh", "_guard.sh", "_agents.txt"]) {
+      await Deno.copyFile(join(HOOKS_DIR, f), join(bare, f));
+    }
+    const input = await payload("claude", "pre_tool_use_agent", {
+      cwd: repo,
+      tool_name: "Agent",
+      tool_input: { subagent_type: "architect-expert", model: "haiku" },
+    });
+    const r = await runHook(sb, "guard-dispatch-model.sh", "claude", input, { hooksDir: bare });
+    assertSkipped(r, "guard-dispatch-model", /_clean-path\.sh is missing - run specnaut upgrade/);
+  } finally {
+    await sb.cleanup();
+  }
+});

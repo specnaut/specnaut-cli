@@ -1,4 +1,4 @@
-# shellcheck shell=sh disable=SC3043 # `local`: every sh that runs a hook has it
+# shellcheck shell=sh
 # Sourced, never run: the rule that cleans the PATH. Two copies ship, the same byte for byte (a
 # test holds them): `.claude/hooks/`, read by run-hook.sh, which starts every hook settings.json
 # runs with bash; and `.specnaut/hooks/`, read by _guard.sh before a guard looks up its first
@@ -9,8 +9,10 @@
 # of every session, and removal gives the same guarantee. The rule of clean_unsafe_path in
 # _hooks_off.sh; one test holds both to the same functions.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
-# POSIX sh and `local`, so the /bin/sh that runs the launcher reads it as bash does; an assignment
-# is quoted, as a shell that splits the arguments of `local` and `export` reads it the same.
+# POSIX sh, so the /bin/sh that runs the launcher reads it as bash does, and no `local`, which POSIX
+# does not name: each function keeps its own names, led by its initials. An assignment is quoted,
+# as a shell that splits the arguments of `export` reads it the same. No subshell is spawned per
+# PATH entry: a folder is entered and left again in this shell.
 
 # The top of the tree $1 is in, into `top`: the nearest folder at or above it holding a `.git`
 # folder laid out as git's own (`HEAD` a file, `objects/` and `refs/` folders), found without git;
@@ -18,16 +20,16 @@
 # walked through, as the superproject's folders are the same checkout's; with no folder above one,
 # the outermost holding a file. Empty with neither.
 tree_top() {
-  local d="$1"
+  tt_d="$1"
   top=""
   while :; do
-    if [ -f "$d/.git/HEAD" ] && [ -d "$d/.git/objects" ] && [ -d "$d/.git/refs" ]; then
-      top=${d:-/}
+    if [ -f "$tt_d/.git/HEAD" ] && [ -d "$tt_d/.git/objects" ] && [ -d "$tt_d/.git/refs" ]; then
+      top=${tt_d:-/}
       return 0
     fi
-    [ ! -f "$d/.git" ] || top=${d:-/}
-    [ -n "$d" ] || return 0
-    d=${d%/*}
+    [ ! -f "$tt_d/.git" ] || top=${tt_d:-/}
+    [ -n "$tt_d" ] || return 0
+    tt_d=${tt_d%/*}
   done
 }
 
@@ -43,26 +45,33 @@ entry_unsafe() {
 # Whether $1, or a folder above it as it is spelled, is the top: `-ef` compares device and inode,
 # so neither case nor a spelling hides it.
 under_top() {
-  local a="$1"
-  while [ "$a" != / ] && ! [ "$a" -ef "$top" ]; do a=${a%/*}; a=${a:-/}; done
-  [ "$a" -ef "$top" ]
+  ut_a="$1"
+  while [ "$ut_a" != / ] && ! [ "$ut_a" -ef "$top" ]; do ut_a=${ut_a%/*}; ut_a=${ut_a:-/}; done
+  [ "$ut_a" -ef "$top" ]
 }
 
 # Whether the absolute entry $1 is in the tree, `why` naming how. Spelled in the tree, it is in it:
 # a link there points where the branch says. Else its longest part that is there is entered with
 # `cd -P`, every link on it followed - a link to a folder of the tree is in the tree - and walked
-# up the same way. A part that is there and cannot be entered (a file, a dangling link) could be
-# made one: it counts in.
+# up the same way, then the folder this shell was in is entered again. A part that is there and
+# cannot be entered (a file, a dangling link) could be made one: it counts in; so does a folder
+# this shell cannot get back to, which leaves it nowhere it can judge from.
 entry_in_tree() {
-  local a="$1"
+  ei_a="$1"
   why="is inside the repository"
-  under_top "$a" && return 0
-  while ! [ -e "$a" ] && ! [ -L "$a" ]; do a=${a%/*}; a=${a:-/}; done
-  if ! a=$(cd -P "$a" 2>/dev/null && pwd); then
+  under_top "$ei_a" && return 0
+  while ! [ -e "$ei_a" ] && ! [ -L "$ei_a" ]; do ei_a=${ei_a%/*}; ei_a=${ei_a:-/}; done
+  ei_o=$PWD
+  if ! cd -P "$ei_a" 2>/dev/null; then
     why="names a folder that cannot be entered"
     return 0
   fi
-  under_top "$a" && return 0
+  ei_a=$PWD
+  if ! cd "$ei_o" 2>/dev/null; then
+    why="leaves a working folder that cannot be entered again"
+    return 0
+  fi
+  under_top "$ei_a" && return 0
   why=""
   return 1
 }
@@ -71,38 +80,41 @@ entry_in_tree() {
 # on it; the first entry dropped, and why, into `dropped`.
 # With none kept, `/dev/null`: an empty PATH is searched from the working folder.
 clean_path() {
-  local rest="${PATH-}:" e kept=""
+  cp_rest="${PATH-}:" cp_kept=""
   dropped=""
-  while [ -n "$rest" ]; do
-    e=${rest%%:*}
-    rest=${rest#*:}
-    if ! entry_unsafe "$e"; then
-      kept=${kept:+$kept:}$e
+  while [ -n "$cp_rest" ]; do
+    cp_e=${cp_rest%%:*}
+    cp_rest=${cp_rest#*:}
+    if ! entry_unsafe "$cp_e"; then
+      cp_kept=${cp_kept:+$cp_kept:}$cp_e
     elif [ -z "$dropped" ]; then
-      dropped="entry '$e' $why"
+      dropped="entry '$cp_e' $why"
     fi
   done
-  export PATH="${kept:-/dev/null}"
+  export PATH="${cp_kept:-/dev/null}"
 }
 
 # The command $1 (`bash`), into `cmd`: the physical file, each link followed one hop at a time,
-# neither its folder nor a link on the way in the tree. A refusal leaves `why` naming the path and the reason; no such command on
-# the PATH leaves it empty.
+# neither its folder nor a link on the way in the tree. A refusal leaves `why` naming the path and
+# the reason; no such command on the PATH leaves it empty.
 resolve_cmd() {
-  local p d t n=0
+  rc_n=0
   cmd="" why=""
-  p=$(command -v "$1") || return 1
-  case $p in /*) ;; *) why="is not an absolute path" ;; esac
+  rc_p=$(command -v "$1") || return 1
+  case $rc_p in /*) ;; *) why="is not an absolute path" ;; esac
   while [ -z "$why" ]; do
-    if ! d=$(cd -P "${p%/*}/" && pwd); then why="names a folder that cannot be entered"; break; fi
-    p="$d/${p##*/}"
-    if under_top "$d"; then why="is inside the repository"; break; fi
+    if ! rc_d=$(cd -P "${rc_p%/*}/" && pwd); then
+      why="names a folder that cannot be entered"
+      break
+    fi
+    rc_p="$rc_d/${rc_p##*/}"
+    if under_top "$rc_d"; then why="is inside the repository"; break; fi
     # shellcheck disable=SC2034 # cmd: read by the file that sources this one
-    if ! [ -L "$p" ]; then cmd=$p; return 0; fi
-    n=$((n + 1)); if [ "$n" -gt 40 ]; then why="links more than 40 times"; break; fi
-    if ! t=$(readlink "$p"); then why="is a link that cannot be read"; break; fi
-    case $t in /*) p=$t ;; *) p="$d/$t" ;; esac
+    if ! [ -L "$rc_p" ]; then cmd=$rc_p; return 0; fi
+    rc_n=$((rc_n + 1)); if [ "$rc_n" -gt 40 ]; then why="links more than 40 times"; break; fi
+    if ! rc_t=$(readlink "$rc_p"); then why="is a link that cannot be read"; break; fi
+    case $rc_t in /*) rc_p=$rc_t ;; *) rc_p="$rc_d/$rc_t" ;; esac
   done
-  why="$p $why"
+  why="$rc_p $why"
   return 1
 }

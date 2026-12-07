@@ -10,7 +10,6 @@ import {
   type Sandbox,
   sandbox,
 } from "./hook_sandbox.ts";
-import { assertSkipped } from "./skipped.ts";
 
 /**
  * The guards look their commands up on a PATH cleaned by the hooks' rule (`_clean-path.sh`): an
@@ -155,6 +154,31 @@ Deno.test({
   },
 });
 
+Deno.test({
+  name: "a guard run by its own path cleans the PATH it was given before its first lookup",
+  ignore: Deno.build.os === "windows",
+  fn: async () => {
+    // No launcher and no registered command before it: `_guard.sh` alone drops the entry.
+    const sb = await sandbox();
+    try {
+      const repo = await installed(sb);
+      const bin = await plant(sb, repo, "0".repeat(64));
+      const hook = join(repo, ".specnaut", "hooks", "guard-dispatch-model.sh");
+      const input = await payload("claude", "pre_tool_use_agent", {
+        cwd: repo,
+        ...DISPATCH.claude,
+      });
+      const env = { PATH: `${bin}${DELIMITER}${sb.env.PATH}` };
+      const r = await runHook(sb, "guard-dispatch-model.sh", "claude", input, { path: hook, env });
+      assertEquals(r.code, 2, r.stderr);
+      assertStringIncludes(r.stderr, "is a Specnaut agent");
+      assertEquals(await fired(sb), "", "a tool planted in the tree ran");
+    } finally {
+      await sb.cleanup();
+    }
+  },
+});
+
 Deno.test("the guards' copy of the PATH rule is the launcher's, and the Codex command carries its lines", async () => {
   const guards = await Deno.readTextFile(join(HOOKS_DIR, "_clean-path.sh"));
   const launcher = await Deno.readTextFile(
@@ -165,21 +189,4 @@ Deno.test("the guards' copy of the PATH rule is the launcher's, and the Codex co
   const lines = guards.replaceAll("\r\n", "\n").split("\n").map((l) => l.trim())
     .filter((l) => l !== "" && !l.startsWith("#"));
   assertEquals(HOOK_PATH_RULE, lines.join("\n"));
-});
-
-Deno.test("a guard whose _clean-path.sh is missing lets the call through, saying so on one line", async () => {
-  const sb = await sandbox();
-  try {
-    const repo = await makeRepo(sb);
-    const bare = join(sb.dir, "bare");
-    await Deno.mkdir(bare);
-    for (const f of ["guard-dispatch-model.sh", "_guard.sh", "_agents.txt"]) {
-      await Deno.copyFile(join(HOOKS_DIR, f), join(bare, f));
-    }
-    const input = await payload("claude", "pre_tool_use_agent", { cwd: repo, ...DISPATCH.claude });
-    const r = await runHook(sb, "guard-dispatch-model.sh", "claude", input, { hooksDir: bare });
-    assertSkipped(r, "guard-dispatch-model", /_clean-path\.sh is missing - run specnaut upgrade/);
-  } finally {
-    await sb.cleanup();
-  }
 });

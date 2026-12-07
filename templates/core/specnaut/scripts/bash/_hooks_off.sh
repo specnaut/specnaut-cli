@@ -95,16 +95,16 @@ clean_unsafe_path() {
 # walked through, as the superproject's folders are the same checkout's; with no folder above one,
 # the outermost holding a file. Empty with neither.
 tree_top() {
-  local d=$1
+  tt_d="$1"
   top=""
   while :; do
-    if [ -f "$d/.git/HEAD" ] && [ -d "$d/.git/objects" ] && [ -d "$d/.git/refs" ]; then
-      top=${d:-/}
+    if [ -f "$tt_d/.git/HEAD" ] && [ -d "$tt_d/.git/objects" ] && [ -d "$tt_d/.git/refs" ]; then
+      top=${tt_d:-/}
       return 0
     fi
-    [ ! -f "$d/.git" ] || top=${d:-/}
-    [ -n "$d" ] || return 0
-    d=${d%/*}
+    [ ! -f "$tt_d/.git" ] || top=${tt_d:-/}
+    [ -n "$tt_d" ] || return 0
+    tt_d=${tt_d%/*}
   done
 }
 
@@ -120,9 +120,9 @@ entry_unsafe() {
 # Whether $1, or a folder above it as it is spelled, is the top: `-ef` compares device and inode,
 # so neither case nor a spelling hides it.
 under_top() {
-  local a=$1
-  while [ "$a" != / ] && ! [ "$a" -ef "$top" ]; do a=${a%/*}; a=${a:-/}; done
-  [ "$a" -ef "$top" ]
+  ut_a="$1"
+  while [ "$ut_a" != / ] && ! [ "$ut_a" -ef "$top" ]; do ut_a=${ut_a%/*}; ut_a=${ut_a:-/}; done
+  [ "$ut_a" -ef "$top" ]
 }
 
 # Whether the absolute entry $1 is in the tree, `why` naming how. Spelled in the tree, it is in it:
@@ -131,15 +131,21 @@ under_top() {
 # up the same way. A part that is there and cannot be entered (a file, a dangling link) could be
 # made one: it counts in.
 entry_in_tree() {
-  local a=$1
+  ei_a="$1"
   why="is inside the repository"
-  under_top "$a" && return 0
-  while ! [ -e "$a" ] && ! [ -L "$a" ]; do a=${a%/*}; a=${a:-/}; done
-  if ! a=$(cd -P "$a" 2>/dev/null && pwd); then
+  under_top "$ei_a" && return 0
+  while ! [ -e "$ei_a" ] && ! [ -L "$ei_a" ]; do ei_a=${ei_a%/*}; ei_a=${ei_a:-/}; done
+  ei_o=$PWD
+  if ! cd -P "$ei_a" 2>/dev/null; then
     why="names a folder that cannot be entered"
     return 0
   fi
-  under_top "$a" && return 0
+  ei_a=$PWD
+  if ! cd "$ei_o" 2>/dev/null; then
+    why="leaves a working folder that cannot be entered again"
+    return 0
+  fi
+  under_top "$ei_a" && return 0
   why=""
   return 1
 }
@@ -148,20 +154,23 @@ entry_in_tree() {
 # neither its folder nor a link on the way in the tree. A refusal leaves `why` naming the path and
 # the reason; no such command on the PATH leaves it empty. The same function as _clean-path.sh's.
 resolve_cmd() {
-  local p d t n=0
+  rc_n=0
   cmd="" why=""
-  p=$(command -v "$1") || return 1
-  case $p in /*) ;; *) why="is not an absolute path" ;; esac
+  rc_p=$(command -v "$1") || return 1
+  case $rc_p in /*) ;; *) why="is not an absolute path" ;; esac
   while [ -z "$why" ]; do
-    if ! d=$(cd -P "${p%/*}/" && pwd); then why="names a folder that cannot be entered"; break; fi
-    p="$d/${p##*/}"
-    if under_top "$d"; then why="is inside the repository"; break; fi
+    if ! rc_d=$(cd -P "${rc_p%/*}/" && pwd); then
+      why="names a folder that cannot be entered"
+      break
+    fi
+    rc_p="$rc_d/${rc_p##*/}"
+    if under_top "$rc_d"; then why="is inside the repository"; break; fi
     # shellcheck disable=SC2034 # cmd: read by the file that sources this one
-    if ! [ -L "$p" ]; then cmd=$p; return 0; fi
-    n=$((n + 1)); if [ "$n" -gt 40 ]; then why="links more than 40 times"; break; fi
-    if ! t=$(readlink "$p"); then why="is a link that cannot be read"; break; fi
-    case $t in /*) p=$t ;; *) p="$d/$t" ;; esac
+    if ! [ -L "$rc_p" ]; then cmd=$rc_p; return 0; fi
+    rc_n=$((rc_n + 1)); if [ "$rc_n" -gt 40 ]; then why="links more than 40 times"; break; fi
+    if ! rc_t=$(readlink "$rc_p"); then why="is a link that cannot be read"; break; fi
+    case $rc_t in /*) rc_p=$rc_t ;; *) rc_p="$rc_d/$rc_t" ;; esac
   done
-  why="$p $why"
+  why="$rc_p $why"
   return 1
 }

@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { specnautHookFile } from "../../src/domain/hook_settings_merge.ts";
+import { codexHookCommand } from "../../src/domain/hook_command.ts";
 import { claude, codex } from "./hook_spellings.ts";
 
 /**
@@ -114,4 +115,18 @@ Deno.test("specnautHookFile: every Specnaut command the bundled Claude settings.
   for (const command of ours) {
     assertEquals(specnautHookFile(command), /.*hooks\/([\w-]+)\.sh/.exec(command)?.[1], command);
   }
+});
+
+Deno.test("the Codex command is the one this test was written against: a new one freezes the old", async () => {
+  // An installed command is known only by a shape listed in SPECNAUT_HOOK_SHAPES. Before changing
+  // this digest, add the command it pinned there as a frozen shape, spelled out, as NAMED_TOOLS is.
+  const command = codexHookCommand(
+    { script: "protect-generated.sh", args: "codex" },
+    "0".repeat(64),
+  );
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(command));
+  assertEquals(
+    Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join(""),
+    "c6e775d32b7eaa580bf1f391ffa414205abedffb4817d8917e988f6be232e977",
+  );
 });
