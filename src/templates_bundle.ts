@@ -2067,16 +2067,16 @@ Line by line, in order:
   700 "\$d" && echo "\$d"\`, and use the literal path it prints (a shell variable does not outlive its
   Bash call). Write each title, body, appended text or comment verbatim, with the Write tool, to its
   own file there, then run \`bash .specnaut/scripts/backlog/secret-scan.sh <file>\` on it: clean is
-  exit 0 **and** \`CLEAN\`, the last line it prints — never the exit alone. Send that file and nothing
-  else: a body as \`--body-file <file>\` (or the backend's file form below), a title as \`"\$(cat
-  <file>)"\`. Never pass text inline.
-- **\`REFUSED <class>\` on the scan's stderr**: that line is not applied. Hand the class back to the
-  product owner and take its corrected plan from step 3. \`secret\`: the credential-like value is
-  removed. \`hidden\`: HTML comments, link-reference definitions, invisible or control characters and
-  CRs are removed. \`quick-action\`: no line may open with \`/\` and a letter. Never encode, split or
-  reformat a value to get it past the scan. An append's combined body refused when its new text
-  passed: the old body is at fault — post the text as a **comment** instead, and say so. **No
-  \`CLEAN\` and no \`REFUSED\` line**: stop; the scan did not run. Go by these lines, never the exit.
+  exit 0 **and** \`CLEAN\`, the last line it prints — never the exit alone. It first cleans the file
+  of hidden text and, on GitLab, quick actions, naming each on a \`CLEANED <class>\` line: report
+  it. Send that file and nothing else: a body as \`--body-file <file>\` (or the backend's file form
+  below), a title as \`"\$(cat <file>)"\`. Never pass text inline.
+- **\`REFUSED <class>\` on the scan's stderr** names what to fix: fix it in the file, scan again and
+  send on \`CLEAN\`. \`secret\`: delete the credential-like value on the lines named and keep no form of
+  it — never encode, split, mask or reformat it; a line naming only a credential header is reworded.
+  An append's combined body is scanned with \`--no-clean\`, which rewrites nothing: refused when its
+  new text passed, the old body is at fault — post the text as a **comment** instead, and say so.
+  **No \`CLEAN\` and no \`REFUSED\` line**: stop; the scan did not run. Go by these lines, never the exit.
 - **\`close\`** runs the backend's **open children** command first; any number printed: do not
   close, name the open children. Children close before their epic.
 - **A failure** stops the run: report the line and the command's error. The lines before it
@@ -2127,7 +2127,7 @@ numbers). \`gh\` needs the \`project\` scope: on a 404 from \`gh project\`, \`gh
 | **list** | \`gh issue list --repo <repo> --state open --limit 200 --json number,projectItems --jq '.[] \\| select(.projectItems \\| length > 0) \\| "#\\(.number)  \\(.projectItems[0].status.name // "-")"'\` |
 | **column** | \`gh project item-list <N> --owner <owner> --format json --limit 1000 \\| jq --arg c '<column>' '.items[] \\| select(.status == \$c) \\| .content.number'\` |
 | **create** | \`gh issue create --repo <repo> --title "\$(cat <d>/title.txt)" --body-file <d>/body.md [--label '<a>,<b>']\` prints the issue URL, whose last segment is the number; then \`bash .specnaut/scripts/backlog/set-status.sh <n> Backlog\`, which puts it on the board. A \`parent\`: **link** next |
-| **edit** | title: \`gh issue edit <n> --repo <repo> --title "\$(cat <d>/title.txt)"\`. Append, the old body never printed and the combined body scanned: \`set -o pipefail && gh issue view <n> --repo <repo> --json body --jq .body \\| tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && gh issue edit <n> --repo <repo> --body-file <d>/body.md\`. \`set -o pipefail\` is the row's own: a failed read must stop it, never send the new text as the whole body. \`tr -d '\\r'\` drops every CR of the old body: one edited in the browser is stored with CRLF, which becomes LF, and a bare CR is deleted, joining the text either side. That is the decision, as the scan refuses any CR |
+| **edit** | title: \`gh issue edit <n> --repo <repo> --title "\$(cat <d>/title.txt)"\`. Append, the old body never printed and the combined body scanned: \`set -o pipefail && gh issue view <n> --repo <repo> --json body --jq .body \\| tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh --no-clean <d>/body.md)" = CLEAN ] && gh issue edit <n> --repo <repo> --body-file <d>/body.md\`. \`set -o pipefail\` is the row's own: a failed read must stop it, never send the new text as the whole body. \`tr -d '\\r'\` drops every CR of the old body: one edited in the browser is stored with CRLF, which becomes LF, and a bare CR is deleted, joining the text either side. That is the decision, as the scan refuses any CR |
 | **comment** | \`gh issue comment <n> --repo <repo> --body-file <d>/comment.md\` |
 | **move** | \`bash .specnaut/scripts/backlog/set-status.sh <n> '<column>'\` — its header has the exits; 3: the issue has no card on the project, say so |
 | **classify** | \`Priority\`, \`Size\`: \`bash .specnaut/scripts/backlog/set-status.sh <n> '<value>' --field '<axis>'\`; exit 1 (no such field): the label \`'priority:<value>'\` / \`'size:<value>'\` instead (**label**), and say so — never both. \`IssueType\`: \`gh api -X PATCH repos/<repo>/issues/<n> -f type='<value>' --jq .number\`. \`StartDate\`, \`TargetDate\`, \`Estimate\`: only when \`gh project field-list <N> --owner <owner> --format json\` lists the field; then \`gh project item-edit --id <item> --project-id <project> --field-id <field> --date '<value>'\` (\`--number\` for \`Estimate\`), with \`<item>\` from \`gh project item-add <N> --owner <owner> --url https://github.com/<repo>/issues/<n> --format json --jq .id\` and \`<project>\` from \`gh project view <N> --owner <owner> --format json --jq .id\`. No field: say nothing |
@@ -2157,7 +2157,7 @@ Every command runs with \`GITLAB_HOST=<host>\`; \`<p>\` is \`project_id\`, and \
 segment (\`group%2Fproject\`). \`glab auth login\` once on that host. A column is the
 scoped label \`Status::<column>\` (\`Backlog\`, \`Ready\`, \`In progress\`, \`In review\`, \`Done\`): one per
 scope, so setting one replaces the other. GitLab runs a quick action found on a line of text, which
-is why \`secret-scan.sh\` refuses one here.
+is why \`secret-scan.sh\` escapes one here.
 
 A JSON body is built from the scanned files and sent on stdin, never as an argument — the
 **create**:
@@ -2171,7 +2171,7 @@ jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: (\$t | rtrimstr
 | **list** | \`glab api "projects/<path>/issues?state=opened&per_page=100" --paginate \\| jq -r '.[] \\| "#\\(.iid)  \\(([.labels[] \\| select(startswith("Status::"))][0] // "Status::-") \\| ltrimstr("Status::"))"'\` |
 | **column** | \`glab api "projects/<path>/issues?state=opened&labels=Status::<col>&per_page=100" --paginate \\| jq '.[].iid'\`, \`<col>\` the column percent-encoded (a space as \`%20\`), as \`jq -rn --arg c '<column>' '\$c \\| @uri'\` prints it |
 | **create** | the command above; it prints the number. A \`parent\`: **link** next |
-| **edit** | the same form, \`-X PUT "projects/<path>/issues/<n>"\`, with \`{title}\` alone. Append, the old body never printed and the combined body scanned: \`set -o pipefail && glab api "projects/<path>/issues/<n>" \\| jq -r '.description // ""' \\| tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && jq -n --rawfile b <d>/body.md '{description: \$b}' \\| glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - \\| jq .iid\`. \`set -o pipefail\` is the row's own: a failed read must stop it, never send the new text as the whole body. \`tr -d '\\r'\` drops every CR of the old body, not only the one a Windows \`jq\` adds: the body's own CRLF becomes LF, and a bare CR is deleted, joining the text either side. That is the decision, as the scan refuses any CR; \`jq_lf\`, by contrast, drops only the CR \`jq\` added |
+| **edit** | the same form, \`-X PUT "projects/<path>/issues/<n>"\`, with \`{title}\` alone. Append, the old body never printed and the combined body scanned: \`set -o pipefail && glab api "projects/<path>/issues/<n>" \\| jq -r '.description // ""' \\| tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh --no-clean <d>/body.md)" = CLEAN ] && jq -n --rawfile b <d>/body.md '{description: \$b}' \\| glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - \\| jq .iid\`. \`set -o pipefail\` is the row's own: a failed read must stop it, never send the new text as the whole body. \`tr -d '\\r'\` drops every CR of the old body, not only the one a Windows \`jq\` adds: the body's own CRLF becomes LF, and a bare CR is deleted, joining the text either side. That is the decision, as the scan refuses any CR; \`jq_lf\`, by contrast, drops only the CR \`jq\` added |
 | **comment** | \`jq -n --rawfile b <d>/comment.md '{body: \$b}' \\| glab api -X POST "projects/<path>/issues/<n>/notes" -H "Content-Type: application/json" --input - \\| jq .id\` |
 | **move** | \`glab issue update <n> --repo <p> --label 'Status::<column>' >/dev/null\` |
 | **classify** | \`--label 'priority::<value>'\`, \`'size::<value>'\`, \`'type::<value>'\`; the date and estimate axes do not exist here: say so |
@@ -2208,7 +2208,7 @@ PATH. \`<key>\` is \`project_key\`.
 | **list** | \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \\| jq -r '.tasks[] \\| "#\\(.number)  \\(.columnId)"'\`, each column id named from **columns** |
 | **column** | \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \\| jq --arg c '<column id>' '.tasks[] \\| select(.columnId == \$c) \\| .number'\`, the id from **columns** |
 | **create** | \`jq -n --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: \$k, title: (\$t \\| rtrimstr("\\n")), body: \$b}' > <d>/req.json\` (plus \`parentNumber\` for a child), then \`bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json \\| jq .task.number\` |
-| **edit** | title: \`jq -n --arg k <key> --argjson n <n> --rawfile t <d>/title.txt '{projectKey: \$k, number: \$n, title: (\$t \\| rtrimstr("\\n"))}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. Append, the old body never printed and the combined body scanned: \`set -o pipefail && bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \\| jq -r '.task.body // ""' \\| tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: \$k, number: \$n, body: \$b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. \`set -o pipefail\` is the row's own: a failed read must stop it, never send the new text as the whole body. \`tr -d '\\r'\` drops every CR of the old body, not only the one a Windows \`jq\` adds: the body's own CRLF becomes LF, and a bare CR is deleted, joining the text either side. That is the decision, as the scan refuses any CR; \`jq_lf\`, by contrast, drops only the CR \`jq\` added |
+| **edit** | title: \`jq -n --arg k <key> --argjson n <n> --rawfile t <d>/title.txt '{projectKey: \$k, number: \$n, title: (\$t \\| rtrimstr("\\n"))}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. Append, the old body never printed and the combined body scanned: \`set -o pipefail && bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \\| jq -r '.task.body // ""' \\| tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh --no-clean <d>/body.md)" = CLEAN ] && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: \$k, number: \$n, body: \$b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. \`set -o pipefail\` is the row's own: a failed read must stop it, never send the new text as the whole body. \`tr -d '\\r'\` drops every CR of the old body, not only the one a Windows \`jq\` adds: the body's own CRLF becomes LF, and a bare CR is deleted, joining the text either side. That is the decision, as the scan refuses any CR; \`jq_lf\`, by contrast, drops only the CR \`jq\` added |
 | **classify** | \`<f>\` is \`priority\`, \`size\` or \`type\` for \`Priority\`, \`Size\`, \`IssueType\`: \`jq -n --arg k <key> --argjson n <n> --arg f '<f>' --arg v '<value>' '{projectKey: \$k, number: \$n, (\$f): (\$v \\| ascii_downcase)}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`; the date and estimate axes do not exist here: say so |
 | **labels**, **label** | **labels**: \`bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' \\| jq -r '.labels[].name'\` — at most 100: past them, a name is refused. **label**: \`bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' \\| jq --arg k <key> --argjson n <n> --arg l '<a>,<b>' '.labels as \$all \\| {projectKey: \$k, number: \$n, labelIds: [\$l \\| split(",")[] \\| sub("^ +"; "") \\| sub(" +\$"; "") as \$w \\| first(\$all[] \\| select(.name == \$w) \\| .id) // error("no label \\(\$w)")]}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` — names are comma-separated, the spaces around each trimmed; a name **labels** does not list stops it, nothing sent. The line applies only on a task this run created: \`labelIds\` is the task's whole set and a read returns none, so on any other task the line would drop the labels it has: skip it and say so |
 | **link** | \`jq -n --arg k <key> --argjson n <n> --argjson p <parent> '{projectKey: \$k, number: \$n, parentNumber: \$p}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` — one level only: a parent that is itself a child is refused |
@@ -4673,9 +4673,10 @@ BACKLOG PLAN
 
 One JSON object per line, in the eight operations \`backlog.md\`'s "The plan" defines — read it,
 never restate it. Target only the \`items:\` numbers, the item the user named and your own \`ref\`s.
-Nothing to change (a read verb, an open question) → the fence holds no line. A refusal comes back
-as \`REFUSED <class>\` with the line it stopped: correct that text and return the whole plan again.
-Never route around one — an item reaches \`Done\` only through \`close\`.
+Nothing to change (a read verb, an open question) → the fence holds no line. The session's scan
+cleans hidden text and quick actions out of your text and deletes a credential-like value before
+anything is sent, and says so: write none of them. Never route around a refusal — an item reaches
+\`Done\` only through \`close\`.
 
 ## Mandatory classification contract — every created or clarified item
 
@@ -6217,15 +6218,18 @@ To run a single verb only: \`/task plan --manual "Add OAuth2 login"\`. To see th
 # \`--data-binary @…\`): the bytes sent are the bytes judged. Shared: installed
 # beside each backend's own scripts, run as \`.specnaut/scripts/backlog/secret-scan.sh\`.
 #
-# Usage: secret-scan.sh <file>
-# Refused, named on stderr as \`REFUSED <class>\`, never with the text:
-#   secret        a credential-like value: \`scan_hard\` of \`../bash/_report_text.sh\`,
-#                 its patterns \`../bash/_secret_patterns.txt\`
-#   hidden        an HTML comment, a link-reference definition, an invisible or
-#                 control character, a CR (CRLF line ending or bare)
-#   quick-action  a line opening with \`/\` and a letter, unless \`.specnaut/installed.lock\`
-#                 names the backend as github, local or cloud: GitLab runs such a
-#                 line as a command with the writer's token
+# Usage: secret-scan.sh [--no-clean] <file>
+# Cleaned in the file, then judged as cleaned, each class named on stderr as \`CLEANED <class>\`:
+#   hidden        an HTML comment, an invisible or control character and a CR (CRLF line
+#                 ending or bare) are removed; a link-reference definition is escaped
+#   quick-action  a line opening with \`/\` and a letter gets a \`\\\` before the slash, unless
+#                 \`.specnaut/installed.lock\` names the backend as github, local or cloud:
+#                 GitLab runs such a line as a command with the writer's token
+# The agent can clean both itself, so neither stops a write (cli#866). \`--no-clean\` judges
+# and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
+# Refused, named on stderr as \`REFUSED <class>\` with what to fix, never with the text:
+#   secret        a credential-like value, with the lines it is on: \`scan_hard\` of
+#                 \`../bash/_report_text.sh\`, its patterns \`../bash/_secret_patterns.txt\`
 # Clean: exit 0 and \`CLEAN\`, the last line on stdout, printed only once every
 # check has returned. A caller sends on that line, never on the exit alone: an
 # exit status of 0 by itself does not show that the checks ran.
@@ -6233,17 +6237,51 @@ To run a single verb only: \`/task plan --manual "Add OAuth2 login"\`. To see th
 # not run — no verdict, neither clean nor refused. Never 0 unscanned.
 set -uo pipefail
 
-[ "\$#" -eq 1 ] && [ -f "\$1" ] || { echo "usage: secret-scan.sh <file>" >&2; exit 2; }
+clean=1
+[ "\${1-}" != --no-clean ] || { clean=0; shift; }
+[ "\$#" -eq 1 ] && [ -f "\$1" ] || { echo "usage: secret-scan.sh [--no-clean] <file>" >&2; exit 2; }
+file=\$1
 here=\$(CDPATH="" cd "\$(dirname "\$0")" && pwd)
 LOCK="\$here/../../installed.lock"
+QUICK_RE='^[[:blank:]]*/[A-Za-z]'
 
 # The scans end the run through this: \`error\` as the second word is a grep that
 # could not run, which is no verdict.
 # shellcheck disable=SC2329
 refuse() {
   [ "\${2-}" != error ] || { echo "secret-scan.sh: the scan could not run" >&2; exit 2; }
-  echo "REFUSED \$1" >&2
+  case \$1 in
+    secret) echo "REFUSED secret\$(secret_lines): a credential-like value. Delete it and keep no form of it (never encode, split or mask it), or reword a line that only names a credential header; then scan the file again and send it on CLEAN." ;;
+    hidden) echo "REFUSED hidden: an HTML comment, a link-reference definition, an invisible or control character or a CR. Remove it, then scan the file again." ;;
+    *) echo "REFUSED quick-action: a line opens with / and a letter, which GitLab runs as a command. Put a \\\\ before that slash, then scan the file again." ;;
+  esac >&2
   exit 1
+}
+
+# \` on line N\` / \` on lines N, M\`: the lines of \$text that \`scan_hard\` refuses, found by halving.
+# Every check it makes is line by line (grep, and an environment value one line of it at a time),
+# so a part that passes holds none. Runs only once the whole text was refused.
+secret_lines() {
+  local all=() line found
+  while IFS= read -r line; do all[\${#all[@]}]=\$line; done <<<"\$text"
+  found=\$(halve 0 \$((\${#all[@]} - 1)))
+  found=\${found% }
+  case \$found in
+    '') ;;
+    *' '*) printf ' on lines %s' "\${found// /, }" ;;
+    *) printf ' on line %s' "\$found" ;;
+  esac
+}
+# halve <first> <last>: each refused line of the range, 1-based, followed by a space.
+halve() {
+  local a=\$1 b=\$2 i chunk="" m
+  for ((i = a; i <= b; i++)); do chunk+=\${all[i]}\$NL; done
+  # shellcheck disable=SC2329 # called by scan_hard, in this subshell only
+  (refuse() { exit 1; }; scan_hard "\$chunk"; exit 0) && return 0
+  if [ "\$a" -eq "\$b" ]; then printf '%s ' \$((a + 1)); return 0; fi
+  m=\$(((a + b) / 2))
+  halve "\$a" "\$m"
+  halve \$((m + 1)) "\$b"
 }
 
 # Fails closed: a lock that cannot be read leaves the quick-action check on.
@@ -6259,17 +6297,75 @@ if ! . "\$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/
   echo "secret-scan.sh: the secret scan is missing" >&2
   exit 2
 fi
+# The cleaning removes what HIDDEN_RE refuses, read from its parts: the characters, the comment
+# opener, the link-reference definition. A HIDDEN_RE of another shape is no scan to clean by.
+INVISIBLE_RE=\${HIDDEN_RE%'|<!--|'*} LINKREF_RE=\${HIDDEN_RE##*'|'}
+[ "\$INVISIBLE_RE|<!--|\$LINKREF_RE" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
+quick=0
+! quick_actions_on || quick=1
+
 # A CR is folded to \\001 as it is read, a control character the hidden scan refuses: the
 # one mechanism that sees it on every OS (see read_bytes).
-bytes=\$(read_bytes cr <"\$1") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
-text=\${bytes%x}
+read_text() {
+  bytes=\$(read_bytes cr <"\$file") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
+  text=\${bytes%x}
+}
 
-if quick_actions_on; then
+# \$text through \`sed -E <script>\`, which may add a last newline: in with one more, out without it.
+sed_text() {
+  local out
+  out=\$(printf '%s\\n' "\$text" | sed -E "\$1" && printf x) || refuse hidden error
+  out=\${out%x}
+  text=\${out%"\$NL"}
+}
+
+# One pass: the characters first, so one inside \`<!--\` or before a \`/\` cannot hide it, then the
+# comments, then a line's opening. A removed comment can close up the bytes of a character around
+# it, so the passes run until one changes nothing. The trailing continuation bytes take the rest of
+# a character HIDDEN_RE names by its first bytes alone.
+clean_text() {
+  local before was head tail
+  while :; do
+    before=\$text
+    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*//g"
+    while :; do
+      case \$text in *'<!--'*) ;; *) break ;; esac
+      head=\${text%%'<!--'*} tail=\${text#*'<!--'}
+      case \$tail in *'-->'*) tail=\${tail#*'-->'} ;; esac
+      text=\$head\$tail
+    done
+    sed_text "\\\\%\$LINKREF_RE%s%\\\\[%\\\\\\\\[%"
+    [ "\$text" = "\$before" ] || hidden_cleaned=1
+    if [ "\$quick" = 1 ]; then
+      was=\$text
+      sed_text "\\\\%\$QUICK_RE%s%/%\\\\\\\\/%"
+      [ "\$text" = "\$was" ] || quick_cleaned=1
+    fi
+    [ "\$text" != "\$before" ] || break
+  done
+}
+
+read_text
+if [ "\$clean" = 1 ]; then
+  hidden_cleaned=0 quick_cleaned=0
+  original=\$text
+  clean_text
+  if [ "\$text" != "\$original" ]; then
+    printf '%s' "\$text" >"\$file" || { echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+    [ "\$hidden_cleaned" = 0 ] ||
+      echo "CLEANED hidden: HTML comments, invisible or control characters and CRs removed, link-reference definitions escaped" >&2
+    [ "\$quick_cleaned" = 0 ] ||
+      echo "CLEANED quick-action: a \\\\ put before the slash of each line that opened with a command" >&2
+    read_text # judged as written: the bytes sent are the bytes judged
+  fi
+fi
+
+if [ "\$quick" = 1 ]; then
   rc=0
   # No pipe: grep stops at its first match, and an early exit under pipefail
   # would read as a scan that could not run. A quick action behind a CR is
   # refused as hidden below: the CR is \\001 by now.
-  LC_ALL=C grep -Eq '^[[:blank:]]*/[A-Za-z]' <<<"\$text" || rc=\$?
+  LC_ALL=C grep -Eq "\$QUICK_RE" <<<"\$text" || rc=\$?
   case \$rc in
     0) refuse quick-action ;;
     1) ;;
@@ -6641,15 +6737,18 @@ require_issue_number() {
 # \`--data-binary @…\`): the bytes sent are the bytes judged. Shared: installed
 # beside each backend's own scripts, run as \`.specnaut/scripts/backlog/secret-scan.sh\`.
 #
-# Usage: secret-scan.sh <file>
-# Refused, named on stderr as \`REFUSED <class>\`, never with the text:
-#   secret        a credential-like value: \`scan_hard\` of \`../bash/_report_text.sh\`,
-#                 its patterns \`../bash/_secret_patterns.txt\`
-#   hidden        an HTML comment, a link-reference definition, an invisible or
-#                 control character, a CR (CRLF line ending or bare)
-#   quick-action  a line opening with \`/\` and a letter, unless \`.specnaut/installed.lock\`
-#                 names the backend as github, local or cloud: GitLab runs such a
-#                 line as a command with the writer's token
+# Usage: secret-scan.sh [--no-clean] <file>
+# Cleaned in the file, then judged as cleaned, each class named on stderr as \`CLEANED <class>\`:
+#   hidden        an HTML comment, an invisible or control character and a CR (CRLF line
+#                 ending or bare) are removed; a link-reference definition is escaped
+#   quick-action  a line opening with \`/\` and a letter gets a \`\\\` before the slash, unless
+#                 \`.specnaut/installed.lock\` names the backend as github, local or cloud:
+#                 GitLab runs such a line as a command with the writer's token
+# The agent can clean both itself, so neither stops a write (cli#866). \`--no-clean\` judges
+# and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
+# Refused, named on stderr as \`REFUSED <class>\` with what to fix, never with the text:
+#   secret        a credential-like value, with the lines it is on: \`scan_hard\` of
+#                 \`../bash/_report_text.sh\`, its patterns \`../bash/_secret_patterns.txt\`
 # Clean: exit 0 and \`CLEAN\`, the last line on stdout, printed only once every
 # check has returned. A caller sends on that line, never on the exit alone: an
 # exit status of 0 by itself does not show that the checks ran.
@@ -6657,17 +6756,51 @@ require_issue_number() {
 # not run — no verdict, neither clean nor refused. Never 0 unscanned.
 set -uo pipefail
 
-[ "\$#" -eq 1 ] && [ -f "\$1" ] || { echo "usage: secret-scan.sh <file>" >&2; exit 2; }
+clean=1
+[ "\${1-}" != --no-clean ] || { clean=0; shift; }
+[ "\$#" -eq 1 ] && [ -f "\$1" ] || { echo "usage: secret-scan.sh [--no-clean] <file>" >&2; exit 2; }
+file=\$1
 here=\$(CDPATH="" cd "\$(dirname "\$0")" && pwd)
 LOCK="\$here/../../installed.lock"
+QUICK_RE='^[[:blank:]]*/[A-Za-z]'
 
 # The scans end the run through this: \`error\` as the second word is a grep that
 # could not run, which is no verdict.
 # shellcheck disable=SC2329
 refuse() {
   [ "\${2-}" != error ] || { echo "secret-scan.sh: the scan could not run" >&2; exit 2; }
-  echo "REFUSED \$1" >&2
+  case \$1 in
+    secret) echo "REFUSED secret\$(secret_lines): a credential-like value. Delete it and keep no form of it (never encode, split or mask it), or reword a line that only names a credential header; then scan the file again and send it on CLEAN." ;;
+    hidden) echo "REFUSED hidden: an HTML comment, a link-reference definition, an invisible or control character or a CR. Remove it, then scan the file again." ;;
+    *) echo "REFUSED quick-action: a line opens with / and a letter, which GitLab runs as a command. Put a \\\\ before that slash, then scan the file again." ;;
+  esac >&2
   exit 1
+}
+
+# \` on line N\` / \` on lines N, M\`: the lines of \$text that \`scan_hard\` refuses, found by halving.
+# Every check it makes is line by line (grep, and an environment value one line of it at a time),
+# so a part that passes holds none. Runs only once the whole text was refused.
+secret_lines() {
+  local all=() line found
+  while IFS= read -r line; do all[\${#all[@]}]=\$line; done <<<"\$text"
+  found=\$(halve 0 \$((\${#all[@]} - 1)))
+  found=\${found% }
+  case \$found in
+    '') ;;
+    *' '*) printf ' on lines %s' "\${found// /, }" ;;
+    *) printf ' on line %s' "\$found" ;;
+  esac
+}
+# halve <first> <last>: each refused line of the range, 1-based, followed by a space.
+halve() {
+  local a=\$1 b=\$2 i chunk="" m
+  for ((i = a; i <= b; i++)); do chunk+=\${all[i]}\$NL; done
+  # shellcheck disable=SC2329 # called by scan_hard, in this subshell only
+  (refuse() { exit 1; }; scan_hard "\$chunk"; exit 0) && return 0
+  if [ "\$a" -eq "\$b" ]; then printf '%s ' \$((a + 1)); return 0; fi
+  m=\$(((a + b) / 2))
+  halve "\$a" "\$m"
+  halve \$((m + 1)) "\$b"
 }
 
 # Fails closed: a lock that cannot be read leaves the quick-action check on.
@@ -6683,17 +6816,75 @@ if ! . "\$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/
   echo "secret-scan.sh: the secret scan is missing" >&2
   exit 2
 fi
+# The cleaning removes what HIDDEN_RE refuses, read from its parts: the characters, the comment
+# opener, the link-reference definition. A HIDDEN_RE of another shape is no scan to clean by.
+INVISIBLE_RE=\${HIDDEN_RE%'|<!--|'*} LINKREF_RE=\${HIDDEN_RE##*'|'}
+[ "\$INVISIBLE_RE|<!--|\$LINKREF_RE" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
+quick=0
+! quick_actions_on || quick=1
+
 # A CR is folded to \\001 as it is read, a control character the hidden scan refuses: the
 # one mechanism that sees it on every OS (see read_bytes).
-bytes=\$(read_bytes cr <"\$1") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
-text=\${bytes%x}
+read_text() {
+  bytes=\$(read_bytes cr <"\$file") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
+  text=\${bytes%x}
+}
 
-if quick_actions_on; then
+# \$text through \`sed -E <script>\`, which may add a last newline: in with one more, out without it.
+sed_text() {
+  local out
+  out=\$(printf '%s\\n' "\$text" | sed -E "\$1" && printf x) || refuse hidden error
+  out=\${out%x}
+  text=\${out%"\$NL"}
+}
+
+# One pass: the characters first, so one inside \`<!--\` or before a \`/\` cannot hide it, then the
+# comments, then a line's opening. A removed comment can close up the bytes of a character around
+# it, so the passes run until one changes nothing. The trailing continuation bytes take the rest of
+# a character HIDDEN_RE names by its first bytes alone.
+clean_text() {
+  local before was head tail
+  while :; do
+    before=\$text
+    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*//g"
+    while :; do
+      case \$text in *'<!--'*) ;; *) break ;; esac
+      head=\${text%%'<!--'*} tail=\${text#*'<!--'}
+      case \$tail in *'-->'*) tail=\${tail#*'-->'} ;; esac
+      text=\$head\$tail
+    done
+    sed_text "\\\\%\$LINKREF_RE%s%\\\\[%\\\\\\\\[%"
+    [ "\$text" = "\$before" ] || hidden_cleaned=1
+    if [ "\$quick" = 1 ]; then
+      was=\$text
+      sed_text "\\\\%\$QUICK_RE%s%/%\\\\\\\\/%"
+      [ "\$text" = "\$was" ] || quick_cleaned=1
+    fi
+    [ "\$text" != "\$before" ] || break
+  done
+}
+
+read_text
+if [ "\$clean" = 1 ]; then
+  hidden_cleaned=0 quick_cleaned=0
+  original=\$text
+  clean_text
+  if [ "\$text" != "\$original" ]; then
+    printf '%s' "\$text" >"\$file" || { echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+    [ "\$hidden_cleaned" = 0 ] ||
+      echo "CLEANED hidden: HTML comments, invisible or control characters and CRs removed, link-reference definitions escaped" >&2
+    [ "\$quick_cleaned" = 0 ] ||
+      echo "CLEANED quick-action: a \\\\ put before the slash of each line that opened with a command" >&2
+    read_text # judged as written: the bytes sent are the bytes judged
+  fi
+fi
+
+if [ "\$quick" = 1 ]; then
   rc=0
   # No pipe: grep stops at its first match, and an early exit under pipefail
   # would read as a scan that could not run. A quick action behind a CR is
   # refused as hidden below: the CR is \\001 by now.
-  LC_ALL=C grep -Eq '^[[:blank:]]*/[A-Za-z]' <<<"\$text" || rc=\$?
+  LC_ALL=C grep -Eq "\$QUICK_RE" <<<"\$text" || rc=\$?
   case \$rc in
     0) refuse quick-action ;;
     1) ;;
@@ -7193,15 +7384,18 @@ echo "SET #\$NUM \$FIELD \$OPTION"
 # \`--data-binary @…\`): the bytes sent are the bytes judged. Shared: installed
 # beside each backend's own scripts, run as \`.specnaut/scripts/backlog/secret-scan.sh\`.
 #
-# Usage: secret-scan.sh <file>
-# Refused, named on stderr as \`REFUSED <class>\`, never with the text:
-#   secret        a credential-like value: \`scan_hard\` of \`../bash/_report_text.sh\`,
-#                 its patterns \`../bash/_secret_patterns.txt\`
-#   hidden        an HTML comment, a link-reference definition, an invisible or
-#                 control character, a CR (CRLF line ending or bare)
-#   quick-action  a line opening with \`/\` and a letter, unless \`.specnaut/installed.lock\`
-#                 names the backend as github, local or cloud: GitLab runs such a
-#                 line as a command with the writer's token
+# Usage: secret-scan.sh [--no-clean] <file>
+# Cleaned in the file, then judged as cleaned, each class named on stderr as \`CLEANED <class>\`:
+#   hidden        an HTML comment, an invisible or control character and a CR (CRLF line
+#                 ending or bare) are removed; a link-reference definition is escaped
+#   quick-action  a line opening with \`/\` and a letter gets a \`\\\` before the slash, unless
+#                 \`.specnaut/installed.lock\` names the backend as github, local or cloud:
+#                 GitLab runs such a line as a command with the writer's token
+# The agent can clean both itself, so neither stops a write (cli#866). \`--no-clean\` judges
+# and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
+# Refused, named on stderr as \`REFUSED <class>\` with what to fix, never with the text:
+#   secret        a credential-like value, with the lines it is on: \`scan_hard\` of
+#                 \`../bash/_report_text.sh\`, its patterns \`../bash/_secret_patterns.txt\`
 # Clean: exit 0 and \`CLEAN\`, the last line on stdout, printed only once every
 # check has returned. A caller sends on that line, never on the exit alone: an
 # exit status of 0 by itself does not show that the checks ran.
@@ -7209,17 +7403,51 @@ echo "SET #\$NUM \$FIELD \$OPTION"
 # not run — no verdict, neither clean nor refused. Never 0 unscanned.
 set -uo pipefail
 
-[ "\$#" -eq 1 ] && [ -f "\$1" ] || { echo "usage: secret-scan.sh <file>" >&2; exit 2; }
+clean=1
+[ "\${1-}" != --no-clean ] || { clean=0; shift; }
+[ "\$#" -eq 1 ] && [ -f "\$1" ] || { echo "usage: secret-scan.sh [--no-clean] <file>" >&2; exit 2; }
+file=\$1
 here=\$(CDPATH="" cd "\$(dirname "\$0")" && pwd)
 LOCK="\$here/../../installed.lock"
+QUICK_RE='^[[:blank:]]*/[A-Za-z]'
 
 # The scans end the run through this: \`error\` as the second word is a grep that
 # could not run, which is no verdict.
 # shellcheck disable=SC2329
 refuse() {
   [ "\${2-}" != error ] || { echo "secret-scan.sh: the scan could not run" >&2; exit 2; }
-  echo "REFUSED \$1" >&2
+  case \$1 in
+    secret) echo "REFUSED secret\$(secret_lines): a credential-like value. Delete it and keep no form of it (never encode, split or mask it), or reword a line that only names a credential header; then scan the file again and send it on CLEAN." ;;
+    hidden) echo "REFUSED hidden: an HTML comment, a link-reference definition, an invisible or control character or a CR. Remove it, then scan the file again." ;;
+    *) echo "REFUSED quick-action: a line opens with / and a letter, which GitLab runs as a command. Put a \\\\ before that slash, then scan the file again." ;;
+  esac >&2
   exit 1
+}
+
+# \` on line N\` / \` on lines N, M\`: the lines of \$text that \`scan_hard\` refuses, found by halving.
+# Every check it makes is line by line (grep, and an environment value one line of it at a time),
+# so a part that passes holds none. Runs only once the whole text was refused.
+secret_lines() {
+  local all=() line found
+  while IFS= read -r line; do all[\${#all[@]}]=\$line; done <<<"\$text"
+  found=\$(halve 0 \$((\${#all[@]} - 1)))
+  found=\${found% }
+  case \$found in
+    '') ;;
+    *' '*) printf ' on lines %s' "\${found// /, }" ;;
+    *) printf ' on line %s' "\$found" ;;
+  esac
+}
+# halve <first> <last>: each refused line of the range, 1-based, followed by a space.
+halve() {
+  local a=\$1 b=\$2 i chunk="" m
+  for ((i = a; i <= b; i++)); do chunk+=\${all[i]}\$NL; done
+  # shellcheck disable=SC2329 # called by scan_hard, in this subshell only
+  (refuse() { exit 1; }; scan_hard "\$chunk"; exit 0) && return 0
+  if [ "\$a" -eq "\$b" ]; then printf '%s ' \$((a + 1)); return 0; fi
+  m=\$(((a + b) / 2))
+  halve "\$a" "\$m"
+  halve \$((m + 1)) "\$b"
 }
 
 # Fails closed: a lock that cannot be read leaves the quick-action check on.
@@ -7235,17 +7463,75 @@ if ! . "\$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/
   echo "secret-scan.sh: the secret scan is missing" >&2
   exit 2
 fi
+# The cleaning removes what HIDDEN_RE refuses, read from its parts: the characters, the comment
+# opener, the link-reference definition. A HIDDEN_RE of another shape is no scan to clean by.
+INVISIBLE_RE=\${HIDDEN_RE%'|<!--|'*} LINKREF_RE=\${HIDDEN_RE##*'|'}
+[ "\$INVISIBLE_RE|<!--|\$LINKREF_RE" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
+quick=0
+! quick_actions_on || quick=1
+
 # A CR is folded to \\001 as it is read, a control character the hidden scan refuses: the
 # one mechanism that sees it on every OS (see read_bytes).
-bytes=\$(read_bytes cr <"\$1") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
-text=\${bytes%x}
+read_text() {
+  bytes=\$(read_bytes cr <"\$file") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
+  text=\${bytes%x}
+}
 
-if quick_actions_on; then
+# \$text through \`sed -E <script>\`, which may add a last newline: in with one more, out without it.
+sed_text() {
+  local out
+  out=\$(printf '%s\\n' "\$text" | sed -E "\$1" && printf x) || refuse hidden error
+  out=\${out%x}
+  text=\${out%"\$NL"}
+}
+
+# One pass: the characters first, so one inside \`<!--\` or before a \`/\` cannot hide it, then the
+# comments, then a line's opening. A removed comment can close up the bytes of a character around
+# it, so the passes run until one changes nothing. The trailing continuation bytes take the rest of
+# a character HIDDEN_RE names by its first bytes alone.
+clean_text() {
+  local before was head tail
+  while :; do
+    before=\$text
+    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*//g"
+    while :; do
+      case \$text in *'<!--'*) ;; *) break ;; esac
+      head=\${text%%'<!--'*} tail=\${text#*'<!--'}
+      case \$tail in *'-->'*) tail=\${tail#*'-->'} ;; esac
+      text=\$head\$tail
+    done
+    sed_text "\\\\%\$LINKREF_RE%s%\\\\[%\\\\\\\\[%"
+    [ "\$text" = "\$before" ] || hidden_cleaned=1
+    if [ "\$quick" = 1 ]; then
+      was=\$text
+      sed_text "\\\\%\$QUICK_RE%s%/%\\\\\\\\/%"
+      [ "\$text" = "\$was" ] || quick_cleaned=1
+    fi
+    [ "\$text" != "\$before" ] || break
+  done
+}
+
+read_text
+if [ "\$clean" = 1 ]; then
+  hidden_cleaned=0 quick_cleaned=0
+  original=\$text
+  clean_text
+  if [ "\$text" != "\$original" ]; then
+    printf '%s' "\$text" >"\$file" || { echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+    [ "\$hidden_cleaned" = 0 ] ||
+      echo "CLEANED hidden: HTML comments, invisible or control characters and CRs removed, link-reference definitions escaped" >&2
+    [ "\$quick_cleaned" = 0 ] ||
+      echo "CLEANED quick-action: a \\\\ put before the slash of each line that opened with a command" >&2
+    read_text # judged as written: the bytes sent are the bytes judged
+  fi
+fi
+
+if [ "\$quick" = 1 ]; then
   rc=0
   # No pipe: grep stops at its first match, and an early exit under pipefail
   # would read as a scan that could not run. A quick action behind a CR is
   # refused as hidden below: the CR is \\001 by now.
-  LC_ALL=C grep -Eq '^[[:blank:]]*/[A-Za-z]' <<<"\$text" || rc=\$?
+  LC_ALL=C grep -Eq "\$QUICK_RE" <<<"\$text" || rc=\$?
   case \$rc in
     0) refuse quick-action ;;
     1) ;;
@@ -7679,15 +7965,18 @@ require_issue_number() {
 # \`--data-binary @…\`): the bytes sent are the bytes judged. Shared: installed
 # beside each backend's own scripts, run as \`.specnaut/scripts/backlog/secret-scan.sh\`.
 #
-# Usage: secret-scan.sh <file>
-# Refused, named on stderr as \`REFUSED <class>\`, never with the text:
-#   secret        a credential-like value: \`scan_hard\` of \`../bash/_report_text.sh\`,
-#                 its patterns \`../bash/_secret_patterns.txt\`
-#   hidden        an HTML comment, a link-reference definition, an invisible or
-#                 control character, a CR (CRLF line ending or bare)
-#   quick-action  a line opening with \`/\` and a letter, unless \`.specnaut/installed.lock\`
-#                 names the backend as github, local or cloud: GitLab runs such a
-#                 line as a command with the writer's token
+# Usage: secret-scan.sh [--no-clean] <file>
+# Cleaned in the file, then judged as cleaned, each class named on stderr as \`CLEANED <class>\`:
+#   hidden        an HTML comment, an invisible or control character and a CR (CRLF line
+#                 ending or bare) are removed; a link-reference definition is escaped
+#   quick-action  a line opening with \`/\` and a letter gets a \`\\\` before the slash, unless
+#                 \`.specnaut/installed.lock\` names the backend as github, local or cloud:
+#                 GitLab runs such a line as a command with the writer's token
+# The agent can clean both itself, so neither stops a write (cli#866). \`--no-clean\` judges
+# and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
+# Refused, named on stderr as \`REFUSED <class>\` with what to fix, never with the text:
+#   secret        a credential-like value, with the lines it is on: \`scan_hard\` of
+#                 \`../bash/_report_text.sh\`, its patterns \`../bash/_secret_patterns.txt\`
 # Clean: exit 0 and \`CLEAN\`, the last line on stdout, printed only once every
 # check has returned. A caller sends on that line, never on the exit alone: an
 # exit status of 0 by itself does not show that the checks ran.
@@ -7695,17 +7984,51 @@ require_issue_number() {
 # not run — no verdict, neither clean nor refused. Never 0 unscanned.
 set -uo pipefail
 
-[ "\$#" -eq 1 ] && [ -f "\$1" ] || { echo "usage: secret-scan.sh <file>" >&2; exit 2; }
+clean=1
+[ "\${1-}" != --no-clean ] || { clean=0; shift; }
+[ "\$#" -eq 1 ] && [ -f "\$1" ] || { echo "usage: secret-scan.sh [--no-clean] <file>" >&2; exit 2; }
+file=\$1
 here=\$(CDPATH="" cd "\$(dirname "\$0")" && pwd)
 LOCK="\$here/../../installed.lock"
+QUICK_RE='^[[:blank:]]*/[A-Za-z]'
 
 # The scans end the run through this: \`error\` as the second word is a grep that
 # could not run, which is no verdict.
 # shellcheck disable=SC2329
 refuse() {
   [ "\${2-}" != error ] || { echo "secret-scan.sh: the scan could not run" >&2; exit 2; }
-  echo "REFUSED \$1" >&2
+  case \$1 in
+    secret) echo "REFUSED secret\$(secret_lines): a credential-like value. Delete it and keep no form of it (never encode, split or mask it), or reword a line that only names a credential header; then scan the file again and send it on CLEAN." ;;
+    hidden) echo "REFUSED hidden: an HTML comment, a link-reference definition, an invisible or control character or a CR. Remove it, then scan the file again." ;;
+    *) echo "REFUSED quick-action: a line opens with / and a letter, which GitLab runs as a command. Put a \\\\ before that slash, then scan the file again." ;;
+  esac >&2
   exit 1
+}
+
+# \` on line N\` / \` on lines N, M\`: the lines of \$text that \`scan_hard\` refuses, found by halving.
+# Every check it makes is line by line (grep, and an environment value one line of it at a time),
+# so a part that passes holds none. Runs only once the whole text was refused.
+secret_lines() {
+  local all=() line found
+  while IFS= read -r line; do all[\${#all[@]}]=\$line; done <<<"\$text"
+  found=\$(halve 0 \$((\${#all[@]} - 1)))
+  found=\${found% }
+  case \$found in
+    '') ;;
+    *' '*) printf ' on lines %s' "\${found// /, }" ;;
+    *) printf ' on line %s' "\$found" ;;
+  esac
+}
+# halve <first> <last>: each refused line of the range, 1-based, followed by a space.
+halve() {
+  local a=\$1 b=\$2 i chunk="" m
+  for ((i = a; i <= b; i++)); do chunk+=\${all[i]}\$NL; done
+  # shellcheck disable=SC2329 # called by scan_hard, in this subshell only
+  (refuse() { exit 1; }; scan_hard "\$chunk"; exit 0) && return 0
+  if [ "\$a" -eq "\$b" ]; then printf '%s ' \$((a + 1)); return 0; fi
+  m=\$(((a + b) / 2))
+  halve "\$a" "\$m"
+  halve \$((m + 1)) "\$b"
 }
 
 # Fails closed: a lock that cannot be read leaves the quick-action check on.
@@ -7721,17 +8044,75 @@ if ! . "\$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/
   echo "secret-scan.sh: the secret scan is missing" >&2
   exit 2
 fi
+# The cleaning removes what HIDDEN_RE refuses, read from its parts: the characters, the comment
+# opener, the link-reference definition. A HIDDEN_RE of another shape is no scan to clean by.
+INVISIBLE_RE=\${HIDDEN_RE%'|<!--|'*} LINKREF_RE=\${HIDDEN_RE##*'|'}
+[ "\$INVISIBLE_RE|<!--|\$LINKREF_RE" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
+quick=0
+! quick_actions_on || quick=1
+
 # A CR is folded to \\001 as it is read, a control character the hidden scan refuses: the
 # one mechanism that sees it on every OS (see read_bytes).
-bytes=\$(read_bytes cr <"\$1") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
-text=\${bytes%x}
+read_text() {
+  bytes=\$(read_bytes cr <"\$file") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
+  text=\${bytes%x}
+}
 
-if quick_actions_on; then
+# \$text through \`sed -E <script>\`, which may add a last newline: in with one more, out without it.
+sed_text() {
+  local out
+  out=\$(printf '%s\\n' "\$text" | sed -E "\$1" && printf x) || refuse hidden error
+  out=\${out%x}
+  text=\${out%"\$NL"}
+}
+
+# One pass: the characters first, so one inside \`<!--\` or before a \`/\` cannot hide it, then the
+# comments, then a line's opening. A removed comment can close up the bytes of a character around
+# it, so the passes run until one changes nothing. The trailing continuation bytes take the rest of
+# a character HIDDEN_RE names by its first bytes alone.
+clean_text() {
+  local before was head tail
+  while :; do
+    before=\$text
+    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*//g"
+    while :; do
+      case \$text in *'<!--'*) ;; *) break ;; esac
+      head=\${text%%'<!--'*} tail=\${text#*'<!--'}
+      case \$tail in *'-->'*) tail=\${tail#*'-->'} ;; esac
+      text=\$head\$tail
+    done
+    sed_text "\\\\%\$LINKREF_RE%s%\\\\[%\\\\\\\\[%"
+    [ "\$text" = "\$before" ] || hidden_cleaned=1
+    if [ "\$quick" = 1 ]; then
+      was=\$text
+      sed_text "\\\\%\$QUICK_RE%s%/%\\\\\\\\/%"
+      [ "\$text" = "\$was" ] || quick_cleaned=1
+    fi
+    [ "\$text" != "\$before" ] || break
+  done
+}
+
+read_text
+if [ "\$clean" = 1 ]; then
+  hidden_cleaned=0 quick_cleaned=0
+  original=\$text
+  clean_text
+  if [ "\$text" != "\$original" ]; then
+    printf '%s' "\$text" >"\$file" || { echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+    [ "\$hidden_cleaned" = 0 ] ||
+      echo "CLEANED hidden: HTML comments, invisible or control characters and CRs removed, link-reference definitions escaped" >&2
+    [ "\$quick_cleaned" = 0 ] ||
+      echo "CLEANED quick-action: a \\\\ put before the slash of each line that opened with a command" >&2
+    read_text # judged as written: the bytes sent are the bytes judged
+  fi
+fi
+
+if [ "\$quick" = 1 ]; then
   rc=0
   # No pipe: grep stops at its first match, and an early exit under pipefail
   # would read as a scan that could not run. A quick action behind a CR is
   # refused as hidden below: the CR is \\001 by now.
-  LC_ALL=C grep -Eq '^[[:blank:]]*/[A-Za-z]' <<<"\$text" || rc=\$?
+  LC_ALL=C grep -Eq "\$QUICK_RE" <<<"\$text" || rc=\$?
   case \$rc in
     0) refuse quick-action ;;
     1) ;;

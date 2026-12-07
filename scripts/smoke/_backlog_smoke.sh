@@ -39,14 +39,17 @@ backlog_smoke_common() {
   printf 'Plain words.\n<!-- hidden -->\n' >"$d/hidden.md"
   printf 'Plain words, and `/task implement 4` in code.\n/close\n' >"$d/quick.md"
   printf '## Why\n\nUsers export by hand.\n' >"$d/clean.md"
-  check "a credential is refused as secret, its text never printed" \
-    "out=\$(bash .specnaut/scripts/backlog/secret-scan.sh '$d/secret.md' 2>&1); [ \$? = 1 ] && [ \"\$out\" = 'REFUSED secret' ]"
-  check "an HTML comment is refused as hidden" \
-    "! bash .specnaut/scripts/backlog/secret-scan.sh '$d/hidden.md'"
+  check "a credential is refused as secret with its line and the repair, its text never printed" \
+    "out=\$(bash .specnaut/scripts/backlog/secret-scan.sh '$d/secret.md' 2>&1); [ \$? = 1 ] &&
+     case \$out in 'REFUSED secret on line 1: '*'scan the file again'*) ! grep -qF ghp_ <<<\"\$out\" ;; *) false ;; esac"
+  check "an HTML comment is cleaned out of the file, which then passes (cli#866)" \
+    "[ \"\$(bash .specnaut/scripts/backlog/secret-scan.sh '$d/hidden.md' 2>/dev/null)\" = CLEAN ] &&
+     [ \"\$(cat '$d/hidden.md')\" = 'Plain words.' ]"
   check "clean text passes, said CLEAN" "[ \"\$(bash .specnaut/scripts/backlog/secret-scan.sh '$d/clean.md')\" = CLEAN ]"
   if [ "$backend" = gitlab ]; then
-    check "a quick action is refused on gitlab" \
-      "out=\$(bash .specnaut/scripts/backlog/secret-scan.sh '$d/quick.md' 2>&1); [ \"\$out\" = 'REFUSED quick-action' ]"
+    check "a quick action is escaped on gitlab, and the file passes (cli#866)" \
+      "[ \"\$(bash .specnaut/scripts/backlog/secret-scan.sh '$d/quick.md' 2>/dev/null)\" = CLEAN ] &&
+       grep -qx '\\\\/close' '$d/quick.md'"
   else
     check "a line opening with / passes on $backend, which runs no quick action" \
       "bash .specnaut/scripts/backlog/secret-scan.sh '$d/quick.md'"

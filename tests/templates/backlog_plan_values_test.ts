@@ -68,15 +68,15 @@ Deno.test("every command spells its script's path: no shell variable outlives th
 
 /**
  * Inside an append chain, `[ "$(bash …/secret-scan.sh …)" = CLEAN ]` exits non-zero both when the
- * scan refuses and when it never ran, and the two call for different actions: a refusal goes back
- * to the product owner, a scan that did not run stops the run. So the rule tells them apart by what
- * the scan prints, never by an exit status.
+ * scan refuses and when it never ran, and the two call for different actions: a refusal names its
+ * repair, a scan that did not run stops the run. So the rule tells them apart by what the scan
+ * prints, never by an exit status.
  */
 Deno.test("the scan's two failures are told apart by what it prints, not by an exit status", () => {
   const s = applying();
   assertStringIncludes(
     s,
-    "- **`REFUSED <class>` on the scan's stderr**: that line is not applied.",
+    "- **`REFUSED <class>` on the scan's stderr** names what to fix: fix it in the file, scan again",
   );
   assertStringIncludes(s, "**No `CLEAN` and no `REFUSED` line**: stop; the scan did not run");
   assertEquals(s.match(/\*\*Exit [0-9]/g), null);

@@ -15,9 +15,10 @@ import {
 } from "./secret_samples.ts";
 
 /**
- * `secret-scan.sh <file>`, the check every backlog write runs on the file it
- * then sends, from a real install: every sample judged by its exit and its
- * `REFUSED <class>` line, which never carries the text.
+ * `secret-scan.sh --no-clean <file>`, the check every backlog write runs on the file it then
+ * sends, judging only, from a real install: every sample judged by its exit and the class of its
+ * `REFUSED <class>` line, which never carries the text. What it cleans without `--no-clean` is
+ * `secret_scan_clean_test.ts`'s.
  */
 
 const CASES: [string, string][] = [
@@ -28,13 +29,13 @@ const CASES: [string, string][] = [
   ...[...SURVIVORS, CLEAN_BODY, CLEAN_TITLE].map((t): [string, string] => [t, "0 "]),
 ];
 
-/** Each file judged in one bash process: `<label> <exit> <class>`. */
+/** Each file judged in one bash process: `<exit> <class>`, or `<exit> <line>` with no verdict. */
 async function verdicts(p: Project, script: string, env: Record<string, string> = {}) {
   const out = await new Deno.Command("bash", {
     args: [
       "-c",
-      `scan() { c=$(bash .specnaut/scripts/backlog/secret-scan.sh "$1" 2>&1 >/dev/null); r=$?; ` +
-      `echo "$r \${c#REFUSED }"; }\n${script}`,
+      `scan() { c=$(bash .specnaut/scripts/backlog/secret-scan.sh --no-clean "$@" 2>&1 >/dev/null); ` +
+      `r=$?; case $c in "REFUSED "*) c=\${c#REFUSED }; c=\${c%%[ :]*} ;; esac; echo "$r $c"; }\n${script}`,
     ],
     cwd: p.dir,
     env,
@@ -77,7 +78,7 @@ Deno.test("secret-scan.sh's clean verdict is the CLEAN line it prints last, and 
     await p.write("hidden.md", HIDDEN_SAMPLES[0]);
     const clean = await p.run("secret-scan.sh", ["clean.md"]);
     assertEquals([clean.code, clean.stdout], [0, "CLEAN\n"], clean.stderr);
-    const refused = await p.run("secret-scan.sh", ["hidden.md"]);
+    const refused = await p.run("secret-scan.sh", ["--no-clean", "hidden.md"]);
     assertEquals([refused.code, refused.stdout], [1, ""], refused.stderr);
   } finally {
     await p.cleanup();
@@ -119,7 +120,8 @@ Deno.test("secret-scan.sh gives no verdict when it has no file, or no scan to ru
   try {
     await p.write("plain", "plain words\n");
     const usage = await verdicts(p, "scan missing-file\nscan");
-    assertEquals(usage.lines, ["2 usage: secret-scan.sh <file>", "2 usage: secret-scan.sh <file>"]);
+    const usageLine = "2 usage: secret-scan.sh [--no-clean] <file>";
+    assertEquals(usage.lines, [usageLine, usageLine]);
     await Deno.mkdir(join(p.dir, "broken"));
     await p.write("broken/grep", "#!/usr/bin/env bash\nexit 2\n");
     const grep = await verdicts(p, 'chmod +x broken/grep; PATH="$PWD/broken:$PATH" scan plain');
@@ -138,7 +140,7 @@ Deno.test("secret-scan.sh judges the same in a UTF-8 locale", async () => {
     const clean = [...SURVIVORS, CLEAN_BODY, CLEAN_TITLE];
     await Deno.mkdir(join(p.dir, "samples"));
     for (const [i, t] of clean.entries()) await p.write(`samples/${i}`, t);
-    await p.write("hidden", HIDDEN_SAMPLES.find((t) => t.includes("​"))!);
+    await p.write("hidden", HIDDEN_SAMPLES.find((t) => t.includes("\u200b"))!);
     const script = `for i in $(seq 0 ${clean.length - 1}); do scan "samples/$i"; done\nscan hidden`;
     const locales: Record<string, string>[] = [{ LC_ALL: "en_US.UTF-8" }, {
       LC_ALL: "",
@@ -164,8 +166,8 @@ Deno.test("secret-scan.sh: a quick action early in a long text is refused, never
     // grep stops at the first match; read through a pipe, the writer's early exit made the
     // scan report "could not run" (2) under pipefail instead of the refusal.
     await p.write("long.md", "/close\n" + "plain line of text\n".repeat(200_000));
-    const r = await p.run("secret-scan.sh", ["long.md"]);
-    assertEquals([r.code, r.stderr.trim()], [1, "REFUSED quick-action"]);
+    const r = await p.run("secret-scan.sh", ["--no-clean", "long.md"]);
+    assertEquals([r.code, r.stderr.split(":")[0]], [1, "REFUSED quick-action"]);
   } finally {
     await p.cleanup();
   }

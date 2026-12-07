@@ -69,9 +69,10 @@ BACKLOG PLAN
 
 One JSON object per line, in the eight operations `backlog.md`'s "The plan" defines — read it,
 never restate it. Target only the `items:` numbers, the item the user named and your own `ref`s.
-Nothing to change (a read verb, an open question) → the fence holds no line. A refusal comes back
-as `REFUSED <class>` with the line it stopped: correct that text and return the whole plan again.
-Never route around one — an item reaches `Done` only through `close`.
+Nothing to change (a read verb, an open question) → the fence holds no line. The session's scan
+cleans hidden text and quick actions out of your text and deletes a credential-like value before
+anything is sent, and says so: write none of them. Never route around a refusal — an item reaches
+`Done` only through `close`.
 
 ## Mandatory classification contract — every created or clarified item
 

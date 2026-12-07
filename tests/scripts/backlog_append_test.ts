@@ -6,14 +6,15 @@ import { writeCrlfJq } from "./crlf_jq.ts";
 
 /**
  * An append sends the old body and the new text as one body, so the scan judges that combined
- * file — the bytes sent are the bytes judged — and a refusal sends nothing. GitLab answers a
- * missing description as `null`, which must append to nothing, never to the word "null". Each row
- * sets `pipefail` itself, so every run here starts without it.
+ * file, as sent, with `--no-clean`: it rewrites no old body, and a refusal sends nothing. GitLab
+ * answers a missing description as `null`, which must append to nothing, never to the word "null".
+ * Each row sets `pipefail` itself, so every run here starts without it.
  */
 
 const APPEND = "More detail.\n";
 const V = { "<repo>": "acme/my-app", "<path>": "acme%2Fmy-app", "<key>": "K", "<n>": "5" };
-const SCAN = '[ "$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ]';
+const SCAN =
+  '[ "$(bash .specnaut/scripts/backlog/secret-scan.sh --no-clean <d>/body.md)" = CLEAN ]';
 
 const GITHUB =
   `set -o pipefail && gh issue view <n> --repo <repo> --json body --jq .body | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && gh issue edit <n> --repo <repo> --body-file <d>/body.md`;
@@ -62,7 +63,7 @@ Deno.test("github append: the combined body is scanned, then sent", async () => 
 Deno.test("github append: an old body the scan refuses sends nothing", async () => {
   const r = await run("github", GITHUB, "Old <!-- note --> body.");
   assertEquals(r.code, 1);
-  assertEquals(r.stderr.trim(), "REFUSED hidden");
+  assert(r.stderr.startsWith("REFUSED hidden: "), r.stderr);
   assert(!r.calls.includes("issue\tedit"), r.calls);
 });
 
@@ -72,7 +73,7 @@ Deno.test("gitlab append: a missing description appends to nothing, and the comb
   assertEquals(JSON.parse(sent.bodies[0]), { description: `\n${APPEND}` });
   const refused = await run("gitlab", GITLAB, "/close");
   assertEquals(refused.code, 1);
-  assertEquals(refused.stderr.trim(), "REFUSED quick-action");
+  assert(refused.stderr.startsWith("REFUSED quick-action: "), refused.stderr);
   assert(!refused.calls.includes("-X\tPUT"), refused.calls);
 });
 
@@ -93,7 +94,7 @@ Deno.test("cloud append: the combined body is scanned, then sent; a task with no
 Deno.test("cloud append: an old body the scan refuses sends nothing", async () => {
   const r = await run("cloud", CLOUD, "Old <!-- note --> body.");
   assertEquals(r.code, 1);
-  assertEquals(r.stderr.trim(), "REFUSED hidden");
+  assert(r.stderr.startsWith("REFUSED hidden: "), r.stderr);
   assert(!r.calls.includes("PATCH"), r.calls);
   assertEquals(r.bodies, []);
 });

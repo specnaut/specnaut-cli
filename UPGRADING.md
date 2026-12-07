@@ -4,7 +4,7 @@ After it runs, `specnaut upgrade` shows the highlights of every release it cross
 each with a link to its full notes. They come from the binary itself and need no network.
 `/specnaut upgrade` quotes them in its report. The sections below say what you must do by hand.
 
-## 10.1.x → next release
+## Unreleased
 
 ### Hooks let the call through when they cannot run
 
@@ -19,6 +19,17 @@ match; `specnaut upgrade` restores it, with `--force` if you edited it.
 On Codex, run `specnaut upgrade`, then trust Specnaut's hooks again in `/hooks`: every command in
 `.codex/hooks.json` changed, and Codex runs none of them until you do. The upgrade replaces the old
 entries in place. Claude Code needs nothing beyond `specnaut upgrade`.
+
+### The backlog write check cleans what it used to refuse
+
+Run `specnaut upgrade`. `secret-scan.sh`, the check every backlog write runs, no longer stops a
+write for text the agent can clean: in the file it judges, it removes an HTML comment, an invisible
+or control character and a CR, escapes a link-reference definition and, on GitLab, a line opening
+with a slash command, names each on a `CLEANED <class>` line, then judges what it wrote and prints
+`CLEAN`. A credential-like value is still refused, now as `REFUSED secret on line <n>: …` with the
+repair. `--no-clean` judges without changing anything: the append rows of `backlog.md` use it, so an
+issue's existing body is never rewritten. A copy of `secret-scan.sh` or `backlog.md` you customised
+is not upgraded: merge the new one into it by hand.
 
 ## 9.x → 10.0.0
 
