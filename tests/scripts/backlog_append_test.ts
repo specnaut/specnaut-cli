@@ -2,44 +2,48 @@ import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
 import { type Project, project } from "./backlog_tracker_fixture.ts";
 import { documented, fill, scanned } from "./backlog_doc.ts";
+import { writeCrlfJq } from "./crlf_jq.ts";
 
 /**
  * An append sends the old body and the new text as one body, so the scan judges that combined
  * file — the bytes sent are the bytes judged — and a refusal sends nothing. GitLab answers a
- * missing description as `null`, which must append to nothing, never to the word "null".
+ * missing description as `null`, which must append to nothing, never to the word "null". Each row
+ * sets `pipefail` itself, so every run here starts without it.
  */
 
 const APPEND = "More detail.\n";
+const V = { "<repo>": "acme/my-app", "<path>": "acme%2Fmy-app", "<key>": "K", "<n>": "5" };
+const SCAN = '[ "$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ]';
 
 const GITHUB =
-  'gh issue view <n> --repo <repo> --json body --jq .body > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && gh issue edit <n> --repo <repo> --body-file <d>/body.md';
+  `set -o pipefail && gh issue view <n> --repo <repo> --json body --jq .body | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && gh issue edit <n> --repo <repo> --body-file <d>/body.md`;
 const GITLAB =
-  `glab api "projects/<path>/issues/<n>" | jq -r '.description // ""' | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && jq -n --rawfile b <d>/body.md '{description: $b}' | glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - | jq .iid`;
+  `set -o pipefail && glab api "projects/<path>/issues/<n>" | jq -r '.description // ""' | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && jq -n --rawfile b <d>/body.md '{description: $b}' | glab api -X PUT "projects/<path>/issues/<n>" -H "Content-Type: application/json" --input - | jq .iid`;
 
 const CLOUD =
-  `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' | jq -r '.task.body // ""' | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "$(bash .specnaut/scripts/backlog/secret-scan.sh <d>/body.md)" = CLEAN ] && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: $k, number: $n, body: $b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`;
+  `set -o pipefail && bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' | jq -r '.task.body // ""' | tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && ${SCAN} && jq -n --arg k <key> --argjson n <n> --rawfile b <d>/body.md '{projectKey: $k, number: $n, body: $b}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`;
 
+/**
+ * Runs a documented append row in a fresh project, after `before` (a PATH change) and with no
+ * `set -o pipefail` of its own; returns what it sent, and `old.md` as the row wrote it.
+ */
 const run = async (
   backend: "github" | "gitlab" | "cloud",
   command: string,
   oldBody: string,
   prepare?: (p: Project) => Promise<void>,
+  before = "",
 ) => {
   const p = await project(backend);
   try {
     await scanned(p, "work", { "append.md": APPEND });
     await prepare?.(p);
-    const v = {
-      "<repo>": "acme/my-app",
-      "<path>": "acme%2Fmy-app",
-      "<key>": "K",
-      "<n>": "5",
-      "<d>": "work",
-    };
-    const r = await p.sh("set -o pipefail; " + fill(documented(backend, command), v), {
+    const r = await p.sh(before + fill(documented(backend, command), { ...V, "<d>": "work" }), {
       FAKE_OLD_BODY: oldBody,
     });
-    return { ...r, sent: r.raw + r.bodies.join("") };
+    const old = await p.read("work/old.md").catch(() => null);
+    const ran = await p.read("shim/ran").then(() => true, () => false);
+    return { ...r, sent: r.raw + r.bodies.join(""), old, ran };
   } finally {
     await p.cleanup();
   }
@@ -99,44 +103,27 @@ Deno.test("cloud append: an old body the scan refuses sends nothing", async () =
  * observed that its jq writes CRLF there; Git for Windows' bash then hid those CRs from the scan,
  * so the body went out with them, where any other OS would have refused it as `hidden`. The
  * documented read strips the CR (`tr -d '\r'`). Each append runs twice: with the jq on PATH (the
- * observation, on every OS CI runs) and through a shim that turns jq's line ends into CRLF (the
- * Windows case, on every OS); the shim leaves a mark, so a run it did not reach is red.
+ * observation, on every OS CI runs) and through `crlf_jq.ts`'s shim (the Windows case, on every
+ * OS), which leaves a mark, so a run it did not reach is red.
  */
-const CRLF_JQ = `#!/usr/bin/env bash
-set -o pipefail
-: >>"$(dirname "$0")/ran"
-"$REAL_JQ" "$@" | awk '{ sub(/\\r$/, ""); printf "%s\\r\\n", $0 }'
-`;
+const CRLF_SHIM = async (p: Project) => {
+  await Deno.mkdir(join(p.dir, "shim"));
+  await writeCrlfJq(join(p.dir, "shim"));
+};
 
 for (const crlf of [false, true]) {
   const how = crlf ? "a jq that writes CRLF" : "the jq on PATH";
   for (const [backend, command] of [["gitlab", GITLAB], ["cloud", CLOUD]] as const) {
     Deno.test(`${backend} append, ${how}: an old body of several lines reaches old.md with no CR, and is sent`, async () => {
-      const p = await project(backend);
       const old = "## Why\n\nFirst line.\nSecond line.";
-      try {
-        await scanned(p, "work", { "append.md": APPEND });
-        if (crlf) {
-          await Deno.mkdir(join(p.dir, "crlf"));
-          await p.write("crlf/jq", CRLF_JQ);
-        }
-        const v = { "<path>": "acme%2Fmy-app", "<key>": "K", "<n>": "5", "<d>": "work" };
-        const shim = crlf
-          ? 'chmod +x crlf/jq; REAL_JQ=$(command -v jq); export REAL_JQ; PATH="$PWD/crlf:$PATH"; '
-          : "";
-        const r = await p.sh(shim + "set -o pipefail; " + fill(documented(backend, command), v), {
-          FAKE_OLD_BODY: old,
-        });
-        assertEquals(r.code, 0, r.stderr);
-        if (crlf) await p.read("crlf/ran"); // throws when the shim never ran
-        const written = await p.read("work/old.md");
-        assertEquals(written.includes("\r"), false, "old.md holds a CR");
-        assertEquals(written, `${old}\n`);
-        const sent = JSON.parse(r.bodies[0]);
-        assertEquals(backend === "gitlab" ? sent.description : sent.body, `${old}\n${APPEND}`);
-      } finally {
-        await p.cleanup();
-      }
+      const r = crlf
+        ? await run(backend, command, old, CRLF_SHIM, 'PATH="$PWD/shim:$PATH"; ')
+        : await run(backend, command, old);
+      assertEquals(r.code, 0, r.stderr);
+      assertEquals(r.ran, crlf, "the CRLF shim ran, or did not, as asked");
+      assertEquals(r.old, `${old}\n`);
+      const sent = JSON.parse(r.bodies[0]);
+      assertEquals(backend === "gitlab" ? sent.description : sent.body, `${old}\n${APPEND}`);
     });
   }
 }
@@ -163,4 +150,50 @@ Deno.test("an append is sent only on the scan's CLEAN line: an empty or cut-shor
       assert(!r.calls.includes(send), `${backend}, ${name}: ${r.calls}`);
     }
   }
+});
+
+/**
+ * An append's old-body read feeds a pipe. Without `pipefail` a failed read leaves `old.md` empty,
+ * the chain goes on, and the new text alone replaces the body. The row must not lean on a
+ * `set -o pipefail` stated elsewhere: `run` prepends none, and here the read fails.
+ */
+const FAILED_READ = {
+  github: ["gh", '"$1 $2" = "issue view"', "issue\tedit"],
+  gitlab: ["glab", '"$1" = api && "$2" != -X', "-X\tPUT"],
+  cloud: ["curl", '" $* " = *" -X GET "*', "PATCH"],
+} as const;
+
+for (
+  const [backend, command] of [["github", GITHUB], ["gitlab", GITLAB], ["cloud", CLOUD]] as const
+) {
+  Deno.test(`${backend} append: a failed old-body read sends nothing, with no pipefail set beforehand`, async () => {
+    const [tool, read, send] = FAILED_READ[backend];
+    const shim = `#!/usr/bin/env bash
+if [[ ${read} ]]; then echo "stand-in: the read failed" >&2; exit 1; fi
+exec "$FAKE_ROOT/bin/${tool}" "$@"
+`;
+    const r = await run(backend, command, "Old body.", async (p) => {
+      await Deno.mkdir(join(p.dir, "fail"));
+      await p.write(`fail/${tool}`, shim);
+    }, 'chmod +x fail/*; PATH="$PWD/fail:$PATH"; ');
+    assertStringIncludes(r.stderr, "stand-in: the read failed");
+    assert(r.code !== 0, `exit ${r.code}`);
+    assert(!r.calls.includes(send), r.calls);
+    assertEquals(r.bodies, []);
+  });
+}
+
+/**
+ * A body written in GitHub's browser editor is stored with CRLF line endings (seen on public
+ * issues through the REST API, `.body | od -c`), and the scan refuses any CR as `hidden`: unread,
+ * every append to such an issue would fall back to a comment. The row reads it through
+ * `tr -d '\r'`, as the GitLab and Cloud rows do.
+ */
+Deno.test("github append: an old body stored with CRLF reaches old.md with LF, and is sent", async () => {
+  const r = await run("github", GITHUB, "## Why\r\n\r\nFirst line.\r\nSecond line.");
+  assertEquals(r.code, 0, r.stderr);
+  assertStringIncludes(r.calls, "gh\tissue\tedit\t5");
+  assertStringIncludes(r.sent, `## Why\n\nFirst line.\nSecond line.\n${APPEND}`);
+  assertEquals(r.old, "## Why\n\nFirst line.\nSecond line.\n");
+  assert(!r.sent.includes("\r"), "a CR was sent");
 });

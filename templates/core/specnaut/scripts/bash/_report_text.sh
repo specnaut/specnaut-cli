@@ -18,9 +18,9 @@ HIDDEN_RE=$'[\x01-\x08\x0b-\x1f\x7f]|\xc2[\x80-\x9f\xad]|\xcd\x8f|\xd8\x9c|\xe1\
 ADDRESSING_RE='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+|/(Users|home)/[^/[:space:]]+|(^|[^A-Za-z0-9])[A-Za-z]:\\|(^|[^A-Za-z0-9_.~-])~/|(^|[^A-Za-z0-9_./-])/(srv|workspaces|builds)/|(^|[^A-Za-z0-9_.-])@[A-Za-z0-9]|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|(^|[^0-9.A-Za-z])(10\.[0-9]{1,3}|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}'
 BARE_HOST_RE='(^|[^A-Za-z0-9_./@-])([A-Za-z0-9-]+\.)+(internal|local|corp|lan|com|net|org|io|dev|cloud)[^[:space:]]*'
 
-# A NUL would vanish from a bash variable: it becomes a control character the hidden scan
-# refuses. The `x` keeps trailing newlines; a failed read returns 2 without it, never as ''.
-read_bytes() { tr '\000' '\001' || return 2; printf x; }
+# A NUL would vanish from a variable, a CR from Windows bash's `$(...)` (`read_bytes cr`): each
+# becomes \001, which the hidden scan refuses. `x` keeps trailing newlines; a failure returns 2.
+read_bytes() { tr "\\000${1:+\\r}" "\\001${1:+\\001}" || return 2; printf x; }
 
 digest_of() {
   local out

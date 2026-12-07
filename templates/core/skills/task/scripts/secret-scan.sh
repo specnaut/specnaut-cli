@@ -10,7 +10,7 @@
 #   secret        a credential-like value: `scan_hard` of `../bash/_report_text.sh`,
 #                 its patterns `../bash/_secret_patterns.txt`
 #   hidden        an HTML comment, a link-reference definition, an invisible or
-#                 control character, a CRLF line ending
+#                 control character, a CR (CRLF line ending or bare)
 #   quick-action  a line opening with `/` and a letter, unless `.specnaut/installed.lock`
 #                 names the backend as github, local or cloud: GitLab runs such a
 #                 line as a command with the writer's token
@@ -47,24 +47,23 @@ if ! . "$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/d
   echo "secret-scan.sh: the secret scan is missing" >&2
   exit 2
 fi
-bytes=$(read_bytes <"$1") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
+# A CR is folded to \001 as it is read, a control character the hidden scan refuses: the
+# one mechanism that sees it on every OS (see read_bytes).
+bytes=$(read_bytes cr <"$1") || { echo "secret-scan.sh: the file could not be read" >&2; exit 2; }
 text=${bytes%x}
 
 if quick_actions_on; then
   rc=0
-  # A CR ends a line too. No pipe: grep stops at its first match, and an early
-  # exit under pipefail would read as a scan that could not run.
-  LC_ALL=C grep -Eq '^[[:blank:]]*/[A-Za-z]' <<<"${text//$'\r'/$'\n'}" || rc=$?
+  # No pipe: grep stops at its first match, and an early exit under pipefail
+  # would read as a scan that could not run. A quick action behind a CR is
+  # refused as hidden below: the CR is \001 by now.
+  LC_ALL=C grep -Eq '^[[:blank:]]*/[A-Za-z]' <<<"$text" || rc=$?
   case $rc in
     0) refuse quick-action ;;
     1) ;;
     *) refuse quick-action error ;;
   esac
 fi
-# Git for Windows' bash drops the CR of a CRLF inside a command substitution, so
-# `text` can hold none there: the CRs are counted from the file itself.
-crs=$(LC_ALL=C tr -cd '\r' <"$1" | wc -c) || { echo "secret-scan.sh: the CR count could not run" >&2; exit 2; }
-[ "${crs//[[:space:]]/}" = 0 ] || refuse hidden
 scan_hard "$text"
 echo CLEAN
 exit 0

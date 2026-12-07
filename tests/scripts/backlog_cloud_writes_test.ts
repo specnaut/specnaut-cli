@@ -64,7 +64,7 @@ Deno.test("cloud classify: Priority, Size and IssueType reach the API as its low
   }));
 
 const LABEL =
-  `${REQ} GET '/labels?projectKey={project}' | jq --arg k <key> --argjson n <n> --arg l '<a>,<b>' '.labels as $all | {projectKey: $k, number: $n, labelIds: [$l | split(",")[] as $w | first($all[] | select(.name == $w) | .id) // error("no label \\($w)")]}' ${PATCH}`;
+  `${REQ} GET '/labels?projectKey={project}' | jq --arg k <key> --argjson n <n> --arg l '<a>,<b>' '.labels as $all | {projectKey: $k, number: $n, labelIds: [$l | split(",")[] | sub("^ +"; "") | sub(" +$"; "") as $w | first($all[] | select(.name == $w) | .id) // error("no label \\($w)")]}' ${PATCH}`;
 
 Deno.test("cloud labels: the names the project lists, never an id", () =>
   withCloud(async (p) => {
@@ -79,13 +79,23 @@ Deno.test("cloud labels: the names the project lists, never an id", () =>
 
 Deno.test("cloud label: each name is sent as the id GET /labels gives it, the whole set at once", () =>
   withCloud(async (p) => {
-    const sent = await send(p, LABEL, { "<a>,<b>": "ui,bug" });
-    assertEquals(sent, { projectKey: "K", number: 5, labelIds: ["L2", "L1"] });
-    assertStringIncludes(
-      flat(section("cloud")),
-      "the line's labels **replace** the task's; say so",
-    );
+    for (const names of ["ui,bug", "ui, bug", " ui ,  bug "]) {
+      const sent = await send(p, LABEL, { "<a>,<b>": names });
+      assertEquals(sent, { projectKey: "K", number: 5, labelIds: ["L2", "L1"] }, names);
+    }
   }));
+
+/**
+ * `labelIds` is the task's whole set and a Cloud task read returns no labels, so a label line
+ * replaces whatever the task carried. Only on a task this run created is that set known: on any
+ * other, the line is skipped, never sent.
+ */
+Deno.test("cloud label: the line applies only to a task this run created", () => {
+  assertStringIncludes(
+    flat(section("cloud")),
+    "only on a task this run created: `labelIds` is the task's whole set and a read returns none, so on any other task the line would drop the labels it has: skip it and say so",
+  );
+});
 
 Deno.test("cloud label: a name the project does not list stops the line, and nothing is sent", () =>
   withCloud(async (p) => {

@@ -165,7 +165,7 @@ Deno.test("gitlab: add, move and close an item with backlog.md's commands", asyn
 Deno.test("gitlab: a text carrying a quick action is refused by the scan, before anything is sent", async () => {
   const p = await project("gitlab");
   try {
-    for (const body of ["Done here.\n/close\n", "  /move Status::Done\n", "x\r/label ~bug"]) {
+    for (const body of ["Done here.\n/close\n", "  /move Status::Done\n", "a\n\t/label ~bug"]) {
       await p.write("body.md", body);
       const r = await p.run("secret-scan.sh", ["body.md"]);
       assertEquals(r.code, 1, JSON.stringify(body));

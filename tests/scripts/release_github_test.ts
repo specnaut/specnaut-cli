@@ -7,12 +7,12 @@
 //
 // The stub keeps a tiny release store on disk (one file per tag holding
 // `draft` or `published`) and honours the flags the script depends on —
-// notably `--exclude-drafts`, which is the whole of #607. It hands `--jq`
-// expressions to the real `jq`, so the script's own filters are exercised
-// rather than re-implemented here.
+// notably `--exclude-drafts`, the whole of #607. It hands `--jq` to the real
+// `jq`, so the script's own filters are exercised, not re-implemented here.
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { fromFileUrl, join } from "@std/path";
+import { TO_CRLF } from "./crlf_jq.ts";
 
 const SCRIPTS = fromFileUrl(
   new URL("../../templates/core/skills/release/scripts/", import.meta.url),
@@ -34,7 +34,7 @@ while [ "$#" -gt 0 ]; do
 done
 out() {
   if [ -n "$jqexpr" ]; then jq -r "$jqexpr"; else cat; fi \
-    | if [ -n "\${GH_STUB_CRLF:-}" ]; then sed 's/$/\r/'; else cat; fi
+    | if [ -n "\${GH_STUB_CRLF:-}" ]; then ${TO_CRLF}; else cat; fi
 }
 case "\${args[0]} \${args[1]:-}" in
   "auth status") exit 0 ;;

@@ -12,6 +12,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { basename, fromFileUrl, join } from "@std/path";
 import { bashPath } from "../templates/hooks/hook_sandbox.ts";
+import { writeCrlfJq } from "./crlf_jq.ts";
 
 const TEMPLATES = fromFileUrl(new URL("../../templates/core/", import.meta.url));
 const SPEC = join(TEMPLATES, "specnaut/scripts/bash");
@@ -47,29 +48,17 @@ async function bash(args: string[], env: Record<string, string>, stdin = ""): Pr
 }
 
 /**
- * A throwaway root with `bin/jq` first on PATH: the real jq with a \r added
- * before every \n, a last line without one left alone — what jq.exe writes.
- * On a runner whose jq already is jq.exe, the wrapper adds nothing: doubled,
- * the \r\n would be one no jq writes.
+ * A throwaway root with `bin/jq` first on PATH: `crlf_jq.ts`'s shim, which writes what jq.exe
+ * writes.
  */
 async function crlfRoot(): Promise<{ root: string; env: Record<string, string> }> {
   const root = await Deno.makeTempDir({ prefix: "jq-crlf-" });
-  const real = (await bash(["-c", "command -v jq"], {})).stdout.trim();
-  assert(real, "jq is not on PATH");
-  const native = (await bash(["-c", `'${real}' -n 1`], {})).stdout.endsWith("\r\n");
   await Deno.mkdir(join(root, "bin"));
-  await Deno.writeTextFile(
-    join(root, "bin", "jq"),
-    native ? `#!/usr/bin/env bash\nexec '${real}' "$@"\n` : `#!/usr/bin/env bash
-'${real}' "$@" | { while IFS= read -r l; do printf '%s\\r\\n' "$l"; done; printf '%s' "$l"; }
-exit "\${PIPESTATUS[0]}"
-`,
-  );
+  await writeCrlfJq(join(root, "bin"));
   await Deno.writeTextFile(
     join(root, "bin", "specnaut"),
     "#!/usr/bin/env bash\necho token-for-test\n",
   );
-  await Deno.chmod(join(root, "bin", "jq"), 0o755);
   await Deno.chmod(join(root, "bin", "specnaut"), 0o755);
   const sep = Deno.build.os === "windows" ? ";" : ":";
   return { root, env: { PATH: `${join(root, "bin")}${sep}${Deno.env.get("PATH")}` } };

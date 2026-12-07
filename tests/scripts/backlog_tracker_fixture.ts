@@ -52,8 +52,8 @@ const TASK = JSON.stringify(CLOUD.task);
 const FAKES: Record<string, string> = {
   // An answer carries every field, asked for or not: what the session sees is
   // what the command's own --jq keeps, applied here as gh applies it. gh's --jq
-  // is built in and ends a line with LF, where a Windows jq.exe writes CRLF; and
-  // the old body is handed to that native jq as itself, never as a path MSYS
+  // is built in and ends a line with LF: -b stops a Windows jq.exe adding a CR,
+  // and keeps a value's own; the old body is handed to it as itself, never as a path MSYS
   // rewrites (`/close` would reach it as `C:/Program Files/Git/close`).
   gh: `${LOG}
 ans=""
@@ -67,7 +67,7 @@ case "$1 \${2:-}" in
 esac
 jqp=""; prev=""
 for a in "$@"; do [ "$prev" != --jq ] || jqp=$a; prev=$a; done
-[ -z "$ans" ] || if [ -n "$jqp" ]; then printf '%s' "$ans" | jq -r "$jqp" | tr -d '\\r'; else echo "$ans"; fi
+[ -z "$ans" ] || if [ -n "$jqp" ]; then printf '%s' "$ans" | jq -b -r "$jqp"; else echo "$ans"; fi
 exit 0`,
   // An issues read through `glab api` with --paginate gets a second page.
   glab: `${LOG}
