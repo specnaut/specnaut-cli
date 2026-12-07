@@ -29,7 +29,7 @@ check "the read and the scan this backend runs ship beside its scripts" \
 echo
 echo "═══ cli#846  gitlab: backlog.md names the commands ═══"
 check "the create sends its JSON on stdin, built from the scanned files" \
-  'grep -qF "jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md" .claude/skills/task/backlog.md &&
+  'grep -qF "jq --rawfile t <d>/title.txt --rawfile b <d>/body.md" .claude/skills/task/backlog.md &&
    grep -qF "glab api -X POST \"projects/<path>/issues\" -H \"Content-Type: application/json\" --input -" .claude/skills/task/backlog.md'
 check "a move is the Status:: scoped label, a close closes the issue" \
   'grep -qF "glab issue update \"\$(jq -j .target <l>)\" --repo <p> --label \"Status::\$(jq -j .status <l>)\"" .claude/skills/task/backlog.md &&

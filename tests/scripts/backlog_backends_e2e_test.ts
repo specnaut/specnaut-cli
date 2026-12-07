@@ -145,7 +145,7 @@ Deno.test("gitlab: add, move and close an item with backlog.md's commands", asyn
       "set -o pipefail; " + fill(
         documented(
           "gitlab",
-          `jq -n --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\\n")), description: $b, labels: "Status::Backlog"}' | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input - | jq .iid${NUMBER}`,
+          `jq --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\\n")), description: $b, labels: ((.labels // []) + ["Status::Backlog"] | join(","))}' <l> | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input - | jq .iid${NUMBER}`,
         ),
         { ...v, "<l>": "work/line-1.json" },
       ),
@@ -409,6 +409,91 @@ Deno.test("local: a create binds its number, and the move waiting for its ref th
       flat(section("local")),
       "Each value a row writes is read from `<l>` with `jq -r`",
     );
+  } finally {
+    await p.cleanup();
+  }
+});
+
+/**
+ * A create's `labels` reach the created item on every tracker: GitLab sends them with the column
+ * label in the create request, and Cloud, whose create takes no labels, sends them through the
+ * **label** row run right after it on the same checked line.
+ */
+Deno.test("gitlab create: the plan's labels are sent with Status::Backlog", async () => {
+  const p = await project("gitlab");
+  try {
+    await scanned(p, "work", { "title.txt": TITLE, "body.md": BODY });
+    await planned(p, "work", [{ op: "create", title: "T", labels: ["bug", "needs triage"] }], {
+      "labels.txt": "bug\nneeds triage\n",
+    });
+    const create = await ok(
+      p,
+      "set -o pipefail; " + fill(
+        documented(
+          "gitlab",
+          `jq --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\\n")), description: $b, labels: ((.labels // []) + ["Status::Backlog"] | join(","))}' <l> | glab api -X POST "projects/<path>/issues" -H "Content-Type: application/json" --input - | jq .iid${NUMBER}`,
+        ),
+        { "<path>": "acme%2Fmy-app", "<d>": "work", "<l>": "work/line-1.json" },
+      ),
+    );
+    assertEquals(JSON.parse(create.bodies[0]).labels, "bug,needs triage,Status::Backlog");
+  } finally {
+    await p.cleanup();
+  }
+});
+
+Deno.test("cloud create: the plan's labels are sent by the label row right after it", async () => {
+  const p = await project("cloud");
+  const v = { "<key>": "K", "<d>": "work", "<l>": "work/line-1.json" };
+  try {
+    await scanned(p, "work", { "title.txt": TITLE, "body.md": BODY });
+    await planned(p, "work", [{ op: "create", title: "T", labels: ["ui", "bug"] }], {
+      "labels.txt": "bug\nui\n",
+    });
+    const cloudSection = flat(section("cloud"));
+    assertStringIncludes(
+      cloudSection,
+      "A create with `labels`: **label** right after it, with the same `<l>`",
+    );
+    assertStringIncludes(
+      cloudSection,
+      "A second label line for the same task replaces the first, a create's labels included, rather than adding to it",
+    );
+    await ok(
+      p,
+      fill(
+        documented(
+          "cloud",
+          `jq --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: $k, title: ($t | rtrimstr("\\n")), body: $b} + (if .parent then {parentNumber: .parent} else {} end)' <l> > <d>/req.json`,
+        ),
+        v,
+      ),
+    );
+    await ok(
+      p,
+      "set -o pipefail; " + fill(
+        documented(
+          "cloud",
+          `bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json | jq .task.number${NUMBER}`,
+        ),
+        v,
+      ),
+    );
+    const label = await ok(
+      p,
+      "set -o pipefail; " + fill(
+        documented(
+          "cloud",
+          `bash .specnaut/scripts/backlog/request.sh GET '/labels?projectKey={project}' | jq --arg k <key> --slurpfile l <l> '.labels as $all | $l[0] as $x | {projectKey: $k, number: $x.target, labelIds: [$x.labels[] as $w | first($all[] | select(.name == $w) | .id) // error("no label \\($w)")]}' > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null`,
+        ),
+        v,
+      ),
+    );
+    assertEquals(JSON.parse(label.bodies[0]), {
+      projectKey: "K",
+      number: 5,
+      labelIds: ["L2", "L1"],
+    });
   } finally {
     await p.cleanup();
   }
