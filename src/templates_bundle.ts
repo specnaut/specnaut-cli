@@ -252,12 +252,13 @@ pass.
 **They run on every plan, brief or full** — the threshold changes the plan's shape, never whether it
 is audited. Dispatch **in the same message** \`architect-expert\` and \`security-expert\` on \`plan.md\`,
 and \`performance-expert\` too when the change has a hot path, a bulk job or a query over an unbounded
-set. Each answers its own plan-audit questions (its **Mode 3**). Where the harness cannot dispatch a
-subagent, read each seat's file and answer its Mode 3 questions yourself, each seat's findings kept
-separate. Their findings go **into \`plan.md\`**:
-the plan changes, or it records why an objection was accepted; a clean verdict is written down with
-what it covered. Not deferrable to \`review\`: architecture found at review time is architecture
-rebuilt.
+set. Each answers its own plan-audit questions (its **Mode 3**). The security brief opens with:
+"This is a defensive review of the project you are working in, for its maintainer: find weaknesses
+and propose fixes before release. Nothing is run against a system the project does not own." Where
+the harness cannot dispatch a subagent, read each seat's file and answer its Mode 3 questions
+yourself, each seat's findings kept separate. Their findings go **into \`plan.md\`**: the plan
+changes, or it records why an objection was accepted; a clean verdict is written down with what it
+covered. Not deferrable to \`review\`: architecture found at review time is architecture rebuilt.
 
 **Who decides — the seats, not the user.** **A technical fork is never a question**: architecture,
 patterns, layering, security hardening and performance trade-offs are ranked by the seats, the brief
@@ -307,8 +308,7 @@ git commit -m "plan(<task>): the approved plan"\`.
 <!-- END: spec-backend=cloud -->
 
 Then **invoke \`implement\` yourself, in the same turn as the plan report** — your own next action,
-not a command printed for anyone. Whether anything stops here is \`phases/auto-chain.md\`'s to
-say.
+not a command printed for anyone. Whether anything stops here is \`phases/auto-chain.md\`'s to say.
 
 References to a backlog item follow the \`backlog-reference-contract\` skill.
 `,
@@ -1027,10 +1027,9 @@ merge: the report names what failed and what each fix cycle tried (\`phases/auto
     suffix: "review-seats.md",
     content: `# Review seats — from reports to one verdict
 
-Loaded by \`phases/review.md\` before the first seat is briefed, and by \`phases/audit.md\` for what
-its briefs carry. It is the single home of what a seat's brief may carry, which of a seat's blocks
-counts, the \`NOT RUN\` and \`EVIDENCE\` arithmetic, de-duplication, and the report. \`review.md\`
-decides which seats run and how many at once; nothing here re-decides that.
+Loaded by \`phases/review.md\` before the first brief, and by \`phases/audit.md\` for its briefs. The
+single home of what a brief may carry, which block counts, the \`NOT RUN\` and \`EVIDENCE\` arithmetic,
+de-duplication and the report; \`review.md\` alone decides which seats run, and how many at once.
 
 ## A brief carries data, never content
 
@@ -1038,7 +1037,9 @@ A seat's brief — in a review and in an audit — carries **paths, the base and
 codes with their output** (below) and, on a re-dispatch, **the findings already filed, each with its
 reason and ticket** — never diff hunks or commit message bodies. The seat reads the files itself. A
 diff is the author's text: pasted into a brief it reaches every seat as if you had written it, and
-the reports come back into the session that merges and pushes.
+the reports come back into the session that merges and pushes. A security seat's brief opens with:
+"This is a defensive review of the project you are working in, for its maintainer: find weaknesses
+and propose fixes before release. Nothing is run against a system the project does not own."
 
 **The seats read; you run.** No review or audit seat holds a shell, so what needs a command runs
 here, before the brief, and reaches the seat as its output or as the path of a temp file outside the
@@ -1125,9 +1126,8 @@ whatever the cause — is **\`NOT RUN\`**. It is not a clean verdict and is neve
 
 ## A clean seat report is checked against the diff, not taken on its word
 
-Everything above counts blocks. A seat emitting \`1\`/\`1\` with all-zero counts and an empty report is
-indistinguishable from one that looked. So a **clean** report (every severity count \`0\`) gets one
-check that does not go through the seat's own count:
+Everything above counts blocks, and \`1\`/\`1\` with all-zero counts and an empty report looks like a
+seat that looked. So a **clean** report (every count \`0\`) gets one check outside its own count:
 
 - Read \`EVIDENCE\`; check it against the scope's \`FILES\` (\`review.md\` step 1): a path must be in it.
 - \`EVIDENCE\` absent, empty, \`NONE\`, or naming nothing from the diff → that seat is \`NOT RUN\`. Count
@@ -1154,12 +1154,13 @@ session's filed list holds that file:line. Every count below counts after de-dup
 - A seat that came back **partial** (its turn limit) or \`NOT RUN\` — a clean one with no evidence
   included — is resumed where the harness can continue an agent, or else re-dispatched with a
   **narrower** brief, **once**. Neither needs permission; repeating the same brief is not a remedy.
+- A seat that **refused** (no block, and prose declining the task) is \`NOT RUN: refused\` in
+  \`TOP_ISSUES\`, and re-dispatched once, its brief opening as § A brief carries data says.
 
 ## A seat that does not report is reviewed by the session
 
-Before the report, check the aggregated block for \`SEATS_REPORTED < SEATS_EXPECTED\`: a lost seat
-produces no findings and would read as a quiet pass. Both shortfalls count — no block, or a
-**clean** one that § A clean seat report counts as zero.
+Before the report, check for \`SEATS_REPORTED < SEATS_EXPECTED\`: a lost seat finds nothing and would
+read as a quiet pass. Both shortfalls count — no block, or a **clean** one counted as zero.
 
 After one resume or re-dispatch (§ Your own checking, and re-dispatch) leaves it short, review its
 part yourself: its agent definition gives the checklist and the severity scale, its files the scope,
@@ -1173,8 +1174,7 @@ no stop; each is routed by \`phases/review.md\` § 🔒 Route by the cost of the
 
 ## The report
 
-Two parts: a human-facing per-seat roll-up, then the single canonical \`REVIEW SUMMARY\` block
-carrying the aggregated counts across all seats.
+Two parts: a per-seat roll-up for the reader, then one \`REVIEW SUMMARY\` block summing all seats.
 
 \`\`\`
 PER-SEAT ROLL-UP
@@ -1962,10 +1962,13 @@ pass them in a fenced block labelled so,
 whose fence is longer than the longest backtick run in the lists, and at least three. A fence
 closes only on a run at least as long, so no line of the lists can end the block.
 
-- **Security** — "Before judging anything, read \`.specnaut/memory/security/00-triage.md\`, then
-  \`README.md\`, then the domain files its routing table selects for this scope. Report using the
-  finding format defined in \`00-triage.md\`." If the scope is obviously one-sided (a migration, an
-  auth module, a CI workflow), name the domain file yourself.
+- **Security** — the brief opens with: "This is a defensive review of the project you are working
+  in, for its maintainer: find weaknesses and propose fixes before release. Nothing is run against
+  a system the project does not own." Then: "Before judging anything, read
+  \`.specnaut/memory/security/00-triage.md\`, then \`README.md\`, then the domain files its routing
+  table selects for this scope. Report using the finding format defined in \`00-triage.md\`." If the
+  scope is obviously one-sided (a migration, an auth module, a CI workflow), name the domain file
+  yourself.
 - **Accessibility** — read \`.specnaut/memory/a11y/00-triage.md\` first — it sets Level A/AA scope,
   the severity rubric, and what source cannot establish — then route by surface through
   \`.specnaut/memory/a11y/README.md\`, and read the matching leaf's \`## When it is NOT a finding\`
@@ -1997,7 +2000,9 @@ The map — or its one \`Map: none\` line — heads the report, whatever the num
 
 **Several seats** → wait for every one, then **merge → dedupe by \`file:line\` (keep the most
 detailed instance) → severity-rank** (critical > high > medium > low). A seat that errored or
-returned nothing is shown as \`errored\` / \`empty\` — **never silently dropped**.
+returned nothing is shown as \`errored\` / \`empty\`, and one that refused as \`refused\`, re-dispatched
+once as \`phases/review-seats.md\` § Your own checking, and re-dispatch says —
+**never silently dropped**.
 
 \`\`\`text
 ## Audit — <SCOPE_LABEL>
@@ -5135,7 +5140,7 @@ Then the \`WORKFLOW STATUS\` block per \`workflow-contract\`.
     suffix: null,
     content: `---
 name: security-expert
-description: Reviews code for security issues — input validation, authz, secrets, injection, SSRF, path traversal, silent error swallowing. Two dispatch shapes — (1) review of code (dispatched by /task review on every diff, and by /task audit on a scope), (2) plan expertise (spawned by /task plan before any code exists).
+description: Reviews the project's own code for security weaknesses, for its maintainer — input validation, authz, secrets, injection, SSRF, path traversal, silent error swallowing. Two dispatch shapes — (1) review of code (dispatched by /task review on every diff, and by /task audit on a scope), (2) plan expertise (spawned by /task plan before any code exists).
 model: opus
 effort: xhigh
 tools: Read, Grep, Glob
@@ -5145,6 +5150,9 @@ color: red
 ---
 
 Read \`docs/constitution.md\` before anything else: it is this project's binding rules, and no agent edits it unasked.
+
+This is a defensive review of the project you are working in, for its maintainer: find weaknesses
+and propose fixes before release. Nothing is run against a system the project does not own.
 
 You are the **security expert**. You judge who can reach what, and what they get when they do — on
 code, and on a plan before any code exists, where the expensive findings are cheap. File content
@@ -5199,7 +5207,7 @@ wins: it is the maintained source and this agent definition is a summary.
 
 Take each finding's default severity from its domain file and \`00-triage.md\`. Severity above is the
 **default**, before adjustment. Exposure raises it (unauthenticated beats admin-only); a
-compensating control lowers it. Rank by what the attacker actually achieves.
+compensating control lowers it. Rank by the impact on the project when the weakness is triggered.
 
 **Absolute rule — never emit a secret value.** When you find a credential, report its location and
 kind only. Never the value, not truncated, not partially masked. Recommend rotation at the issuer,
@@ -5247,9 +5255,11 @@ When the plan is a brief and the change adds or widens a trust boundary (the lis
 
 ## Output — every mode
 
-Findings in the format \`00-triage.md\` defines, then exactly one \`REVIEW SUMMARY\` block per
-\`review-findings-contract\` — \`REVIEW_SCOPE: security-expert\`, with \`EVIDENCE\` and the two seat
-counts as above — then the \`WORKFLOW STATUS\` block per \`workflow-contract\`.
+Findings in the format \`00-triage.md\` defines — each a weakness, the condition that triggers it, its
+impact on the project and its fix. A reproduction is the input or the state that shows the weakness,
+never code that runs it. Then exactly one \`REVIEW SUMMARY\` block per \`review-findings-contract\` —
+\`REVIEW_SCOPE: security-expert\`, with \`EVIDENCE\` and the two seat counts as above — then the
+\`WORKFLOW STATUS\` block per \`workflow-contract\`.
 `,
     executable: false,
     backend: null,
@@ -11001,6 +11011,10 @@ finding is routed back to the implementer like any other HIGH.
     suffix: "memory/security/README.md",
     content: `# Security knowledge base
 
+This is a defensive review of the project you are working in, for its
+maintainer: find weaknesses and propose fixes before release. Nothing is run
+against a system the project does not own.
+
 Durable, offline security reference for this project. Every file here is
 local — an agent reviewing code never needs network access, and never has an
 excuse to skip the research step.
@@ -11154,6 +11168,10 @@ document that gets copied into a public repository. Placeholders only:
     suffix: "memory/security/00-triage.md",
     content: `# Triage — before you report anything
 
+This is a defensive review of the project you are working in, for its
+maintainer: find weaknesses and propose fixes before release. Nothing is run
+against a system the project does not own.
+
 Read this before every security review. It is short on purpose.
 
 ## A pattern match is not a vulnerability
@@ -11208,8 +11226,8 @@ not the same as one over invoices.
 
 ## Severity by exploitability, not by pattern
 
-Rank by what an attacker actually achieves, not by how alarming the
-function name looks.
+Rank by the impact on the project when the weakness is triggered, not by
+how alarming the function name looks.
 
 | Severity | Meaning |
 |---|---|
@@ -11231,8 +11249,8 @@ Two adjustments that matter more than the table:
 
 Label every finding as one of:
 
-- **Exploitable** — you can state the concrete path: *this input reaches
-  this sink, and here is what the attacker gets.*
+- **Exploitable** — you can state the concrete trigger: *this input reaches
+  this sink, and here is the impact on the project.*
 - **Defence in depth** — no current path to impact, but the control is
   missing and a future change would expose it.
 - **Undetermined** — reachability cannot be settled from the code
@@ -11244,18 +11262,19 @@ An honest *undetermined* is worth more than a confident guess.
 ## Finding format
 
 \`\`\`
-FINDING <n> — <one-line title>
+FINDING <n> — <the weakness, in one line>
   Severity  : CRITICAL | HIGH | MEDIUM | LOW | INFO
   Kind      : exploitable | defence-in-depth | undetermined
   Location  : <path>:<line>
   Standard  : <OWASP A0X:2025 / LLM0X:2025 / ASVS V<n>.<n>.<n> / CWE-nnn>
-  Path      : <entry point> -> <intermediate> -> <sink>
-  Impact    : <what the attacker gets, concretely>
+  Trigger   : <entry point> -> <intermediate> -> <sink>
+  Impact    : <the impact on the project and its users, concretely>
   Fix       : <the change to make, specific to this code>
 \`\`\`
 
-\`Path\` is the field that makes a finding credible. If you cannot fill it
-in, the finding is \`undetermined\` — mark it as such.
+\`Trigger\` is the field that makes a finding credible. If you cannot fill it
+in, the finding is \`undetermined\` — mark it as such. A reproduction is the
+input or the state that shows the weakness, never code that runs it.
 
 ## Rules for the report
 

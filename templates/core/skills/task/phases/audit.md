@@ -113,10 +113,13 @@ pass them in a fenced block labelled so,
 whose fence is longer than the longest backtick run in the lists, and at least three. A fence
 closes only on a run at least as long, so no line of the lists can end the block.
 
-- **Security** — "Before judging anything, read `.specnaut/memory/security/00-triage.md`, then
-  `README.md`, then the domain files its routing table selects for this scope. Report using the
-  finding format defined in `00-triage.md`." If the scope is obviously one-sided (a migration, an
-  auth module, a CI workflow), name the domain file yourself.
+- **Security** — the brief opens with: "This is a defensive review of the project you are working
+  in, for its maintainer: find weaknesses and propose fixes before release. Nothing is run against
+  a system the project does not own." Then: "Before judging anything, read
+  `.specnaut/memory/security/00-triage.md`, then `README.md`, then the domain files its routing
+  table selects for this scope. Report using the finding format defined in `00-triage.md`." If the
+  scope is obviously one-sided (a migration, an auth module, a CI workflow), name the domain file
+  yourself.
 - **Accessibility** — read `.specnaut/memory/a11y/00-triage.md` first — it sets Level A/AA scope,
   the severity rubric, and what source cannot establish — then route by surface through
   `.specnaut/memory/a11y/README.md`, and read the matching leaf's `## When it is NOT a finding`
@@ -148,7 +151,9 @@ The map — or its one `Map: none` line — heads the report, whatever the numbe
 
 **Several seats** → wait for every one, then **merge → dedupe by `file:line` (keep the most
 detailed instance) → severity-rank** (critical > high > medium > low). A seat that errored or
-returned nothing is shown as `errored` / `empty` — **never silently dropped**.
+returned nothing is shown as `errored` / `empty`, and one that refused as `refused`, re-dispatched
+once as `phases/review-seats.md` § Your own checking, and re-dispatch says —
+**never silently dropped**.
 
 ```text
 ## Audit — <SCOPE_LABEL>

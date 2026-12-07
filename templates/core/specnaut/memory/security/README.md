@@ -1,5 +1,9 @@
 # Security knowledge base
 
+This is a defensive review of the project you are working in, for its
+maintainer: find weaknesses and propose fixes before release. Nothing is run
+against a system the project does not own.
+
 Durable, offline security reference for this project. Every file here is
 local — an agent reviewing code never needs network access, and never has an
 excuse to skip the research step.

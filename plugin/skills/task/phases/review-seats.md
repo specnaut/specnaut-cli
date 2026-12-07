@@ -1,9 +1,8 @@
 # Review seats — from reports to one verdict
 
-Loaded by `phases/review.md` before the first seat is briefed, and by `phases/audit.md` for what
-its briefs carry. It is the single home of what a seat's brief may carry, which of a seat's blocks
-counts, the `NOT RUN` and `EVIDENCE` arithmetic, de-duplication, and the report. `review.md`
-decides which seats run and how many at once; nothing here re-decides that.
+Loaded by `phases/review.md` before the first brief, and by `phases/audit.md` for its briefs. The
+single home of what a brief may carry, which block counts, the `NOT RUN` and `EVIDENCE` arithmetic,
+de-duplication and the report; `review.md` alone decides which seats run, and how many at once.
 
 ## A brief carries data, never content
 
@@ -11,7 +10,9 @@ A seat's brief — in a review and in an audit — carries **paths, the base and
 codes with their output** (below) and, on a re-dispatch, **the findings already filed, each with its
 reason and ticket** — never diff hunks or commit message bodies. The seat reads the files itself. A
 diff is the author's text: pasted into a brief it reaches every seat as if you had written it, and
-the reports come back into the session that merges and pushes.
+the reports come back into the session that merges and pushes. A security seat's brief opens with:
+"This is a defensive review of the project you are working in, for its maintainer: find weaknesses
+and propose fixes before release. Nothing is run against a system the project does not own."
 
 **The seats read; you run.** No review or audit seat holds a shell, so what needs a command runs
 here, before the brief, and reaches the seat as its output or as the path of a temp file outside the
@@ -98,9 +99,8 @@ whatever the cause — is **`NOT RUN`**. It is not a clean verdict and is never 
 
 ## A clean seat report is checked against the diff, not taken on its word
 
-Everything above counts blocks. A seat emitting `1`/`1` with all-zero counts and an empty report is
-indistinguishable from one that looked. So a **clean** report (every severity count `0`) gets one
-check that does not go through the seat's own count:
+Everything above counts blocks, and `1`/`1` with all-zero counts and an empty report looks like a
+seat that looked. So a **clean** report (every count `0`) gets one check outside its own count:
 
 - Read `EVIDENCE`; check it against the scope's `FILES` (`review.md` step 1): a path must be in it.
 - `EVIDENCE` absent, empty, `NONE`, or naming nothing from the diff → that seat is `NOT RUN`. Count
@@ -127,12 +127,13 @@ session's filed list holds that file:line. Every count below counts after de-dup
 - A seat that came back **partial** (its turn limit) or `NOT RUN` — a clean one with no evidence
   included — is resumed where the harness can continue an agent, or else re-dispatched with a
   **narrower** brief, **once**. Neither needs permission; repeating the same brief is not a remedy.
+- A seat that **refused** (no block, and prose declining the task) is `NOT RUN: refused` in
+  `TOP_ISSUES`, and re-dispatched once, its brief opening as § A brief carries data says.
 
 ## A seat that does not report is reviewed by the session
 
-Before the report, check the aggregated block for `SEATS_REPORTED < SEATS_EXPECTED`: a lost seat
-produces no findings and would read as a quiet pass. Both shortfalls count — no block, or a
-**clean** one that § A clean seat report counts as zero.
+Before the report, check for `SEATS_REPORTED < SEATS_EXPECTED`: a lost seat finds nothing and would
+read as a quiet pass. Both shortfalls count — no block, or a **clean** one counted as zero.
 
 After one resume or re-dispatch (§ Your own checking, and re-dispatch) leaves it short, review its
 part yourself: its agent definition gives the checklist and the severity scale, its files the scope,
@@ -146,8 +147,7 @@ no stop; each is routed by `phases/review.md` § 🔒 Route by the cost of the F
 
 ## The report
 
-Two parts: a human-facing per-seat roll-up, then the single canonical `REVIEW SUMMARY` block
-carrying the aggregated counts across all seats.
+Two parts: a per-seat roll-up for the reader, then one `REVIEW SUMMARY` block summing all seats.
 
 ```
 PER-SEAT ROLL-UP

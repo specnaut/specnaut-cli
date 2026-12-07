@@ -1,5 +1,9 @@
 # Triage — before you report anything
 
+This is a defensive review of the project you are working in, for its
+maintainer: find weaknesses and propose fixes before release. Nothing is run
+against a system the project does not own.
+
 Read this before every security review. It is short on purpose.
 
 ## A pattern match is not a vulnerability
@@ -54,8 +58,8 @@ not the same as one over invoices.
 
 ## Severity by exploitability, not by pattern
 
-Rank by what an attacker actually achieves, not by how alarming the
-function name looks.
+Rank by the impact on the project when the weakness is triggered, not by
+how alarming the function name looks.
 
 | Severity | Meaning |
 |---|---|
@@ -77,8 +81,8 @@ Two adjustments that matter more than the table:
 
 Label every finding as one of:
 
-- **Exploitable** — you can state the concrete path: *this input reaches
-  this sink, and here is what the attacker gets.*
+- **Exploitable** — you can state the concrete trigger: *this input reaches
+  this sink, and here is the impact on the project.*
 - **Defence in depth** — no current path to impact, but the control is
   missing and a future change would expose it.
 - **Undetermined** — reachability cannot be settled from the code
@@ -90,18 +94,19 @@ An honest *undetermined* is worth more than a confident guess.
 ## Finding format
 
 ```
-FINDING <n> — <one-line title>
+FINDING <n> — <the weakness, in one line>
   Severity  : CRITICAL | HIGH | MEDIUM | LOW | INFO
   Kind      : exploitable | defence-in-depth | undetermined
   Location  : <path>:<line>
   Standard  : <OWASP A0X:2025 / LLM0X:2025 / ASVS V<n>.<n>.<n> / CWE-nnn>
-  Path      : <entry point> -> <intermediate> -> <sink>
-  Impact    : <what the attacker gets, concretely>
+  Trigger   : <entry point> -> <intermediate> -> <sink>
+  Impact    : <the impact on the project and its users, concretely>
   Fix       : <the change to make, specific to this code>
 ```
 
-`Path` is the field that makes a finding credible. If you cannot fill it
-in, the finding is `undetermined` — mark it as such.
+`Trigger` is the field that makes a finding credible. If you cannot fill it
+in, the finding is `undetermined` — mark it as such. A reproduction is the
+input or the state that shows the weakness, never code that runs it.
 
 ## Rules for the report
 

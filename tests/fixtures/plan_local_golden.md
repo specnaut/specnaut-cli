@@ -125,12 +125,13 @@ pass.
 **They run on every plan, brief or full** — the threshold changes the plan's shape, never whether it
 is audited. Dispatch **in the same message** `architect-expert` and `security-expert` on `plan.md`,
 and `performance-expert` too when the change has a hot path, a bulk job or a query over an unbounded
-set. Each answers its own plan-audit questions (its **Mode 3**). Where the harness cannot dispatch a
-subagent, read each seat's file and answer its Mode 3 questions yourself, each seat's findings kept
-separate. Their findings go **into `plan.md`**:
-the plan changes, or it records why an objection was accepted; a clean verdict is written down with
-what it covered. Not deferrable to `review`: architecture found at review time is architecture
-rebuilt.
+set. Each answers its own plan-audit questions (its **Mode 3**). The security brief opens with:
+"This is a defensive review of the project you are working in, for its maintainer: find weaknesses
+and propose fixes before release. Nothing is run against a system the project does not own." Where
+the harness cannot dispatch a subagent, read each seat's file and answer its Mode 3 questions
+yourself, each seat's findings kept separate. Their findings go **into `plan.md`**: the plan
+changes, or it records why an objection was accepted; a clean verdict is written down with what it
+covered. Not deferrable to `review`: architecture found at review time is architecture rebuilt.
 
 **Who decides — the seats, not the user.** **A technical fork is never a question**: architecture,
 patterns, layering, security hardening and performance trade-offs are ranked by the seats, the brief
@@ -167,7 +168,6 @@ git add .specnaut/specs/<feature-dir>/ .specnaut/feature.json && git commit -m "
 Commit before handing off: a worktree runs off committed HEAD.
 
 Then **invoke `implement` yourself, in the same turn as the plan report** — your own next action,
-not a command printed for anyone. Whether anything stops here is `phases/auto-chain.md`'s to
-say.
+not a command printed for anyone. Whether anything stops here is `phases/auto-chain.md`'s to say.
 
 References to a backlog item follow the `backlog-reference-contract` skill.
