@@ -179,7 +179,7 @@ if [ -n "$EPIC_ISSUE" ] && [ "$HAS_GIT" = true ]; then
     _cur=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
     # Read as "no branch yet", a failed lookup would mint the epic a second branch.
     EPIC_BRANCH=$(bash "$SCRIPT_DIR/epic-branch.sh" "$EPIC_ISSUE") || {
-        >&2 echo "Error: the epic branch lookup failed (exit $?)"
+        >&2 echo "Error: the epic branch lookup failed (exit $?). Repair: exit 1, install jq; exit 4, keep the branch it lists with the newest commit and archive each other one (git tag specnaut-archive/<b> <b> && git branch -D <b>); then run this again."
         exit 1
     }
     if [ -n "$EPIC_BRANCH" ]; then
@@ -237,7 +237,7 @@ fi
 # already: a truncated name would be another branch, so it is refused instead.
 MAX_BRANCH_LENGTH=244
 if [ -n "$EPIC_BRANCH" ] && [ ${#EPIC_BRANCH} -gt $MAX_BRANCH_LENGTH ]; then
-    >&2 echo "Error: the epic's branch '$EPIC_BRANCH' is over GitHub's $MAX_BRANCH_LENGTH-byte limit; rename it and try again."
+    >&2 echo "Error: the epic's branch '$EPIC_BRANCH' is over GitHub's $MAX_BRANCH_LENGTH-byte limit. Repair: rename it under the limit (git branch -m), then run this again."
     exit 1
 elif [ ${#BRANCH_NAME} -gt $MAX_BRANCH_LENGTH ]; then
     # Trim the suffix to what the prefix (timestamp 15, or sequential 3, plus a hyphen) leaves,
@@ -252,12 +252,12 @@ elif [ ${#BRANCH_NAME} -gt $MAX_BRANCH_LENGTH ]; then
     >&2 echo "[specify] Truncated to: $BRANCH_NAME (${#BRANCH_NAME} bytes)"
 fi
 
-
 FEATURE_DIR="$SPECS_DIR/$BRANCH_NAME"
 SPEC_FILE="$FEATURE_DIR/plan.md"
 
 # A failed create or switch says so in fixed text with git's exit code, never in
 # git's message: it quotes refs and paths a committer chose (cli#752).
+_SWITCH_REPAIR="set the uncommitted changes aside (git stash push --include-untracked), run this again, and report the stash; a branch checked out in another worktree (git worktree list) is planned from there."
 if [ "$DRY_RUN" != true ]; then
     _switch_rc=0
     if [ "$HAS_GIT" = true ] && [ -n "$EPIC_BRANCH" ]; then
@@ -265,7 +265,7 @@ if [ "$DRY_RUN" != true ]; then
         # point of the lookup, so it needs no --allow-existing-branch.
         [ "$_cur" = "$EPIC_BRANCH" ] || git checkout -q "$EPIC_BRANCH" >/dev/null 2>&1 || _switch_rc=$?
         if [ "$_switch_rc" != 0 ]; then
-            >&2 echo "Error: Failed to switch to the epic's branch '$EPIC_BRANCH' (git exit $_switch_rc). Please resolve any local changes or conflicts and try again."
+            >&2 echo "Error: Failed to switch to the epic's branch '$EPIC_BRANCH' (git exit $_switch_rc). Repair: $_SWITCH_REPAIR"
             exit 1
         fi
     elif [ "$HAS_GIT" = true ]; then
@@ -279,18 +279,18 @@ if [ "$DRY_RUN" != true ]; then
                     # Already on the branch: continue; otherwise switch to it instead of failing.
                     [ "$current_branch" = "$BRANCH_NAME" ] || git checkout -q "$BRANCH_NAME" >/dev/null 2>&1 || _switch_rc=$?
                     if [ "$_switch_rc" != 0 ]; then
-                        >&2 echo "Error: Failed to switch to existing branch '$BRANCH_NAME' (git exit $_switch_rc). Please resolve any local changes or conflicts and try again."
+                        >&2 echo "Error: Failed to switch to existing branch '$BRANCH_NAME' (git exit $_switch_rc). Repair: $_SWITCH_REPAIR"
                         exit 1
                     fi
                 elif [ "$USE_TIMESTAMP" = true ]; then
-                    >&2 echo "Error: Branch '$BRANCH_NAME' already exists. Rerun to get a new timestamp or use a different --short-name."
+                    >&2 echo "Error: Branch '$BRANCH_NAME' already exists. Repair: run this again - a new second is a new timestamp."
                     exit 1
                 else
-                    >&2 echo "Error: Branch '$BRANCH_NAME' already exists. Please use a different feature name or specify a different number with --number."
+                    >&2 echo "Error: Branch '$BRANCH_NAME' already exists. Repair: run this again without --number, which takes the next free number."
                     exit 1
                 fi
             else
-                >&2 echo "Error: Failed to create git branch '$BRANCH_NAME' (git exit $_create_rc). Please check your git configuration and try again."
+                >&2 echo "Error: Failed to create git branch '$BRANCH_NAME' (git exit $_create_rc). Repair: once no other git command holds the repository (.git/index.lock), run this again."
                 exit 1
             fi
         fi

@@ -41,9 +41,9 @@ Pick a short name (2–4 words, `add-user-auth`), then:
 itself when its **open children** command prints a number; neither: no `--epic`. A command that
 fails: say so, and pass none.
 
-Read `BRANCH_NAME`, `SPEC_FILE` and the feature directory from the JSON. A non-zero exit is a stop:
-never retried with `--allow-existing-branch`, never answered by switching branches by hand. **Before
-the next command**, write
+Read `BRANCH_NAME`, `SPEC_FILE` and the feature directory from the JSON. A non-zero exit takes the
+`Repair:` it prints (`SKILL.md` § A refusal names its repair) — never `--allow-existing-branch`,
+never a branch switched to by hand. **Before the next command**, write
 `{ "feature_directory": "<dir>", "linked_issue": <N or null> }` to `.specnaut/feature.json`: `<dir>`
 is the real `.specnaut/specs/<prefix>-<name>`, repo-relative, never absolute — it is committed. Every
 feature-path script reads it first, and `merge` reads `linked_issue` to close the item. Then:

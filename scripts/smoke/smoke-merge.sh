@@ -103,7 +103,8 @@ check "the removal is its own commit, not folded into the merge (#587 AC4)" \
     [ "$(git rev-parse HEAD~1)" = "$head" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] &&
     [ "$(git log -1 --format=%s)" = "chore(7): remove the spec directory for the shipped feature" ])'
 # An epic is one tree: a per-child removal hits one directory N times. The
-# script takes exactly one argument, the landed branch, never a child id.
+# script takes one branch, the landed one, never a child list (cli#867 added
+# the closed item's number after it).
 check "an epic removes one directory once: the script takes one branch, never a child list (#587 AC5)" \
   '(m_shipped && bash .specnaut/scripts/bash/remove-spec.sh 007-x 008-y >/dev/null 2>&1; [ $? = 2 ] &&
     [ -f .specnaut/specs/007-x/plan.md ])'
@@ -117,7 +118,7 @@ check "the removal takes feature.json with it, not just the directory (#587)" \
 check "a skip is reported, never silent: exit 22 and the reason (#587 AC6)" \
   '(m_shipped && git switch -q -c elsewhere &&
     out=$(bash .specnaut/scripts/bash/remove-spec.sh 007-x 2>&1); [ $? = 22 ] &&
-    grep -qF "remove-spec: skipped — HEAD is not main" <<<"$out")'
+    grep -qF "remove-spec: skipped - HEAD is not main" <<<"$out")'
 # orphan-specs.md walks the same directories and must NOT delete, and says why
 # that does not contradict the phase that does — or one of the two reads as a bug.
 # Instruction only: orphan detection is an agent procedure; no script walks the specs.

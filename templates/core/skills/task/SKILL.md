@@ -109,6 +109,13 @@ item `/task add` creates, also generate its spec — read `spec-autogen.md` and 
 4. **Execute** the procedure end-to-end, with the addendum applied.
 5. **Decide whether to chain** (below).
 
+## A refusal names its repair
+
+A bundled script that refuses names its repair — a `Repair:` on its error line, its usage line for
+a call it could not read, or the phase line that maps its exit. Apply it and run the script again,
+in the same turn. Only the same refusal
+after its repair, a second time, stops the run, reported with what each attempt tried.
+
 ## Chain decision
 
 After the verb completes successfully:

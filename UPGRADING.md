@@ -50,6 +50,20 @@ reviews that seat's part itself and labels it `session review`; the review's `SE
 names the seat, and its verdict is `needs_followup` at best, never `pass`. The merge proceeds on the
 combined findings. Before, a missing seat stopped an unattended run before the merge.
 
+## 10.1.0 → next release
+
+### A spec-folder script that refuses names its repair
+
+Run `specnaut upgrade`; nothing else is needed. `create-new-feature.sh`, `check-prerequisites.sh`
+and `remove-spec.sh` now print a `Repair:` with each refusal, and `/task plan`, `implement` and the
+merge's closeout apply it and run the script again instead of stopping. Only the same refusal after
+its repair, a second time, stops the run. `remove-spec.sh <branch> <n>` takes the closed item's
+number: when it cannot remove the spec directory, it keeps it and removes `.specnaut/feature.json`
+alone (exit 26), so a cleanup that skipped no longer holds the next task. A refusal line it prints
+reads `remove-spec: skipped - <reason>. Repair: <what to do>`; a script of yours that matched the
+old `skipped —` text needs the ASCII hyphen. On a Cloud spec backend, `implement` reads the pulled
+plan and no longer runs `check-prerequisites.sh`, which always failed there.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

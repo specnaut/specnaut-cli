@@ -142,7 +142,7 @@ check_feature_branch() {
 
     if ! is_feature_branch_name "$branch"; then
         echo "ERROR: Not on a feature branch. Current branch: $(_printable "$raw")" >&2
-        echo "Feature branches should be named like: 001-feature-name, 1234-feature-name, or 20260319-143022-feature-name" >&2
+        echo "Repair: check out the feature's branch, the last segment of feature_directory in .specnaut/feature.json (named like 001-feature-name or 20260319-143022-feature-name), or run /task plan to create one." >&2
         return 1
     fi
 
@@ -193,7 +193,7 @@ find_feature_dir_by_prefix() {
     else
         # Multiple matches - this shouldn't happen with proper naming convention
         echo "ERROR: Multiple spec directories found with prefix '$prefix': $(_printable "${matches[*]}")" >&2
-        echo "Please ensure only one spec directory exists per prefix." >&2
+        echo "Repair: name the feature's own directory as feature_directory in .specnaut/feature.json." >&2
         return 1
     fi
 }

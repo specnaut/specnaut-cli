@@ -3,16 +3,22 @@
 # (phases/merge-close.md, spec 042). Run on the base branch after the merge
 # landed and the backlog item closed. Two forms:
 #
-#   remove-spec.sh <landed-branch>    the directory and .specnaut/feature.json
-#   remove-spec.sh --marker-only <n>  .specnaut/feature.json alone (cli#760):
-#                                     its linked_issue must be <n>, else 22
+#   remove-spec.sh <landed-branch> [<n>]  the directory and .specnaut/feature.json
+#   remove-spec.sh --marker-only <n>      .specnaut/feature.json alone (cli#760):
+#                                         its linked_issue must be <n>, else 22
+#
+# With <n>, the item the closeout closed, a directory the form below cannot
+# take is kept and the marker goes alone, as --marker-only <n> (exit 26): a
+# cleanup that skips its directory never leaves the marker the next task's
+# intake gate reads as an unsettled landing (cli#867).
 #
 # The directory form, below. The marker form checks the same HEAD, index,
 # tracking and staged-path rules over that one path, and never touches a
 # directory: one the file names is left in place, tracked. merge-close.md
 # runs it for a marker that names none; the directory form takes both.
 #
-# Five conditions, all required, else nothing is touched: HEAD is the base;
+# Five conditions, all required, else nothing is touched (but <n>'s marker,
+# above): HEAD is the base;
 # `.specnaut/feature.json` names a `feature_directory`; it exists; it is in
 # git history (so the removal is lossless — `git log --all -- <dir>` brings
 # it back); and it is the landed feature's directory: relative, no `..`, not
@@ -26,12 +32,15 @@
 # under it that git does not track (ignored ones included) are in no commit:
 # they are listed, quoted, and kept — never deleted.
 #
+# Every skip (22) prints its reason and its repair on one line.
+#
 # Exit — the full table; phases/merge-close.md maps each one:
 #   0  removed and pushed: nothing is left under the directory
 #   2  usage
 #   3  the base branch is unknown
 #   7  the push was rejected (the commit stays on the local base)
-#   22 skipped — the condition that failed is printed, and nothing changed
+#   22 skipped — the condition that failed is printed, with its repair, and
+#      nothing changed
 #   23 something else was staged after the check (the removal undone, the
 #      rest left staged, nothing committed)
 #   24 the tracked files are removed and pushed, but files git does not
@@ -39,8 +48,10 @@
 #   25 a git step between the removal and its commit failed — the commit
 #      itself, refused by a signing key (no hook runs): the removal undone
 #      (`git restore` of this script's two paths), nothing committed
+#   26 given <n>: the directory could not be taken (the reason is printed)
+#      and stays; .specnaut/feature.json alone is removed and pushed
 #
-# Usage: remove-spec.sh <landed-branch>   (the feature branch just landed)
+# Usage: remove-spec.sh <landed-branch> [<n>]   (the feature branch just landed)
 #        remove-spec.sh --marker-only <n>
 set -euo pipefail
 export GIT_OPTIONAL_LOCKS=0
@@ -49,42 +60,54 @@ export GIT_OPTIONAL_LOCKS=0
 shopt -s expand_aliases
 alias git='git -c core.hooksPath=/dev/null'
 here=$(CDPATH="" cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-skip() { echo "remove-spec: skipped — $*" >&2; exit 22; }
+# skip <reason> <repair> - nothing changed; the repair is what to do before running it again.
+skip() { echo "remove-spec: skipped - $1. Repair: $2" >&2; exit 22; }
 
-marker="" landed="" dir=""
-if [ $# -eq 2 ] && [ "$1" = --marker-only ] && [[ $2 =~ ^[1-9][0-9]{0,9}$ ]]; then
-  marker=$2
-elif [ $# -ne 1 ] || [[ ! $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
-  echo "usage: remove-spec.sh <landed-branch> | remove-spec.sh --marker-only <n>" >&2
-  exit 2
+item="" landed="" dir="" kept="" why=""
+number='^[1-9][0-9]{0,9}$'
+if [ $# -eq 2 ] && [ "$1" = --marker-only ] && [[ $2 =~ $number ]]; then
+  item=$2
+elif { [ $# -eq 1 ] || { [ $# -eq 2 ] && [[ $2 =~ $number ]]; }; } && [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+  landed=$1 item=${2-}
 else
-  landed=$1
+  echo "usage: remove-spec.sh <landed-branch> [<n>] | remove-spec.sh --marker-only <n>" >&2
+  exit 2
 fi
+
+# take_dir - sets $dir to the landed feature's directory when every directory
+# condition holds; else returns 1, the failed condition in $why.
+take_dir() {
+  local d name
+  d=$(sed -n 's/.*"feature_directory"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .specnaut/feature.json | sed -n 1p)
+  [ -n "$d" ] || { why="feature.json names no feature_directory"; return 1; }
+  d=${d%/}
+  case $d in
+    .specnaut/specs/*) ;;
+    *) why="'$d' is not under .specnaut/specs/"; return 1 ;;
+  esac
+  name=${d#.specnaut/specs/}
+  [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { why="'$d' is not one feature directory directly under .specnaut/specs/"; return 1; }
+  [ "$name" = "$landed" ] || { why="'$d' is not the spec of $landed, the branch that landed - feature.json is stale"; return 1; }
+  [ ! -L "$d" ] || { why="'$d' is a link"; return 1; }
+  [ -d "$d" ] || { why="'$d' does not exist"; return 1; }
+  # Compared with the physical root, not with `cd -P .specnaut/specs`: a linked
+  # `.specnaut/specs` resolves both sides to the same place elsewhere.
+  [ "$(cd -P "$d" && pwd)" = "$(pwd -P)/.specnaut/specs/$name" ] || { why="'$d' resolves outside .specnaut/specs/ - a link on its path"; return 1; }
+  [ -n "$(git log --all --oneline -1 -- "$d")" ] || { why="'$d' is in no commit - deleting it would destroy the only copy"; return 1; }
+  dir=$d
+}
 base=$(bash "$here/base-branch.sh") || exit 3
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-[ "$(git symbolic-ref --quiet --short HEAD || true)" = "$base" ] || skip "HEAD is not $base"
-[ -f .specnaut/feature.json ] || skip "no .specnaut/feature.json"
+[ "$(git symbolic-ref --quiet --short HEAD || true)" = "$base" ] || skip "HEAD is not $base" "check out $base, then run this again"
+[ -f .specnaut/feature.json ] || skip "no .specnaut/feature.json" "none - no marker is left to hold the next task"
 id=$(sed -n 's/.*"linked_issue"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .specnaut/feature.json | sed -n 1p)
-if [ -n "$marker" ]; then
-  [ "$id" = "$marker" ] || skip "feature.json does not link #$marker"
-else
-  dir=$(sed -n 's/.*"feature_directory"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .specnaut/feature.json | sed -n 1p)
-  [ -n "$dir" ] || skip "feature.json names no feature_directory"
-  dir=${dir%/}
-  case $dir in
-    .specnaut/specs/*) ;;
-    *) skip "'$dir' is not under .specnaut/specs/" ;;
-  esac
-  name=${dir#.specnaut/specs/}
-  [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || skip "'$dir' is not one feature directory directly under .specnaut/specs/"
-  [ "$name" = "$landed" ] || skip "'$dir' is not the spec of $landed, the branch that landed — feature.json is stale"
-  [ ! -L "$dir" ] || skip "'$dir' is a link"
-  [ -d "$dir" ] || skip "'$dir' does not exist"
-  # Compared with the physical root, not with `cd -P .specnaut/specs`: a linked
-  # `.specnaut/specs` resolves both sides to the same place elsewhere.
-  [ "$(cd -P "$dir" && pwd)" = "$(pwd -P)/.specnaut/specs/$name" ] || skip "'$dir' resolves outside .specnaut/specs/ — a link on its path"
-  [ -n "$(git log --all --oneline -1 -- "$dir")" ] || skip "'$dir' is in no commit — deleting it would destroy the only copy"
+if [ -n "$landed" ] && ! take_dir; then
+  [ -n "$item" ] || skip "$why" "run this again with the closed item's number, remove-spec.sh $landed <n>: the marker goes alone"
+  kept=$why
+fi
+if [ -z "$dir" ]; then
+  [ "$id" = "$item" ] || skip "feature.json does not link #$item" "none for #$item - the marker is another item's closeout, and stays"
 fi
 # The paths this run removes: its pathspecs, its staged-path check and its
 # undo. The marker form's is the file alone — never a directory.
@@ -93,12 +116,13 @@ paths=(.specnaut/feature.json)
 
 # The commit takes the whole index, so it must hold the removal alone: work
 # someone else staged is theirs, never swept into this commit or unstaged.
-git diff --cached --quiet || skip "the index already holds staged changes — commit or unstage them first"
+git diff --cached --quiet || skip "the index already holds staged changes" "set them aside with git stash push --staged, run this again, then git stash pop --index"
 if ! git diff --quiet -- "${paths[@]}"; then
-  [ -z "$dir" ] || skip "'$dir' or feature.json has uncommitted changes"
-  skip "feature.json has uncommitted changes"
+  keep="keep the edits in a stash, git stash push -- ${paths[*]}, then run this again"
+  [ -z "$dir" ] || skip "'$dir' or feature.json has uncommitted changes" "$keep"
+  skip "feature.json has uncommitted changes" "$keep"
 fi
-git ls-files --error-unmatch -- .specnaut/feature.json >/dev/null 2>&1 || skip "feature.json is not tracked"
+git ls-files --error-unmatch -- .specnaut/feature.json >/dev/null 2>&1 || skip "feature.json is not tracked" "none - a marker in no commit holds no task"
 # From the removal to its commit, a failure undoes this script's own paths
 # and exits by the table — never with git's code, the deletion left staged.
 undo() {
@@ -127,7 +151,7 @@ done < <(git diff --cached --no-renames --name-status -z)
 if [ -n "$dir" ]; then
   git commit --quiet -m "chore(${id:-spec}): remove the spec directory for the shipped feature"
 else
-  git commit --quiet -m "chore($marker): remove the feature marker for the shipped item"
+  git commit --quiet -m "chore($item): remove the feature marker for the shipped item"
 fi
 trap - ERR
 # No --exclude-standard: an ignored file is in no commit either. -z, then %q,
@@ -145,7 +169,10 @@ if [ -n "$left" ]; then
   printf '%s\n' "$left" >&2
   exit 24
 fi
-if [ -n "$dir" ]; then
+if [ -n "$kept" ]; then
+  echo "remove-spec: removed .specnaut/feature.json alone and pushed; the directory stays - $kept" >&2
+  exit 26
+elif [ -n "$dir" ]; then
   echo "remove-spec: removed $dir — restore with: git log --all -- $dir"
 else
   echo "remove-spec: removed .specnaut/feature.json - restore with: git log --all -- .specnaut/feature.json"

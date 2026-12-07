@@ -28,6 +28,7 @@ _feature_json_dir() {
         _feature_json_read "$1" && return 0
     fi
     echo "ERROR: Failed to parse .specnaut/feature.json ($_fj_type)" >&2
+    echo "Repair: restore it from the last commit (git restore --source=HEAD -- .specnaut/feature.json), or rewrite it as /task plan step 2 does." >&2
     return 1
 }
 
@@ -103,5 +104,5 @@ _feature_json_contradicts_branch() {
     echo "  feature.json:    $(_printable "$(basename "$1")")" >&2
     echo "  resolved path:   $(_printable "$1")" >&2
     echo "Refusing to act on a contradiction: writing here would touch the other feature's files." >&2
-    echo "Fix .specnaut/feature.json to name the current feature, or set SPECIFY_FEATURE_DIRECTORY to override deliberately." >&2
+    echo "Repair: check out the branch feature.json names, or fix .specnaut/feature.json to name the current feature (SPECIFY_FEATURE_DIRECTORY overrides deliberately)." >&2
 }

@@ -9,7 +9,8 @@ $ARGUMENTS
 ## Before the first line
 
 Run `.specnaut/scripts/bash/check-prerequisites.sh --json` for the feature directory, and read its
-`plan.md` — the brief, or the full plan. Then:
+`plan.md` — the brief, or the full plan. A non-zero exit takes the `Repair:` it prints (`SKILL.md`
+§ A refusal names its repair). Then:
 
 - **The decision table is binding.** A decision is implemented only in its named home. If the code
   wants a second spelling, amend the brief first; it is not resolved at the keyboard.

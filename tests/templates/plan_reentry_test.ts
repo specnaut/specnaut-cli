@@ -60,7 +60,10 @@ Deno.test("plan.md loads plan-reentry.md, which re-enters on the item's own bran
         "Every `plan`, with an id or not, passes the intake gate (`phases/auto-chain.md`) before step 2.",
       ],
       [plan, "git add .specnaut/specs/<feature-dir>/ .specnaut/feature.json"],
-      [plan, "A non-zero exit is a stop: never retried with `--allow-existing-branch`"],
+      [
+        plan,
+        "A non-zero exit takes the `Repair:` it prints (`SKILL.md` § A refusal names its repair) — never `--allow-existing-branch`",
+      ],
       [re, "`plan <id>` classifies the item once, before `phases/plan.md` step 2"],
       [re, "bash .specnaut/scripts/bash/wip-audit.sh <id>@<epoch>"],
       [re, "It is an adopted plan, re-entered in place; skip step 2."],

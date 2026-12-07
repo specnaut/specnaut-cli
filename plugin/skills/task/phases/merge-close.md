@@ -50,28 +50,38 @@ chosen this file. Re-entry differs only where it says.
    `bash .specnaut/scripts/bash/remove-spec.sh --marker-only <n>`. Otherwise:
 
    ```
-   bash .specnaut/scripts/bash/remove-spec.sh <branch>
+   bash .specnaut/scripts/bash/remove-spec.sh <branch> <n>
    ```
 
    `<branch>` is the feature branch `land-feature.sh` just landed — the one you merged, not one read
-   back from `feature.json`; on re-entry, the last segment of § Re-entry step 2's `<dir>`. What it removes,
+   back from `feature.json`; on re-entry, the last segment of § Re-entry step 2's `<dir>`. `<n>` is
+   the `linked_issue` `phases/merge.md` step 5 read; on re-entry, `<id>`. What it removes,
    and when it refuses, is the script's header; this list maps every exit that header lists — an
-   exit it does not list is a failure: report it verbatim.
+   exit it does not list is a failure: report it verbatim. A repair below that fails a second time
+   stops here, reported with both attempts (`SKILL.md` § A refusal names its repair).
    Never run it before the close succeeded: nobody authorised a removal then.
    - **0** — removed and pushed: report its line.
-   - **22** — skipped, nothing changed: its reason is printed — report it, never silently.
+   - **26** — the directory could not be taken and stays, tracked; the marker alone is removed and
+     pushed, so nothing holds the next task. Report the reason it printed.
+   - **22** — skipped, nothing changed: its line names the reason and the `Repair:`. Apply the
+     repair, then run the script again; `Repair: none` means nothing of this item's is left to hold
+     the next task — report it and go on.
    - **24** — the tracked files are removed and pushed; the files it lists are in no commit and were
      kept. Report them by name and never delete them: they are someone's only copy.
    - **7** — the push was rejected; the removal commit is on the local base, and `feature.json` with
      it — so never re-run the script (it would skip, 22).
      `git -c core.hooksPath=/dev/null pull --rebase --no-autostash origin <base>`, then
      `git -c core.hooksPath=/dev/null push --no-follow-tags origin refs/heads/<base>:refs/heads/<base>`;
-     a conflict: `git -c core.hooksPath=/dev/null rebase --abort`, report it unpushed.
+     a conflict: `git -c core.hooksPath=/dev/null rebase --abort`, drop the removal commit —
+     `git -c core.hooksPath=/dev/null reset --keep refs/remotes/origin/<base>`, the base the pull
+     fetched — and run the script again.
    - **23** — something else was staged while it ran: the removal is undone, nothing committed.
-     Report the path it names; that staged work is someone else's — leave it staged.
+     That staged work is someone else's: run the script again, and its 22 names how to set it aside.
    - **25** — the removal commit failed (signing, or another git error; hooks are off, as in
-     `land-feature.sh`): the removal is undone, nothing committed. Quote the failure and report it.
-   - **2 · 3** — usage, or the base branch is unknown: report it; nothing changed.
+     `land-feature.sh`): the removal is undone, nothing committed. Run it again once: a signing
+     agent that timed out answers the second time. Quote the failure.
+   - **2 · 3** — usage: run it as written above; the base branch is unknown: apply the repair
+     `base-branch.sh` printed, then run it again. Nothing changed.
 
 ## Re-entry — finishing a closeout an earlier run left
 

@@ -37,7 +37,7 @@ export const REFUSALS_ON_BASE: Readonly<
   "remove-spec.sh": {
     args: ["007-x"],
     code: 22,
-    line: "remove-spec: skipped — no .specnaut/feature.json",
+    line: "remove-spec: skipped - no .specnaut/feature.json",
   },
 };
 

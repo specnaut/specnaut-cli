@@ -35,10 +35,16 @@ materialised `1-plan.md` stops. Then the branch, from
   `git add .specnaut/feature.json && git commit --allow-empty -m "plan(<task>): link the branch to
   its task"`. `wip-audit.sh` and `resume.md` § 3 check 8 read the branch by it. Then move
   `<task>`'s card to `In progress` (the backend's **move**, `backlog.md`); a failed move is reported.
+  A non-zero exit of `create-new-feature.sh` takes the `Repair:` it prints (`SKILL.md` § A refusal
+  names its repair).
 
+Read the pulled `1-plan.md` — the brief, or the full plan. Then:
 <!-- END: spec-backend=cloud -->
+<!-- BEGIN: spec-backend=local -->
 Run `.specnaut/scripts/bash/check-prerequisites.sh --json` for the feature directory, and read its
-`plan.md` — the brief, or the full plan. Then:
+`plan.md` — the brief, or the full plan. A non-zero exit takes the `Repair:` it prints (`SKILL.md`
+§ A refusal names its repair). Then:
+<!-- END: spec-backend=local -->
 
 - **The decision table is binding.** A decision is implemented only in its named home. If the code
   wants a second spelling, amend the brief first; it is not resolved at the keyboard.

@@ -11,6 +11,9 @@ import { BASH, SCRIPTS } from "./script_runner.ts";
 
 export const WINDOWS = Deno.build.os === "windows";
 export const REFUSAL = (type: string) => `ERROR: Failed to parse .specnaut/feature.json (${type})`;
+/** The line after a parse refusal: the repair the agent applies before it runs the script again (cli#867). */
+export const PARSE_REPAIR =
+  "Repair: restore it from the last commit (git restore --source=HEAD -- .specnaut/feature.json), or rewrite it as /task plan step 2 does.";
 /** What a fallback resolves to: the branch's own feature directory. */
 export const BRANCH = ".specnaut/specs/001-demo";
 /**
@@ -101,7 +104,7 @@ export async function withProject(c: Case, fn: (dir: string) => Promise<void>): 
   }
 }
 
-/** The whole of stderr is the one refusal, or nothing and the expected directory. */
+/** The whole of stderr is the one refusal and its repair, or nothing and the expected directory. */
 export function assertOutcome(c: Case, r: Run, dir: string, featureDir: () => string | undefined) {
   const detail = `stdout: ${r.stdout}\nstderr: ${r.stderr}`;
   if (!refused(c.expect)) {
@@ -113,7 +116,7 @@ export function assertOutcome(c: Case, r: Run, dir: string, featureDir: () => st
     );
   } else {
     assertEquals(r.code, 1, detail);
-    assertEquals(r.stderr.split(/\r?\n/).filter(Boolean), [c.expect], detail);
+    assertEquals(r.stderr.split(/\r?\n/).filter(Boolean), [c.expect, PARSE_REPAIR], detail);
     assertEquals(r.stdout, "", detail);
     assert(!r.stderr.includes(dir), `a path reached stderr: ${r.stderr}`);
   }

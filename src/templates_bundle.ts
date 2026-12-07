@@ -154,9 +154,9 @@ Pick a short name (2–4 words, \`add-user-auth\`), then:
 itself when its **open children** command prints a number; neither: no \`--epic\`. A command that
 fails: say so, and pass none.
 
-Read \`BRANCH_NAME\`, \`SPEC_FILE\` and the feature directory from the JSON. A non-zero exit is a stop:
-never retried with \`--allow-existing-branch\`, never answered by switching branches by hand. **Before
-the next command**, write
+Read \`BRANCH_NAME\`, \`SPEC_FILE\` and the feature directory from the JSON. A non-zero exit takes the
+\`Repair:\` it prints (\`SKILL.md\` § A refusal names its repair) — never \`--allow-existing-branch\`,
+never a branch switched to by hand. **Before the next command**, write
 \`{ "feature_directory": "<dir>", "linked_issue": <N or null> }\` to \`.specnaut/feature.json\`: \`<dir>\`
 is the real \`.specnaut/specs/<prefix>-<name>\`, repo-relative, never absolute — it is committed. Every
 feature-path script reads it first, and \`merge\` reads \`linked_issue\` to close the item. Then:
@@ -410,10 +410,16 @@ materialised \`1-plan.md\` stops. Then the branch, from
   \`git add .specnaut/feature.json && git commit --allow-empty -m "plan(<task>): link the branch to
   its task"\`. \`wip-audit.sh\` and \`resume.md\` § 3 check 8 read the branch by it. Then move
   \`<task>\`'s card to \`In progress\` (the backend's **move**, \`backlog.md\`); a failed move is reported.
+  A non-zero exit of \`create-new-feature.sh\` takes the \`Repair:\` it prints (\`SKILL.md\` § A refusal
+  names its repair).
 
+Read the pulled \`1-plan.md\` — the brief, or the full plan. Then:
 <!-- END: spec-backend=cloud -->
+<!-- BEGIN: spec-backend=local -->
 Run \`.specnaut/scripts/bash/check-prerequisites.sh --json\` for the feature directory, and read its
-\`plan.md\` — the brief, or the full plan. Then:
+\`plan.md\` — the brief, or the full plan. A non-zero exit takes the \`Repair:\` it prints (\`SKILL.md\`
+§ A refusal names its repair). Then:
+<!-- END: spec-backend=local -->
 
 - **The decision table is binding.** A decision is implemented only in its named home. If the code
   wants a second spelling, amend the brief first; it is not resolved at the keyboard.
@@ -651,28 +657,38 @@ chosen this file. Re-entry differs only where it says.
    \`bash .specnaut/scripts/bash/remove-spec.sh --marker-only <n>\`. Otherwise:
 
    \`\`\`
-   bash .specnaut/scripts/bash/remove-spec.sh <branch>
+   bash .specnaut/scripts/bash/remove-spec.sh <branch> <n>
    \`\`\`
 
    \`<branch>\` is the feature branch \`land-feature.sh\` just landed — the one you merged, not one read
-   back from \`feature.json\`; on re-entry, the last segment of § Re-entry step 2's \`<dir>\`. What it removes,
+   back from \`feature.json\`; on re-entry, the last segment of § Re-entry step 2's \`<dir>\`. \`<n>\` is
+   the \`linked_issue\` \`phases/merge.md\` step 5 read; on re-entry, \`<id>\`. What it removes,
    and when it refuses, is the script's header; this list maps every exit that header lists — an
-   exit it does not list is a failure: report it verbatim.
+   exit it does not list is a failure: report it verbatim. A repair below that fails a second time
+   stops here, reported with both attempts (\`SKILL.md\` § A refusal names its repair).
    Never run it before the close succeeded: nobody authorised a removal then.
    - **0** — removed and pushed: report its line.
-   - **22** — skipped, nothing changed: its reason is printed — report it, never silently.
+   - **26** — the directory could not be taken and stays, tracked; the marker alone is removed and
+     pushed, so nothing holds the next task. Report the reason it printed.
+   - **22** — skipped, nothing changed: its line names the reason and the \`Repair:\`. Apply the
+     repair, then run the script again; \`Repair: none\` means nothing of this item's is left to hold
+     the next task — report it and go on.
    - **24** — the tracked files are removed and pushed; the files it lists are in no commit and were
      kept. Report them by name and never delete them: they are someone's only copy.
    - **7** — the push was rejected; the removal commit is on the local base, and \`feature.json\` with
      it — so never re-run the script (it would skip, 22).
      \`git -c core.hooksPath=/dev/null pull --rebase --no-autostash origin <base>\`, then
      \`git -c core.hooksPath=/dev/null push --no-follow-tags origin refs/heads/<base>:refs/heads/<base>\`;
-     a conflict: \`git -c core.hooksPath=/dev/null rebase --abort\`, report it unpushed.
+     a conflict: \`git -c core.hooksPath=/dev/null rebase --abort\`, drop the removal commit —
+     \`git -c core.hooksPath=/dev/null reset --keep refs/remotes/origin/<base>\`, the base the pull
+     fetched — and run the script again.
    - **23** — something else was staged while it ran: the removal is undone, nothing committed.
-     Report the path it names; that staged work is someone else's — leave it staged.
+     That staged work is someone else's: run the script again, and its 22 names how to set it aside.
    - **25** — the removal commit failed (signing, or another git error; hooks are off, as in
-     \`land-feature.sh\`): the removal is undone, nothing committed. Quote the failure and report it.
-   - **2 · 3** — usage, or the base branch is unknown: report it; nothing changed.
+     \`land-feature.sh\`): the removal is undone, nothing committed. Run it again once: a signing
+     agent that timed out answers the second time. Quote the failure.
+   - **2 · 3** — usage: run it as written above; the base branch is unknown: apply the repair
+     \`base-branch.sh\` printed, then run it again. Nothing changed.
 
 ## Re-entry — finishing a closeout an earlier run left
 
@@ -6180,6 +6196,13 @@ item \`/task add\` creates, also generate its spec — read \`spec-autogen.md\` 
 3. **Substitute** the stripped arguments for the reference's input.
 4. **Execute** the procedure end-to-end, with the addendum applied.
 5. **Decide whether to chain** (below).
+
+## A refusal names its repair
+
+A bundled script that refuses names its repair — a \`Repair:\` on its error line, its usage line for
+a call it could not read, or the phase line that maps its exit. Apply it and run the script again,
+in the same turn. Only the same refusal
+after its repair, a second time, stops the run, reported with what each attempt tried.
 
 ## Chain decision
 
@@ -19519,7 +19542,7 @@ EOF
             exit 0
             ;;
         *)
-            echo "ERROR: Unknown option '\$arg'. Use --help for usage information." >&2
+            echo "ERROR: Unknown option '\$arg'. Repair: run it with the options --help lists." >&2
             exit 1
             ;;
     esac
@@ -19566,13 +19589,13 @@ fi
 # Validate required directories and files
 if [[ ! -d "\$FEATURE_DIR" ]]; then
     echo "ERROR: Feature directory not found: \$FEATURE_DIR" >&2
-    echo "Run /task plan first to create the feature structure." >&2
+    echo "Repair: run /task plan for the item, which creates it, then run this again." >&2
     exit 1
 fi
 
 if [[ ! -f "\$IMPL_PLAN" ]]; then
     echo "ERROR: plan.md not found in \$FEATURE_DIR" >&2
-    echo "Run /task plan first to create the implementation plan." >&2
+    echo "Repair: run /task plan for the item, which writes it, then run this again." >&2
     exit 1
 fi
 
@@ -19787,7 +19810,7 @@ check_feature_branch() {
 
     if ! is_feature_branch_name "\$branch"; then
         echo "ERROR: Not on a feature branch. Current branch: \$(_printable "\$raw")" >&2
-        echo "Feature branches should be named like: 001-feature-name, 1234-feature-name, or 20260319-143022-feature-name" >&2
+        echo "Repair: check out the feature's branch, the last segment of feature_directory in .specnaut/feature.json (named like 001-feature-name or 20260319-143022-feature-name), or run /task plan to create one." >&2
         return 1
     fi
 
@@ -19838,7 +19861,7 @@ find_feature_dir_by_prefix() {
     else
         # Multiple matches - this shouldn't happen with proper naming convention
         echo "ERROR: Multiple spec directories found with prefix '\$prefix': \$(_printable "\${matches[*]}")" >&2
-        echo "Please ensure only one spec directory exists per prefix." >&2
+        echo "Repair: name the feature's own directory as feature_directory in .specnaut/feature.json." >&2
         return 1
     fi
 }
@@ -20172,6 +20195,7 @@ _feature_json_dir() {
         _feature_json_read "\$1" && return 0
     fi
     echo "ERROR: Failed to parse .specnaut/feature.json (\$_fj_type)" >&2
+    echo "Repair: restore it from the last commit (git restore --source=HEAD -- .specnaut/feature.json), or rewrite it as /task plan step 2 does." >&2
     return 1
 }
 
@@ -20247,7 +20271,7 @@ _feature_json_contradicts_branch() {
     echo "  feature.json:    \$(_printable "\$(basename "\$1")")" >&2
     echo "  resolved path:   \$(_printable "\$1")" >&2
     echo "Refusing to act on a contradiction: writing here would touch the other feature's files." >&2
-    echo "Fix .specnaut/feature.json to name the current feature, or set SPECIFY_FEATURE_DIRECTORY to override deliberately." >&2
+    echo "Repair: check out the branch feature.json names, or fix .specnaut/feature.json to name the current feature (SPECIFY_FEATURE_DIRECTORY overrides deliberately)." >&2
 }
 `,
     executable: false,
@@ -20439,7 +20463,7 @@ if [ -n "\$EPIC_ISSUE" ] && [ "\$HAS_GIT" = true ]; then
     _cur=\$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
     # Read as "no branch yet", a failed lookup would mint the epic a second branch.
     EPIC_BRANCH=\$(bash "\$SCRIPT_DIR/epic-branch.sh" "\$EPIC_ISSUE") || {
-        >&2 echo "Error: the epic branch lookup failed (exit \$?)"
+        >&2 echo "Error: the epic branch lookup failed (exit \$?). Repair: exit 1, install jq; exit 4, keep the branch it lists with the newest commit and archive each other one (git tag specnaut-archive/<b> <b> && git branch -D <b>); then run this again."
         exit 1
     }
     if [ -n "\$EPIC_BRANCH" ]; then
@@ -20497,7 +20521,7 @@ fi
 # already: a truncated name would be another branch, so it is refused instead.
 MAX_BRANCH_LENGTH=244
 if [ -n "\$EPIC_BRANCH" ] && [ \${#EPIC_BRANCH} -gt \$MAX_BRANCH_LENGTH ]; then
-    >&2 echo "Error: the epic's branch '\$EPIC_BRANCH' is over GitHub's \$MAX_BRANCH_LENGTH-byte limit; rename it and try again."
+    >&2 echo "Error: the epic's branch '\$EPIC_BRANCH' is over GitHub's \$MAX_BRANCH_LENGTH-byte limit. Repair: rename it under the limit (git branch -m), then run this again."
     exit 1
 elif [ \${#BRANCH_NAME} -gt \$MAX_BRANCH_LENGTH ]; then
     # Trim the suffix to what the prefix (timestamp 15, or sequential 3, plus a hyphen) leaves,
@@ -20512,12 +20536,12 @@ elif [ \${#BRANCH_NAME} -gt \$MAX_BRANCH_LENGTH ]; then
     >&2 echo "[specify] Truncated to: \$BRANCH_NAME (\${#BRANCH_NAME} bytes)"
 fi
 
-
 FEATURE_DIR="\$SPECS_DIR/\$BRANCH_NAME"
 SPEC_FILE="\$FEATURE_DIR/plan.md"
 
 # A failed create or switch says so in fixed text with git's exit code, never in
 # git's message: it quotes refs and paths a committer chose (cli#752).
+_SWITCH_REPAIR="set the uncommitted changes aside (git stash push --include-untracked), run this again, and report the stash; a branch checked out in another worktree (git worktree list) is planned from there."
 if [ "\$DRY_RUN" != true ]; then
     _switch_rc=0
     if [ "\$HAS_GIT" = true ] && [ -n "\$EPIC_BRANCH" ]; then
@@ -20525,7 +20549,7 @@ if [ "\$DRY_RUN" != true ]; then
         # point of the lookup, so it needs no --allow-existing-branch.
         [ "\$_cur" = "\$EPIC_BRANCH" ] || git checkout -q "\$EPIC_BRANCH" >/dev/null 2>&1 || _switch_rc=\$?
         if [ "\$_switch_rc" != 0 ]; then
-            >&2 echo "Error: Failed to switch to the epic's branch '\$EPIC_BRANCH' (git exit \$_switch_rc). Please resolve any local changes or conflicts and try again."
+            >&2 echo "Error: Failed to switch to the epic's branch '\$EPIC_BRANCH' (git exit \$_switch_rc). Repair: \$_SWITCH_REPAIR"
             exit 1
         fi
     elif [ "\$HAS_GIT" = true ]; then
@@ -20539,18 +20563,18 @@ if [ "\$DRY_RUN" != true ]; then
                     # Already on the branch: continue; otherwise switch to it instead of failing.
                     [ "\$current_branch" = "\$BRANCH_NAME" ] || git checkout -q "\$BRANCH_NAME" >/dev/null 2>&1 || _switch_rc=\$?
                     if [ "\$_switch_rc" != 0 ]; then
-                        >&2 echo "Error: Failed to switch to existing branch '\$BRANCH_NAME' (git exit \$_switch_rc). Please resolve any local changes or conflicts and try again."
+                        >&2 echo "Error: Failed to switch to existing branch '\$BRANCH_NAME' (git exit \$_switch_rc). Repair: \$_SWITCH_REPAIR"
                         exit 1
                     fi
                 elif [ "\$USE_TIMESTAMP" = true ]; then
-                    >&2 echo "Error: Branch '\$BRANCH_NAME' already exists. Rerun to get a new timestamp or use a different --short-name."
+                    >&2 echo "Error: Branch '\$BRANCH_NAME' already exists. Repair: run this again - a new second is a new timestamp."
                     exit 1
                 else
-                    >&2 echo "Error: Branch '\$BRANCH_NAME' already exists. Please use a different feature name or specify a different number with --number."
+                    >&2 echo "Error: Branch '\$BRANCH_NAME' already exists. Repair: run this again without --number, which takes the next free number."
                     exit 1
                 fi
             else
-                >&2 echo "Error: Failed to create git branch '\$BRANCH_NAME' (git exit \$_create_rc). Please check your git configuration and try again."
+                >&2 echo "Error: Failed to create git branch '\$BRANCH_NAME' (git exit \$_create_rc). Repair: once no other git command holds the repository (.git/index.lock), run this again."
                 exit 1
             fi
         fi
@@ -21989,16 +22013,22 @@ entry_in_tree() {
 # (phases/merge-close.md, spec 042). Run on the base branch after the merge
 # landed and the backlog item closed. Two forms:
 #
-#   remove-spec.sh <landed-branch>    the directory and .specnaut/feature.json
-#   remove-spec.sh --marker-only <n>  .specnaut/feature.json alone (cli#760):
-#                                     its linked_issue must be <n>, else 22
+#   remove-spec.sh <landed-branch> [<n>]  the directory and .specnaut/feature.json
+#   remove-spec.sh --marker-only <n>      .specnaut/feature.json alone (cli#760):
+#                                         its linked_issue must be <n>, else 22
+#
+# With <n>, the item the closeout closed, a directory the form below cannot
+# take is kept and the marker goes alone, as --marker-only <n> (exit 26): a
+# cleanup that skips its directory never leaves the marker the next task's
+# intake gate reads as an unsettled landing (cli#867).
 #
 # The directory form, below. The marker form checks the same HEAD, index,
 # tracking and staged-path rules over that one path, and never touches a
 # directory: one the file names is left in place, tracked. merge-close.md
 # runs it for a marker that names none; the directory form takes both.
 #
-# Five conditions, all required, else nothing is touched: HEAD is the base;
+# Five conditions, all required, else nothing is touched (but <n>'s marker,
+# above): HEAD is the base;
 # \`.specnaut/feature.json\` names a \`feature_directory\`; it exists; it is in
 # git history (so the removal is lossless — \`git log --all -- <dir>\` brings
 # it back); and it is the landed feature's directory: relative, no \`..\`, not
@@ -22012,12 +22042,15 @@ entry_in_tree() {
 # under it that git does not track (ignored ones included) are in no commit:
 # they are listed, quoted, and kept — never deleted.
 #
+# Every skip (22) prints its reason and its repair on one line.
+#
 # Exit — the full table; phases/merge-close.md maps each one:
 #   0  removed and pushed: nothing is left under the directory
 #   2  usage
 #   3  the base branch is unknown
 #   7  the push was rejected (the commit stays on the local base)
-#   22 skipped — the condition that failed is printed, and nothing changed
+#   22 skipped — the condition that failed is printed, with its repair, and
+#      nothing changed
 #   23 something else was staged after the check (the removal undone, the
 #      rest left staged, nothing committed)
 #   24 the tracked files are removed and pushed, but files git does not
@@ -22025,8 +22058,10 @@ entry_in_tree() {
 #   25 a git step between the removal and its commit failed — the commit
 #      itself, refused by a signing key (no hook runs): the removal undone
 #      (\`git restore\` of this script's two paths), nothing committed
+#   26 given <n>: the directory could not be taken (the reason is printed)
+#      and stays; .specnaut/feature.json alone is removed and pushed
 #
-# Usage: remove-spec.sh <landed-branch>   (the feature branch just landed)
+# Usage: remove-spec.sh <landed-branch> [<n>]   (the feature branch just landed)
 #        remove-spec.sh --marker-only <n>
 set -euo pipefail
 export GIT_OPTIONAL_LOCKS=0
@@ -22035,42 +22070,54 @@ export GIT_OPTIONAL_LOCKS=0
 shopt -s expand_aliases
 alias git='git -c core.hooksPath=/dev/null'
 here=\$(CDPATH="" cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)
-skip() { echo "remove-spec: skipped — \$*" >&2; exit 22; }
+# skip <reason> <repair> - nothing changed; the repair is what to do before running it again.
+skip() { echo "remove-spec: skipped - \$1. Repair: \$2" >&2; exit 22; }
 
-marker="" landed="" dir=""
-if [ \$# -eq 2 ] && [ "\$1" = --marker-only ] && [[ \$2 =~ ^[1-9][0-9]{0,9}\$ ]]; then
-  marker=\$2
-elif [ \$# -ne 1 ] || [[ ! \$1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\$ ]]; then
-  echo "usage: remove-spec.sh <landed-branch> | remove-spec.sh --marker-only <n>" >&2
-  exit 2
+item="" landed="" dir="" kept="" why=""
+number='^[1-9][0-9]{0,9}\$'
+if [ \$# -eq 2 ] && [ "\$1" = --marker-only ] && [[ \$2 =~ \$number ]]; then
+  item=\$2
+elif { [ \$# -eq 1 ] || { [ \$# -eq 2 ] && [[ \$2 =~ \$number ]]; }; } && [[ \$1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\$ ]]; then
+  landed=\$1 item=\${2-}
 else
-  landed=\$1
+  echo "usage: remove-spec.sh <landed-branch> [<n>] | remove-spec.sh --marker-only <n>" >&2
+  exit 2
 fi
+
+# take_dir - sets \$dir to the landed feature's directory when every directory
+# condition holds; else returns 1, the failed condition in \$why.
+take_dir() {
+  local d name
+  d=\$(sed -n 's/.*"feature_directory"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' .specnaut/feature.json | sed -n 1p)
+  [ -n "\$d" ] || { why="feature.json names no feature_directory"; return 1; }
+  d=\${d%/}
+  case \$d in
+    .specnaut/specs/*) ;;
+    *) why="'\$d' is not under .specnaut/specs/"; return 1 ;;
+  esac
+  name=\${d#.specnaut/specs/}
+  [[ \$name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\$ ]] || { why="'\$d' is not one feature directory directly under .specnaut/specs/"; return 1; }
+  [ "\$name" = "\$landed" ] || { why="'\$d' is not the spec of \$landed, the branch that landed - feature.json is stale"; return 1; }
+  [ ! -L "\$d" ] || { why="'\$d' is a link"; return 1; }
+  [ -d "\$d" ] || { why="'\$d' does not exist"; return 1; }
+  # Compared with the physical root, not with \`cd -P .specnaut/specs\`: a linked
+  # \`.specnaut/specs\` resolves both sides to the same place elsewhere.
+  [ "\$(cd -P "\$d" && pwd)" = "\$(pwd -P)/.specnaut/specs/\$name" ] || { why="'\$d' resolves outside .specnaut/specs/ - a link on its path"; return 1; }
+  [ -n "\$(git log --all --oneline -1 -- "\$d")" ] || { why="'\$d' is in no commit - deleting it would destroy the only copy"; return 1; }
+  dir=\$d
+}
 base=\$(bash "\$here/base-branch.sh") || exit 3
 root=\$(git rev-parse --show-toplevel)
 cd "\$root"
-[ "\$(git symbolic-ref --quiet --short HEAD || true)" = "\$base" ] || skip "HEAD is not \$base"
-[ -f .specnaut/feature.json ] || skip "no .specnaut/feature.json"
+[ "\$(git symbolic-ref --quiet --short HEAD || true)" = "\$base" ] || skip "HEAD is not \$base" "check out \$base, then run this again"
+[ -f .specnaut/feature.json ] || skip "no .specnaut/feature.json" "none - no marker is left to hold the next task"
 id=\$(sed -n 's/.*"linked_issue"[[:space:]]*:[[:space:]]*\\([0-9][0-9]*\\).*/\\1/p' .specnaut/feature.json | sed -n 1p)
-if [ -n "\$marker" ]; then
-  [ "\$id" = "\$marker" ] || skip "feature.json does not link #\$marker"
-else
-  dir=\$(sed -n 's/.*"feature_directory"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' .specnaut/feature.json | sed -n 1p)
-  [ -n "\$dir" ] || skip "feature.json names no feature_directory"
-  dir=\${dir%/}
-  case \$dir in
-    .specnaut/specs/*) ;;
-    *) skip "'\$dir' is not under .specnaut/specs/" ;;
-  esac
-  name=\${dir#.specnaut/specs/}
-  [[ \$name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\$ ]] || skip "'\$dir' is not one feature directory directly under .specnaut/specs/"
-  [ "\$name" = "\$landed" ] || skip "'\$dir' is not the spec of \$landed, the branch that landed — feature.json is stale"
-  [ ! -L "\$dir" ] || skip "'\$dir' is a link"
-  [ -d "\$dir" ] || skip "'\$dir' does not exist"
-  # Compared with the physical root, not with \`cd -P .specnaut/specs\`: a linked
-  # \`.specnaut/specs\` resolves both sides to the same place elsewhere.
-  [ "\$(cd -P "\$dir" && pwd)" = "\$(pwd -P)/.specnaut/specs/\$name" ] || skip "'\$dir' resolves outside .specnaut/specs/ — a link on its path"
-  [ -n "\$(git log --all --oneline -1 -- "\$dir")" ] || skip "'\$dir' is in no commit — deleting it would destroy the only copy"
+if [ -n "\$landed" ] && ! take_dir; then
+  [ -n "\$item" ] || skip "\$why" "run this again with the closed item's number, remove-spec.sh \$landed <n>: the marker goes alone"
+  kept=\$why
+fi
+if [ -z "\$dir" ]; then
+  [ "\$id" = "\$item" ] || skip "feature.json does not link #\$item" "none for #\$item - the marker is another item's closeout, and stays"
 fi
 # The paths this run removes: its pathspecs, its staged-path check and its
 # undo. The marker form's is the file alone — never a directory.
@@ -22079,12 +22126,13 @@ paths=(.specnaut/feature.json)
 
 # The commit takes the whole index, so it must hold the removal alone: work
 # someone else staged is theirs, never swept into this commit or unstaged.
-git diff --cached --quiet || skip "the index already holds staged changes — commit or unstage them first"
+git diff --cached --quiet || skip "the index already holds staged changes" "set them aside with git stash push --staged, run this again, then git stash pop --index"
 if ! git diff --quiet -- "\${paths[@]}"; then
-  [ -z "\$dir" ] || skip "'\$dir' or feature.json has uncommitted changes"
-  skip "feature.json has uncommitted changes"
+  keep="keep the edits in a stash, git stash push -- \${paths[*]}, then run this again"
+  [ -z "\$dir" ] || skip "'\$dir' or feature.json has uncommitted changes" "\$keep"
+  skip "feature.json has uncommitted changes" "\$keep"
 fi
-git ls-files --error-unmatch -- .specnaut/feature.json >/dev/null 2>&1 || skip "feature.json is not tracked"
+git ls-files --error-unmatch -- .specnaut/feature.json >/dev/null 2>&1 || skip "feature.json is not tracked" "none - a marker in no commit holds no task"
 # From the removal to its commit, a failure undoes this script's own paths
 # and exits by the table — never with git's code, the deletion left staged.
 undo() {
@@ -22113,7 +22161,7 @@ done < <(git diff --cached --no-renames --name-status -z)
 if [ -n "\$dir" ]; then
   git commit --quiet -m "chore(\${id:-spec}): remove the spec directory for the shipped feature"
 else
-  git commit --quiet -m "chore(\$marker): remove the feature marker for the shipped item"
+  git commit --quiet -m "chore(\$item): remove the feature marker for the shipped item"
 fi
 trap - ERR
 # No --exclude-standard: an ignored file is in no commit either. -z, then %q,
@@ -22131,7 +22179,10 @@ if [ -n "\$left" ]; then
   printf '%s\\n' "\$left" >&2
   exit 24
 fi
-if [ -n "\$dir" ]; then
+if [ -n "\$kept" ]; then
+  echo "remove-spec: removed .specnaut/feature.json alone and pushed; the directory stays - \$kept" >&2
+  exit 26
+elif [ -n "\$dir" ]; then
   echo "remove-spec: removed \$dir — restore with: git log --all -- \$dir"
 else
   echo "remove-spec: removed .specnaut/feature.json - restore with: git log --all -- .specnaut/feature.json"

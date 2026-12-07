@@ -65,7 +65,7 @@ EOF
             exit 0
             ;;
         *)
-            echo "ERROR: Unknown option '$arg'. Use --help for usage information." >&2
+            echo "ERROR: Unknown option '$arg'. Repair: run it with the options --help lists." >&2
             exit 1
             ;;
     esac
@@ -112,13 +112,13 @@ fi
 # Validate required directories and files
 if [[ ! -d "$FEATURE_DIR" ]]; then
     echo "ERROR: Feature directory not found: $FEATURE_DIR" >&2
-    echo "Run /task plan first to create the feature structure." >&2
+    echo "Repair: run /task plan for the item, which creates it, then run this again." >&2
     exit 1
 fi
 
 if [[ ! -f "$IMPL_PLAN" ]]; then
     echo "ERROR: plan.md not found in $FEATURE_DIR" >&2
-    echo "Run /task plan first to create the implementation plan." >&2
+    echo "Repair: run /task plan for the item, which writes it, then run this again." >&2
     exit 1
 fi
 

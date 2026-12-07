@@ -31,6 +31,11 @@ for (const runner of RUNNERS) {
       assertStringIncludes(out, "005-epic 006-epic-again");
       // cli#734: the script says the lookup failed.
       assertStringIncludes(out, "the epic branch lookup failed (exit 4)");
+      // cli#867: the refusal names its repair, which the plan applies before it runs again.
+      assertStringIncludes(
+        out,
+        "Repair: exit 1, install jq; exit 4, keep the branch it lists with the newest commit",
+      );
       assertEquals(await r.head(), "main", "no branch was picked, none created");
     });
   });
