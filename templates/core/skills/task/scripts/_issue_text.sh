@@ -23,10 +23,11 @@
 #   web_url    the value if it is a web address a reader may link to or open,
 #              else null: http(s)://, a host starting with a letter or digit,
 #              then letters, digits and - . _ ~ / : ? = & + , and a % only
-#              before two hex digits (never cmd.exe's %NAME%), 2048 at most.
-#              No userinfo (@), no space, quote, bracket or parenthesis. `&`
-#              and `?` stay: quoting the address is its caller's job. A
-#              tracker's address is rendered, never built (cli#874).
+#              before two hex digits, 2048 at most. No userinfo (@), no
+#              space, quote, bracket or parenthesis. `&`, `?` and `%CD%41`
+#              stay: quoting the address, and opening it with no cmd.exe,
+#              are its caller's job. A tracker's address is rendered, never
+#              built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
 # shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.

@@ -13,13 +13,15 @@ import { gitProject, readItems, removeRead } from "./read_items_fixture.ts";
 
 const TASK_URL = "https://app.example.com/t/K-5";
 const BOARD_URL = "https://app.example.com/b/K";
-/** Plain, with a query and an escaped character: kept as it is. */
-const QUERY_URL = "http://localhost:3000/b?x=1&y=2&p=%2F";
+/**
+ * Plain, with a query and escaped characters: kept as it is. `%CD%41` is two valid escapes, so a
+ * `%NAME%` whose name starts with two hex digits passes: only an opener with no cmd.exe is safe.
+ */
+const QUERY_URL = "http://localhost:3000/b?x=1&y=2&p=%2F&d=%CD%41";
 /**
  * What is never rendered as a link, one per branch of `_issue_text.sh`'s web_url: another scheme,
  * a userinfo, a character Markdown or a shell reads, past the length cap, no host, a host that
- * does not start with a letter or a digit, no string at all, a `%` with no two hex digits after it
- * (cmd.exe reads `%NAME%`).
+ * does not start with a letter or a digit, no string at all, a `%` with no two hex digits after it.
  */
 const NOT_WEB: unknown[] = [
   "javascript:alert(1)",
