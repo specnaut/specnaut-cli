@@ -9,6 +9,37 @@
 
 const fill = (n: number) => "a".repeat(n);
 
+/**
+ * The tokens of SECRET_RE's second group, by family: its prefixes count only at the start of a
+ * word, so `risk_live` and `task-x` are words. A typed escape (`\n`, `\t` or `\r` as two
+ * characters, in a JSON string or an escaped log line) ends a word as well (cli#877).
+ */
+const ANCHORED_TOKENS: Readonly<Record<string, readonly string[]>> = {
+  GitLab: [`gl${"pat"}-${fill(20)}`, `glft-${fill(20)}`],
+  Anthropic: [`sk-${"ant"}-api03-${fill(93)}`, `sk-${"ant"}-short`],
+  OpenAI: [`sk-${fill(48)}`],
+  "Stripe keys": [`sk_${"live"}_${fill(24)}`, `sk_${"test"}_${fill(24)}`],
+  "Stripe restricted keys": [`rk_${"live"}_${fill(24)}`],
+  "Stripe webhooks": [`wh${"sec"}_${fill(24)}`],
+  PyPI: [`py${"pi"}-${fill(24)}`],
+  "Hugging Face": [`h${"f"}_${fill(24)}`],
+  SendGrid: [`S${"G"}.${fill(24)}`],
+  Shopify: [`sh${"pat"}_${fill(24)}`],
+  DigitalOcean: [`dop_${"v1"}_${fill(24)}`],
+  "Google OAuth": [`ya${"29"}.${fill(24)}`],
+  Slack: [`xa${"pp"}-1-${fill(24)}`, `xo${"xb"}-1234-abcd`],
+  "Docker Hub": [`dckr_${"pat"}_${fill(24)}`],
+};
+
+/** Every anchored token right after each typed escape, by family: each is refused `secret`. */
+export const AFTER_ESCAPE: readonly (readonly [family: string, text: string])[] = Object.entries(
+  ANCHORED_TOKENS,
+).flatMap(([family, tokens]) =>
+  tokens.flatMap((t) =>
+    ["\\n", "\\t", "\\r"].map((e) => [family, `"note":"done${e}${t}"`] as const)
+  )
+);
+
 /** Refused as `secret`: a known token shape, a credential assignment, a scheme value. */
 export const SECRET_SAMPLES: readonly string[] = [
   `ghp_${fill(36)}`,
@@ -17,15 +48,8 @@ export const SECRET_SAMPLES: readonly string[] = [
   `ghs_${fill(36)}`,
   `ghr_${fill(36)}`,
   `github_pat_${fill(82)}`,
-  `gl${"pat"}-${fill(20)}`,
-  `sk-${"ant"}-api03-${fill(93)}`,
-  `sk-${"ant"}-short`,
-  `sk-${fill(48)}`,
   `AK${"IA"}IOSFODNN7EXAMPLE`,
   `AS${"IA"}IOSFODNN7EXAMPLE`,
-  `sk_${"live"}_${fill(24)}`,
-  `rk_${"live"}_${fill(24)}`,
-  `xo${"xb"}-1234-abcd`,
   `npm_${fill(36)}`,
   `AI${"za"}${fill(35)}`,
   `ey${"J"}hbGciOiJI.eyJzdWIiOiIx.c2lnbmF0dXJl`,
@@ -35,17 +59,6 @@ export const SECRET_SAMPLES: readonly string[] = [
   `bearer abcdefgh12345`,
   `Authorization: x`,
   `Authorization= x`,
-  `glft-${fill(20)}`,
-  `wh${"sec"}_${fill(24)}`,
-  `sk_${"test"}_${fill(24)}`,
-  `py${"pi"}-${fill(24)}`,
-  `h${"f"}_${fill(24)}`,
-  `S${"G"}.${fill(24)}`,
-  `sh${"pat"}_${fill(24)}`,
-  `dop_${"v1"}_${fill(24)}`,
-  `ya${"29"}.${fill(24)}`,
-  `xa${"pp"}-1-${fill(24)}`,
-  `dckr_${"pat"}_${fill(24)}`,
   `password=plainwords1234`,
   `secret=plainwords1234`,
   `PASSWD: plainwords1234`,
@@ -59,6 +72,7 @@ export const SECRET_SAMPLES: readonly string[] = [
   `Basic dXNlcjpwYXNz1`,
   `Cookie: a=b`,
   `x-api-key: abc`,
+  ...Object.values(ANCHORED_TOKENS).flat(),
 ];
 
 /**
@@ -92,19 +106,17 @@ export const TOKEN_VALUED: readonly string[] = [
   `secret: rotation, then pass${"word"}=plainwords1234`,
 ];
 
-/**
- * Refused as `hidden`: a control or invisible character, an HTML comment, a
- * link-reference definition. The second holds a NUL, which no argv can carry:
- * it reaches a script only as a file or on stdin.
- */
 /** A CRLF ending: the backlog scan refuses it as `hidden`, on Windows too (the
  * append's read strips the CR a Windows jq.exe writes first, cli#848); the bug
  * report's prepare turns CRLF into LF before it scans, so it is not shared. */
 export const CRLF_SAMPLE = "first line\r\nsecond line\r\n";
 
+/**
+ * Refused as `hidden`: a bare CR (cli#848), a control or invisible character, an HTML
+ * comment, a link-reference definition. The third holds a NUL, which no argv can carry:
+ * it reaches a script only as a file or on stdin.
+ */
 export const HIDDEN_SAMPLES: readonly string[] = [
-  // A bare CR is refused (cli#848). A CRLF ending is in CRLF_SAMPLE below: the
-  // backlog scan refuses it, while the bug report's prepare turns CRLF into LF.
   "first line\rsecond line",
   "a\u0001b",
   "a\u0000b",
@@ -152,6 +164,11 @@ export const SURVIVORS: readonly string[] = [
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "task-name-long-enough-to-look-like-a-key-abcdefghijk",
   "risk_live",
+  // Glued to a word, an escape's letter included, a prefix is no token.
+  `x${"sk"}-${fill(48)}`,
+  `my${"sk"}_live`,
+  `n${"sk"}-${"ant"}-${fill(20)}`,
+  `"note":"done\\n${"ri"}sk_live"`,
   "A Bearer token was rejected",
   "/specnaut issue",
   "https://specnaut.com/docs",

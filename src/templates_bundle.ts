@@ -24581,8 +24581,9 @@ scan_all() {
 #   SCHEME_VALUE_RE    case-insensitive: Bearer or Basic, and the value after it
 #   TOKEN_LIKE_RE      what makes that value a credential rather than a word
 SECRET_RE gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|(AKIA|ASIA)[0-9A-Z]{12,}|npm_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{16,}|eyJ[A-Za-z0-9_-]{4,255}\\.[A-Za-z0-9_-]{4}|-----BEGIN|(^|[^A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]{0,31}://[^/[:space:]:@]{1,255}:[^/[:space:]@]{1,255}@
-# Anchored: \`task-x\`, \`global-x\`, \`risk_live\` and \`shelf_x\` are words, not tokens.
-SECRET_RE (^|[^A-Za-z0-9])(gl(pat|ptt|dt|rt|cbt|oas|ft|imt|agent|soat|ffct)-[A-Za-z0-9_-]{16,}|sk-ant-|sk-[A-Za-z0-9_-]{16,}|[sr]k_live|sk_test_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9+/=]{8,}|pypi-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{16,}|SG\\.[A-Za-z0-9_-]{16,}|shpat_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{8,}|ya29\\.[A-Za-z0-9_-]{16,}|xapp-[A-Za-z0-9-]{8,}|dckr_pat_[A-Za-z0-9_-]{8,}|xox[a-z0-9]-)
+# Anchored: \`task-x\`, \`global-x\`, \`risk_live\` and \`shelf_x\` are words, not tokens. A typed
+# escape (\\n, \\t, \\r as two characters, in a JSON string or a log line) ends a word too.
+SECRET_RE (^|[^A-Za-z0-9]|\\\\[ntr])(gl(pat|ptt|dt|rt|cbt|oas|ft|imt|agent|soat|ffct)-[A-Za-z0-9_-]{16,}|sk-ant-|sk-[A-Za-z0-9_-]{16,}|[sr]k_live|sk_test_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9+/=]{8,}|pypi-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{16,}|SG\\.[A-Za-z0-9_-]{16,}|shpat_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{8,}|ya29\\.[A-Za-z0-9_-]{16,}|xapp-[A-Za-z0-9-]{8,}|dckr_pat_[A-Za-z0-9_-]{8,}|xox[a-z0-9]-)
 # A placeholder such as <redacted> is not a value.
 SECRET_ANYCASE_RE (pass(word|wd)?|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|credential)[A-Za-z0-9_-]{0,64}["']?[[:space:]]*[:=][[:space:]]*["']?[^[:space:]"'<]{8,}|authorization["']?[[:space:]]*[:=]|(cookie|x-api-key)[[:space:]]*:
 SCHEME_VALUE_RE (bearer|basic)[[:space:]]+[A-Za-z0-9._~+/=-]{8,}

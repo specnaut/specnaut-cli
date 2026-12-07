@@ -8,6 +8,7 @@ import {
   refuseCredentials,
 } from "../../src/domain/cloud/credential_check.ts";
 import {
+  AFTER_ESCAPE,
   AUTH_PROSE,
   CLEAN_BODY,
   CLEAN_TITLE,
@@ -62,6 +63,14 @@ Deno.test("a refusal names the class of the pattern that matched", () => {
   ] as const;
   for (const [sample, kind] of kinds) assertEquals(credentialKind(sample, PATTERNS), kind, sample);
 });
+
+for (const family of new Set(AFTER_ESCAPE.map(([f]) => f))) {
+  Deno.test(`${family}: a token right after a typed \\n, \\t or \\r escape is refused`, () => {
+    for (const [f, text] of AFTER_ESCAPE) {
+      if (f === family) assertEquals(credentialKind(text, PATTERNS), "token", text);
+    }
+  });
+}
 
 Deno.test("clean text passes, an identifier with a pattern's prefix included", () => {
   for (const text of [...SURVIVORS, CLEAN_BODY, CLEAN_TITLE, "task-123", "Fix task-123 now"]) {
