@@ -43,3 +43,30 @@ Deno.test("#864: a size or boundary check that could not run is not measured, ne
   assertStringIncludes(rule, "what was tried");
   assertStringIncludes(section(s, "## The report"), "NOT MEASURED");
 });
+
+Deno.test("#865: a seat that does not report is reviewed by the session, and the run goes on", async () => {
+  const s = await read(SEATS);
+  assert(!s.includes("## A missing seat stops the run"), "the stop's heading is still there");
+  assert(!s.includes("does not reach the merge prompt"), "a missing seat still stops the run");
+  const rule = section(s, "## A seat that does not report is reviewed by the session");
+  assertStringIncludes(rule, "`SEATS_REPORTED < SEATS_EXPECTED`");
+  assertStringIncludes(rule, "one resume or re-dispatch");
+  assertStringIncludes(rule, "review its part yourself");
+  // Labelled as the session's own, in the human roll-up and in the aggregated block.
+  assertStringIncludes(rule, "`session review`");
+  assertStringIncludes(rule, "never as the seat's");
+  assertStringIncludes(rule, "`<seat> (session review)`");
+  assertStringIncludes(rule, "the merge proceeds on the combined findings");
+  // One attempt before the takeover, not two.
+  const retry = section(s, "## Your own checking, and re-dispatch");
+  assertStringIncludes(retry, "**once**");
+  assert(!retry.includes("**narrower** brief second"), "two attempts before the takeover");
+
+  const review = await read("templates/core/skills/task/phases/review.md");
+  assertStringIncludes(
+    section(review, "## An epic's children, and a missing seat"),
+    "`phases/review-seats.md` § A seat that does not report is reviewed by the session",
+  );
+  const chain = await read("templates/core/skills/task/phases/auto-chain.md");
+  assert(!chain.includes("a missing review seat"), "auto-chain.md still halts on a missing seat");
+});

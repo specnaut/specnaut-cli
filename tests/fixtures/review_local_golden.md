@@ -172,8 +172,8 @@ a maintainer, or the data", not "nothing left at all".
 
 ## An epic's children, and a missing seat
 
-On an epic branch only the last child's review is a stop (`phases/epic-loop.md` § The loop). A seat that did not report stops the run before the merge (`phases/review-seats.md`
-§ A missing seat stops the run).
+On an epic branch only the last child's review is a stop (`phases/epic-loop.md` § The loop). A seat that did not report is reviewed by the session, and the run goes on (`phases/review-seats.md`
+§ A seat that does not report is reviewed by the session).
 
 ## Phase 4 — Final report
 

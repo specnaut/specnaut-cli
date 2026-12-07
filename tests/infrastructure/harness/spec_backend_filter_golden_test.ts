@@ -41,6 +41,7 @@ import { skillDocName } from "../../../src/domain/core_bundle.ts";
 // cli#839 and cli#841 re-captured review's: step 1 fixes the range with no verifier, no PR mode.
 // cli#846 re-captured plan's: the caller names the epic (`--epic`) and moves the card itself.
 // Review's re-captured when Phase 2 named the test command under a declared `fast_gate`.
+// cli#865 re-captured review's: a seat that did not report is reviewed by the session.
 
 function abs(rel: string): string {
   return fromFileUrl(new URL(`../../${rel}`, import.meta.url));

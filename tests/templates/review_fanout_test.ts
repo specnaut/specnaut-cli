@@ -111,10 +111,10 @@ Deno.test("seat requirement lives in review.md, the missing-seat remedy in revie
   for (const repeated of ["signal fires", "per instance", "not a missing one", ", always"]) {
     assert(!s.includes(repeated), `review-seats.md restates "${repeated}" from review.md`);
   }
-  assert(s.includes("re-dispatched with a **narrower** brief second"), "the remedy's home");
+  assert(s.includes("re-dispatched with a **narrower** brief"), "the remedy's home");
   assert(!r.includes("narrower"), "review.md restates the remedy instead of pointing at it");
-  assert(r.includes("`phases/review-seats.md` § A missing seat stops the run"), "pointer");
-  assert(s.includes("The remedy is § Your own checking, and re-dispatch."), "the stop's remedy");
+  assert(r.includes("§ A seat that does not report is reviewed by the session"), "pointer");
+  assert(s.includes("(§ Your own checking, and re-dispatch)"), "the takeover's first step");
   assert(!r.includes("two reasons now"), "a sentence dated to the change that wrote it");
 });
 

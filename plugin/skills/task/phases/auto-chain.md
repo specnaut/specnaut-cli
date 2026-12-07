@@ -36,8 +36,8 @@ plan → implement → review → merge → push
    - **`manual`** — ask once: "Ready to merge?" A yes lands it, merge and push; anything else stays
      on the branch.
 
-Autopilot still halts, and says why: an unresolved CRITICAL/HIGH, a FAIL verdict, a missing review
-seat, a merge that cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
+Autopilot still halts, and says why: an unresolved CRITICAL/HIGH, a FAIL verdict, a merge that
+cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
 (a refused Skill call) is a clean stop: report it, never route around it.
 
 ## ⛔ No stop at any other boundary

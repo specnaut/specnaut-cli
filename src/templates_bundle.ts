@@ -956,8 +956,8 @@ a maintainer, or the data", not "nothing left at all".
 
 ## An epic's children, and a missing seat
 
-On an epic branch only the last child's review is a stop (\`phases/epic-loop.md\` § The loop). A seat that did not report stops the run before the merge (\`phases/review-seats.md\`
-§ A missing seat stops the run).
+On an epic branch only the last child's review is a stop (\`phases/epic-loop.md\` § The loop). A seat that did not report is reviewed by the session, and the run goes on (\`phases/review-seats.md\`
+§ A seat that does not report is reviewed by the session).
 
 ## Phase 4 — Final report
 
@@ -1082,7 +1082,8 @@ A seat that ends without a \`REVIEW SUMMARY\` block — no findings, no verdict,
 whatever the cause — is **\`NOT RUN\`**. It is not a clean verdict and must never be aggregated as
 one.
 
-- Mark it \`NOT RUN\` in the per-seat roll-up, with what you know about why.
+- Mark it \`NOT RUN\` in the per-seat roll-up, with what you know about why; a session review of it
+  (§ A seat that does not report is reviewed by the session) keeps that mark beside its own.
 - **Count it.** \`SEATS_EXPECTED\` is the number of required seats; \`SEATS_REPORTED\` counts those
   that returned a block with their own \`SEATS_REPORTED: 1\`. An **absent block** counts as zero. A
   **well-formed block that omits \`SEATS_REPORTED\`** counts as **one** — that means a seat older
@@ -1126,23 +1127,23 @@ attributions, at the higher of the two severities. Every count below counts afte
   automatically: zero findings can be a legitimate result, and an automatic retry taxes every clean
   review.
 - A seat that came back **partial** (its turn limit) or \`NOT RUN\` — a clean one with no evidence
-  included — is resumed first, where the harness can continue an agent, and re-dispatched with a
-  **narrower** brief second. Neither needs permission; repeating the same brief is not a remedy.
+  included — is resumed where the harness can continue an agent, or else re-dispatched with a
+  **narrower** brief, **once**. Neither needs permission; repeating the same brief is not a remedy.
 
-## A missing seat stops the run
+## A seat that does not report is reviewed by the session
 
-Before the report: if the aggregated block has \`SEATS_REPORTED <
-SEATS_EXPECTED\`, the run **does not reach the merge prompt**. Say which seat
-did not report and stop. Findings-based routing cannot catch this — a seat
-that never ran produces no findings to route and no cell to fill, so without
-this check a lost seat reads as a quiet pass all the way to merge.
+Before the report, check the aggregated block for \`SEATS_REPORTED < SEATS_EXPECTED\`.
+Findings-based routing cannot catch a lost seat: it produces no findings to route and no cell to
+fill, so without this check it reads as a quiet pass all the way to merge. A seat is short for two
+reasons: it returned no block, or a **clean** one naming no evidence from the diff, which § A clean
+seat report counts as zero — the state is a number, not a prose note, so both are caught.
 
-A seat can be short here for two reasons: it returned no block, or it
-returned a **clean** one naming no evidence from the diff, which
-§ A clean seat report counts as zero. This check needs no change to catch the second —
-that is the point of the state being a number rather than a prose note.
-
-The remedy is § Your own checking, and re-dispatch.
+After one resume or re-dispatch (§ Your own checking, and re-dispatch) leaves it short, review its
+part yourself: its agent definition gives the checklist and the severity scale, its files the
+scope, and your findings carry their \`EVIDENCE\` as a seat's would. Label it as the session's own,
+never as the seat's: its roll-up line reads \`session review\`, and \`REVIEW_SCOPE\` names it
+\`<seat> (session review)\`. It then counts towards \`SEATS_REPORTED\` under the same evidence rule,
+and the merge proceeds on the combined findings — no stop; only a CRITICAL or HIGH buys a cycle.
 
 ## The report
 
@@ -1151,7 +1152,7 @@ carrying the aggregated counts across all seats.
 
 \`\`\`
 PER-SEAT ROLL-UP
-  code-reviewer        : <pass | N CRIT, M HIGH, K MED, L LOW | NOT RUN: <why>>
+  code-reviewer        : <pass | N CRIT, M HIGH, K MED, L LOW | session review (NOT RUN: <why>): <…> | NOT RUN: <why>>
   security-expert      : <…>
   <signal-gated seat>  : <… | SKIPPED>
 
@@ -1179,7 +1180,7 @@ REVIEW SUMMARY
 REVIEW_SCOPE: review gate (aggregated across <the seats dispatched>)
 REVIEW_VERDICT: pass | fail | needs_followup
 SEATS_EXPECTED: <integer — the seats review.md dispatched for this diff>
-SEATS_REPORTED: <integer — seats that reported AND, when clean, showed evidence>
+SEATS_REPORTED: <integer — seats that reported AND, when clean, showed evidence; session reviews too>
 EVIDENCE: <the union of the seats' EVIDENCE | NONE>
 CRITICAL_COUNT: <integer — summed across seats>
 HIGH_COUNT: <integer — summed across seats>
@@ -3178,8 +3179,8 @@ plan → implement → review → merge → push
    - **\`manual\`** — ask once: "Ready to merge?" A yes lands it, merge and push; anything else stays
      on the branch.
 
-Autopilot still halts, and says why: an unresolved CRITICAL/HIGH, a FAIL verdict, a missing review
-seat, a merge that cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
+Autopilot still halts, and says why: an unresolved CRITICAL/HIGH, a FAIL verdict, a merge that
+cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
 (a refused Skill call) is a clean stop: report it, never route around it.
 
 ## ⛔ No stop at any other boundary

@@ -41,6 +41,13 @@ refusal. The review makes that repair once, runs the check again, and goes on wh
 run says. A check that still cannot run is reported under `NOT MEASURED`, with what was tried, and
 is never a finding. A real violation is still a HIGH finding and is still fixed.
 
+### A review seat that does not report no longer stops the run
+
+Nothing to do by hand; `specnaut upgrade` brings the new phase text. A review seat that times out or
+returns no report is resumed or re-dispatched once. If it still has not reported, your session
+reviews that seat's part itself, labels it `session review` in the report, and the merge proceeds on
+the combined findings. Before, a missing seat stopped an unattended run before the merge.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

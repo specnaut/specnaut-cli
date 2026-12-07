@@ -100,13 +100,13 @@ check "the review may not present its own checking as a seat report" \
 # refusal is invisible and an automatic retry creeps back in.
 check "no automatic re-dispatch: zero findings stays a legitimate result" \
   'grep -q "zero findings can be a" .claude/skills/task/phases/review-seats.md'
-# The stop lives in review-seats.md (cd458ffd); review.md only points at it.
-# One anchor holds trigger and consequence; the file is flattened, it wraps.
-check "the review phase stops the run when a seat did not report" \
-  'tr "\n" " " <.claude/skills/task/phases/review-seats.md | grep -qF "\`SEATS_REPORTED < SEATS_EXPECTED\`, the run **does not reach the merge prompt**" &&
-   grep -qF "A seat that did not report stops the run before the merge" .claude/skills/task/phases/review.md'
-check "and re-dispatching narrower is allowed, repeating the brief is not" \
-  'f=.claude/skills/task/phases/review-seats.md; grep -qF "repeating the same brief is not a remedy" $f && grep -qF "**narrower** brief second" $f && grep -qF "The remedy is § Your own checking, and re-dispatch." $f'
+# #865: a lost seat is taken over by the session, never a stop; review.md points at the rule.
+check "a seat that did not report is reviewed by the session, and the merge proceeds" \
+  'tr "\n" " " <.claude/skills/task/phases/review-seats.md | grep -qF "review its part yourself" &&
+   tr "\n" " " <.claude/skills/task/phases/review-seats.md | grep -qF "the merge proceeds on the combined findings" &&
+   grep -qF "A seat that did not report is reviewed by the session, and the run goes on" .claude/skills/task/phases/review.md'
+check "after one narrower re-dispatch, never a repeat of the same brief" \
+  'f=.claude/skills/task/phases/review-seats.md; grep -qF "repeating the same brief is not a remedy" $f && grep -qF "**narrower** brief, **once**" $f && grep -qF "(§ Your own checking, and re-dispatch)" $f'
 # #678 — the coordinator's fan-out moved into the review phase itself.
 check "the review fans its seats out by name under the concurrency cap" \
   'grep -qF "in flight, and never more than the harness" .claude/skills/task/phases/review.md && grep -qF "collect-audit-scope.sh --range" .claude/skills/task/phases/review.md'

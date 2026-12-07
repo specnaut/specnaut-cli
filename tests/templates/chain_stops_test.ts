@@ -63,7 +63,7 @@ Deno.test("auto-chain.md carries the same rule for the phase that is already run
   assertStringIncludes(content, "`--manual-merge`");
   assertStringIncludes(content, "Ready to merge?");
   // D1: autopilot is not a licence to press on through a blocker.
-  for (const halt of ["a FAIL verdict", "a missing review seat", "a refused push"]) {
+  for (const halt of ["a FAIL verdict", "a refused push"]) {
     assertStringIncludes(content, halt);
   }
   for (const [label, fragment] of EXCUSES) {
