@@ -1,7 +1,8 @@
 // gh-issues groom-inbox — orchestrator. List inbound issues + dedupe
 // each against open + recently-closed pool + emit a Markdown table
 // with proposed actions. Kevin reads, replies in batch, the calling
-// session dispatches promote.ts / reject.ts per line.
+// session applies each line: a promote through its own backlog (move to
+// Ready, classify, comment), a reject through reject.ts.
 //
 // Usage: deno run --allow-run groom-inbox.ts
 
@@ -124,6 +125,6 @@ if (import.meta.main) {
   console.log("```");
   console.log("");
   console.log(
-    "The calling session runs `promote.ts` / `reject.ts` per line. `reject.ts` is dry-run — final close requires Kevin's explicit confirmation.",
+    "The calling session applies a promote through its own backlog (move to Ready, classify, a thank-you comment) and runs `reject.ts` for a reject. `reject.ts` is dry-run — final close requires Kevin's explicit confirmation.",
   );
 }
