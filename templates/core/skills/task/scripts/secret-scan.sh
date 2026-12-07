@@ -61,6 +61,10 @@ if quick_actions_on; then
     *) refuse quick-action error ;;
   esac
 fi
+# Git for Windows' bash drops the CR of a CRLF inside a command substitution, so
+# `text` can hold none there: the CRs are counted from the file itself.
+crs=$(LC_ALL=C tr -cd '\r' <"$1" | wc -c) || { echo "secret-scan.sh: the CR count could not run" >&2; exit 2; }
+[ "${crs//[[:space:]]/}" = 0 ] || refuse hidden
 scan_hard "$text"
 echo CLEAN
 exit 0
