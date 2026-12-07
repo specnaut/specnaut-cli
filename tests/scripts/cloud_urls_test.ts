@@ -1,6 +1,6 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { type Project } from "./backlog_tracker_fixture.ts";
-import { documented, fill, ok } from "./backlog_doc.ts";
+import { DOC, documented, fill, ok } from "./backlog_doc.ts";
 import { gitProject, readItems, removeRead } from "./read_items_fixture.ts";
 
 /**
@@ -13,24 +13,42 @@ import { gitProject, readItems, removeRead } from "./read_items_fixture.ts";
 
 const TASK_URL = "https://app.example.com/t/K-5";
 const BOARD_URL = "https://app.example.com/b/K";
-/** What is never rendered as a link: another scheme, a userinfo, a character Markdown or a shell reads. */
-const NOT_WEB = [
+/** Plain, with a query and an escaped character: kept as it is. */
+const QUERY_URL = "http://localhost:3000/b?x=1&y=2&p=%2F";
+/**
+ * What is never rendered as a link, one per branch of `_issue_text.sh`'s web_url: another scheme,
+ * a userinfo, a character Markdown or a shell reads, past the length cap, no host, a host that
+ * does not start with a letter or a digit, no string at all, a `%` with no two hex digits after it
+ * (cmd.exe reads `%NAME%`).
+ */
+const NOT_WEB: unknown[] = [
   "javascript:alert(1)",
   "file:///etc/passwd",
   "https://a@evil.example/x",
   "https://x/a)b",
+  `https://x.example/${"a".repeat(2049 - 18)}`,
+  "https://",
+  "https://-x",
+  "https:///x",
+  5,
+  { href: TASK_URL },
+  "https://x.example/%zz",
+  "https://x.example/%GH_TOKEN%",
 ];
 
 /**
- * Puts a `curl` in front of the fixture's: a task read and `/projects` answer `answer`, every other
- * call goes to the fixture's stand-in.
+ * A Cloud project whose `curl` answers a task read and `/projects` with what `answer` last wrote,
+ * every other call going to the fixture's stand-in.
  */
-async function answering(p: Project, answer: unknown): Promise<void> {
-  await Deno.rename(`${p.dir}/bin/curl`, `${p.dir}/bin/curl-base`);
-  await p.write("answer.json", JSON.stringify(answer));
-  await p.write(
-    "bin/curl",
-    `#!/usr/bin/env bash
+async function withCloud(
+  fn: (p: Project, answer: (a: unknown) => Promise<void>) => Promise<void>,
+): Promise<void> {
+  const p = await gitProject("cloud");
+  try {
+    await Deno.rename(`${p.dir}/bin/curl`, `${p.dir}/bin/curl-base`);
+    await p.write(
+      "bin/curl",
+      `#!/usr/bin/env bash
 url=""
 for a in "$@"; do case $a in http*) url=$a ;; esac; done
 case $url in
@@ -38,30 +56,39 @@ case $url in
   *) exec bash "$FAKE_ROOT/bin/curl-base" "$@" ;;
 esac
 `,
-  );
-}
-
-/** The `url:` lines `read-items.sh` writes for task 5, answered `task`. */
-async function urlLines(task: Record<string, unknown>): Promise<string[]> {
-  const p = await gitProject("cloud");
-  let read;
-  try {
-    await answering(p, { ok: true, task: { number: 5, title: "T", columnId: "c1", ...task } });
-    const out = await readItems(p, ["5"]);
-    read = out.read;
-    assertEquals(out.r.code, 0, out.r.stderr);
-    return read!.outside.filter((l) => l.startsWith("url:"));
+    );
+    await fn(p, (a) => p.write("answer.json", JSON.stringify(a)));
   } finally {
-    await removeRead(read);
     await p.cleanup();
   }
 }
 
+/** The `url:` lines `read-items.sh` writes for one task, its payload `task`. */
+async function urlLines(p: Project, task: Record<string, unknown>): Promise<string[]> {
+  let read;
+  try {
+    const out = await readItems(p, ["5"]);
+    read = out.read;
+    assertEquals(out.r.code, 0, `${JSON.stringify(task)}\n${out.r.stderr}`);
+    return read!.outside.filter((l) => l.startsWith("url:"));
+  } finally {
+    await removeRead(read);
+  }
+}
+
 Deno.test("cloud read-items: a task's url is the item's url line, and no url is no line", async () => {
-  assertEquals(await urlLines({ url: TASK_URL }), [`url: ${TASK_URL}`]);
-  assertEquals(await urlLines({}), []);
-  assertEquals(await urlLines({ url: null }), []);
-  for (const url of NOT_WEB) assertEquals(await urlLines({ url }), [], url);
+  await withCloud(async (p, answer) => {
+    const lines = async (extra: Record<string, unknown>) => {
+      const task = { number: 5, title: "T", columnId: "c1", ...extra };
+      await answer({ ok: true, task });
+      return await urlLines(p, task);
+    };
+    assertEquals(await lines({ url: TASK_URL }), [`url: ${TASK_URL}`]);
+    assertEquals(await lines({ url: QUERY_URL }), [`url: ${QUERY_URL}`]);
+    assertEquals(await lines({}), []);
+    assertEquals(await lines({ url: null }), []);
+    for (const url of NOT_WEB) assertEquals(await lines({ url }), [], JSON.stringify(url));
+  });
 });
 
 /**
@@ -73,16 +100,19 @@ Deno.test("read-items: a record's url that is no web address is no line, whoever
   let read;
   try {
     // One item each: the read keeps the first record of an item.
-    const record = (url: string, i: number) =>
+    const record = (url: unknown, i: number) =>
       JSON.stringify({ item: `${5 + i}`, title: "T", body: "", status: "", state: "open", url });
     await p.write(
       ".specnaut/scripts/backlog/item-record.sh",
-      `cat <<'EOF'\n${[TASK_URL, ...NOT_WEB].map(record).join("\n")}\nEOF\n`,
+      `cat <<'EOF'\n${[TASK_URL, QUERY_URL, ...NOT_WEB].map(record).join("\n")}\nEOF\n`,
     );
     const out = await readItems(p, ["5"]);
     read = out.read;
     assertEquals(out.r.code, 0, out.r.stderr);
-    assertEquals(read!.outside.filter((l) => l.startsWith("url:")), [`url: ${TASK_URL}`]);
+    assertEquals(read!.outside.filter((l) => l.startsWith("url:")), [
+      `url: ${TASK_URL}`,
+      `url: ${QUERY_URL}`,
+    ]);
   } finally {
     await removeRead(read);
     await p.cleanup();
@@ -92,23 +122,36 @@ Deno.test("read-items: a record's url that is no web address is no line, whoever
 const BOARD = String
   .raw`bash .specnaut/scripts/backlog/request.sh GET /projects | jq -r --arg k <key> 'first(.projects[] | select((.key | ascii_downcase) == ($k | ascii_downcase)) | .url // empty)'`;
 
-/** What backlog.md's Cloud **board** row prints, `/projects` answering `projects`. */
-async function board(projects: Record<string, unknown>[]): Promise<string> {
-  const p = await gitProject("cloud");
-  try {
-    await answering(p, { ok: true, projects });
-    const r = await ok(p, "set -o pipefail; " + fill(documented("cloud", BOARD), { "<key>": "K" }));
-    return r.stdout.replaceAll("\r\n", "\n");
-  } finally {
-    await p.cleanup();
-  }
-}
-
 Deno.test("cloud board: the configured project's url, and nothing without one", async () => {
-  const other = { key: "OTHER", name: "Other", url: "https://app.example.com/b/OTHER" };
-  assertEquals(await board([other, { key: "K", name: "K", url: BOARD_URL }]), `${BOARD_URL}\n`);
-  assertEquals(await board([other, { key: "k", name: "K", url: BOARD_URL }]), `${BOARD_URL}\n`);
-  assertEquals(await board([other, { key: "K", name: "K" }]), "");
-  assertEquals(await board([other]), "");
-  for (const url of NOT_WEB) assertEquals(await board([{ key: "K", url }]), "", url);
+  await withCloud(async (p, answer) => {
+    /** What backlog.md's Cloud **board** row prints, `/projects` answering `projects`. */
+    const board = async (projects: Record<string, unknown>[]) => {
+      await answer({ ok: true, projects });
+      const command = fill(documented("cloud", BOARD), { "<key>": "K" });
+      return (await ok(p, "set -o pipefail; " + command)).stdout.replaceAll("\r\n", "\n");
+    };
+    const other = { key: "OTHER", name: "Other", url: "https://app.example.com/b/OTHER" };
+    assertEquals(await board([other, { key: "K", name: "K", url: BOARD_URL }]), `${BOARD_URL}\n`);
+    assertEquals(await board([other, { key: "k", name: "K", url: BOARD_URL }]), `${BOARD_URL}\n`);
+    assertEquals(await board([{ key: "K", url: QUERY_URL }]), `${QUERY_URL}\n`);
+    assertEquals(await board([other, { key: "K", name: "K" }]), "");
+    assertEquals(await board([other]), "");
+    for (const url of NOT_WEB) {
+      assertEquals(await board([{ key: "K", url }]), "", JSON.stringify(url));
+    }
+    // A key that reads `url` only once cleaned is judged as `url`, and cannot replace a valid one.
+    assertEquals(await board([{ key: "K", "url\u0001": "javascript:alert(1)" }]), "");
+    assertEquals(await board([{ key: "K", url: BOARD_URL, "u‎rl": "javascript:x" }]), "");
+  });
+});
+
+/**
+ * The board's address reaches the opener as one quoted argument, through no shell: `start` runs
+ * in cmd.exe, which expands `%NAME%` inside quotes, and web_url keeps `%CD%20`.
+ */
+Deno.test("kanban hands the address to an opener that no shell reads", () => {
+  const row = DOC.split("\n").find((l) => l.startsWith("| `kanban"))!;
+  assertStringIncludes(row, '`rundll32 url.dll,FileProtocolHandler "<url>"` on Windows');
+  assertStringIncludes(row, '`xdg-open "<url>"` on Linux');
+  assert(!row.includes('`start ""`'), row);
 });

@@ -16,7 +16,7 @@ pipes into `jq` runs after `set -o pipefail`, so a failed call is never read as 
 | `estimate <id>` | Estimate complexity |
 | `status` | Dashboard summary |
 | `brief <id>` | Product-owner business brief |
-| `kanban [--no-open]` | Show the backend's **board** address as a link and, without `--no-open`, open it with the platform's opener (`open` on macOS, `xdg-open` on Linux, `start ""` on Windows). A **board** that gives no address: say the board has none to open, and open nothing. Nothing else: no read, no dispatch, no write. |
+| `kanban [--no-open]` | Show the backend's **board** address as a link and, without `--no-open`, open it with the platform's opener, the address one quoted argument and no shell in between: `open "<url>"` on macOS, `xdg-open "<url>"` on Linux, `rundll32 url.dll,FileProtocolHandler "<url>"` on Windows — never `start`, whose `cmd.exe` expands a `%NAME%` even inside quotes. A **board** that gives no address: say the board has none to open, and open nothing. Nothing else: no read, no dispatch, no write. |
 | `<number>` | The session protocol with the verb `show`; when it is in progress, point to `/task resume <number>` |
 
 ## The session protocol — every product-owner dispatch

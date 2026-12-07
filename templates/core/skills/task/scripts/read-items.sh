@@ -44,7 +44,7 @@ set -euo pipefail
 here=$(dirname "$0")
 die() { echo "read-items.sh: $*" >&2; exit 2; }
 [ "$#" -gt 0 ] || { echo "usage: read-items.sh <n>..." >&2; exit 2; }
-# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass.
+# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass, alnum, web_url.
 # shellcheck source=../../specnaut/scripts/bash/common.sh
 . "$here/../bash/common.sh"
 # shellcheck source=./_issue_text.sh
@@ -73,7 +73,6 @@ FILE="$DIR/items.txt"
 
 # shellcheck disable=SC2016  # jq program.
 PROGRAM='
-  def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
   def number: type == "string" and length <= 10 and (explode | all(.[]; . >= 48 and . <= 57))
     and (.[0:1] | . != "" and . != "0");
   def word($max): type == "string" and length > 0 and length <= $max

@@ -158,4 +158,6 @@ Deno.test("the cloud branch renders the url the API returns, and falls back with
   assertStringIncludes(e.content, "| `cloud` | the task's `url`, as the API returns it |");
   assertStringIncludes(e.content, "A task with no `url`");
   assert(!e.content.includes("Cloud has no browser URL"), "the deferral is over");
+  // Cloud's link is given, not built: the table resolves it.
+  assertStringIncludes(e.content, "Resolve the URL by this table and nothing else.");
 });

@@ -52,7 +52,7 @@ Examples:
 
 The backlog backend is whatever the project configured: the backend recorded in
 `.specnaut/installed.lock`, its coordinates in `.specnaut/backlog-config.yml`.
-Build the URL from those, by this table and nothing else.
+Resolve the URL by this table and nothing else.
 
 | Backend | Resolves to | From |
 |---|---|---|

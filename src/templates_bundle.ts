@@ -2059,7 +2059,7 @@ pipes into \`jq\` runs after \`set -o pipefail\`, so a failed call is never read
 | \`estimate <id>\` | Estimate complexity |
 | \`status\` | Dashboard summary |
 | \`brief <id>\` | Product-owner business brief |
-| \`kanban [--no-open]\` | Show the backend's **board** address as a link and, without \`--no-open\`, open it with the platform's opener (\`open\` on macOS, \`xdg-open\` on Linux, \`start ""\` on Windows). A **board** that gives no address: say the board has none to open, and open nothing. Nothing else: no read, no dispatch, no write. |
+| \`kanban [--no-open]\` | Show the backend's **board** address as a link and, without \`--no-open\`, open it with the platform's opener, the address one quoted argument and no shell in between: \`open "<url>"\` on macOS, \`xdg-open "<url>"\` on Linux, \`rundll32 url.dll,FileProtocolHandler "<url>"\` on Windows — never \`start\`, whose \`cmd.exe\` expands a \`%NAME%\` even inside quotes. A **board** that gives no address: say the board has none to open, and open nothing. Nothing else: no read, no dispatch, no write. |
 | \`<number>\` | The session protocol with the verb \`show\`; when it is in progress, point to \`/task resume <number>\` |
 
 ## The session protocol — every product-owner dispatch
@@ -4142,7 +4142,7 @@ Examples:
 
 The backlog backend is whatever the project configured: the backend recorded in
 \`.specnaut/installed.lock\`, its coordinates in \`.specnaut/backlog-config.yml\`.
-Build the URL from those, by this table and nothing else.
+Resolve the URL by this table and nothing else.
 
 | Backend | Resolves to | From |
 |---|---|---|
@@ -6854,7 +6854,7 @@ set -euo pipefail
 here=\$(dirname "\$0")
 die() { echo "read-items.sh: \$*" >&2; exit 2; }
 [ "\$#" -gt 0 ] || { echo "usage: read-items.sh <n>..." >&2; exit 2; }
-# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass.
+# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass, alnum, web_url.
 # shellcheck source=../../specnaut/scripts/bash/common.sh
 . "\$here/../bash/common.sh"
 # shellcheck source=./_issue_text.sh
@@ -6883,7 +6883,6 @@ FILE="\$DIR/items.txt"
 
 # shellcheck disable=SC2016  # jq program.
 PROGRAM='
-  def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
   def number: type == "string" and length <= 10 and (explode | all(.[]; . >= 48 and . <= 57))
     and (.[0:1] | . != "" and . != "0");
   def word(\$max): type == "string" and length > 0 and length <= \$max
@@ -6980,11 +6979,14 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
 #   body       lines kept: U+2028-2029 become a newline; tab and newline stay
 #   inert_body body, kept to inert characters — the form issue text takes
 #              before a reader that acts on what it reads sees it
+#   alnum      an ASCII letter or digit
 #   web_url    the value if it is a web address a reader may link to or open,
 #              else null: http(s)://, a host starting with a letter or digit,
-#              then letters, digits and - . _ ~ / : % ? = & + , only, 2048 at
-#              most. No userinfo (@), nothing Markdown or a shell ends a link at.
-#              A tracker's address is rendered, never built (cli#874).
+#              then letters, digits and - . _ ~ / : ? = & + , and a % only
+#              before two hex digits (never cmd.exe's %NAME%), 2048 at most.
+#              No userinfo (@), no space, quote, bracket or parenthesis. \`&\`
+#              and \`?\` stay: quoting the address is its caller's job. A
+#              tracker's address is rendered, never built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
 # shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.
@@ -6996,10 +6998,13 @@ ISSUE_TEXT_JQ='
   def text: explode | map(if . == 9 or . == 10 or . == 8232 or . == 8233 then 32 else . end | select(printable)) | implode;
   def body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(printable or . == 9 or . == 10)) | implode;
   def inert_body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(inert or . == 9 or . == 10)) | implode;
-  def web_url: def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+  def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+  def web_url: def hex: (. >= 48 and . <= 57) or (. >= 65 and . <= 70) or (. >= 97 and . <= 102);
     if type != "string" or length > 2048 then null
     else (if startswith("https://") then .[8:] elif startswith("http://") then .[7:] else "" end | explode) as \$c
-      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(\$c[]; alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 37, 63, 61, 38, 43, 44; . == \$x)))
+      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(range(\$c | length); . as \$i | \$c[\$i]
+          | alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 63, 61, 38, 43, 44; . == \$x))
+            or (. == 37 and (\$c[\$i + 1] // 0 | hex) and (\$c[\$i + 2] // 0 | hex)))
         then . else null end
     end;
 '
@@ -7686,7 +7691,7 @@ set -euo pipefail
 here=\$(dirname "\$0")
 die() { echo "read-items.sh: \$*" >&2; exit 2; }
 [ "\$#" -gt 0 ] || { echo "usage: read-items.sh <n>..." >&2; exit 2; }
-# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass.
+# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass, alnum, web_url.
 # shellcheck source=../../specnaut/scripts/bash/common.sh
 . "\$here/../bash/common.sh"
 # shellcheck source=./_issue_text.sh
@@ -7715,7 +7720,6 @@ FILE="\$DIR/items.txt"
 
 # shellcheck disable=SC2016  # jq program.
 PROGRAM='
-  def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
   def number: type == "string" and length <= 10 and (explode | all(.[]; . >= 48 and . <= 57))
     and (.[0:1] | . != "" and . != "0");
   def word(\$max): type == "string" and length > 0 and length <= \$max
@@ -7812,11 +7816,14 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
 #   body       lines kept: U+2028-2029 become a newline; tab and newline stay
 #   inert_body body, kept to inert characters — the form issue text takes
 #              before a reader that acts on what it reads sees it
+#   alnum      an ASCII letter or digit
 #   web_url    the value if it is a web address a reader may link to or open,
 #              else null: http(s)://, a host starting with a letter or digit,
-#              then letters, digits and - . _ ~ / : % ? = & + , only, 2048 at
-#              most. No userinfo (@), nothing Markdown or a shell ends a link at.
-#              A tracker's address is rendered, never built (cli#874).
+#              then letters, digits and - . _ ~ / : ? = & + , and a % only
+#              before two hex digits (never cmd.exe's %NAME%), 2048 at most.
+#              No userinfo (@), no space, quote, bracket or parenthesis. \`&\`
+#              and \`?\` stay: quoting the address is its caller's job. A
+#              tracker's address is rendered, never built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
 # shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.
@@ -7828,10 +7835,13 @@ ISSUE_TEXT_JQ='
   def text: explode | map(if . == 9 or . == 10 or . == 8232 or . == 8233 then 32 else . end | select(printable)) | implode;
   def body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(printable or . == 9 or . == 10)) | implode;
   def inert_body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(inert or . == 9 or . == 10)) | implode;
-  def web_url: def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+  def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+  def web_url: def hex: (. >= 48 and . <= 57) or (. >= 65 and . <= 70) or (. >= 97 and . <= 102);
     if type != "string" or length > 2048 then null
     else (if startswith("https://") then .[8:] elif startswith("http://") then .[7:] else "" end | explode) as \$c
-      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(\$c[]; alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 37, 63, 61, 38, 43, 44; . == \$x)))
+      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(range(\$c | length); . as \$i | \$c[\$i]
+          | alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 63, 61, 38, 43, 44; . == \$x))
+            or (. == 37 and (\$c[\$i + 1] // 0 | hex) and (\$c[\$i + 2] // 0 | hex)))
         then . else null end
     end;
 '
@@ -8646,7 +8656,7 @@ set -euo pipefail
 here=\$(dirname "\$0")
 die() { echo "read-items.sh: \$*" >&2; exit 2; }
 [ "\$#" -gt 0 ] || { echo "usage: read-items.sh <n>..." >&2; exit 2; }
-# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass.
+# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass, alnum, web_url.
 # shellcheck source=../../specnaut/scripts/bash/common.sh
 . "\$here/../bash/common.sh"
 # shellcheck source=./_issue_text.sh
@@ -8675,7 +8685,6 @@ FILE="\$DIR/items.txt"
 
 # shellcheck disable=SC2016  # jq program.
 PROGRAM='
-  def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
   def number: type == "string" and length <= 10 and (explode | all(.[]; . >= 48 and . <= 57))
     and (.[0:1] | . != "" and . != "0");
   def word(\$max): type == "string" and length > 0 and length <= \$max
@@ -8772,11 +8781,14 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
 #   body       lines kept: U+2028-2029 become a newline; tab and newline stay
 #   inert_body body, kept to inert characters — the form issue text takes
 #              before a reader that acts on what it reads sees it
+#   alnum      an ASCII letter or digit
 #   web_url    the value if it is a web address a reader may link to or open,
 #              else null: http(s)://, a host starting with a letter or digit,
-#              then letters, digits and - . _ ~ / : % ? = & + , only, 2048 at
-#              most. No userinfo (@), nothing Markdown or a shell ends a link at.
-#              A tracker's address is rendered, never built (cli#874).
+#              then letters, digits and - . _ ~ / : ? = & + , and a % only
+#              before two hex digits (never cmd.exe's %NAME%), 2048 at most.
+#              No userinfo (@), no space, quote, bracket or parenthesis. \`&\`
+#              and \`?\` stay: quoting the address is its caller's job. A
+#              tracker's address is rendered, never built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
 # shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.
@@ -8788,10 +8800,13 @@ ISSUE_TEXT_JQ='
   def text: explode | map(if . == 9 or . == 10 or . == 8232 or . == 8233 then 32 else . end | select(printable)) | implode;
   def body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(printable or . == 9 or . == 10)) | implode;
   def inert_body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(inert or . == 9 or . == 10)) | implode;
-  def web_url: def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+  def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+  def web_url: def hex: (. >= 48 and . <= 57) or (. >= 65 and . <= 70) or (. >= 97 and . <= 102);
     if type != "string" or length > 2048 then null
     else (if startswith("https://") then .[8:] elif startswith("http://") then .[7:] else "" end | explode) as \$c
-      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(\$c[]; alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 37, 63, 61, 38, 43, 44; . == \$x)))
+      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(range(\$c | length); . as \$i | \$c[\$i]
+          | alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 63, 61, 38, 43, 44; . == \$x))
+            or (. == 37 and (\$c[\$i + 1] // 0 | hex) and (\$c[\$i + 2] // 0 | hex)))
         then . else null end
     end;
 '
@@ -9540,7 +9555,7 @@ set -euo pipefail
 here=\$(dirname "\$0")
 die() { echo "read-items.sh: \$*" >&2; exit 2; }
 [ "\$#" -gt 0 ] || { echo "usage: read-items.sh <n>..." >&2; exit 2; }
-# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass.
+# jq_lf, the family's CR-safe jq; ISSUE_TEXT_JQ: the characters that pass, alnum, web_url.
 # shellcheck source=../../specnaut/scripts/bash/common.sh
 . "\$here/../bash/common.sh"
 # shellcheck source=./_issue_text.sh
@@ -9569,7 +9584,6 @@ FILE="\$DIR/items.txt"
 
 # shellcheck disable=SC2016  # jq program.
 PROGRAM='
-  def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
   def number: type == "string" and length <= 10 and (explode | all(.[]; . >= 48 and . <= 57))
     and (.[0:1] | . != "" and . != "0");
   def word(\$max): type == "string" and length > 0 and length <= \$max
@@ -9666,11 +9680,14 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
 #   body       lines kept: U+2028-2029 become a newline; tab and newline stay
 #   inert_body body, kept to inert characters — the form issue text takes
 #              before a reader that acts on what it reads sees it
+#   alnum      an ASCII letter or digit
 #   web_url    the value if it is a web address a reader may link to or open,
 #              else null: http(s)://, a host starting with a letter or digit,
-#              then letters, digits and - . _ ~ / : % ? = & + , only, 2048 at
-#              most. No userinfo (@), nothing Markdown or a shell ends a link at.
-#              A tracker's address is rendered, never built (cli#874).
+#              then letters, digits and - . _ ~ / : ? = & + , and a % only
+#              before two hex digits (never cmd.exe's %NAME%), 2048 at most.
+#              No userinfo (@), no space, quote, bracket or parenthesis. \`&\`
+#              and \`?\` stay: quoting the address is its caller's job. A
+#              tracker's address is rendered, never built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
 # shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.
@@ -9682,10 +9699,13 @@ ISSUE_TEXT_JQ='
   def text: explode | map(if . == 9 or . == 10 or . == 8232 or . == 8233 then 32 else . end | select(printable)) | implode;
   def body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(printable or . == 9 or . == 10)) | implode;
   def inert_body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(inert or . == 9 or . == 10)) | implode;
-  def web_url: def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+  def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+  def web_url: def hex: (. >= 48 and . <= 57) or (. >= 65 and . <= 70) or (. >= 97 and . <= 102);
     if type != "string" or length > 2048 then null
     else (if startswith("https://") then .[8:] elif startswith("http://") then .[7:] else "" end | explode) as \$c
-      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(\$c[]; alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 37, 63, 61, 38, 43, 44; . == \$x)))
+      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(range(\$c | length); . as \$i | \$c[\$i]
+          | alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 63, 61, 38, 43, 44; . == \$x))
+            or (. == 37 and (\$c[\$i + 1] // 0 | hex) and (\$c[\$i + 2] // 0 | hex)))
         then . else null end
     end;
 '
@@ -9924,13 +9944,13 @@ esac
 # shellcheck source=./_issue_text.sh
 . "\$here/_issue_text.sh"
 # Every \`url\` (a task's, a board's) is kept only as a plain web address, else null: the
-# session links to it, and \`/task kanban\` opens the board's.
+# session links to it, and \`/task kanban\` opens the board's. A key is judged once cleaned:
+# \`url\\u0001\` is \`url\` to every reader after this, and must not pass unchecked.
 CLOUD_JSON="\$ISSUE_TEXT_JQ"'
   def clean:
     if type == "object" then
-      with_entries(.key as \$k
-        | .value |= (if \$k == "body" and type == "string" then body elif \$k == "url" then web_url else clean end)
-        | .key |= text)
+      with_entries((.key |= text) | .key as \$k
+        | .value |= (if \$k == "body" and type == "string" then body elif \$k == "url" then web_url else clean end))
     elif type == "array" then map(clean)
     elif type == "string" then text
     else . end;

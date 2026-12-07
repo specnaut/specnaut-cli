@@ -129,13 +129,13 @@ esac
 # shellcheck source=./_issue_text.sh
 . "$here/_issue_text.sh"
 # Every `url` (a task's, a board's) is kept only as a plain web address, else null: the
-# session links to it, and `/task kanban` opens the board's.
+# session links to it, and `/task kanban` opens the board's. A key is judged once cleaned:
+# `url\u0001` is `url` to every reader after this, and must not pass unchecked.
 CLOUD_JSON="$ISSUE_TEXT_JQ"'
   def clean:
     if type == "object" then
-      with_entries(.key as $k
-        | .value |= (if $k == "body" and type == "string" then body elif $k == "url" then web_url else clean end)
-        | .key |= text)
+      with_entries((.key |= text) | .key as $k
+        | .value |= (if $k == "body" and type == "string" then body elif $k == "url" then web_url else clean end))
     elif type == "array" then map(clean)
     elif type == "string" then text
     else . end;
