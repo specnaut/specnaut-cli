@@ -18,7 +18,8 @@ async function bash(script: string): Promise<string> {
 /**
  * Writes `<dir>/jq`, which runs the jq on PATH and writes as jq.exe does, with that jq's exit
  * status. Where that jq already is jq.exe it adds nothing: doubled, the \r\n would be one no jq
- * writes. Each run touches `<dir>/ran`, so a test can require that the shim was reached.
+ * writes. Each run that carries a program touches `<dir>/ran`, so a test can require that the
+ * shim was reached: `common.sh`'s probe as it is sourced (`jq -n 1`) does not.
  */
 export async function writeCrlfJq(dir: string): Promise<void> {
   const real = (await bash("command -v jq")).trim();
@@ -27,7 +28,7 @@ export async function writeCrlfJq(dir: string): Promise<void> {
   const run = native ? `'${real}' "$@"` : `'${real}' "$@" | ${TO_CRLF}\nexit "\${PIPESTATUS[0]}"`;
   await Deno.writeTextFile(
     join(dir, "jq"),
-    `#!/usr/bin/env bash\n: >>"$(dirname "$0")/ran"\n${run}\n`,
+    `#!/usr/bin/env bash\n[ "$*" = "-n 1" ] || : >>"$(dirname "$0")/ran"\n${run}\n`,
   );
   await Deno.chmod(join(dir, "jq"), 0o755);
 }

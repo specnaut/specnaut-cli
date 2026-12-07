@@ -1,8 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
-import { type Backend, type Project, project } from "./backlog_tracker_fixture.ts";
 import { DOC, flat } from "./backlog_doc.ts";
-import { writeCrlfJq } from "./crlf_jq.ts";
+import { check, inProject, plan, words } from "./plan_check_fixture.ts";
 
 /**
  * `plan-check.sh`: the check every value of a product owner's plan passes before a command row
@@ -19,63 +18,6 @@ const COLUMNS = {
     { id: "c9", order: 9, name: "Done" },
   ],
 };
-
-interface Checked {
-  code: number;
-  /** stdout, one entry per line, CRs gone. */
-  out: string[];
-  stderr: string;
-  /** Each line file the check wrote, by name, parsed. */
-  lines: Record<string, unknown>;
-}
-
-async function inProject<T>(backend: Backend, fn: (p: Project) => Promise<T>): Promise<T> {
-  const p = await project(backend);
-  try {
-    await Deno.mkdir(join(p.dir, "shim"));
-    await writeCrlfJq(join(p.dir, "shim"));
-    await Deno.mkdir(join(p.dir, "w"));
-    return await fn(p);
-  } finally {
-    await p.cleanup();
-  }
-}
-
-/** Runs `plan-check.sh` under the CRLF jq, `stdin` piped in when given. */
-async function plan(p: Project, args: string, stdin?: string) {
-  if (stdin !== undefined) await p.write("stdin", stdin);
-  const feed = stdin === undefined ? "" : " < stdin";
-  const r = await p.sh(
-    `PATH="$PWD/shim:$PATH"; bash .specnaut/scripts/backlog/plan-check.sh ${args}${feed}`,
-  );
-  assert(await Deno.stat(join(p.dir, "shim", "ran")).then(() => true, () => false), "no jq ran");
-  return r;
-}
-
-/** Writes the plan (an object per line, or a raw line) and the side files, then checks it. */
-async function check(
-  p: Project,
-  lines: (Record<string, unknown> | string)[],
-  files: Record<string, string> = {},
-): Promise<Checked> {
-  for (const [name, text] of Object.entries(files)) await p.write(`w/${name}`, text);
-  const text = lines.map((l) => typeof l === "string" ? l : JSON.stringify(l)).join("\n") + "\n";
-  await p.write("w/plan.jsonl", text);
-  const r = await plan(p, "w");
-  const found: Record<string, unknown> = {};
-  for await (const e of Deno.readDir(join(p.dir, "w"))) {
-    if (e.name.startsWith("line-")) found[e.name] = JSON.parse(await p.read(`w/${e.name}`));
-  }
-  return {
-    code: r.code,
-    out: r.stdout.replaceAll("\r", "").split("\n").filter((l) => l),
-    stderr: r.stderr,
-    lines: found,
-  };
-}
-
-/** The verdict word of each line `k`, in order. */
-const words = (c: Checked) => c.out.slice(0, -1).map((l) => l.split(" ").slice(0, 2).join(" "));
 
 /** Endings that take a value out of every set: a newline, a control character, punctuation. */
 const HOSTILE = ["\n", "\u0007x", "'; x; '", "$(x)", "`id`"];
@@ -319,7 +261,10 @@ Deno.test("plan-check.sh admits exactly the classification values the plan's tab
 
 Deno.test("plan-check.sh gives no verdict without a plan, a lock, or a jq that runs", () =>
   inProject("github", async (p) => {
-    const none = await plan(p, "w");
+    // Refused before any jq runs: run without plan()'s check that one did.
+    const bare = () =>
+      p.sh('PATH="$PWD/shim:$PATH" bash .specnaut/scripts/backlog/plan-check.sh w');
+    const none = await bare();
     assertEquals([none.code, none.stdout], [2, ""]);
     await p.write("w/plan.jsonl", '{"op":"move","target":5,"status":"Ready"}\n');
     await Deno.mkdir(join(p.dir, "nojq"));
@@ -329,7 +274,7 @@ Deno.test("plan-check.sh gives no verdict without a plan, a lock, or a jq that r
     );
     assertEquals([broken.code, broken.stdout], [2, ""]);
     await Deno.remove(join(p.dir, ".specnaut/installed.lock"));
-    const lock = await plan(p, "w");
+    const lock = await bare();
     assertEquals([lock.code, lock.stdout], [2, ""]);
     assertEquals(
       await Deno.stat(join(p.dir, "w/line-1.json")).then(() => true, () => false),

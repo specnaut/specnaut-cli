@@ -7,9 +7,8 @@
 #
 # Usage:
 #   plan-check.sh <d>              the plan, one JSON object per line, in <d>/plan.jsonl
-#   plan-check.sh --number <file>  a create's number: the tracker's answer on stdin
-#                                  (a number, or a URL ending in one); <file> is the
-#                                  create's checked line
+#   plan-check.sh --number <file>  a create's number, the tracker's answer on stdin (a number,
+#                                  or a URL ending in one); <file> is the create's checked line
 #   plan-check.sh --id             identifiers read from a tracker answer, one per line on stdin
 #   plan-check.sh --columns <d>    the Cloud columns answer saved as <d>/columns.json
 #
@@ -24,12 +23,12 @@
 # check removes the line files of the last one in <d>.
 #
 # The sets — every value is a whole string, anchored \A…\z, and no value but
-# free text (title, body, append) may hold a control character:
+# free text (body, append) may hold a control character: a title is one line:
 #   op        create edit comment move classify label close link, each with its own keys:
 #             create ref? title body? labels? parent? · edit target title? append? ·
 #             comment target body · move target status · classify target axis value ·
 #             label target labels · close target reason · link target parent
-#   target, parent  [0-9]+ (a JSON number too, written as digits), or the ref of an earlier create
+#   target, parent  an issue number, or the ref of an earlier create
 #   ref       @[A-Za-z0-9_-]+, once per plan
 #   status    Backlog, Ready, In progress, In review; on Cloud instead, a column
 #             <d>/columns.json lists, by its name as listed, other than the done one
@@ -43,8 +42,9 @@
 #             <d>/labels.txt, the backend's **labels** command's output; on GitLab, none
 #             holds `::`, a scoped label the rows set themselves. On Cloud a
 #             `label` line targets a ref: the task's whole set is replaced
-# A create's number, --number: [0-9]+. An identifier, --id and the ids of
-# columns.json: [A-Za-z0-9_-]+, each column's order a number. A refused value is never
+# An issue number, and a create's number (--number): require_issue_number's rule, zeros
+# dropped then [1-9][0-9]{0,9}; a JSON number written as digits only. An identifier, --id
+# and columns.json's ids: [A-Za-z0-9_-]+, each order a number. A refused value is never
 # printed, only its key; a key outside an operation's keys is refused by its class, `key`.
 #
 # Exit: 0 every line OK · 1 a line REFUSED or HELD, or an identifier refused ·
@@ -63,12 +63,10 @@ DEFS='
   def ctl: type == "string" and (explode | any(. < 32 or (. >= 127 and . < 160)));
   def name_ok: whole("[A-Za-z0-9 :._-]+");
   def id_ok: whole("[A-Za-z0-9_-]+");
+  def issue_no: whole("0*[1-9][0-9]{0,9}");
 '
 
-usage() {
-  echo "usage: plan-check.sh <d> | --number <file> | --id | --columns <d>" >&2
-  exit 2
-}
+usage() { echo "usage: plan-check.sh <d> | --number <file> | --id | --columns <d>" >&2; exit 2; }
 
 # --number <file>: the create's number from the tracker's answer, bound into its line and
 # into every waiting line that names the create's ref.
@@ -78,7 +76,7 @@ bind_number() {
   ans=$(cat)
   ans=${ans//$'\r'/}
   ans=${ans##*/}
-  n=$(jq_lf -rn --arg v "$ans" "$DEFS"'$v | if whole("[0-9]+") then tonumber else empty end') ||
+  n=$(jq_lf -rn --arg v "$ans" "$DEFS"'$v | if issue_no then tonumber else empty end') ||
     die "the check could not run"
   [ -n "$n" ] || { echo "REFUSED number: the tracker's answer is no number" >&2; exit 1; }
   ref=$(jq_lf -r 'if .op == "create" then .ref // "" else error("not a create") end' "$file") ||
@@ -138,21 +136,24 @@ esac
 d=$1
 [ -r "$d/plan.jsonl" ] || die "no $d/plan.jsonl"
 
-# The backend, as secret-scan.sh reads it: a lock that cannot be read is no verdict.
+# The backend, from the lock's backlog_backend line: a lock that cannot be read is no verdict.
 lock="$here/../../installed.lock"
 [ -r "$lock" ] || die "no .specnaut/installed.lock"
 backend=$(sed -n 's/^backlog_backend:[[:space:]]*["'\'']\{0,1\}\([a-z]*\).*/\1/p' "$lock" | head -n 1)
 case $backend in github | gitlab | local | cloud) ;; *) die "no backlog backend in the lock" ;; esac
 
-labels=()
+labels=(--argjson labels null) cols=(--argjson cols null)
 [ ! -r "$d/labels.txt" ] || labels=(--rawfile labels "$d/labels.txt")
-[ -r "$d/labels.txt" ] || labels=(--argjson labels null)
-cols=(--argjson cols null)
 [ ! -r "$d/columns.json" ] || cols=(--slurpfile cols "$d/columns.json")
 
 # shellcheck disable=SC2016  # jq program.
 PROGRAM='
-  def num: (if type == "number" then tostring else . end) | whole("[0-9]+");
+  def num: (if type == "number" then tostring else . end) | issue_no;
+  def num_why: "must be an issue number, ^0*[1-9][0-9]{0,9}$, or an earlier create'\''s ref";
+  # An id key whose number the raw line writes with a fraction or exponent: jq versions differ.
+  def raw_frac: [scan("\"(?:[^\"\\\\]|\\\\.)*\"|[^\"]+")] as $t | first(range(0; ($t | length) - 1)
+    | select(($t[.] | startswith("\"")) and ($t[. + 1] | test("^\\s*:\\s*-?[0-9]*[.eE]")))
+    | $t[.] | fromjson | select(IN("target", "parent"))) // null;
   def is_ref: whole("@[A-Za-z0-9_-]+");
   def keys_of: {create: ["ref", "title", "body", "labels", "parent"], edit: ["target", "title", "append"],
     comment: ["target", "body"], move: ["target", "status"], classify: ["target", "axis", "value"],
@@ -160,7 +161,7 @@ PROGRAM='
   def needs: {create: ["title"], edit: ["target"], comment: ["target", "body"], move: ["target", "status"],
     classify: ["target", "axis", "value"], label: ["target", "labels"], close: ["target", "reason"],
     link: ["target", "parent"]}[.];
-  def values: {Priority: "P[0-3]", Size: "XS|S|M|L|XL", IssueType: "Task|Bug|Feature",
+  def axis_sets: {Priority: "P[0-3]", Size: "XS|S|M|L|XL", IssueType: "Task|Bug|Feature",
     StartDate: "[0-9]{4}-[0-9]{2}-[0-9]{2}", TargetDate: "[0-9]{4}-[0-9]{2}-[0-9]{2}",
     Estimate: "[0-9]+(\\.[0-9]+)?"};
   def listed: if $labels == null then null
@@ -191,20 +192,19 @@ PROGRAM='
           | no("title"; "an edit sets a title or appends text")),
         (("title", "body", "append") | select($l[.] != null and ($l[.] | type) != "string") | no(.; "not text")),
         (select($l.op == "create" and ($l.title | test("\\S") | not)) | no("title"; "empty")),
-        (("target", "parent", "ref", "status", "axis", "value", "reason")
+        (("title", "target", "parent", "ref", "status", "axis", "value", "reason")
           | select($l[.] | ctl) | no(.; "a control character")),
         (select($l.ref != null and ($l.ref | is_ref | not)) | no("ref"; "must match ^@[A-Za-z0-9_-]+$")),
         (select($l.ref != null and $refs[$l.ref] != null)
           | no("ref"; "\($l.ref) is already the ref of line \($refs[$l.ref].k)")),
-        (ids | select($l[.] | (num or is_ref) | not)
-          | no(.; "must match ^[0-9]+$ or be an earlier create'\''s ref")),
+        (ids | select($l[.] | (num or is_ref) | not) | no(.; num_why)),
         (refs_named | select($refs[$l[.]] == null) | no(.; "names no earlier create'\''s ref")),
         (refs_named | select($refs[$l[.]].ok | not)
           | {verdict: "HELD", key: ., why: "\($l[.]) is the ref of line \($refs[$l[.]].k), which was not checked"}),
         (select($l.op == "move" and ($l.status | IN(status_set[]) | not))
           | no("status"; if cloud and columns == null then "no columns.json: save the **columns** answer there"
               else "not a column of the board (\(status_set | join(", ")))" end)),
-        (select($l.op == "classify") | values as $v
+        (select($l.op == "classify") | axis_sets as $v
           | if $v[$l.axis | tostring] == null then no("axis"; "one of \($v | keys_unsorted | join(", "))")
             elif ($l.value | if type == "number" then tostring else . end | whole($v[$l.axis]) | not)
               then no("value"; "\($l.axis) takes ^(\($v[$l.axis]))$")
@@ -243,7 +243,8 @@ PROGRAM='
     | if ($raw | test("\\S") | not) then . else
       .k as $k | .refs as $refs
       | ($raw | fromjson? // "unparsed") as $l
-      | (if $l == "unparsed" then no("line"; "not JSON") else $l | judge($refs) end) as $v
+      | (if $l == "unparsed" then no("line"; "not JSON")
+        else ($raw | raw_frac) as $x | if $x != null then no($x; num_why) else $l | judge($refs) end end) as $v
       | if $v == null then
           ($l | normal) as $n
           | ([$n.target, $n.parent] | map(strings)) as $waits
@@ -258,10 +259,9 @@ PROGRAM='
   | .out[] | map(tostring) | @tsv
 '
 
+rm -f "$d"/line-*.json # before the run: no verdict leaves no line file of the last check
 verdicts=$(jq_lf -nRr --arg backend "$backend" "${labels[@]}" "${cols[@]}" "$DEFS$PROGRAM" \
   "$d/plan.jsonl") || die "the check could not run"
-
-rm -f "$d"/line-*.json
 status=0
 # One record per line, @tsv: a tab, a newline or a backslash in a field arrives escaped, so a
 # record is five fields and nothing else; one of another shape is no verdict, and leaves no line.
