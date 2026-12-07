@@ -1,5 +1,5 @@
-import { assert, assertStringIncludes } from "@std/assert";
-import { flat, phase } from "./task_docs.ts";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { between, flat, phase, stopsOrAsks } from "./task_docs.ts";
 
 /**
  * cli#860 — under `merge: auto` the merge asks nothing: a branch that changes the agents'
@@ -12,19 +12,27 @@ const CHAIN = flat(phase("auto-chain").content);
 const MERGE = flat(phase("merge").content);
 
 /** merge.md from `marker` to the next `stop`. */
-function section(marker: string, stop: string): string {
-  const start = MERGE.indexOf(marker);
-  assert(start >= 0, `merge.md lost: ${marker}`);
-  const end = MERGE.indexOf(stop, start + marker.length);
-  assert(end > start, `merge.md: nothing after ${marker} ends at ${stop}`);
-  return MERGE.slice(start, end);
+const section = (marker: string, stop: string) => between(MERGE, marker, stop);
+
+/**
+ * Whether a passage stops or asks the user anything, by the shared lexicon, the auto clause's
+ * "nothing is asked" exempt. A stop reworded in other words than the one it replaced still
+ * stops, so the absence checks below read the passage, not one phrase of it.
+ */
+const asks = (text: string) => stopsOrAsks(text, "nothing is asked");
+
+/** `text` with each clause cut out, every clause asserted present first. */
+function without(text: string, ...clauses: string[]): string {
+  for (const c of clauses) assert(text.includes(c), `lost the clause: ${c.slice(0, 60)}`);
+  return clauses.reduce((rest, c) => rest.replace(c, " "), text);
 }
 
 Deno.test("auto-chain: a branch that edits workflow.yml is read at the base, never forced manual", () => {
-  assert(
-    !CHAIN.includes("is `manual`, and the script below does not run"),
-    "a workflow.yml change still forces manual",
-  );
+  // The decider itself: the one diff that answers `manual` before merge-mode.sh runs watches the
+  // scripts alone, so a branch's workflow.yml can only be read at the base, never force a mode.
+  const decider = between(CHAIN, "**The branch does not choose its own mode:**", "- **`auto`** —");
+  const forced = [...decider.matchAll(/diff --quiet [^;]*? -- ([^;]+); then echo manual/g)];
+  assertEquals(forced.map((m) => m[1].trim()), [".specnaut/scripts/"], "a diff forces manual");
   assertStringIncludes(CHAIN, "The branch does not choose its own mode");
   assertStringIncludes(CHAIN, 'bash .specnaut/scripts/bash/merge-mode.sh --at "$base"');
   assertStringIncludes(
@@ -45,10 +53,11 @@ Deno.test("auto-chain: step 0's question replaces the merge request under manual
 
 Deno.test("merge step 0: under auto nothing is asked and the paths go into the report", () => {
   const step0 = section("0. **Show what changes", " 1. **Shape the history.**");
-  assert(
-    !step0.includes("The question is asked whatever the merge mode says"),
-    "step 0 still asks in auto",
-  );
+  const manual = between(step0, "Otherwise, under `manual`, show the user", "Under `auto`");
+  const again = "under `manual`, a diff it has not shown asks again";
+  assert(asks(manual), "the manual clause no longer asks");
+  // Outside its two manual clauses, step 0 asks nothing: in auto, or in any mode.
+  assert(!asks(without(step0, manual, again)), "step 0 asks outside manual");
   assertStringIncludes(step0, "Otherwise, under `manual`, show the user");
   // Under manual, the question is the one asked today.
   assertStringIncludes(step0, "which agents and the harness read. Land it?");
@@ -57,7 +66,13 @@ Deno.test("merge step 0: under auto nothing is asked and the paths go into the r
 
 Deno.test("merge full tier: under auto it runs the branch's gates without asking, and lists them", () => {
   const tier = section("**The full tier** —", " 2. **`--pr` only**");
-  assert(!tier.includes("this run's merge mode is `manual`"), "a gates change still forces manual");
+  const manual = between(tier, "Under `manual`, show that diff", "Under `auto`");
+  assert(asks(manual), "the manual clause no longer asks");
+  // Outside its manual clause, the tier neither asks nor sets the mode: a gates change does not
+  // turn the run manual, however that is worded.
+  const rest = without(tier, manual);
+  assert(!asks(rest), "the full tier asks outside manual");
+  assert(!rest.includes("`manual`"), "a gates change still forces manual");
   assertStringIncludes(tier, "Under `manual`, show that diff");
   assertStringIncludes(tier, "This branch changes the gates. Yes runs the branch's copy.");
   assertStringIncludes(

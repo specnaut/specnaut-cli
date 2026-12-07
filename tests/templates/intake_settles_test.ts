@@ -1,5 +1,5 @@
 import { assert, assertStringIncludes } from "@std/assert";
-import { flat, phase } from "./task_docs.ts";
+import { between, flat, phase, stopsOrAsks } from "./task_docs.ts";
 import { CORE_BUNDLE } from "../../src/templates_bundle.ts";
 
 /**
@@ -9,12 +9,15 @@ import { CORE_BUNDLE } from "../../src/templates_bundle.ts";
  * work goes on where it does not depend on that item.
  */
 
-const GATE = (() => {
-  const text = flat(phase("auto-chain").content);
-  const start = text.indexOf("## The intake gate");
-  assert(start >= 0, "auto-chain.md lost its intake gate");
-  return text.slice(start, text.indexOf("## Failure", start));
-})();
+const GATE = between(flat(phase("auto-chain").content), "## The intake gate", "## Failure");
+
+/**
+ * A stop, a question, or a command handed to a person, in any wording: the absence checks read
+ * the passage they guard by the shared lexicon, not for the one phrase the stop used to take.
+ * "what was asked" and "the asked work" name the user's request, not a question.
+ */
+const stops = (text: string) =>
+  stopsOrAsks(text, "what was asked", "the asked work") || /\/task\b/.test(text);
 
 const resume = () => {
   const e = CORE_BUNDLE.find((x) => x.category === "backlog-doc" && x.suffix === "resume.md");
@@ -37,15 +40,20 @@ Deno.test("the gate keeps both reads and settles what it finds, then goes on", (
     GATE,
     "`POINTS-AT` and `NEW` are work no landing made: report the branch, and never land it",
   );
+  // The class decides, never a name: the unpushed read names no keeper branch, and lands only
+  // in the REFUSED-LANDING clause ("never land it" is the report case).
+  const unpushed = between(GATE, "1. **Unpushed.**", "2. **Closeout pending.**");
+  assert(!unpushed.includes("unpushed-"), "the gate still decides by name");
+  const refused = between(unpushed, "`REFUSED-LANDING` alone", "`POINTS-AT` and `NEW`");
+  assertStringIncludes(refused, "land it from");
+  // Any landing verb counts, a path that only names a script (`merge-close.md`) does not.
+  const rest = unpushed.replace(refused, " ").replaceAll("never land it", "");
   assert(
-    !GATE.includes("`specnaut/unpushed-*` branch holds work"),
-    "the gate still decides by name",
+    !/\b(land|merge)s?\b(?![-.])/.test(rest),
+    "the gate lands a branch outside the REFUSED-LANDING class",
   );
   assertStringIncludes(GATE, "`phases/merge-close.md` § Re-entry finishes it for `<n>`");
-  assert(
-    !/: stop, and `\/task (resume|plan) </.test(GATE),
-    "the gate still hands a person a command",
-  );
+  assert(!stops(GATE), "the gate still stops, or hands a person a command");
 });
 
 Deno.test("a failed settle is retried once, reported, and the work goes on without it", () => {
@@ -60,15 +68,12 @@ Deno.test("no consumer of wip-audit.sh's classes points a person at /task resume
     assert(!/`\/task resume <(n|id|task)>`/.test(text), `${name}.md still points at /task resume`);
   }
   const r = flat(resume());
-  for (
-    const stop of [
-      "Otherwise nothing: name each sha",
-      "point where `phases/auto-chain.md` points, then stop",
-      "name its fix in `phases/auto-chain.md`, and stop",
-    ]
-  ) {
-    assert(!r.includes(stop), `resume.md still stops: ${stop}`);
-  }
+  // The re-entry table: a row the intake gate settles goes back to the table, and none stops.
+  const table = between(r, "## 2. Re-enter from this table", "**Before any row re-enters a verb**");
+  assert(!stops(table), "resume.md's re-entry table still stops");
+  const gateTargets = table.split(" | ").filter((cell) => cell.includes("`phases/auto-chain.md`"));
+  assert(gateTargets.length >= 4, `the gate's rows are gone: ${gateTargets.length}`);
+  for (const cell of gateTargets) assertStringIncludes(cell, "then this table again");
   assertStringIncludes(r, "| the unpushed read prints a sha | the intake gate settles it");
 });
 
