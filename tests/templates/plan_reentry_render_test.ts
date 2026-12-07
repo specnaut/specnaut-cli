@@ -99,8 +99,10 @@ const CLOUD_IMPLEMENT = [
   "For an epic's child it is the epic, and `<epoch>` is `<task>`'s creation time.",
   "anything but a materialised `1-plan.md` stops",
   "anything already staged (`git diff --cached --quiet` fails) is a stop",
-  "`ACTIVE` anywhere else: stop and name the sha, never a branch name",
-  "`UNPUSHED`: stop where the intake gate points (`phases/auto-chain.md`).",
+  // cli#862: an ACTIVE branch is adopted in place, an UNPUSHED landing settled by the gate.
+  "`ACTIVE` anywhere else: adopt that branch in place",
+  "a failed check stops and names the sha, never a branch name",
+  "`UNPUSHED`: the intake gate settles it (`phases/auto-chain.md`), then run `wip-audit.sh` again.",
   "HEAD is the base, or its branch passes `resume.md` § 3 check 5; otherwise stop and name HEAD's sha",
   "--branch-only --issue <task>",
   '"plan_blob": "<git hash-object of the pulled 1-plan.md>"',

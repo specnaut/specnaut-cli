@@ -343,7 +343,7 @@ whether the chain goes on.
 An epic is one plan: for a child, \`<task>\` below is its parent epic, and the epic's class picks the
 branch. Only one thing is the child's own: open chains, closed runs alone (\`phases/auto-chain.md\`).
 Read the epic's creation time from its own items file's \`created:\` line and run \`wip-audit.sh <task>@<epoch>\`; the
-intake gate (\`phases/auto-chain.md\`) stops an \`UNPUSHED\` one. So an \`IDLE\` child of an \`ACTIVE\` epic
+intake gate (\`phases/auto-chain.md\`) settles an \`UNPUSHED\` one first. So an \`IDLE\` child of an \`ACTIVE\` epic
 continues on the epic's branch. Run \`specnaut spec pull <task>\` first. A plan exists when it materialises
 \`.specnaut/specs/.cache/<task>/1-plan.md\`; \`no spec for task\`, or no such file, means none does.
 Any non-zero exit stops here — exit 6 too, Cloud unreachable and an older cache reused — since an
@@ -399,8 +399,9 @@ materialised \`1-plan.md\` stops. Then the branch, from
   on it. A re-entry creates no second branch. When \`git hash-object\` of the pulled \`1-plan.md\` is
   not its committed \`feature.json\` \`plan_blob\`, the plan changed since it was approved: stop and say
   so — \`/task plan <task>\` re-approves it.
-- \`ACTIVE\` anywhere else: stop and name the sha, never a branch name — \`/task resume <task>\`
-  adopts it. \`UNPUSHED\`: stop where the intake gate points (\`phases/auto-chain.md\`).
+- \`ACTIVE\` anywhere else: adopt that branch in place, as \`resume.md\` § 1 item 4 and § 3 do, and
+  continue on it; a failed check stops and names the sha, never a branch name. \`UNPUSHED\`: the
+  intake gate settles it (\`phases/auto-chain.md\`), then run \`wip-audit.sh\` again.
 - \`IDLE\` or \`LANDED\`: HEAD is the base, or its branch passes \`resume.md\` § 3 check 5; otherwise stop
   and name HEAD's sha. Then that gate, then \`.specnaut/scripts/bash/create-new-feature.sh
   --branch-only --issue <task> "<feature description>"\`, write \`{ "linked_issue": <task>,
@@ -647,12 +648,14 @@ chosen this file. Re-entry differs only where it says.
      \`^[0-9a-f]{7,40}\\.\\.[0-9a-f]{7,40}\$\`; on re-entry, the \`<sha>\` of § Re-entry step 2, matching
      \`^[0-9a-f]{40}\$\`. No other text reaches it. On local and cloud the close is the move to
      \`Done\`, so an epic's check sees the children this closeout closed.
-3. **A close or a move that fails** stops the loop: the closes before it stand, the card is
-   reported as drift for groom, and the merge has still happened: report it.
+3. **A close or a move that fails** is tried once more; failing again, it stops the loop: the
+   closes before it stand, the card is reported as drift for groom, and the merge has still
+   happened: report it.
 4. **Remove the spec directory, or the marker alone — once, for the whole epic too, and only after
    every close of step 2 succeeded.**
    A close that failed or was stopped: remove nothing. \`.specnaut/feature.json\` stays
-   on the base, so the item stays unsettled until \`/task resume <n>\` finishes it. With a feature
+   on the base, so the item stays unsettled until the next run's intake gate settles it
+   (\`phases/auto-chain.md\`). With a feature
    directory, the removal takes it too; without one (cloud), the file goes alone:
    \`bash .specnaut/scripts/bash/remove-spec.sh --marker-only <n>\`. Otherwise:
 
@@ -692,7 +695,7 @@ chosen this file. Re-entry differs only where it says.
 
 ## Re-entry — finishing a closeout an earlier run left
 
-\`resume.md\` comes here when the intake gate's closeout read (\`phases/auto-chain.md\`) finds the
+The intake gate (\`phases/auto-chain.md\`), and \`resume.md\` through it, come here when its closeout read finds the
 published \`.specnaut/feature.json\` linking the item \`<id>\`: the landing pushed, and its closeout,
 whose last step removes that file, did not finish.
 
@@ -1330,7 +1333,7 @@ and what they found goes into the report (Output).
    number (2: commit what dirties the tree, or check out the branch), under the same rule. Then open the pull request against the base, name any issue its
    body references that \`gh pr view <n> --json closingIssuesReferences\` omits, report the PR URL,
    run step 5 and step 6, and **stop**: nothing has merged, so the item stays open. After the PR
-   lands, \`/task resume <n>\` settles it. Never use the forge's "Squash and merge": it collapses
+   lands, the next run's intake gate settles it in place (\`phases/auto-chain.md\`). Never use the forge's "Squash and merge": it collapses
    the scopes the squash produced.
 3. **Land it** — after step 0 ran on the history as it now stands:
 
@@ -2632,7 +2635,8 @@ when the context is compacted, a more urgent ask interrupts it, or the session e
 survives in git. What is lost is where the chain stopped, and rebuilding that from a summary or
 from a plan's prose is how a finished phase runs twice and an unfinished one is skipped. This verb
 rebuilds it from git alone, writes nothing of its own, and re-enters the chain **in the same turn**.
-Its one exception is a closeout an earlier landing left: it re-enters \`phases/merge-close.md\`
+Its one exception is a landing an earlier run left unsettled: it settles it in place, as the
+intake gate does (\`phases/auto-chain.md\`) — a push, a re-landing or \`phases/merge-close.md\`
 § Re-entry, which closes, moves and pushes.
 
 Its only memory is git. It reads no addendum. The verb it re-enters goes through the router's
@@ -2666,11 +2670,11 @@ normal routing, addendum included.
 | Evidence | Re-enter at |
 | :--- | :--- |
 | the id is malformed, \`wip-audit.sh\` exits anything but \`0\`, or a gate read fails for another reason | nothing: report it and stop |
-| the unpushed read prints a sha | exactly one, whose diff only deletes the \`<dir>\` and \`.specnaut/feature.json\` of the base's marker: \`phases/merge-close.md\` step 4's exit-7 row. Otherwise nothing: name each sha and whether it names the item, and stop; they are someone's work |
+| the unpushed read prints a sha | the intake gate settles it (\`phases/auto-chain.md\`, its unpushed read), then this table again |
 | the published \`.specnaut/feature.json\` links \`<id>\` with \`"delivery": "partial"\`, the item closed | \`phases/merge-close.md\` § Re-entry, its partial case: the marker goes, nothing closes |
 | the published \`.specnaut/feature.json\` links \`<id>\` | \`phases/merge-close.md\` § Re-entry, from that file |
-| the published \`.specnaut/feature.json\` holds a \`linked_issue\` neither a number nor \`null\` | nothing: name its fix in \`phases/auto-chain.md\`, and stop |
-| the published \`.specnaut/feature.json\` links another item | nothing: point where \`phases/auto-chain.md\` points, then stop |
+| the published \`.specnaut/feature.json\` holds a \`linked_issue\` neither a number nor \`null\` | the intake gate's fix for it (\`phases/auto-chain.md\`), then this table again |
+| the published \`.specnaut/feature.json\` links another item | the intake gate settles that item (\`phases/auto-chain.md\`), then this table again |
 | the item is closed | nothing: name the line \`wip-audit.sh\` printed, with its sha (or "closed without a landing commit"), and stop |
 | \`LANDED\`, the item open | nothing: name the sha and stop. It may be a delivery across several branches, so settling it is \`/task close <id>\` or the next branch's \`merge\` |
 | \`IDLE\`, and the working tree's \`.specnaut/feature.json\` links the item | \`plan\`, at its section "The plan report", as an adopted plan (\`phases/plan-reentry.md\`) |
@@ -2686,7 +2690,7 @@ there, the only uncommitted paths allowed are that item's own feature directory 
 \`implement\` builds what its plan still lacks against the commits already on the branch (its own
 "Before the first line"), and it chains to \`review\` and \`merge\`. An epic goes there too, and
 \`phases/epic-loop.md\` picks its child. Resume never lands, closes or pushes anything itself,
-except through \`phases/merge-close.md\` § Re-entry.
+except through the intake gate's settle and \`phases/merge-close.md\` § Re-entry.
 
 ## 3. The provenance gate — every check runs before any checkout
 
@@ -3254,7 +3258,7 @@ A verb invoked directly chains, or runs alone, by this table and nothing else:
 
 | Invoked | Chains when |
 |---|---|
-| \`plan <id>\` | the item is open and \`wip-audit.sh\` classed it \`IDLE\`, \`ACTIVE\` or \`LANDED\` (\`phases/plan-reentry.md\`, which says whose class an epic's child takes — its own open state governs either way): an open item whose work landed has more to do. Closed or a non-zero exit runs alone; \`UNPUSHED\` is the intake gate's stop (below) |
+| \`plan <id>\` | the item is open and \`wip-audit.sh\` classed it \`IDLE\`, \`ACTIVE\` or \`LANDED\` (\`phases/plan-reentry.md\`, which says whose class an epic's child takes — its own open state governs either way): an open item whose work landed has more to do. Closed or a non-zero exit runs alone; \`UNPUSHED\` is settled by the intake gate (below), then the item is classed again |
 | \`plan\` with no id | always: a new feature |
 | \`implement\` | the branch is not merged into the base branch |
 | \`review\` | always one-shot |
@@ -3269,21 +3273,36 @@ verb is invoked without this table.
 
 \`plan\` (with or without an id), \`implement\` where it creates the branch, \`merge\` before its step 2
 and before every run of its step 3, and every re-entry \`resume.md\` makes check, before anything
-else, that no earlier landing is unsettled. Two offline reads, \`<base>\` being \`base-branch.sh\`'s:
+else, that no earlier landing is unsettled. **One that is, the agent settles in the same turn, then
+goes on with what was asked** — nobody else is there to run it. Two offline reads, \`<base>\` being
+\`base-branch.sh\`'s:
 
 1. **Unpushed.** \`git -c core.hooksPath=/dev/null log --format=%H
    refs/remotes/origin/<base>..refs/heads/<base>\` prints nothing. A sha it prints is a landing
-   that never pushed: stop, and \`/task resume <id>\` for the item that landed — its push row is the
-   refused-push recovery.
+   that never pushed. Exactly one, whose diff only deletes the \`<dir>\` and \`.specnaut/feature.json\`
+   of the base's marker, is a closeout's removal: \`phases/merge-close.md\` step 4's exit-7 row pushes
+   it. Otherwise \`bash .specnaut/scripts/bash/park-base.sh\` puts the base back on origin's; its
+   \`PARKED\` line names the branch that keeps those commits and ends with how it chose it (its exits
+   are its header's). \`REFUSED-LANDING\` alone is a landing whose push was refused —
+   \`land-feature.sh\` recorded it: check it out, land it from \`phases/merge.md\` step 3 — its rows
+   apply, and its step 5 settles that item — then return to where the asked work stood. \`POINTS-AT\`
+   and \`NEW\` are work no landing made: report the branch, and never land it.
 2. **Closeout pending.** \`git -c core.hooksPath=/dev/null show
    refs/remotes/origin/<base>:.specnaut/feature.json\` fails, or its \`linked_issue\` is \`null\`, the
    item this run is about, or its parent epic. Any other number \`<n>\` is a closeout that has not
-   finished (the closeout's last step removes the file): stop, and \`/task resume <n>\`; when the
-   file reads \`"delivery": "partial"\`, \`/task plan <n>\` — the delivery continues. A value that is
-   neither a number nor \`null\`: remove \`.specnaut/feature.json\` by hand in its own commit, and push.
+   finished (the closeout's last step removes the file): \`phases/merge-close.md\` § Re-entry finishes
+   it for \`<n>\` — closes, moves, removes the marker, pushes. When the file reads \`"delivery":
+   "partial"\` and \`<n>\` is open, its delivery continues on a later branch: nothing to settle, say so
+   and go on; a closed \`<n>\` is § Re-entry's partial case. A value that is neither a number nor
+   \`null\`: remove \`.specnaut/feature.json\` in its own commit on the base, and push it.
 
-Proceed only when both hold; a read that fails for another reason stops too, quoting git's exit.
-Under \`merge --no-close\`, the run after the push must find the run's own item with \`"delivery":
+**A settle that fails is retried once.** Failing again, the report names the read, what was tried
+and its result, and the asked work goes on where it does not depend on that item: it starts from
+\`refs/remotes/origin/<base>\` (\`git -c core.hooksPath=/dev/null switch --detach
+refs/remotes/origin/<base>\` before a branch is created), never from a local base that holds the
+unsettled commits. A read that fails for another reason is read again once after \`git -c
+core.hooksPath=/dev/null fetch origin <base>\`; failing again, it stops, quoting git's exit. Under
+\`merge --no-close\`, the run after the push must find the run's own item with \`"delivery":
 "partial"\`.
 
 ## Failure

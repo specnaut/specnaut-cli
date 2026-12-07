@@ -25,7 +25,7 @@ Deno.test("the re-entry table keys plan on the item, and nothing else decides it
       "which says whose class an epic's child takes — its own open state governs either way",
       "an open item whose work landed has more to do",
       "Closed or a non-zero exit runs alone",
-      "`UNPUSHED` is the intake gate's stop (below)",
+      "`UNPUSHED` is settled by the intake gate (below)",
     ]
   ) assertStringIncludes(plan, s);
   assert(!CHAIN.includes("past `plan.md`"), "the artefact-presence rule is back");

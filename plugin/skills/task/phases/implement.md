@@ -24,8 +24,9 @@ materialised `1-plan.md` stops. Then the branch, from
   on it. A re-entry creates no second branch. When `git hash-object` of the pulled `1-plan.md` is
   not its committed `feature.json` `plan_blob`, the plan changed since it was approved: stop and say
   so — `/task plan <task>` re-approves it.
-- `ACTIVE` anywhere else: stop and name the sha, never a branch name — `/task resume <task>`
-  adopts it. `UNPUSHED`: stop where the intake gate points (`phases/auto-chain.md`).
+- `ACTIVE` anywhere else: adopt that branch in place, as `resume.md` § 1 item 4 and § 3 do, and
+  continue on it; a failed check stops and names the sha, never a branch name. `UNPUSHED`: the
+  intake gate settles it (`phases/auto-chain.md`), then run `wip-audit.sh` again.
 - `IDLE` or `LANDED`: HEAD is the base, or its branch passes `resume.md` § 3 check 5; otherwise stop
   and name HEAD's sha. Then that gate, then `.specnaut/scripts/bash/create-new-feature.sh
   --branch-only --issue <task> "<feature description>"`, write `{ "linked_issue": <task>,

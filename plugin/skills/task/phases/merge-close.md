@@ -40,12 +40,14 @@ chosen this file. Re-entry differs only where it says.
      `^[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}$`; on re-entry, the `<sha>` of § Re-entry step 2, matching
      `^[0-9a-f]{40}$`. No other text reaches it. On local and cloud the close is the move to
      `Done`, so an epic's check sees the children this closeout closed.
-3. **A close or a move that fails** stops the loop: the closes before it stand, the card is
-   reported as drift for groom, and the merge has still happened: report it.
+3. **A close or a move that fails** is tried once more; failing again, it stops the loop: the
+   closes before it stand, the card is reported as drift for groom, and the merge has still
+   happened: report it.
 4. **Remove the spec directory, or the marker alone — once, for the whole epic too, and only after
    every close of step 2 succeeded.**
    A close that failed or was stopped: remove nothing. `.specnaut/feature.json` stays
-   on the base, so the item stays unsettled until `/task resume <n>` finishes it. With a feature
+   on the base, so the item stays unsettled until the next run's intake gate settles it
+   (`phases/auto-chain.md`). With a feature
    directory, the removal takes it too; without one (cloud), the file goes alone:
    `bash .specnaut/scripts/bash/remove-spec.sh --marker-only <n>`. Otherwise:
 
@@ -85,7 +87,7 @@ chosen this file. Re-entry differs only where it says.
 
 ## Re-entry — finishing a closeout an earlier run left
 
-`resume.md` comes here when the intake gate's closeout read (`phases/auto-chain.md`) finds the
+The intake gate (`phases/auto-chain.md`), and `resume.md` through it, come here when its closeout read finds the
 published `.specnaut/feature.json` linking the item `<id>`: the landing pushed, and its closeout,
 whose last step removes that file, did not finish.
 

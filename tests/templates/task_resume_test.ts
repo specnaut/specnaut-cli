@@ -44,16 +44,16 @@ Deno.test("the re-entry table has its rows, in order, first match wins", () => {
 Deno.test("only one row re-enters past plan, and it is implement — never review or merge", () => {
   const targets = rows.slice(1).map((r) => r.split(" | ")[1]);
   // The closeout rows (cli#760) re-enter merge-close.md § Re-entry, never merge itself.
+  // The gate's settles (cli#862) re-read the table; they enter no verb.
   const entering = targets.filter((t) =>
-    !t.startsWith("nothing") && !t.includes("merge-close.md") && !t.startsWith("exactly one") &&
-    !t.startsWith("the question")
+    !t.startsWith("nothing") && !t.includes("merge-close.md") && !t.startsWith("the intake gate")
   );
   assertEquals(entering.length, 3);
   assert(entering[0].startsWith('`plan`, at its section "The plan report"'), entering[0]);
   assertEquals(entering.slice(1), ["`plan <id>`", "check out the branch, then `implement`"]);
   assertStringIncludes(
     FLAT,
-    "Resume never lands, closes or pushes anything itself, except through `phases/merge-close.md` § Re-entry.",
+    "Resume never lands, closes or pushes anything itself, except through the intake gate's settle and `phases/merge-close.md` § Re-entry.",
   );
 });
 

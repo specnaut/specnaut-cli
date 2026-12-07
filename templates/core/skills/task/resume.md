@@ -7,7 +7,8 @@ when the context is compacted, a more urgent ask interrupts it, or the session e
 survives in git. What is lost is where the chain stopped, and rebuilding that from a summary or
 from a plan's prose is how a finished phase runs twice and an unfinished one is skipped. This verb
 rebuilds it from git alone, writes nothing of its own, and re-enters the chain **in the same turn**.
-Its one exception is a closeout an earlier landing left: it re-enters `phases/merge-close.md`
+Its one exception is a landing an earlier run left unsettled: it settles it in place, as the
+intake gate does (`phases/auto-chain.md`) — a push, a re-landing or `phases/merge-close.md`
 § Re-entry, which closes, moves and pushes.
 
 Its only memory is git. It reads no addendum. The verb it re-enters goes through the router's
@@ -41,11 +42,11 @@ normal routing, addendum included.
 | Evidence | Re-enter at |
 | :--- | :--- |
 | the id is malformed, `wip-audit.sh` exits anything but `0`, or a gate read fails for another reason | nothing: report it and stop |
-| the unpushed read prints a sha | exactly one, whose diff only deletes the `<dir>` and `.specnaut/feature.json` of the base's marker: `phases/merge-close.md` step 4's exit-7 row. Otherwise nothing: name each sha and whether it names the item, and stop; they are someone's work |
+| the unpushed read prints a sha | the intake gate settles it (`phases/auto-chain.md`, its unpushed read), then this table again |
 | the published `.specnaut/feature.json` links `<id>` with `"delivery": "partial"`, the item closed | `phases/merge-close.md` § Re-entry, its partial case: the marker goes, nothing closes |
 | the published `.specnaut/feature.json` links `<id>` | `phases/merge-close.md` § Re-entry, from that file |
-| the published `.specnaut/feature.json` holds a `linked_issue` neither a number nor `null` | nothing: name its fix in `phases/auto-chain.md`, and stop |
-| the published `.specnaut/feature.json` links another item | nothing: point where `phases/auto-chain.md` points, then stop |
+| the published `.specnaut/feature.json` holds a `linked_issue` neither a number nor `null` | the intake gate's fix for it (`phases/auto-chain.md`), then this table again |
+| the published `.specnaut/feature.json` links another item | the intake gate settles that item (`phases/auto-chain.md`), then this table again |
 | the item is closed | nothing: name the line `wip-audit.sh` printed, with its sha (or "closed without a landing commit"), and stop |
 | `LANDED`, the item open | nothing: name the sha and stop. It may be a delivery across several branches, so settling it is `/task close <id>` or the next branch's `merge` |
 | `IDLE`, and the working tree's `.specnaut/feature.json` links the item | `plan`, at its section "The plan report", as an adopted plan (`phases/plan-reentry.md`) |
@@ -61,7 +62,7 @@ there, the only uncommitted paths allowed are that item's own feature directory 
 `implement` builds what its plan still lacks against the commits already on the branch (its own
 "Before the first line"), and it chains to `review` and `merge`. An epic goes there too, and
 `phases/epic-loop.md` picks its child. Resume never lands, closes or pushes anything itself,
-except through `phases/merge-close.md` § Re-entry.
+except through the intake gate's settle and `phases/merge-close.md` § Re-entry.
 
 ## 3. The provenance gate — every check runs before any checkout
 

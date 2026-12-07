@@ -105,7 +105,7 @@ and what they found goes into the report (Output).
    number (2: commit what dirties the tree, or check out the branch), under the same rule. Then open the pull request against the base, name any issue its
    body references that `gh pr view <n> --json closingIssuesReferences` omits, report the PR URL,
    run step 5 and step 6, and **stop**: nothing has merged, so the item stays open. After the PR
-   lands, `/task resume <n>` settles it. Never use the forge's "Squash and merge": it collapses
+   lands, the next run's intake gate settles it in place (`phases/auto-chain.md`). Never use the forge's "Squash and merge": it collapses
    the scopes the squash produced.
 3. **Land it** — after step 0 ran on the history as it now stands:
 

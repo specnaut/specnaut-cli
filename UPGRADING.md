@@ -93,6 +93,15 @@ A failed fetch or upload is retried once. Commits on your local base that origin
 a branch (`specnaut/unpushed-<sha>`, or a branch that points at them), and are never pushed with
 another branch's landing.
 
+### An unsettled earlier landing is finished, not pointed at
+
+Run `specnaut upgrade`; nothing else needs a hand. When new work finds an earlier landing that was
+not pushed or not closed, the agent now finishes it in the same turn and then continues, instead of
+telling you to run `/task resume <n>`. A landing whose push was refused is moved off the base and
+landed again. Other commits found on the base are kept on a branch and reported, never landed. If
+finishing fails twice, the report says so and the new work starts from origin's base. `/task resume`
+is unchanged.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

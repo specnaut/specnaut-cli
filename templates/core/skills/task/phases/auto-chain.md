@@ -81,7 +81,7 @@ A verb invoked directly chains, or runs alone, by this table and nothing else:
 
 | Invoked | Chains when |
 |---|---|
-| `plan <id>` | the item is open and `wip-audit.sh` classed it `IDLE`, `ACTIVE` or `LANDED` (`phases/plan-reentry.md`, which says whose class an epic's child takes — its own open state governs either way): an open item whose work landed has more to do. Closed or a non-zero exit runs alone; `UNPUSHED` is the intake gate's stop (below) |
+| `plan <id>` | the item is open and `wip-audit.sh` classed it `IDLE`, `ACTIVE` or `LANDED` (`phases/plan-reentry.md`, which says whose class an epic's child takes — its own open state governs either way): an open item whose work landed has more to do. Closed or a non-zero exit runs alone; `UNPUSHED` is settled by the intake gate (below), then the item is classed again |
 | `plan` with no id | always: a new feature |
 | `implement` | the branch is not merged into the base branch |
 | `review` | always one-shot |
@@ -96,21 +96,36 @@ verb is invoked without this table.
 
 `plan` (with or without an id), `implement` where it creates the branch, `merge` before its step 2
 and before every run of its step 3, and every re-entry `resume.md` makes check, before anything
-else, that no earlier landing is unsettled. Two offline reads, `<base>` being `base-branch.sh`'s:
+else, that no earlier landing is unsettled. **One that is, the agent settles in the same turn, then
+goes on with what was asked** — nobody else is there to run it. Two offline reads, `<base>` being
+`base-branch.sh`'s:
 
 1. **Unpushed.** `git -c core.hooksPath=/dev/null log --format=%H
    refs/remotes/origin/<base>..refs/heads/<base>` prints nothing. A sha it prints is a landing
-   that never pushed: stop, and `/task resume <id>` for the item that landed — its push row is the
-   refused-push recovery.
+   that never pushed. Exactly one, whose diff only deletes the `<dir>` and `.specnaut/feature.json`
+   of the base's marker, is a closeout's removal: `phases/merge-close.md` step 4's exit-7 row pushes
+   it. Otherwise `bash .specnaut/scripts/bash/park-base.sh` puts the base back on origin's; its
+   `PARKED` line names the branch that keeps those commits and ends with how it chose it (its exits
+   are its header's). `REFUSED-LANDING` alone is a landing whose push was refused —
+   `land-feature.sh` recorded it: check it out, land it from `phases/merge.md` step 3 — its rows
+   apply, and its step 5 settles that item — then return to where the asked work stood. `POINTS-AT`
+   and `NEW` are work no landing made: report the branch, and never land it.
 2. **Closeout pending.** `git -c core.hooksPath=/dev/null show
    refs/remotes/origin/<base>:.specnaut/feature.json` fails, or its `linked_issue` is `null`, the
    item this run is about, or its parent epic. Any other number `<n>` is a closeout that has not
-   finished (the closeout's last step removes the file): stop, and `/task resume <n>`; when the
-   file reads `"delivery": "partial"`, `/task plan <n>` — the delivery continues. A value that is
-   neither a number nor `null`: remove `.specnaut/feature.json` by hand in its own commit, and push.
+   finished (the closeout's last step removes the file): `phases/merge-close.md` § Re-entry finishes
+   it for `<n>` — closes, moves, removes the marker, pushes. When the file reads `"delivery":
+   "partial"` and `<n>` is open, its delivery continues on a later branch: nothing to settle, say so
+   and go on; a closed `<n>` is § Re-entry's partial case. A value that is neither a number nor
+   `null`: remove `.specnaut/feature.json` in its own commit on the base, and push it.
 
-Proceed only when both hold; a read that fails for another reason stops too, quoting git's exit.
-Under `merge --no-close`, the run after the push must find the run's own item with `"delivery":
+**A settle that fails is retried once.** Failing again, the report names the read, what was tried
+and its result, and the asked work goes on where it does not depend on that item: it starts from
+`refs/remotes/origin/<base>` (`git -c core.hooksPath=/dev/null switch --detach
+refs/remotes/origin/<base>` before a branch is created), never from a local base that holds the
+unsettled commits. A read that fails for another reason is read again once after `git -c
+core.hooksPath=/dev/null fetch origin <base>`; failing again, it stops, quoting git's exit. Under
+`merge --no-close`, the run after the push must find the run's own item with `"delivery":
 "partial"`.
 
 ## Failure
