@@ -84,3 +84,13 @@ Deno.test("the scan's two failures are told apart by what it prints, not by an e
   );
   assertEquals(s.match(/\*\*Exit [0-9]/g), null);
 });
+
+/**
+ * A pattern is copied into a check as it is written: a code span wrapped across a line break reads
+ * as one space where the line ended, or as two where the wrap left an indent, so every pattern in
+ * the doc holds its code span on one line.
+ */
+Deno.test("every pattern in backlog.md sits on one line inside its code span", () => {
+  const split = [...DOC.matchAll(/`\^[^`]*`/g)].map((m) => m[0]).filter((s) => s.includes("\n"));
+  assertEquals(split, []);
+});

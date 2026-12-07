@@ -53,8 +53,11 @@ const FAKES: Record<string, string> = {
   // An answer carries every field, asked for or not: what the session sees is
   // what the command's own --jq keeps, applied here as gh applies it. gh's --jq
   // is built in and ends a line with LF: -b stops a Windows jq.exe adding a CR,
-  // and keeps a value's own; the old body is handed to it as itself, never as a path MSYS
-  // rewrites (`/close` would reach it as `C:/Program Files/Git/close`).
+  // and keeps a value's own. jq 1.6 has no -b, so it is passed only to a jq that
+  // takes it, and the stub exits with that jq's status: a call its jq refuses
+  // fails the stub, never reads as an empty answer. The old body is handed to it as
+  // itself, never as a path MSYS rewrites (`/close` would reach it as
+  // `C:/Program Files/Git/close`).
   gh: `${LOG}
 ans=""
 case "$1 \${2:-}" in
@@ -67,9 +70,10 @@ case "$1 \${2:-}" in
 esac
 jqp=""; prev=""
 for a in "$@"; do [ "$prev" != --jq ] || jqp=$a; prev=$a; done
-[ -z "$ans" ] || if [ -n "$jqp" ]; then printf '%s' "$ans" | jq -b -r "$jqp"; else echo "$ans"; fi
-exit 0`,
-  // An issues read through `glab api` with --paginate gets a second page.
+b=""; ! jq -b -n 1 >/dev/null 2>&1 || b=-b
+[ -z "$ans" ] || if [ -n "$jqp" ]; then printf '%s' "$ans" | jq $b -r "$jqp"; else echo "$ans"; fi`,
+  // An issues read through `glab api` with --paginate gets a second page; the
+  // stub exits with its last command's status, a failed jq's included.
   glab: `${LOG}
 case "$1 \${2:-}" in
   "issue create") echo "https://gitlab.example.com/acme/my-app/-/issues/5" ;;
@@ -79,8 +83,7 @@ case "$1 \${2:-}" in
   "api projects/"*) MSYS2_ARG_CONV_EXCL='*' jq -n --arg b "\${FAKE_OLD_BODY-}" '{iid: 5, description: (if $b == "" then null else $b end)}' ;;
   "api -X") echo '{"iid":5,"web_url":"https://gitlab.example.com/acme/my-app/-/issues/5"}' ;;
   *) echo '{}' ;;
-esac
-exit 0`,
+esac`,
   // cloud_curl hands the Authorization header on stdin and reads the status
   // code from the last line (-w '\\n%{http_code}'). A task read's body is
   // FAKE_OLD_BODY; an empty one is left out, as Cloud omits an unset key.

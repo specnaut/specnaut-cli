@@ -29,6 +29,23 @@ const CASES: [string, string][] = [
   ...[...SURVIVORS, CLEAN_BODY, CLEAN_TITLE].map((t): [string, string] => [t, "0 "]),
 ];
 
+/**
+ * Writes `<dir>/grep`: the grep on PATH, reading its input with every CR dropped. A call that
+ * names its file (the backend read from the lock) reads it unchanged. Each run touches `<dir>/ran`.
+ */
+async function crBlindGrep(dir: string): Promise<void> {
+  const out = await new Deno.Command("bash", { args: ["-c", "command -v grep"], stdout: "piped" })
+    .output();
+  const real = new TextDecoder().decode(out.stdout).trim();
+  await Deno.mkdir(dir, { recursive: true });
+  await Deno.writeTextFile(
+    join(dir, "grep"),
+    `#!/usr/bin/env bash\n: >>"$(dirname "$0")/ran"\nfor a; do last=$a; done\n` +
+      `[ ! -f "\${last-}" ] || exec '${real}' "$@"\ntr -d '\\r' | '${real}' "$@"\n`,
+  );
+  await Deno.chmod(join(dir, "grep"), 0o755);
+}
+
 /** Each file judged in one bash process: `<exit> <class>`, or `<exit> <line>` with no verdict. */
 async function verdicts(p: Project, script: string, env: Record<string, string> = {}) {
   const out = await new Deno.Command("bash", {
@@ -175,18 +192,27 @@ Deno.test("secret-scan.sh: a quick action early in a long text is refused, never
 
 /**
  * A CR is folded to a control character as the file is read, the way a NUL is, so one mechanism
- * refuses it as `hidden` on every OS: Git for Windows' bash drops the CR of a CRLF inside a command
- * substitution, where a check on the text it captured could not see it. A quick action that only a
- * CR puts at the start of a line therefore reads as `hidden` too, and is refused all the same.
+ * refuses it as `hidden` on every OS. Git Bash's `$(...)` drops only the CR at the very end of what
+ * it captures (`jq_crlf_test.ts`), which `read_bytes`' trailing `x` already keeps; a CR at a line
+ * end can still be lost to a reader that takes CRLF for a line end. The scan runs here under a
+ * `grep` that drops every CR it reads, so these verdicts hold only through the fold, on POSIX too.
+ * A quick action that only a CR puts at the start of a line therefore reads as `hidden`, and is
+ * refused all the same.
  */
 Deno.test("secret-scan.sh refuses a CR as hidden, a quick action behind one included", async () => {
   const p = await project("gitlab");
   try {
     const texts = ["x\r/label ~bug", "a\r\nb\r\n", "a\rb"];
     for (const [i, t] of texts.entries()) await p.write(`cr${i}`, t);
-    const out = await verdicts(p, texts.map((_, i) => `scan cr${i}`).join("\n"));
+    await crBlindGrep(join(p.dir, "crblind"));
+    const out = await verdicts(p, texts.map((_, i) => `scan cr${i}`).join("\n"), {
+      PATH: `${join(p.dir, "crblind")}${Deno.build.os === "windows" ? ";" : ":"}${
+        Deno.env.get("PATH")
+      }`,
+    });
     assertEquals(out.lines, texts.map(() => "1 hidden"), out.stderr);
-    // The fold itself: on POSIX the hidden pattern sees a raw CR too, so only this shows it ran.
+    assertEquals(await Deno.stat(join(p.dir, "crblind", "ran")).then(() => true), true);
+    // The fold itself, as the bytes the scan reads.
     const fold = await p.sh(
       ". .specnaut/scripts/bash/_report_text.sh; s=$(read_bytes cr <cr1); printf '%q' \"$s\"",
     );
