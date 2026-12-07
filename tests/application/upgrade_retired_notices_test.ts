@@ -25,6 +25,8 @@ Deno.test("a project's approvals file is named as no longer read, and left where
   assertStringIncludes(out[0], RETIRED_APPROVALS_PATH);
   assertStringIncludes(out[0], "no longer read");
   assertStringIncludes(out[0], "delete it");
+  // cli#860: the merge asks about an instruction file only under merge: manual.
+  assertStringIncludes(out[0], "asks about it under merge: manual");
 });
 
 Deno.test("silent when the project has no retired config", async () => {

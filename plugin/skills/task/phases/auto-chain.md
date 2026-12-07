@@ -16,24 +16,28 @@ plan → implement → review → merge → push
    (`phases/plan.md` step 7); who decides the rest is `phases/plan.md` step 6. Then `implement`.
 2. **The review verdict — only under `manual`.** The merge mode is read here and nowhere else,
    the per-run instruction first: `--manual-merge`, or "stop before merging" / "do not push", means
-   `manual`; "merge it" means `auto`. Then run `phases/merge.md` step 0: when it asks its one
-   question, that question is asked instead of "Ready to merge?", so nothing is asked twice. A
-   branch that changes `.specnaut/workflow.yml` (`base=$(git merge-base HEAD
-   refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff
-   --no-textconv "$base" HEAD -- .specnaut/workflow.yml` exits non-zero) is `manual`, and the script below does
-   not run: the branch does not choose its own mode. A dirty tree (`git -c core.fsmonitor=false -c core.hooksPath=/dev/null status
-   --porcelain` prints a line) is never `auto`: say so. Otherwise:
+   `manual`; "merge it" means `auto`. A dirty tree (`git -c core.fsmonitor=false -c core.hooksPath=/dev/null status
+   --porcelain` prints a line) is never `auto`: say so. **The branch does not choose its own
+   mode:** the mode is what this prints, `<base>` being the base:
 
-   ```
-   bash .specnaut/scripts/bash/merge-mode.sh
+   ```bash
+   if ! base=$(git merge-base HEAD refs/remotes/origin/<base>); then echo manual
+   elif ! git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff --no-textconv "$base" HEAD -- .specnaut/scripts/; then echo manual
+   else bash .specnaut/scripts/bash/merge-mode.sh --at "$base" --at "$(git rev-parse refs/remotes/origin/<base>)" || echo manual; fi
    ```
 
-   It prints `auto` or `manual` and says why on stderr. No file or no key is `auto`; an unreadable
-   value is `manual` — say so in one line.
+   A merge base that cannot be read is `manual`, and so is a branch that changes the scripts under
+   `.specnaut/scripts/` — the reader is one of them. Otherwise `merge-mode.sh` reads
+   `.specnaut/workflow.yml` as the base holds it, at the merge base and at origin's tip, never the
+   branch's copy: either one set to `manual` is `manual`. It says why on stderr. No file or no key is
+   `auto`; an unreadable value is `manual` — say so in one line. A branch that changes
+   `.specnaut/workflow.yml` or `.specnaut/scripts/` names it in the final report.
 
    - **`auto`** — a verdict with no unresolved CRITICAL or HIGH invokes `merge` in the same turn.
-   - **`manual`** — ask once: "Ready to merge?" A yes lands it, merge and push; anything else stays
-     on the branch.
+     Nothing in it asks: what it would have shown goes into its report.
+   - **`manual`** — run `phases/merge.md` step 0 first: when it asks its one question, that
+     question is asked instead of "Ready to merge?", so nothing is asked twice. Otherwise ask once:
+     "Ready to merge?" A yes lands it, merge and push; anything else stays on the branch.
 
 Autopilot still halts, and says why: an unresolved CRITICAL/HIGH, a FAIL verdict, a merge that
 cannot fast-forward, a refused push. Those are failures, not stops. A quota hold

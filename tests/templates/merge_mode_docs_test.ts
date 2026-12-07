@@ -41,7 +41,7 @@ Deno.test("the router parses --manual-merge without making it a chain flag", () 
 
 /**
  * The mode has one reader, `.specnaut/scripts/bash/merge-mode.sh` (FR-002):
- * auto-chain.md calls it and the landing hook calls it with `--strict`. The
+ * auto-chain.md calls it, with `--at <merge base>` when the branch edits the file. The
  * phase doc used to carry its own `sed`; a second parser is how the two
  * askers would come to disagree, so the doc must name the script and carry no
  * parser, and the script must resolve every file shape (D3).

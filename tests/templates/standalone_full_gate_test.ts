@@ -62,7 +62,7 @@ Deno.test("the full tier is spelled once, in one paragraph after the list", () =
   assertStringIncludes(f, "never escalated, and nothing lands past a failure");
 });
 
-Deno.test("a branch that edits what judges it asks once, before the tier runs", () => {
+Deno.test("a branch that edits what judges it asks once under manual, before the tier runs", () => {
   const f = flat(paragraph());
   const check = f.indexOf(
     'base=$(git merge-base HEAD refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff --no-textconv "$base" HEAD -- .specnaut/gates.yml',
@@ -70,7 +70,8 @@ Deno.test("a branch that edits what judges it asks once, before the tier runs", 
   assert(check >= 0, "the gates.yml check is gone");
   const ask = f.indexOf("show that diff");
   assert(ask > check, "the diff is not shown once the check fires");
-  assertStringIncludes(f, "this run's merge mode is `manual`");
+  // cli#860: the question is manual's; the branch's gates never force the mode.
+  assertStringIncludes(f, "Under `manual`, show that diff");
   assertStringIncludes(f, "A no stops on the branch, nothing landed.");
   assert(!f.includes("stop on the branch and name the change"), "the dead-end stop is back");
 });

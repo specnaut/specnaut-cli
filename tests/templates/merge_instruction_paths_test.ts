@@ -112,9 +112,9 @@ Deno.test("merge step 0: what the next session runs under .specnaut/ is still sh
   assertEquals(await listed([...judged, ".specnaut/specs/001-demo/plan.md"]), judged);
 });
 
-Deno.test("auto-chain reads a workflow.yml change against origin's base, with no external diff", () => {
+Deno.test("auto-chain reads a scripts change against origin's base, with no external diff", () => {
   assertStringIncludes(
     flat(phase("auto-chain").content),
-    'base=$(git merge-base HEAD refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff --no-textconv "$base" HEAD -- .specnaut/workflow.yml',
+    'git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff --no-textconv "$base" HEAD -- .specnaut/scripts/; then echo manual',
   );
 });

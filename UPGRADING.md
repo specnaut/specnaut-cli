@@ -75,6 +75,15 @@ lands, set `merge: manual` in `.specnaut/workflow.yml`, or pass `--manual-merge`
 review verdict lists them and asks once. A project addendum that told `plan` to stop and ask
 (`.specnaut/addenda/task/plan.md`) now conflicts with the bundled step; delete that instruction.
 
+### `merge: auto` asks nothing before landing
+
+Run `specnaut upgrade`; nothing else needs a hand. Under `merge: auto`, a branch that changes agent
+instruction files, the gates or `.specnaut/workflow.yml` now lands without a question, and the merge
+report lists each changed file. `merge: manual` asks as before. The mode comes from the base's
+`workflow.yml`, so a branch cannot change it for its own merge. If either the base the branch
+started from or origin's current base says `manual`, the merge asks. A branch that changes
+`.specnaut/scripts/` always asks.
+
 ## 9.x → 10.0.0
 
 10.0.0 keeps the Markdown Specnaut writes for your harness, `init`, `upgrade`, `scan`,

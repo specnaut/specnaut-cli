@@ -1258,10 +1258,14 @@ and in step 2 before the \`--pr\` push (the closeout's commit only deletes).
 **The intake gate** (\`phases/auto-chain.md\`) runs before step 2, before every run of step 3, and,
 under \`--no-close\`, once more after the push: there the item must read \`"delivery": "partial"\`.
 
+**The merge mode** is the one \`phases/auto-chain.md\` read for this run; \`merge\` invoked on its own
+reads it there, the same way. Steps 0 and 1 ask only under \`manual\`; under \`auto\` they ask nothing
+and what they found goes into the report (Output).
+
 0. **Show what changes the agents' instructions — before any script under \`.specnaut/scripts/\`
    runs**, on the local path and on \`--pr\` alike, in \`auto\` and in \`manual\`. A skill, an agent, a
    hook, a bundled script or a harness setting the branch changed is what the next session runs:
-   the user sees it before it lands. The list of paths is this one, and no other. Under
+   the user sees it, before it lands under \`manual\`, in the report under \`auto\`. The list of paths is this one, and no other. Under
    \`.specnaut/\` it leaves out only what every \`/task\` branch commits as its record — the feature
    file, the spec folders and the local backlog — so an unattended merge stays unattended; every
    other file under it is still shown:
@@ -1276,14 +1280,14 @@ under \`--no-close\`, once more after the push: there the item must read \`"deli
    git -c core.hooksPath=/dev/null diff --name-only "\$base"...HEAD -- "\${paths[@]}"
    \`\`\`
 
-   Nothing printed: go on. Otherwise show the user \`git -c core.hooksPath=/dev/null diff
+   Nothing printed: go on. Otherwise, under \`manual\`, show the user \`git -c core.hooksPath=/dev/null diff
    --no-ext-diff --no-textconv "\$base"...HEAD -- "\${paths[@]}"\` and ask once: *"This branch changes
    the files above, which agents and the harness read. Land it?"* A yes covers that diff and the rest
-   of this phase; a no stops on the branch, nothing landed. The question is asked whatever the
-   merge mode says, and a branch that changes \`.specnaut/workflow.yml\` is \`manual\`
-   (\`phases/auto-chain.md\`). Run this step again after every \`git rebase\`
-   this phase runs, and after every commit it makes or rewrites (squash, fold): a diff it has not
-   shown asks again; the same diff does not.
+   of this phase; a no stops on the branch, nothing landed. Under \`auto\`, nothing is asked: the
+   paths go into the report, and the phase goes on. The branch's own \`.specnaut/workflow.yml\` never
+   sets this run's mode (\`phases/auto-chain.md\`). Run this step again after every \`git rebase\`
+   this phase runs, and after every commit it makes or rewrites (squash, fold): under \`manual\`, a
+   diff it has not shown asks again; the same diff does not.
 
 1. **Shape the history.** Ask the branch, not the board — \`bash .specnaut/scripts/bash/epic-status.sh\`
    reads its \`Epic: #\` trailers, and only before the landing: after it, the range is empty. Keep its
@@ -1309,9 +1313,11 @@ under \`--no-close\`, once more after the push: there the item must read \`"deli
    the \`full_gate\` commands, per \`phases/review.md\` § Run the gates. First, if \`base=\$(git
    merge-base HEAD refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet
    --no-ext-diff --no-textconv "\$base" HEAD -- .specnaut/gates.yml .specnaut/size-limits.yml
-   .specnaut/boundaries.yml\` exits non-zero, the branch edited what judges it: this run's merge
-   mode is \`manual\`; show that diff (the same call without \`--quiet\`) and ask once: *"This branch
-   changes the gates. Yes runs the branch's copy."* A no stops on the branch, nothing landed. A
+   .specnaut/boundaries.yml\` exits non-zero, the branch edited what judges it. Under \`manual\`, show
+   that diff (the same call without \`--quiet\`) and ask once: *"This branch
+   changes the gates. Yes runs the branch's copy."* A no stops on the branch, nothing landed. Under
+   \`auto\`, nothing is asked: the tier runs the branch's copy, and the changed gate files go into the
+   report. A
    failure is fixed on the branch (on an epic, as a \`--fixup\` of the child at fault; on a
    standalone item, as a commit on the branch, which the squash groups by scope), then the tier
    re-run — never escalated, and nothing lands past a failure. A \`full_gate\` that is not declared
@@ -1386,7 +1392,8 @@ name.
 Files and commits merged (from \`LANDED\`), whether the push ran or the remote's message, the branch
 \`HEAD\` is on, and — when the close ran — one line per item closed and per card moved, why any was
 not, and the spec removal or its reason (\`phases/merge-close.md\` § The report names every item) —
-then step 6's lines, when it ran. Every backlog item is named
+then step 6's lines, when it ran. And, under \`auto\`, the paths step 0 listed and the gate files the
+full tier found changed, each by path: what changed without a question. Every backlog item is named
 per the \`backlog-reference-contract\` skill. On \`--pr\` the report is shorter and says plainly: the
 branch pushed, the PR URL, step 5's move, and **nothing has merged and the item is still open**.
 `,
@@ -3176,24 +3183,28 @@ plan → implement → review → merge → push
    (\`phases/plan.md\` step 7); who decides the rest is \`phases/plan.md\` step 6. Then \`implement\`.
 2. **The review verdict — only under \`manual\`.** The merge mode is read here and nowhere else,
    the per-run instruction first: \`--manual-merge\`, or "stop before merging" / "do not push", means
-   \`manual\`; "merge it" means \`auto\`. Then run \`phases/merge.md\` step 0: when it asks its one
-   question, that question is asked instead of "Ready to merge?", so nothing is asked twice. A
-   branch that changes \`.specnaut/workflow.yml\` (\`base=\$(git merge-base HEAD
-   refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff
-   --no-textconv "\$base" HEAD -- .specnaut/workflow.yml\` exits non-zero) is \`manual\`, and the script below does
-   not run: the branch does not choose its own mode. A dirty tree (\`git -c core.fsmonitor=false -c core.hooksPath=/dev/null status
-   --porcelain\` prints a line) is never \`auto\`: say so. Otherwise:
+   \`manual\`; "merge it" means \`auto\`. A dirty tree (\`git -c core.fsmonitor=false -c core.hooksPath=/dev/null status
+   --porcelain\` prints a line) is never \`auto\`: say so. **The branch does not choose its own
+   mode:** the mode is what this prints, \`<base>\` being the base:
 
-   \`\`\`
-   bash .specnaut/scripts/bash/merge-mode.sh
+   \`\`\`bash
+   if ! base=\$(git merge-base HEAD refs/remotes/origin/<base>); then echo manual
+   elif ! git -c core.hooksPath=/dev/null diff --quiet --no-ext-diff --no-textconv "\$base" HEAD -- .specnaut/scripts/; then echo manual
+   else bash .specnaut/scripts/bash/merge-mode.sh --at "\$base" --at "\$(git rev-parse refs/remotes/origin/<base>)" || echo manual; fi
    \`\`\`
 
-   It prints \`auto\` or \`manual\` and says why on stderr. No file or no key is \`auto\`; an unreadable
-   value is \`manual\` — say so in one line.
+   A merge base that cannot be read is \`manual\`, and so is a branch that changes the scripts under
+   \`.specnaut/scripts/\` — the reader is one of them. Otherwise \`merge-mode.sh\` reads
+   \`.specnaut/workflow.yml\` as the base holds it, at the merge base and at origin's tip, never the
+   branch's copy: either one set to \`manual\` is \`manual\`. It says why on stderr. No file or no key is
+   \`auto\`; an unreadable value is \`manual\` — say so in one line. A branch that changes
+   \`.specnaut/workflow.yml\` or \`.specnaut/scripts/\` names it in the final report.
 
    - **\`auto\`** — a verdict with no unresolved CRITICAL or HIGH invokes \`merge\` in the same turn.
-   - **\`manual\`** — ask once: "Ready to merge?" A yes lands it, merge and push; anything else stays
-     on the branch.
+     Nothing in it asks: what it would have shown goes into its report.
+   - **\`manual\`** — run \`phases/merge.md\` step 0 first: when it asks its one question, that
+     question is asked instead of "Ready to merge?", so nothing is asked twice. Otherwise ask once:
+     "Ready to merge?" A yes lands it, merge and push; anything else stays on the branch.
 
 Autopilot still halts, and says why: an unresolved CRITICAL/HIGH, a FAIL verdict, a merge that
 cannot fast-forward, a refused push. Those are failures, not stops. A quota hold
@@ -20874,10 +20885,28 @@ generate_branch_name() {
 # no key → auto. An unrecognised value → manual: a setting that cannot be read
 # resolves to the reading that asks.
 #
-# Usage: merge-mode.sh
+# --at <sha> reads the file as commit <sha> holds it, not the working tree's
+# (cli#860): a branch that edits it does not choose its own mode, so the chain
+# passes the merge base and the base's copy decides. A <sha> that names no
+# commit here is manual, said why: the copy that decides could not be read.
+# --at repeats, and the strictest copy wins: one that says manual is manual,
+# so a base switched to manual since the branch forked still asks.
+#
+# Usage: merge-mode.sh [--at <sha>]...
 set -euo pipefail
 export GIT_OPTIONAL_LOCKS=0
-if [ "\$#" -ne 0 ]; then echo "usage: merge-mode.sh" >&2; exit 2; fi
+# Git Bash rewrites an argument shaped like a path list, which \`<sha>:./<path>\` is.
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*"
+ats=()
+while [ "\$#" -gt 0 ]; do
+  if [ "\$#" -ge 2 ] && [ "\$1" = --at ] && [[ \$2 =~ ^[0-9a-f]{40}([0-9a-f]{24})?\$ ]]; then
+    ats+=("\$2")
+    shift 2
+  else
+    echo "usage: merge-mode.sh [--at <sha>]..." >&2
+    exit 2
+  fi
+done
 
 here=\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd -P)
 # The project this script is installed in, not the git toplevel: a project
@@ -20887,17 +20916,46 @@ case \$here in
   *) if ! root=\$(git --no-pager -c core.fsmonitor=false rev-parse --show-toplevel 2>/dev/null); then root=\$PWD; fi ;;
 esac
 rel=.specnaut/workflow.yml
+where=\$rel
 
-v=""
-if [ -f "\$root/\$rel" ]; then
-  v=\$(awk '/^merge:/ { v = \$0; sub(/^merge:[[:space:]]*/, "", v); sub(/[[:space:]#].*\$/, "", v); print v; exit }' "\$root/\$rel")
+# merge_key - the value of the first top-level \`merge:\` line on stdin.
+merge_key() {
+  awk '/^merge:/ { v = \$0; sub(/^merge:[[:space:]]*/, "", v); sub(/[[:space:]#].*\$/, "", v); print v; exit }'
+}
+
+# decide <value> - sets mode and note from one copy's \`merge:\` value.
+decide() {
+  case "\$1" in
+    "") mode=auto note="auto (no merge: key in \$where)" ;;
+    auto) mode=auto note="auto (\$where)" ;;
+    manual) mode=manual note="manual (\$where)" ;;
+    *) mode=manual note="manual (unrecognised: \$1)" ;;
+  esac
+}
+
+g() { git --no-pager -c core.fsmonitor=false -C "\$root" "\$@"; }
+mode="" note=""
+if [ "\${#ats[@]}" -eq 0 ]; then
+  v=""
+  [ ! -f "\$root/\$rel" ] || v=\$(merge_key <"\$root/\$rel")
+  decide "\$v"
 fi
-case "\$v" in
-  "") echo "merge-mode: auto (no merge: key in \$rel)" >&2; echo auto ;;
-  auto) echo "merge-mode: auto (\$rel)" >&2; echo auto ;;
-  manual) echo "merge-mode: manual (\$rel)" >&2; echo manual ;;
-  *) echo "merge-mode: manual (unrecognised: \$v)" >&2; echo manual ;;
-esac
+for at in "\${ats[@]+"\${ats[@]}"}"; do
+  where="\$rel at \${at:0:12}"
+  if ! g cat-file -e "\$at^{commit}" 2>/dev/null; then
+    mode=manual note="manual (unreadable: no commit \${at:0:12} here)"
+    break
+  fi
+  v=""
+  # \`./\` reads the path from the project's own folder, which need not be the toplevel.
+  if g cat-file -e "\$at:./\$rel" 2>/dev/null; then
+    v=\$(g show "\$at:./\$rel" | merge_key)
+  fi
+  decide "\$v"
+  [ "\$mode" = auto ] || break
+done
+echo "merge-mode: \$note" >&2
+echo "\$mode"
 `,
     executable: true,
     backend: null,

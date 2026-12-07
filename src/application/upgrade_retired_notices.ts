@@ -32,8 +32,8 @@ export async function retiredConfigNotices(
   }
   if ((await reader.readEntry(projectDir, RETIRED_APPROVALS_PATH)) !== null) {
     out.push(
-      `${RETIRED_APPROVALS_PATH} is no longer read — merge now shows a changed agent ` +
-        `instruction file and asks. You can delete it`,
+      `${RETIRED_APPROVALS_PATH} is no longer read — merge now lists a changed agent ` +
+        `instruction file, and asks about it under merge: manual. You can delete it`,
     );
   }
   return out;

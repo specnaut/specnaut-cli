@@ -33,10 +33,14 @@ and in step 2 before the `--pr` push (the closeout's commit only deletes).
 **The intake gate** (`phases/auto-chain.md`) runs before step 2, before every run of step 3, and,
 under `--no-close`, once more after the push: there the item must read `"delivery": "partial"`.
 
+**The merge mode** is the one `phases/auto-chain.md` read for this run; `merge` invoked on its own
+reads it there, the same way. Steps 0 and 1 ask only under `manual`; under `auto` they ask nothing
+and what they found goes into the report (Output).
+
 0. **Show what changes the agents' instructions — before any script under `.specnaut/scripts/`
    runs**, on the local path and on `--pr` alike, in `auto` and in `manual`. A skill, an agent, a
    hook, a bundled script or a harness setting the branch changed is what the next session runs:
-   the user sees it before it lands. The list of paths is this one, and no other. Under
+   the user sees it, before it lands under `manual`, in the report under `auto`. The list of paths is this one, and no other. Under
    `.specnaut/` it leaves out only what every `/task` branch commits as its record — the feature
    file, the spec folders and the local backlog — so an unattended merge stays unattended; every
    other file under it is still shown:
@@ -51,14 +55,14 @@ under `--no-close`, once more after the push: there the item must read `"deliver
    git -c core.hooksPath=/dev/null diff --name-only "$base"...HEAD -- "${paths[@]}"
    ```
 
-   Nothing printed: go on. Otherwise show the user `git -c core.hooksPath=/dev/null diff
+   Nothing printed: go on. Otherwise, under `manual`, show the user `git -c core.hooksPath=/dev/null diff
    --no-ext-diff --no-textconv "$base"...HEAD -- "${paths[@]}"` and ask once: *"This branch changes
    the files above, which agents and the harness read. Land it?"* A yes covers that diff and the rest
-   of this phase; a no stops on the branch, nothing landed. The question is asked whatever the
-   merge mode says, and a branch that changes `.specnaut/workflow.yml` is `manual`
-   (`phases/auto-chain.md`). Run this step again after every `git rebase`
-   this phase runs, and after every commit it makes or rewrites (squash, fold): a diff it has not
-   shown asks again; the same diff does not.
+   of this phase; a no stops on the branch, nothing landed. Under `auto`, nothing is asked: the
+   paths go into the report, and the phase goes on. The branch's own `.specnaut/workflow.yml` never
+   sets this run's mode (`phases/auto-chain.md`). Run this step again after every `git rebase`
+   this phase runs, and after every commit it makes or rewrites (squash, fold): under `manual`, a
+   diff it has not shown asks again; the same diff does not.
 
 1. **Shape the history.** Ask the branch, not the board — `bash .specnaut/scripts/bash/epic-status.sh`
    reads its `Epic: #` trailers, and only before the landing: after it, the range is empty. Keep its
@@ -84,9 +88,11 @@ under `--no-close`, once more after the push: there the item must read `"deliver
    the `full_gate` commands, per `phases/review.md` § Run the gates. First, if `base=$(git
    merge-base HEAD refs/remotes/origin/<base>) && git -c core.hooksPath=/dev/null diff --quiet
    --no-ext-diff --no-textconv "$base" HEAD -- .specnaut/gates.yml .specnaut/size-limits.yml
-   .specnaut/boundaries.yml` exits non-zero, the branch edited what judges it: this run's merge
-   mode is `manual`; show that diff (the same call without `--quiet`) and ask once: *"This branch
-   changes the gates. Yes runs the branch's copy."* A no stops on the branch, nothing landed. A
+   .specnaut/boundaries.yml` exits non-zero, the branch edited what judges it. Under `manual`, show
+   that diff (the same call without `--quiet`) and ask once: *"This branch
+   changes the gates. Yes runs the branch's copy."* A no stops on the branch, nothing landed. Under
+   `auto`, nothing is asked: the tier runs the branch's copy, and the changed gate files go into the
+   report. A
    failure is fixed on the branch (on an epic, as a `--fixup` of the child at fault; on a
    standalone item, as a commit on the branch, which the squash groups by scope), then the tier
    re-run — never escalated, and nothing lands past a failure. A `full_gate` that is not declared
@@ -161,6 +167,7 @@ name.
 Files and commits merged (from `LANDED`), whether the push ran or the remote's message, the branch
 `HEAD` is on, and — when the close ran — one line per item closed and per card moved, why any was
 not, and the spec removal or its reason (`phases/merge-close.md` § The report names every item) —
-then step 6's lines, when it ran. Every backlog item is named
+then step 6's lines, when it ran. And, under `auto`, the paths step 0 listed and the gate files the
+full tier found changed, each by path: what changed without a question. Every backlog item is named
 per the `backlog-reference-contract` skill. On `--pr` the report is shorter and says plainly: the
 branch pushed, the PR URL, step 5's move, and **nothing has merged and the item is still open**.
