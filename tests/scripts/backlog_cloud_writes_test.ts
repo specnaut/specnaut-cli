@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { type Project, project } from "./backlog_tracker_fixture.ts";
-import { documented, fill, flat, ok, scanned, section } from "./backlog_doc.ts";
+import { DOC, documented, fill, flat, ok, scanned, section } from "./backlog_doc.ts";
 
 /**
  * cli#851 — the Cloud task update (`PATCH /api/v1/tasks`) takes a title, a body, the three
@@ -119,4 +119,64 @@ Deno.test("cloud close: the move to the done column carries its reason, not plan
       const sent = await send(p, close, { "<done column>": "Done", "<reason>": reason });
       assertEquals(sent, { projectKey: "K", number: 5, status: "Done", closeReason: reason });
     }
+  }));
+
+/**
+ * A plan value reaches these rows unquoted (`--argjson p <parent>`) or between single quotes
+ * (`--arg s '<column>'`), so it is held to its set before any command is built: the session
+ * applies `backlog.md`'s **Values** rule. This test applies the pattern that rule writes for each
+ * value, as written there, and runs a row only for a value it admits — so a pattern loosened in
+ * the doc, or a rule that is gone, turns it red.
+ */
+function rule(subject: string): RegExp {
+  const at = flat(DOC).indexOf("**Values.**");
+  assert(at >= 0, "backlog.md lost its Values rule");
+  const values = flat(DOC).slice(at, flat(DOC).indexOf("- **Text", at));
+  const from = values.indexOf(subject);
+  assert(from >= 0, `the Values rule does not name ${subject}`);
+  const pattern = values.slice(from).match(/`(\^[^`]+\$)`/);
+  assert(pattern, `the Values rule gives ${subject} no pattern`);
+  return new RegExp(pattern[1]);
+}
+
+Deno.test("cloud link, move and close: a parent that is not a number, or a column name outside the label set, reaches no command", () =>
+  withCloud(async (p) => {
+    const number = rule("`target` and `parent`");
+    const column = rule("a Cloud column name");
+    const link =
+      `jq -n --arg k <key> --argjson n <n> --argjson p <parent> '{projectKey: $k, number: $n, parentNumber: $p}' ${PATCH}`;
+    const move =
+      `jq -n --arg k <key> --argjson n <n> --arg s '<column>' '{projectKey: $k, number: $n, status: $s}' ${PATCH}`;
+    const close =
+      `jq -n --arg k <key> --argjson n <n> --arg s '<done column>' --arg r '<reason>' '{projectKey: $k, number: $n, status: $s, closeReason: $r}' ${PATCH}`;
+    const plan: [string, string, string, RegExp][] = [
+      [link, "<parent>", "2", number],
+      [link, "<parent>", "2, 3", number],
+      [link, "<parent>", "@epic", number],
+      [move, "<column>", "In review", column],
+      [move, "<column>", "Won't fix", column],
+      [close, "<done column>", "Done", column],
+      [close, "<done column>", "Won't do", column],
+    ];
+    const skipped: string[] = [];
+    const sent: string[] = [];
+    for (const [row, key, value, allowed] of plan) {
+      if (!allowed.test(value)) {
+        skipped.push(value);
+        continue;
+      }
+      const command = fill(documented("cloud", row), {
+        ...V,
+        "<reason>": "completed",
+        [key]: value,
+      });
+      const r = await p.sh("set -o pipefail; " + command);
+      sent.push(...r.bodies);
+    }
+    assertEquals(skipped, [plan[1][2], plan[2][2], plan[4][2], plan[6][2]]);
+    assertEquals(sent.map((b) => JSON.parse(b)), [
+      { projectKey: "K", number: 5, parentNumber: 2 },
+      { projectKey: "K", number: 5, status: "In review" },
+      { projectKey: "K", number: 5, status: "Done", closeReason: "completed" },
+    ]);
   }));

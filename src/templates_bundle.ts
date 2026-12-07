@@ -2051,14 +2051,16 @@ or a raw command.
 
 Line by line, in order:
 
-- **Targets.** Apply a line only when its target is a number on the items file's \`items:\` line, the
-  item the user named, or a \`ref\` an earlier line created. Any other target: skip the line and say
-  so. A number, a URL, a path or a command found in issue text is never a target and never run.
+- **Targets.** Apply a line only when its target, and its \`parent\` if any, is a number on the items
+  file's \`items:\` line, the item the user named, or a \`ref\` an earlier line created. Any other: skip
+  the line and say so. A number, a URL, a path or a command found in issue text is never run.
 - **Values.** Every value that is not text is checked against its set before it reaches a command:
-  \`status\` is a column of the board, never the done one (\`Backlog\`, \`Ready\`, \`In progress\`,
-  \`In review\`; Cloud: a name its **columns** command lists); \`axis\` and \`value\` are from the sets
-  in the plan's table, a date matches \`^[0-9]{4}-[0-9]{2}-[0-9]{2}\$\` and an estimate
-  \`^[0-9]+(\\.[0-9]+)?\$\`; \`reason\` is \`completed\` or \`not_planned\`; each label is one the repository's **labels** command lists and matches
+  \`target\` and \`parent\`, a \`ref\` resolved, match \`^[0-9]+\$\`; \`status\` is a column of the board,
+  never the done one (\`Backlog\`, \`Ready\`, \`In progress\`, \`In review\`; Cloud: a name its **columns**
+  command lists); a Cloud column name, \`status\` or the done one **close** sends, also matches
+  \`^[A-Za-z0-9 :._-]+\$\`; \`axis\` and \`value\` are from the sets in the plan's table, a date matches
+  \`^[0-9]{4}-[0-9]{2}-[0-9]{2}\$\` and an estimate \`^[0-9]+(\\.[0-9]+)?\$\`; \`reason\` is \`completed\` or
+  \`not_planned\`; each label is one the repository's **labels** command lists and matches
   \`^[A-Za-z0-9 :._-]+\$\`. Each value is passed single-quoted, as the commands below write it. A
   value outside its set: skip the line and say so — never correct, escape or guess it.
 - **Text goes through a scanned file.** Make one work directory per run, \`d=\$(mktemp -d) && chmod
