@@ -82,9 +82,8 @@ each, no return to the user between children.
 ## 🔒 What you find while building, you fix while building
 
 A stale comment, a guard with no test, a message promising what the code does not do, a helper that
-swallows an error: **fix it, in this branch, in its own commit**. Log it instead only when it needs a
-product decision, crosses a boundary this task does not touch, needs a migration, or is larger than
-the task — and say why in one sentence; such an item is opened at P0 or P1.
+swallows an error: **fix it, in this branch, in its own commit**. Log it instead only for one of the
+four reasons `phases/review.md` § 🔒 Route by the cost of the FIX names, and say which in one sentence.
 
 ## Ending this phase — freeze, then INVOKE `review`, same turn
 

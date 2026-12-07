@@ -173,7 +173,7 @@ Deno.test("upgrade refreshes the trimmed sections away from the old bodies (cli#
     assert(!after.includes("| The excuse |"), "the excuse table survived the upgrade");
     assert(!after.includes("**Claude Code only:**"), "the integrations tour survived the upgrade");
     assertStringIncludes(after, "`.claude/skills/specnaut-facts/integrations.md`");
-    assertStringIncludes(after, "Only a CRITICAL or HIGH finding buys another fix cycle");
+    assertStringIncludes(after, "A finding is fixed before the merge, whatever its severity");
     assertEquals(occurrences(after, "<!-- --- Specnaut: optional-integrations --- -->"), 1);
   });
 });
@@ -202,6 +202,30 @@ Deno.test("upgrade rewrites the plan stop into the plan report (cli#869)", async
     );
     assertStringIncludes(after, "1. **The end of `plan` is a report, not a stop.**");
     assertStringIncludes(after, "only an irreversible or destructive part");
+    assertEquals(occurrences(after, START), 1);
+  });
+});
+
+Deno.test("upgrade drops the severity routing from the chain section (cli#873)", async () => {
+  await withTempDir(async (dir) => {
+    assertEquals((await runSpecnaut(INIT, dir)).code, 0);
+    const agents = join(dir, "AGENTS.md");
+    // The section as the bundles before cli#873 left it: MEDIUM and LOW went to the backlog.
+    const old = `${HEADING}\n\n**Only a CRITICAL or HIGH finding buys another fix cycle**; ` +
+      "MEDIUM and LOW go to the backlog and the\nbranch ships.\n";
+    const text = await Deno.readTextFile(agents);
+    await Deno.writeTextFile(
+      agents,
+      text.slice(0, text.indexOf(START)) + `${START}\n\n${old}\n${END}` +
+        text.slice(text.indexOf(END) + END.length),
+    );
+
+    const up = await runSpecnaut(["upgrade"], dir);
+    assertEquals(up.code, 0, `upgrade failed: ${up.stderr}`);
+    const after = await Deno.readTextFile(agents);
+    assert(!after.includes("MEDIUM and LOW go to the backlog"), "the severity routing survived");
+    assert(!after.includes("Only a CRITICAL or HIGH finding buys"), "the severity gate survived");
+    assertStringIncludes(after, "A finding is fixed before the merge, whatever its severity");
     assertEquals(occurrences(after, START), 1);
   });
 });

@@ -18,7 +18,11 @@ import { HARNESSES } from "../../src/cli/harnesses.ts";
 
 const KEEP: ReadonlyArray<[rule: string, words: string]> = [
   ["the plan report's scope", "only an irreversible or destructive part (deleting data, a spend)"],
-  ["the review loop ends", "Only a CRITICAL or HIGH finding buys another fix cycle"],
+  ["the review loop ends", "nothing left that would hurt a user, a maintainer or the data"],
+  [
+    "a finding is fixed, not filed by severity (cli#873)",
+    "A finding is fixed before the merge, whatever its severity, unless a reason",
+  ],
 ];
 
 /** Wrapping is not wording: a lock pins the words of a rule, never where a line broke. */

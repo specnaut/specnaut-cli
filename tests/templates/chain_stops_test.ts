@@ -40,9 +40,9 @@ Deno.test("the scaffolded AGENTS.md carries the stop rule — it is the always-l
   assertStringIncludes(content, "`merge` and the push are automatic");
   // The positive instruction, not just the prohibition.
   assertStringIncludes(content, "in the same turn");
-  // Blocked-is-not-stopped, and the exit criterion.
+  // Blocked-is-not-stopped, and the exit criterion: harm, never the severity word (cli#873).
   assertStringIncludes(content, "Genuinely blocked");
-  assertStringIncludes(content, "CRITICAL or HIGH");
+  assertStringIncludes(content, "nothing left that would hurt a user, a maintainer or the data");
   // Standing merge authorisation is not re-collected.
   assertStringIncludes(content, "without a second confirmation");
 });

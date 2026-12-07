@@ -29,9 +29,9 @@ Cloud unreachable and an older cache reused: never review against an empty or st
 2. Measure (Phase 0), then fan the review seats out from this session (Phase 1) and aggregate
    their reports per `phases/review-seats.md`.
 3. Run the gates (§ Run the gates).
-4. If CRITICAL or HIGH findings exist, route fixes to the implementer and re-run. A HIGH size
-   finding (`.specnaut/memory/size-limits.md`) is routed the same way — no special case, and
-   its severity is fixed there, not re-judged.
+4. Route every finding by § 🔒 Route by the cost of the FIX, never by its severity word: the fixes
+   go to the implementer and the checks re-run (Phase 3). A HIGH size finding
+   (`.specnaut/memory/size-limits.md`) is routed the same way, its severity fixed there, not re-judged.
 5. Produce a final pass/fail report.
 
 ## Phase 0 — Measure
@@ -125,21 +125,14 @@ and HIGH ones — spawn the `developer` agent with the finding and the target fi
 developer reports the fix, re-run the specific check that failed (or the full quality gate if the
 fix is broad).
 
-Batch the cheap ones into a single dispatch. Ten one-line fixes are one commit and one round trip,
-not ten.
+Batch the cheap ones: ten one-line fixes are one dispatch and one commit of their own, not ten.
 
-Repeat until only MEDIUM / LOW remain OR a fix has cycled twice without resolution — then apply the
-seat's next-ranked option once; still unresolved, it is a blocker, reported as Phase 4's FAIL says. Choosing *between* technical fixes is never the
+Repeat until nothing left would hurt a user, a maintainer or the data, every other finding fixed or
+filed, OR a fix has cycled twice without resolution — then apply the seat's next-ranked option once; still unresolved, it is a blocker, reported as Phase 4's FAIL says. Choosing *between* technical fixes is never the
 user's call: the seat that found the issue ranks the options and the developer applies the top one.
 
 **Do not ask the user between cycles.** The fix loop runs before the merge; they asked for a working
 branch, not for a vote on every round.
-
-**Report harm, not labels.** Sort each finding into *"would hurt a user, a maintainer, or the data
-if shipped"* versus *"should be better"*, and choose by the harm rather than the severity word. A
-finding labelled HIGH that describes a lost log line is not worth a cycle; one labelled MEDIUM that
-loses data is. **"Nothing here would hurt anyone" is a valid and valuable verdict**, not a failure
-to find things.
 
 ## 🔒 Route by the cost of the FIX, never by the severity word
 
@@ -164,14 +157,21 @@ Ask one question per finding, and it is not "how severe is this":
   release; or **the fix is larger than the original task**.
 
 **"Out of scope" is not a reason — it is the label put on a finding nobody costed.** The scope is to
-leave the code better than it was found. If a finding is filed, the report says **why it could not
-be fixed here**, in one sentence, in the finding itself. A filed finding with no such sentence is a
-defect in the review, not an item for the backlog.
+leave the code better than it was found. If a finding is filed, the report names **which of the four
+reasons** holds and says why it could not be fixed here, in one sentence, in the finding itself. A
+filed finding with no such sentence is a defect in the review, not an item for the backlog.
 
 **What gets filed gets filed loudly.** Anything that survives the four reasons is by definition
 significant, so it is opened at **P0 or P1** — never P2, never P3. A backlog where the real problems
 sit at the same priority as a naming nit is a backlog where the real problems are invisible. If a
 finding does not deserve P1, it did not deserve a ticket; it deserved a fix.
+
+**Report harm, not labels — harm and cost decide different things.** Harm decides only whether a
+finding blocks the merge or buys another review round: *"would hurt a user, a maintainer, or the
+data if shipped"* versus *"should be better"*, never the severity word. Cost decides fix-or-file for
+every finding, as above. A lost log line does not block the merge even when labelled HIGH, and is
+fixed if cheap; lost data blocks it even when labelled MEDIUM. **"Nothing here would hurt anyone"
+is a valid and valuable verdict**, not a failure to find things.
 
 **Re-reviewing because the last review found *something* is not a reason** — it is always true, and
 a loop with no exit criterion does not terminate. The exit is "nothing left that would hurt a user,
@@ -201,8 +201,8 @@ Quality gates
 Fixes applied
   - <file>:<line> — <one-line summary>
 
-Remaining findings (MEDIUM/LOW, non-blocking)
-  - …
+Findings filed — each names which of the four reasons holds (§ 🔒 Route by the cost of the FIX)
+  - <file>:<line> — <summary> — <reason>: <why not here, one sentence> — <backlog reference>
 
 Overall: PASS | FAIL
 

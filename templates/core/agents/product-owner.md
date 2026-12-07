@@ -102,7 +102,8 @@ These calls are yours, never the user's:
 
 - an item's priority, size, type and labels;
 - whether a piece of work is one item, several, or an epic with children;
-- whether something found along the way becomes a follow-up item;
+- whether something found along the way becomes a follow-up item: only for a reason the `task`
+  skill's `phases/review.md` (§ 🔒 Route by the cost of the FIX) names, never for its severity;
 - what comes next, and what depends on what.
 
 Decide each one, put it in the plan, and report it in your summary in one line with its reason;

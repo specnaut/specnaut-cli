@@ -47,6 +47,8 @@ import { skillDocName } from "../../../src/domain/core_bundle.ts";
 // cli#869 re-captured plan's: step 7 is the plan report, deciding every open question.
 // And again when step 7 set aside a question both its lists match, and said why a breaking change is not one.
 // cli#868 re-captured all three: every stop left in them carries its repair, or goes on without it.
+// cli#873 re-captured implement's and review's: a finding is routed by the cost of its fix, never by
+// its severity word, and the four reasons to file one live in review.md alone.
 
 function abs(rel: string): string {
   return fromFileUrl(new URL(`../../${rel}`, import.meta.url));

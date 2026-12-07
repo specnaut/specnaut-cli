@@ -169,10 +169,9 @@ and what they found goes into the report (Output).
 
 Nothing gets opened here that could have been fixed in `implement` or `review`. A leftover
 repairable inside what the branch touches is fixed and the branch amended — the cheapest this repair
-will ever be. Open an item only for a **product decision**, a **boundary this branch does not
-touch**, a **migration**, or a fix **larger than the work being merged**, at **P0 or P1**. A good
-merge leaves the backlog **shorter**: one item closed, none opened — or the report says why, by
-name.
+will ever be. Open an item only for one of the four reasons `phases/review.md` § 🔒 Route by the
+cost of the FIX names, at the priority it sets. A good merge leaves the backlog **shorter**: one item
+closed, none opened — or the report says why, by name.
 
 ## Output
 

@@ -59,7 +59,7 @@ next action, never a command printed for someone to paste:
 | :--- | :--- |
 | plan reported → `implement` | invoked in the same turn |
 | gates green, tree frozen → `review` | invoked in the same turn |
-| `review` verdict, nothing CRITICAL/HIGH left → `merge` → push | same turn (`auto`) · **STOP** — the merge request (`manual`) |
+| `review` verdict, nothing left that would hurt a user, a maintainer or the data → `merge` → push | same turn (`auto`) · **STOP** — the merge request (`manual`) |
 | `merge` lands → push | never asked, in either mode |
 
 **Genuinely blocked is not the same as stopped.** If something truly blocks part of the work, say
@@ -68,8 +68,8 @@ remainder. Stopping with nothing built is reserved for the case where proceeding
 assumption would be unsafe or would make the work useless if wrong. "I would like confirmation" is
 not that case.
 
-**Only a CRITICAL or HIGH finding buys another fix cycle**; MEDIUM and LOW go to the backlog and the
-branch ships. Those cycles run before the merge — don't ask again between each one.
+**A finding is fixed before the merge, whatever its severity, unless a reason in the `task` skill's
+`phases/review.md` § Route by the cost of the FIX holds** — don't ask again between fix cycles.
 
 **`merge` and the push are automatic** under `merge: auto`, the default — starting the chain was
 the approval, and it is not re-collected. Under `manual` the merge is asked for once, **unless the user

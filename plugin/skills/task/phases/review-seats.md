@@ -144,7 +144,7 @@ Label it as the session's own, never as the seat's: `session review` on its roll
 (session review)` in `REVIEW_SCOPE`, and the block's `SESSION_REVIEW` field lists it. It fills the
 seat's place in `SEATS_REPORTED` under the same evidence rule, but a stand-in is not the seat: a
 verdict that would be `pass` is `needs_followup`. Then the merge proceeds on the combined findings —
-no stop; only a CRITICAL or HIGH buys a cycle.
+no stop; each is routed by `phases/review.md` § 🔒 Route by the cost of the FIX.
 
 ## The report
 
@@ -166,7 +166,7 @@ CRITICAL findings:
 HIGH findings:
   - …
 
-MEDIUM / LOW findings: <N>, list suppressed — see the seats' reports for details.
+MEDIUM / LOW findings: <N>, each in review.md's Fixes applied or Findings filed
 ```
 
 **This block is restated here on purpose, unlike every seat's** (#565): its fields carry aggregation
@@ -195,6 +195,6 @@ RECOMMENDATION: <one sentence — what the next actor should do>
 `REVIEW_VERDICT: pass` only when every required seat reported itself **and** aggregated
 `CRITICAL_COUNT == 0` **and** `HIGH_COUNT == 0`; `fail` when either count is > 0 **or**
 `SEATS_REPORTED < SEATS_EXPECTED` — named here so an all-zero run with a missing seat still has a
-verdict; `needs_followup` when only Medium/Low remain, **or when the tests are `NOT RUN`** — a gate
-that did not start — **or `SESSION_REVIEW` is not `none`**: a verdict that would be `pass` is
+verdict; `needs_followup` when what is left is MEDIUM or LOW, **or when the tests are `NOT RUN`** —
+a gate that did not start — **or `SESSION_REVIEW` is not `none`**: a verdict that would be `pass` is
 `needs_followup` then, never `pass`.

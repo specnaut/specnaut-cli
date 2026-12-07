@@ -7,12 +7,14 @@
 # is set aside and named, never built; everything else ships.
 #
 #   merge: auto    — the default. Nothing asks: the chain plans, implements,
-#                    reviews, fixes every CRITICAL or HIGH finding, merges into
-#                    the base branch, pushes it, and closes the backlog item.
-#                    It still halts when it is genuinely blocked — a CRITICAL
-#                    or HIGH finding it cannot fix, a failed or incomplete
-#                    review, a merge that cannot fast-forward, a push the
-#                    remote refuses.
+#                    reviews, fixes each finding or files it with its reason
+#                    (the task skill's phases/review.md, § Route by the cost of
+#                    the FIX), merges into the base branch, pushes it, and
+#                    closes the backlog item. It still halts when it is
+#                    genuinely blocked — a finding that would hurt a user, a
+#                    maintainer or the data and that it cannot fix, a failed
+#                    or incomplete review, a merge that cannot fast-forward, a
+#                    push the remote refuses.
 #
 #   merge: manual  — the one stop: the chain stops at the review verdict,
 #                    which lists the plan's assumptions, and asks once,

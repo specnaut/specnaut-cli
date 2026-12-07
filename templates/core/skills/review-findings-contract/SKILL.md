@@ -45,7 +45,11 @@ RECOMMENDATION: <one sentence — what the next actor should do>
   exist so that "nobody looked" has an arithmetic representation, instead of
   being a prose note beside an all-zero block that reads as clean. A single
   reviewer emits `1`/`1`, or `1`/`0` when it is declaring itself unable.
-- `REVIEW_VERDICT: needs_followup` when only Medium/Low findings remain.
+- `REVIEW_VERDICT: needs_followup` when what is left is Medium or Low. The
+  verdict routes nothing: a finding is fixed before the merge or filed by the
+  cost of its fix, never by its severity (the `task` skill's `phases/review.md`
+  § 🔒 Route by the cost of the FIX). So `RECOMMENDATION` names what to fix,
+  never "send them to the backlog".
 - Every count is an explicit integer, including `0`.
 - **Every field in the format appears inside the block.** Mentioning a field in
   prose beside the block has not emitted it — the block is the whole

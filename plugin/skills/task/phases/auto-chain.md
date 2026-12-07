@@ -33,17 +33,19 @@ plan → implement → review → merge → push
    `auto`; an unreadable value is `manual` — say so in one line. A branch that changes
    `.specnaut/workflow.yml` or `.specnaut/scripts/` names it in the final report.
 
-   - **`auto`** — a verdict with no unresolved CRITICAL or HIGH invokes `merge` in the same turn.
-     Nothing in it asks: what it would have shown goes into its report.
+   - **`auto`** — a verdict with every finding fixed or filed with its reason, and nothing left
+     that would hurt a user, a maintainer or the data, invokes `merge` in the same turn. Nothing in it
+     asks: what it would have shown goes into its report.
    - **`manual`** — run `phases/merge.md` step 0 first: when it asks its one question, that
      question is asked instead of "Ready to merge?", so nothing is asked twice. Otherwise ask once:
      "Ready to merge?" A yes lands it, merge and push; anything else stays on the branch.
 
-Autopilot never presses on through a failure, and never waits on one: an unresolved CRITICAL/HIGH
-or a FAIL verdict goes back to the fix loop (`phases/review.md`), a merge that cannot fast-forward
-or a refused push takes its repair from `phases/merge.md` step 4, and the chain goes on. A quota
-hold (a refused Skill call) is the one clean stop outside `manual`: never routed around, the report
-names what remains, and `resume.md` re-enters from git once it lifts.
+Autopilot never presses on through a failure, and never waits on one: a finding neither fixed nor
+filed with its reason, one that would still hurt a user, a maintainer or the data, or a FAIL verdict
+goes back to the fix loop (`phases/review.md`), a merge that cannot fast-forward or a refused push
+takes its repair from `phases/merge.md` step 4, and the chain goes on. A quota hold (a refused Skill
+call) is the one clean stop outside `manual`: never routed around, the report names what remains,
+and `resume.md` re-enters from git once it lifts.
 
 ## ⛔ No stop at any other boundary
 
@@ -65,17 +67,17 @@ None of these is a reason to stop:
 
 After `review`, present: the feature and its branch; files created and modified (count and key
 paths); tests added and the full-suite status; deviations from the plan, with their reason; the
-assumptions the plan took and the parts it set aside; open risks and deferred findings; the
-business outcome in one line. Under `auto` it is a statement and
-`merge` follows; under `manual` it precedes the one question.
+assumptions the plan took and the parts it set aside; open risks and each finding filed, with its
+reason; the business outcome in one line. Under `auto` it is a statement and `merge` follows; under
+`manual` it precedes the one question.
 
 ## The review loop ends
 
-**Only a CRITICAL or HIGH finding buys another fix cycle**, before the merge, under either mode, and
-never with a question between rounds. MEDIUM and LOW go to the backlog and the branch ships. Sort
-findings by whether they **would hurt a user, a maintainer or the data if shipped**, not by the
-severity word; "nothing here would hurt anyone" is a valid verdict. Re-reviewing because the last
-review was not empty is a loop that does not terminate.
+**Only what would hurt a user, a maintainer or the data if shipped buys another fix cycle**, before
+the merge, under either mode, and never with a question between rounds; "nothing here would hurt
+anyone" is a valid verdict. Every finding, whatever its severity word, is fixed in its own commit
+before the merge or filed, as `phases/review.md` § 🔒 Route by the cost of the FIX decides.
+Re-reviewing because the last review was not empty is a loop that does not terminate.
 
 ## Re-entry, without a flag
 

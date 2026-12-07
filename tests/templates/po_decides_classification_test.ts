@@ -47,7 +47,7 @@ Deno.test("the product owner's section lists its calls and how it reports them",
     const call of [
       "an item's priority, size, type and labels;",
       "whether a piece of work is one item, several, or an epic with children;",
-      "whether something found along the way becomes a follow-up item;",
+      "whether something found along the way becomes a follow-up item: only for a reason the `task` skill's `phases/review.md` (§ 🔒 Route by the cost of the FIX) names, never for its severity;",
       "what comes next, and what depends on what.",
     ]
   ) assertStringIncludes(s, call);

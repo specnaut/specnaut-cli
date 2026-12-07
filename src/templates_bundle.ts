@@ -460,9 +460,8 @@ each, no return to the user between children.
 ## 🔒 What you find while building, you fix while building
 
 A stale comment, a guard with no test, a message promising what the code does not do, a helper that
-swallows an error: **fix it, in this branch, in its own commit**. Log it instead only when it needs a
-product decision, crosses a boundary this task does not touch, needs a migration, or is larger than
-the task — and say why in one sentence; such an item is opened at P0 or P1.
+swallows an error: **fix it, in this branch, in its own commit**. Log it instead only for one of the
+four reasons \`phases/review.md\` § 🔒 Route by the cost of the FIX names, and say which in one sentence.
 
 ## Ending this phase — freeze, then INVOKE \`review\`, same turn
 
@@ -834,9 +833,9 @@ Cloud unreachable and an older cache reused: never review against an empty or st
 2. Measure (Phase 0), then fan the review seats out from this session (Phase 1) and aggregate
    their reports per \`phases/review-seats.md\`.
 3. Run the gates (§ Run the gates).
-4. If CRITICAL or HIGH findings exist, route fixes to the implementer and re-run. A HIGH size
-   finding (\`.specnaut/memory/size-limits.md\`) is routed the same way — no special case, and
-   its severity is fixed there, not re-judged.
+4. Route every finding by § 🔒 Route by the cost of the FIX, never by its severity word: the fixes
+   go to the implementer and the checks re-run (Phase 3). A HIGH size finding
+   (\`.specnaut/memory/size-limits.md\`) is routed the same way, its severity fixed there, not re-judged.
 5. Produce a final pass/fail report.
 
 ## Phase 0 — Measure
@@ -930,21 +929,14 @@ and HIGH ones — spawn the \`developer\` agent with the finding and the target 
 developer reports the fix, re-run the specific check that failed (or the full quality gate if the
 fix is broad).
 
-Batch the cheap ones into a single dispatch. Ten one-line fixes are one commit and one round trip,
-not ten.
+Batch the cheap ones: ten one-line fixes are one dispatch and one commit of their own, not ten.
 
-Repeat until only MEDIUM / LOW remain OR a fix has cycled twice without resolution — then apply the
-seat's next-ranked option once; still unresolved, it is a blocker, reported as Phase 4's FAIL says. Choosing *between* technical fixes is never the
+Repeat until nothing left would hurt a user, a maintainer or the data, every other finding fixed or
+filed, OR a fix has cycled twice without resolution — then apply the seat's next-ranked option once; still unresolved, it is a blocker, reported as Phase 4's FAIL says. Choosing *between* technical fixes is never the
 user's call: the seat that found the issue ranks the options and the developer applies the top one.
 
 **Do not ask the user between cycles.** The fix loop runs before the merge; they asked for a working
 branch, not for a vote on every round.
-
-**Report harm, not labels.** Sort each finding into *"would hurt a user, a maintainer, or the data
-if shipped"* versus *"should be better"*, and choose by the harm rather than the severity word. A
-finding labelled HIGH that describes a lost log line is not worth a cycle; one labelled MEDIUM that
-loses data is. **"Nothing here would hurt anyone" is a valid and valuable verdict**, not a failure
-to find things.
 
 ## 🔒 Route by the cost of the FIX, never by the severity word
 
@@ -969,14 +961,21 @@ Ask one question per finding, and it is not "how severe is this":
   release; or **the fix is larger than the original task**.
 
 **"Out of scope" is not a reason — it is the label put on a finding nobody costed.** The scope is to
-leave the code better than it was found. If a finding is filed, the report says **why it could not
-be fixed here**, in one sentence, in the finding itself. A filed finding with no such sentence is a
-defect in the review, not an item for the backlog.
+leave the code better than it was found. If a finding is filed, the report names **which of the four
+reasons** holds and says why it could not be fixed here, in one sentence, in the finding itself. A
+filed finding with no such sentence is a defect in the review, not an item for the backlog.
 
 **What gets filed gets filed loudly.** Anything that survives the four reasons is by definition
 significant, so it is opened at **P0 or P1** — never P2, never P3. A backlog where the real problems
 sit at the same priority as a naming nit is a backlog where the real problems are invisible. If a
 finding does not deserve P1, it did not deserve a ticket; it deserved a fix.
+
+**Report harm, not labels — harm and cost decide different things.** Harm decides only whether a
+finding blocks the merge or buys another review round: *"would hurt a user, a maintainer, or the
+data if shipped"* versus *"should be better"*, never the severity word. Cost decides fix-or-file for
+every finding, as above. A lost log line does not block the merge even when labelled HIGH, and is
+fixed if cheap; lost data blocks it even when labelled MEDIUM. **"Nothing here would hurt anyone"
+is a valid and valuable verdict**, not a failure to find things.
 
 **Re-reviewing because the last review found *something* is not a reason** — it is always true, and
 a loop with no exit criterion does not terminate. The exit is "nothing left that would hurt a user,
@@ -1006,8 +1005,8 @@ Quality gates
 Fixes applied
   - <file>:<line> — <one-line summary>
 
-Remaining findings (MEDIUM/LOW, non-blocking)
-  - …
+Findings filed — each names which of the four reasons holds (§ 🔒 Route by the cost of the FIX)
+  - <file>:<line> — <summary> — <reason>: <why not here, one sentence> — <backlog reference>
 
 Overall: PASS | FAIL
 
@@ -1172,7 +1171,7 @@ Label it as the session's own, never as the seat's: \`session review\` on its ro
 (session review)\` in \`REVIEW_SCOPE\`, and the block's \`SESSION_REVIEW\` field lists it. It fills the
 seat's place in \`SEATS_REPORTED\` under the same evidence rule, but a stand-in is not the seat: a
 verdict that would be \`pass\` is \`needs_followup\`. Then the merge proceeds on the combined findings —
-no stop; only a CRITICAL or HIGH buys a cycle.
+no stop; each is routed by \`phases/review.md\` § 🔒 Route by the cost of the FIX.
 
 ## The report
 
@@ -1194,7 +1193,7 @@ CRITICAL findings:
 HIGH findings:
   - …
 
-MEDIUM / LOW findings: <N>, list suppressed — see the seats' reports for details.
+MEDIUM / LOW findings: <N>, each in review.md's Fixes applied or Findings filed
 \`\`\`
 
 **This block is restated here on purpose, unlike every seat's** (#565): its fields carry aggregation
@@ -1223,8 +1222,8 @@ RECOMMENDATION: <one sentence — what the next actor should do>
 \`REVIEW_VERDICT: pass\` only when every required seat reported itself **and** aggregated
 \`CRITICAL_COUNT == 0\` **and** \`HIGH_COUNT == 0\`; \`fail\` when either count is > 0 **or**
 \`SEATS_REPORTED < SEATS_EXPECTED\` — named here so an all-zero run with a missing seat still has a
-verdict; \`needs_followup\` when only Medium/Low remain, **or when the tests are \`NOT RUN\`** — a gate
-that did not start — **or \`SESSION_REVIEW\` is not \`none\`**: a verdict that would be \`pass\` is
+verdict; \`needs_followup\` when what is left is MEDIUM or LOW, **or when the tests are \`NOT RUN\`** —
+a gate that did not start — **or \`SESSION_REVIEW\` is not \`none\`**: a verdict that would be \`pass\` is
 \`needs_followup\` then, never \`pass\`.
 `,
     executable: false,
@@ -1406,10 +1405,9 @@ and what they found goes into the report (Output).
 
 Nothing gets opened here that could have been fixed in \`implement\` or \`review\`. A leftover
 repairable inside what the branch touches is fixed and the branch amended — the cheapest this repair
-will ever be. Open an item only for a **product decision**, a **boundary this branch does not
-touch**, a **migration**, or a fix **larger than the work being merged**, at **P0 or P1**. A good
-merge leaves the backlog **shorter**: one item closed, none opened — or the report says why, by
-name.
+will ever be. Open an item only for one of the four reasons \`phases/review.md\` § 🔒 Route by the
+cost of the FIX names, at the priority it sets. A good merge leaves the backlog **shorter**: one item
+closed, none opened — or the report says why, by name.
 
 ## Output
 
@@ -3251,17 +3249,19 @@ plan → implement → review → merge → push
    \`auto\`; an unreadable value is \`manual\` — say so in one line. A branch that changes
    \`.specnaut/workflow.yml\` or \`.specnaut/scripts/\` names it in the final report.
 
-   - **\`auto\`** — a verdict with no unresolved CRITICAL or HIGH invokes \`merge\` in the same turn.
-     Nothing in it asks: what it would have shown goes into its report.
+   - **\`auto\`** — a verdict with every finding fixed or filed with its reason, and nothing left
+     that would hurt a user, a maintainer or the data, invokes \`merge\` in the same turn. Nothing in it
+     asks: what it would have shown goes into its report.
    - **\`manual\`** — run \`phases/merge.md\` step 0 first: when it asks its one question, that
      question is asked instead of "Ready to merge?", so nothing is asked twice. Otherwise ask once:
      "Ready to merge?" A yes lands it, merge and push; anything else stays on the branch.
 
-Autopilot never presses on through a failure, and never waits on one: an unresolved CRITICAL/HIGH
-or a FAIL verdict goes back to the fix loop (\`phases/review.md\`), a merge that cannot fast-forward
-or a refused push takes its repair from \`phases/merge.md\` step 4, and the chain goes on. A quota
-hold (a refused Skill call) is the one clean stop outside \`manual\`: never routed around, the report
-names what remains, and \`resume.md\` re-enters from git once it lifts.
+Autopilot never presses on through a failure, and never waits on one: a finding neither fixed nor
+filed with its reason, one that would still hurt a user, a maintainer or the data, or a FAIL verdict
+goes back to the fix loop (\`phases/review.md\`), a merge that cannot fast-forward or a refused push
+takes its repair from \`phases/merge.md\` step 4, and the chain goes on. A quota hold (a refused Skill
+call) is the one clean stop outside \`manual\`: never routed around, the report names what remains,
+and \`resume.md\` re-enters from git once it lifts.
 
 ## ⛔ No stop at any other boundary
 
@@ -3283,17 +3283,17 @@ None of these is a reason to stop:
 
 After \`review\`, present: the feature and its branch; files created and modified (count and key
 paths); tests added and the full-suite status; deviations from the plan, with their reason; the
-assumptions the plan took and the parts it set aside; open risks and deferred findings; the
-business outcome in one line. Under \`auto\` it is a statement and
-\`merge\` follows; under \`manual\` it precedes the one question.
+assumptions the plan took and the parts it set aside; open risks and each finding filed, with its
+reason; the business outcome in one line. Under \`auto\` it is a statement and \`merge\` follows; under
+\`manual\` it precedes the one question.
 
 ## The review loop ends
 
-**Only a CRITICAL or HIGH finding buys another fix cycle**, before the merge, under either mode, and
-never with a question between rounds. MEDIUM and LOW go to the backlog and the branch ships. Sort
-findings by whether they **would hurt a user, a maintainer or the data if shipped**, not by the
-severity word; "nothing here would hurt anyone" is a valid verdict. Re-reviewing because the last
-review was not empty is a loop that does not terminate.
+**Only what would hurt a user, a maintainer or the data if shipped buys another fix cycle**, before
+the merge, under either mode, and never with a question between rounds; "nothing here would hurt
+anyone" is a valid verdict. Every finding, whatever its severity word, is fixed in its own commit
+before the merge or filed, as \`phases/review.md\` § 🔒 Route by the cost of the FIX decides.
+Re-reviewing because the last review was not empty is a loop that does not terminate.
 
 ## Re-entry, without a flag
 
@@ -4471,7 +4471,11 @@ RECOMMENDATION: <one sentence — what the next actor should do>
   exist so that "nobody looked" has an arithmetic representation, instead of
   being a prose note beside an all-zero block that reads as clean. A single
   reviewer emits \`1\`/\`1\`, or \`1\`/\`0\` when it is declaring itself unable.
-- \`REVIEW_VERDICT: needs_followup\` when only Medium/Low findings remain.
+- \`REVIEW_VERDICT: needs_followup\` when what is left is Medium or Low. The
+  verdict routes nothing: a finding is fixed before the merge or filed by the
+  cost of its fix, never by its severity (the \`task\` skill's \`phases/review.md\`
+  § 🔒 Route by the cost of the FIX). So \`RECOMMENDATION\` names what to fix,
+  never "send them to the backlog".
 - Every count is an explicit integer, including \`0\`.
 - **Every field in the format appears inside the block.** Mentioning a field in
   prose beside the block has not emitted it — the block is the whole
@@ -4815,7 +4819,8 @@ These calls are yours, never the user's:
 
 - an item's priority, size, type and labels;
 - whether a piece of work is one item, several, or an epic with children;
-- whether something found along the way becomes a follow-up item;
+- whether something found along the way becomes a follow-up item: only for a reason the \`task\`
+  skill's \`phases/review.md\` (§ 🔒 Route by the cost of the FIX) names, never for its severity;
 - what comes next, and what depends on what.
 
 Decide each one, put it in the plan, and report it in your summary in one line with its reason;
@@ -25395,12 +25400,14 @@ full_gate: []
 # is set aside and named, never built; everything else ships.
 #
 #   merge: auto    — the default. Nothing asks: the chain plans, implements,
-#                    reviews, fixes every CRITICAL or HIGH finding, merges into
-#                    the base branch, pushes it, and closes the backlog item.
-#                    It still halts when it is genuinely blocked — a CRITICAL
-#                    or HIGH finding it cannot fix, a failed or incomplete
-#                    review, a merge that cannot fast-forward, a push the
-#                    remote refuses.
+#                    reviews, fixes each finding or files it with its reason
+#                    (the task skill's phases/review.md, § Route by the cost of
+#                    the FIX), merges into the base branch, pushes it, and
+#                    closes the backlog item. It still halts when it is
+#                    genuinely blocked — a finding that would hurt a user, a
+#                    maintainer or the data and that it cannot fix, a failed
+#                    or incomplete review, a merge that cannot fast-forward, a
+#                    push the remote refuses.
 #
 #   merge: manual  — the one stop: the chain stops at the review verdict,
 #                    which lists the plan's assumptions, and asks once,
@@ -25491,7 +25498,7 @@ next action, never a command printed for someone to paste:
 | :--- | :--- |
 | plan reported → \`implement\` | invoked in the same turn |
 | gates green, tree frozen → \`review\` | invoked in the same turn |
-| \`review\` verdict, nothing CRITICAL/HIGH left → \`merge\` → push | same turn (\`auto\`) · **STOP** — the merge request (\`manual\`) |
+| \`review\` verdict, nothing left that would hurt a user, a maintainer or the data → \`merge\` → push | same turn (\`auto\`) · **STOP** — the merge request (\`manual\`) |
 | \`merge\` lands → push | never asked, in either mode |
 
 **Genuinely blocked is not the same as stopped.** If something truly blocks part of the work, say
@@ -25500,8 +25507,8 @@ remainder. Stopping with nothing built is reserved for the case where proceeding
 assumption would be unsafe or would make the work useless if wrong. "I would like confirmation" is
 not that case.
 
-**Only a CRITICAL or HIGH finding buys another fix cycle**; MEDIUM and LOW go to the backlog and the
-branch ships. Those cycles run before the merge — don't ask again between each one.
+**A finding is fixed before the merge, whatever its severity, unless a reason in the \`task\` skill's
+\`phases/review.md\` § Route by the cost of the FIX holds** — don't ask again between fix cycles.
 
 **\`merge\` and the push are automatic** under \`merge: auto\`, the default — starting the chain was
 the approval, and it is not re-collected. Under \`manual\` the merge is asked for once, **unless the user
