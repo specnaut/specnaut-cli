@@ -87,8 +87,8 @@ here=$(CDPATH="" cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 usage() { echo "usage: report-upstream.sh probe|search|prepare|create|link" >&2; exit 2; }
 refuse() { echo "REFUSED $1"; exit 3; }
 [ -n "${HOME:-}" ] || usage
-# shellcheck source-path=SCRIPTDIR source=_report_text.sh
-. "$here/_report_text.sh" || usage
+# shellcheck source-path=SCRIPTDIR source=_report_text.sh source=_report_format.sh
+. "$here/_report_text.sh" && . "$here/_report_format.sh" || usage
 # shellcheck source-path=SCRIPTDIR source=_report_store.sh
 . "$here/_report_store.sh" || usage
 

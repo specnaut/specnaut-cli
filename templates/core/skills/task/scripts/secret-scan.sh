@@ -14,6 +14,8 @@
 #                 GitLab runs such a line as a command with the writer's token
 # The agent can clean both itself, so neither stops a write (cli#866). `--no-clean` judges
 # and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
+# A cleaned file is written whole, before it is judged: a new file beside it moved over it, never
+# through a link. So after a `CLEANED` line any exit may follow, 1 and 2 included.
 # Refused, named on stderr as `REFUSED <class>` with what to fix, never with the text:
 #   secret        a credential-like value, with the lines it is on: `scan_hard` of
 #                 `../bash/_report_text.sh`, its patterns `../bash/_secret_patterns.txt`
@@ -86,8 +88,7 @@ if ! . "$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/d
 fi
 # The cleaning removes what HIDDEN_RE refuses, read from its parts: the characters, the comment
 # opener, the link-reference definition. A HIDDEN_RE of another shape is no scan to clean by.
-INVISIBLE_RE=${HIDDEN_RE%'|<!--|'*} LINKREF_RE=${HIDDEN_RE##*'|'}
-[ "$INVISIBLE_RE|<!--|$LINKREF_RE" = "$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
+[ -n "${LABEL_OPEN_RE-}" ] && [ "${INVISIBLE_RE-}|<!--|${LINKREF_RE-}" = "$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
 quick=0
 ! quick_actions_on || quick=1
 
@@ -109,19 +110,20 @@ sed_text() {
 # One pass: the characters first, so one inside `<!--` or before a `/` cannot hide it, then the
 # comments, then a line's opening. A removed comment can close up the bytes of a character around
 # it, so the passes run until one changes nothing. The trailing continuation bytes take the rest of
-# a character HIDDEN_RE names by its first bytes alone.
+# a character HIDDEN_RE names by its first bytes alone. $1 is what each removed span becomes.
 clean_text() {
   local before was head tail
   while :; do
     before=$text
-    sed_text "s/($INVISIBLE_RE)[$(printf '\200-\277')]*//g"
+    sed_text "s/($INVISIBLE_RE)[$(printf '\200-\277')]*/$1/g"
     while :; do
       case $text in *'<!--'*) ;; *) break ;; esac
       head=${text%%'<!--'*} tail=${text#*'<!--'}
       case $tail in *'-->'*) tail=${tail#*'-->'} ;; esac
-      text=$head$tail
+      text=$head$1$tail
     done
     sed_text "\\%$LINKREF_RE%s%\\[%\\\\[%"
+    case $text in *']:'*) sed_text "\\%$LABEL_OPEN_RE%s%\\[%\\\\[%" ;; esac
     [ "$text" = "$before" ] || hidden_cleaned=1
     if [ "$quick" = 1 ]; then
       was=$text
@@ -132,13 +134,25 @@ clean_text() {
   done
 }
 
+# The cleaned text written whole: a new file beside it, moved over it. A link is not rewritten.
+write_text() {
+  local tmp
+  [ ! -L "$file" ] || { echo "secret-scan.sh: $file is a link; scan the file it names" >&2; exit 2; }
+  tmp=$(mktemp "$(dirname "$file")/.secret-scan.XXXXXX") && printf '%s' "$text" >"$tmp" &&
+    mv -f "$tmp" "$file" || { rm -f "${tmp-}"; echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+}
+
 read_text
+spaced=$text
 if [ "$clean" = 1 ]; then
   hidden_cleaned=0 quick_cleaned=0
   original=$text
-  clean_text
+  # Also judged with each removed span a space, so a value it kept apart stays apart.
+  clean_text " "
+  spaced=$text text=$original
+  clean_text ""
   if [ "$text" != "$original" ]; then
-    printf '%s' "$text" >"$file" || { echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+    write_text
     [ "$hidden_cleaned" = 0 ] ||
       echo "CLEANED hidden: HTML comments, invisible or control characters and CRs removed, link-reference definitions escaped" >&2
     [ "$quick_cleaned" = 0 ] ||
@@ -147,18 +161,10 @@ if [ "$clean" = 1 ]; then
   fi
 fi
 
-if [ "$quick" = 1 ]; then
-  rc=0
-  # No pipe: grep stops at its first match, and an early exit under pipefail
-  # would read as a scan that could not run. A quick action behind a CR is
-  # refused as hidden below: the CR is \001 by now.
-  LC_ALL=C grep -Eq "$QUICK_RE" <<<"$text" || rc=$?
-  case $rc in
-    0) refuse quick-action ;;
-    1) ;;
-    *) refuse quick-action error ;;
-  esac
-fi
+# hit (_report_text.sh) counts: a grep that did not run is no verdict. A quick action behind a
+# CR is refused as hidden below: the CR is \001 by now.
+if [ "$quick" = 1 ] && hit quick-action "$text" -E -- "$QUICK_RE"; then refuse quick-action; fi
 scan_hard "$text"
+[ "$spaced" = "$text" ] || { text=$spaced; scan_hard "$text"; }
 echo CLEAN
 exit 0

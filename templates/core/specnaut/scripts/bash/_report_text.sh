@@ -1,12 +1,12 @@
 # shellcheck shell=bash disable=SC2154
 # Sourced by report-upstream.sh (its $DIR and $here used here) and by the backlog's
-# secret-scan.sh: what is done to text, nothing that talks to a tracker. What the scans
+# secret-scan.sh: how text is judged, nothing that talks to a tracker (how it is written into a
+# URL or a title is _report_format.sh's). What the scans
 # refuse is listed once, in report-upstream.sh's header: a pattern added here is added there.
 # Every scan refuses by exiting through the caller's `refuse`, never by a verdict; a grep that
 # cannot run calls `refuse <class> error` (report-upstream.sh: the class; secret-scan.sh: 2).
 export LC_ALL=C # The patterns are bytes: under UTF-8, grep's error on HIDDEN_RE would refuse all.
-NL=$'\n'
-CR=$'\r'
+NL=$'\n' CR=$'\r'
 # The credential patterns, read from their one home beside it, which the binary reads too.
 SECRET_RE='' SECRET_ANYCASE_RE='' SCHEME_VALUE_RE='' TOKEN_LIKE_RE=''
 while IFS=' ' read -r _pat _re || [ -n "$_pat" ]; do
@@ -14,7 +14,13 @@ while IFS=' ' read -r _pat _re || [ -n "$_pat" ]; do
   printf -v "$_pat" '%s' "${!_pat:+${!_pat}|}${_re%"$CR"}"
 done <"${BASH_SOURCE[0]%/*}/_secret_patterns.txt" || return 1
 [ -n "$SECRET_RE" ] && [ -n "$SECRET_ANYCASE_RE" ] && [ -n "$SCHEME_VALUE_RE" ] && [ -n "$TOKEN_LIKE_RE" ] || return 1
-HIDDEN_RE=$'[\x01-\x08\x0b-\x1f\x7f]|\xc2[\x80-\x9f\xad]|\xcd\x8f|\xd8\x9c|\xe1\x85[\x9f\xa0]|\xe1\x9e[\xb4\xb5]|\xe1\xa0[\x8b-\x8e]|\xe2\x80[\x8b-\x8f\xa8-\xae]|\xe2\x81[\xa0-\xaf]|\xe3\x85\xa4|\xef\xb8[\x80-\x8e]|\xef\xbb\xbf|\xef\xbe\xa0|\xef\xbf[\xb9-\xbb]|\xf3\xa0|<!--|^ {0,3}\\[[^]]*\\]:'
+# HIDDEN_RE: an invisible or control character, a comment opener, or a link-reference definition,
+# also inside a blockquote or a list item, its label holding an escaped `]`. LABEL_OPEN_RE: a line
+# opening such a label that runs on to a later line, hidden when the text holds a `]:`.
+INVISIBLE_RE=$'[\x01-\x08\x0b-\x1f\x7f]|\xc2[\x80-\x9f\xad]|\xcd\x8f|\xd8\x9c|\xe1\x85[\x9f\xa0]|\xe1\x9e[\xb4\xb5]|\xe1\xa0[\x8b-\x8e]|\xe2\x80[\x8b-\x8f\xa8-\xae]|\xe2\x81[\xa0-\xaf]|\xe3\x85\xa4|\xef\xb8[\x80-\x8e]|\xef\xbb\xbf|\xef\xbe\xa0|\xef\xbf[\xb9-\xbb]|\xf3\xa0'
+LINK_LEAD='^([[:blank:]]*(>|[-+*]|[0-9]{1,9}[.)]))*[[:blank:]]*\[(\\.|[^]\\])*'
+LINKREF_RE="$LINK_LEAD\\]:" LABEL_OPEN_RE="$LINK_LEAD\\\\?\$"
+HIDDEN_RE="$INVISIBLE_RE|<!--|$LINKREF_RE"
 ADDRESSING_RE='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+|/(Users|home)/[^/[:space:]]+|(^|[^A-Za-z0-9])[A-Za-z]:\\|(^|[^A-Za-z0-9_.~-])~/|(^|[^A-Za-z0-9_./-])/(srv|workspaces|builds)/|(^|[^A-Za-z0-9_.-])@[A-Za-z0-9]|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|(^|[^0-9.A-Za-z])(10\.[0-9]{1,3}|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}'
 BARE_HOST_RE='(^|[^A-Za-z0-9_./@-])([A-Za-z0-9-]+\.)+(internal|local|corp|lan|com|net|org|io|dev|cloud)[^[:space:]]*'
 
@@ -33,19 +39,21 @@ digest_of() {
   printf '%s' "${out%%[!0-9a-f]*}"
 }
 
-# grep says 0 hit, 1 no hit; anything else is a scan that did not run, and that refuses.
+# hit <class> <text> <grep args…>: 0 a hit, 1 none. The text is piped, never a here-string, whose
+# temp file can fail to be made and leave grep unrun; and grep -c reads it all and prints a count,
+# so no count, or a status above 1, is a scan that did not run, and that refuses.
 hit() {
-  local class=$1 rc
-  grep -aq "${@:2}"
+  local class=$1 n rc
+  n=$(printf '%s\n' "$2" | grep -ac "${@:3}")
   rc=$?
-  [ "$rc" -le 1 ] || refuse "$class" error
-  return "$rc"
+  [[ $n =~ ^[0-9]+$ ]] && [ "$rc" -le 1 ] || refuse "$class" error
+  [ "$n" -gt 0 ]
 }
 
-# Sets FOUND to what grep -o prints, under the same rule.
+# found <class> <text> <grep args…>: FOUND set to what grep -o prints, under the same rule.
 found() {
   local class=$1 rc
-  FOUND=$(grep -ao "${@:2}")
+  FOUND=$(printf '%s\n' "$2" | grep -ao "${@:3}")
   rc=$?
   [ "$rc" -le 1 ] || refuse "$class" error
 }
@@ -74,25 +82,28 @@ env_secret_in() {
 # `Bearer token` and `basic functionality` are prose: a credential's value holds a
 # digit, a token symbol, mixed case or an inner dot.
 scheme_value_in() {
-  local _scheme value
-  found secret -Ei -- "$SCHEME_VALUE_RE" <<<"$1"
-  while read -r _scheme value; do
+  local rest value
+  found secret "$1" -Ei -- "$SCHEME_VALUE_RE"
+  rest=$FOUND$NL
+  while [ -n "$rest" ]; do
+    value=${rest%%"$NL"*} rest=${rest#*"$NL"}
+    value=${value#*[[:space:]]}
     [[ $value =~ $TOKEN_LIKE_RE ]] && return 0
-  done <<<"$FOUND"
+  done
   return 1
 }
 
 # Hidden first: a zero-width character inside a token would defeat its pattern.
 scan_hard() {
-  hit hidden -E -- "$HIDDEN_RE" <<<"$1" && refuse hidden
-  hit secret -E -- "$SECRET_RE" <<<"$1" && refuse secret
-  hit secret -Ei -- "$SECRET_ANYCASE_RE" <<<"$1" && refuse secret
+  hit hidden "$1" -E -- "$HIDDEN_RE" && refuse hidden
+  hit hidden "$1" -E -- "$LABEL_OPEN_RE" && hit hidden "$1" -F -- ']:' && refuse hidden
+  hit secret "$1" -E -- "$SECRET_RE" && refuse secret
+  hit secret "$1" -Ei -- "$SECRET_ANYCASE_RE" && refuse secret
   scheme_value_in "$1" && refuse secret
   env_secret_in "$1" && refuse secret
 }
 
-LITERALS=()
-KINDS=()
+LITERALS=() KINDS=()
 add_literal() {
   local kind=$1 v low
   shift
@@ -180,7 +191,7 @@ scan_literals() {
   local i=0 text="$1$NL${1//_/ }"
   collect_literals
   while [ "$i" -lt "${#LITERALS[@]}" ]; do
-    hit literal -iwF -- "${LITERALS[$i]}" <<<"$text" && refuse "literal ${KINDS[$i]}"
+    hit literal "$text" -iwF -- "${LITERALS[$i]}" && refuse "literal ${KINDS[$i]}"
     i=$((i + 1))
   done
 }
@@ -199,7 +210,7 @@ allowed_location() {
 # a version (1.2.dev), and file:line:col in a stack trace.
 scan_bare_hosts() {
   local t host rest
-  found addressing -Ei -- "$BARE_HOST_RE" <<<"$1"
+  found addressing "$1" -Ei -- "$BARE_HOST_RE"
   for t in $FOUND; do
     t=${t#[!A-Za-z0-9]}
     host=${t%%[!A-Za-z0-9.-]*}
@@ -215,8 +226,8 @@ scan_bare_hosts() {
 
 scan_addressing() {
   local url n
-  hit addressing -E -- "$ADDRESSING_RE" <<<"$1" && refuse addressing
-  found addressing -E -- '[A-Za-z][A-Za-z0-9+.-]*://[^[:space:]]+' <<<"$1"
+  hit addressing "$1" -E -- "$ADDRESSING_RE" && refuse addressing
+  found addressing "$1" -E -- '[A-Za-z][A-Za-z0-9+.-]*://[^[:space:]]+'
   for url in $FOUND; do
     url=${url#*://}
     case $url in *://* | *..*) refuse addressing ;; esac
@@ -227,7 +238,7 @@ scan_addressing() {
     allowed_location "$url" || refuse addressing
   done
   scan_bare_hosts "$1"
-  found addressing -E -- '(^|[^A-Za-z0-9_/&#])#[0-9]+' <<<"$1"
+  found addressing "$1" -E -- '(^|[^A-Za-z0-9_/&#])#[0-9]+'
   for n in $FOUND; do
     grep -qx -- "${n##*#}" "$DIR/matches" 2>/dev/null || refuse addressing
   done
@@ -238,29 +249,4 @@ scan_all() {
   scan_hard "$1"
   [ "$2" = 1 ] || scan_literals "$1"
   scan_addressing "$1"
-}
-
-url_encode() {
-  od -An -v -tx1 | tr ' ' '\n' | awk '
-    BEGIN {
-      for (i = 48; i <= 57; i++) ok[sprintf("%02x", i)] = sprintf("%c", i)
-      for (i = 65; i <= 90; i++) ok[sprintf("%02x", i)] = sprintf("%c", i)
-      for (i = 97; i <= 122; i++) ok[sprintf("%02x", i)] = sprintf("%c", i)
-      ok["2d"] = "-"; ok["2e"] = "."; ok["5f"] = "_"; ok["7e"] = "~"
-    }
-    NF { printf "%s", (($1 in ok) ? ok[$1] : "%" toupper($1)) }'
-}
-
-# Upstream text is untrusted: letters and plain punctuation survive, on one line.
-sanitise_title() {
-  local t=$1
-  t=${t//\\n/ }
-  t=${t//\\t/ }
-  t=${t//\\r/ }
-  t=${t//:\/\// }
-  t=$(printf '%s' "$t" | tr -c "A-Za-z0-9 .,:;_()/+=?!'-" ' ' | tr -s ' ')
-  t=${t# }
-  t=${t:0:100}
-  t=${t% }
-  printf '%s' "${t:-untitled}"
 }

@@ -6351,6 +6351,8 @@ To run a single verb only: \`/task plan --manual "Add OAuth2 login"\`. To see th
 #                 GitLab runs such a line as a command with the writer's token
 # The agent can clean both itself, so neither stops a write (cli#866). \`--no-clean\` judges
 # and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
+# A cleaned file is written whole, before it is judged: a new file beside it moved over it, never
+# through a link. So after a \`CLEANED\` line any exit may follow, 1 and 2 included.
 # Refused, named on stderr as \`REFUSED <class>\` with what to fix, never with the text:
 #   secret        a credential-like value, with the lines it is on: \`scan_hard\` of
 #                 \`../bash/_report_text.sh\`, its patterns \`../bash/_secret_patterns.txt\`
@@ -6423,8 +6425,7 @@ if ! . "\$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/
 fi
 # The cleaning removes what HIDDEN_RE refuses, read from its parts: the characters, the comment
 # opener, the link-reference definition. A HIDDEN_RE of another shape is no scan to clean by.
-INVISIBLE_RE=\${HIDDEN_RE%'|<!--|'*} LINKREF_RE=\${HIDDEN_RE##*'|'}
-[ "\$INVISIBLE_RE|<!--|\$LINKREF_RE" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
+[ -n "\${LABEL_OPEN_RE-}" ] && [ "\${INVISIBLE_RE-}|<!--|\${LINKREF_RE-}" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
 quick=0
 ! quick_actions_on || quick=1
 
@@ -6446,19 +6447,20 @@ sed_text() {
 # One pass: the characters first, so one inside \`<!--\` or before a \`/\` cannot hide it, then the
 # comments, then a line's opening. A removed comment can close up the bytes of a character around
 # it, so the passes run until one changes nothing. The trailing continuation bytes take the rest of
-# a character HIDDEN_RE names by its first bytes alone.
+# a character HIDDEN_RE names by its first bytes alone. \$1 is what each removed span becomes.
 clean_text() {
   local before was head tail
   while :; do
     before=\$text
-    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*//g"
+    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*/\$1/g"
     while :; do
       case \$text in *'<!--'*) ;; *) break ;; esac
       head=\${text%%'<!--'*} tail=\${text#*'<!--'}
       case \$tail in *'-->'*) tail=\${tail#*'-->'} ;; esac
-      text=\$head\$tail
+      text=\$head\$1\$tail
     done
     sed_text "\\\\%\$LINKREF_RE%s%\\\\[%\\\\\\\\[%"
+    case \$text in *']:'*) sed_text "\\\\%\$LABEL_OPEN_RE%s%\\\\[%\\\\\\\\[%" ;; esac
     [ "\$text" = "\$before" ] || hidden_cleaned=1
     if [ "\$quick" = 1 ]; then
       was=\$text
@@ -6469,13 +6471,25 @@ clean_text() {
   done
 }
 
+# The cleaned text written whole: a new file beside it, moved over it. A link is not rewritten.
+write_text() {
+  local tmp
+  [ ! -L "\$file" ] || { echo "secret-scan.sh: \$file is a link; scan the file it names" >&2; exit 2; }
+  tmp=\$(mktemp "\$(dirname "\$file")/.secret-scan.XXXXXX") && printf '%s' "\$text" >"\$tmp" &&
+    mv -f "\$tmp" "\$file" || { rm -f "\${tmp-}"; echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+}
+
 read_text
+spaced=\$text
 if [ "\$clean" = 1 ]; then
   hidden_cleaned=0 quick_cleaned=0
   original=\$text
-  clean_text
+  # Also judged with each removed span a space, so a value it kept apart stays apart.
+  clean_text " "
+  spaced=\$text text=\$original
+  clean_text ""
   if [ "\$text" != "\$original" ]; then
-    printf '%s' "\$text" >"\$file" || { echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+    write_text
     [ "\$hidden_cleaned" = 0 ] ||
       echo "CLEANED hidden: HTML comments, invisible or control characters and CRs removed, link-reference definitions escaped" >&2
     [ "\$quick_cleaned" = 0 ] ||
@@ -6484,19 +6498,11 @@ if [ "\$clean" = 1 ]; then
   fi
 fi
 
-if [ "\$quick" = 1 ]; then
-  rc=0
-  # No pipe: grep stops at its first match, and an early exit under pipefail
-  # would read as a scan that could not run. A quick action behind a CR is
-  # refused as hidden below: the CR is \\001 by now.
-  LC_ALL=C grep -Eq "\$QUICK_RE" <<<"\$text" || rc=\$?
-  case \$rc in
-    0) refuse quick-action ;;
-    1) ;;
-    *) refuse quick-action error ;;
-  esac
-fi
+# hit (_report_text.sh) counts: a grep that did not run is no verdict. A quick action behind a
+# CR is refused as hidden below: the CR is \\001 by now.
+if [ "\$quick" = 1 ] && hit quick-action "\$text" -E -- "\$QUICK_RE"; then refuse quick-action; fi
 scan_hard "\$text"
+[ "\$spaced" = "\$text" ] || { text=\$spaced; scan_hard "\$text"; }
 echo CLEAN
 exit 0
 `,
@@ -7162,6 +7168,8 @@ require_issue_number() {
 #                 GitLab runs such a line as a command with the writer's token
 # The agent can clean both itself, so neither stops a write (cli#866). \`--no-clean\` judges
 # and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
+# A cleaned file is written whole, before it is judged: a new file beside it moved over it, never
+# through a link. So after a \`CLEANED\` line any exit may follow, 1 and 2 included.
 # Refused, named on stderr as \`REFUSED <class>\` with what to fix, never with the text:
 #   secret        a credential-like value, with the lines it is on: \`scan_hard\` of
 #                 \`../bash/_report_text.sh\`, its patterns \`../bash/_secret_patterns.txt\`
@@ -7234,8 +7242,7 @@ if ! . "\$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/
 fi
 # The cleaning removes what HIDDEN_RE refuses, read from its parts: the characters, the comment
 # opener, the link-reference definition. A HIDDEN_RE of another shape is no scan to clean by.
-INVISIBLE_RE=\${HIDDEN_RE%'|<!--|'*} LINKREF_RE=\${HIDDEN_RE##*'|'}
-[ "\$INVISIBLE_RE|<!--|\$LINKREF_RE" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
+[ -n "\${LABEL_OPEN_RE-}" ] && [ "\${INVISIBLE_RE-}|<!--|\${LINKREF_RE-}" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
 quick=0
 ! quick_actions_on || quick=1
 
@@ -7257,19 +7264,20 @@ sed_text() {
 # One pass: the characters first, so one inside \`<!--\` or before a \`/\` cannot hide it, then the
 # comments, then a line's opening. A removed comment can close up the bytes of a character around
 # it, so the passes run until one changes nothing. The trailing continuation bytes take the rest of
-# a character HIDDEN_RE names by its first bytes alone.
+# a character HIDDEN_RE names by its first bytes alone. \$1 is what each removed span becomes.
 clean_text() {
   local before was head tail
   while :; do
     before=\$text
-    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*//g"
+    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*/\$1/g"
     while :; do
       case \$text in *'<!--'*) ;; *) break ;; esac
       head=\${text%%'<!--'*} tail=\${text#*'<!--'}
       case \$tail in *'-->'*) tail=\${tail#*'-->'} ;; esac
-      text=\$head\$tail
+      text=\$head\$1\$tail
     done
     sed_text "\\\\%\$LINKREF_RE%s%\\\\[%\\\\\\\\[%"
+    case \$text in *']:'*) sed_text "\\\\%\$LABEL_OPEN_RE%s%\\\\[%\\\\\\\\[%" ;; esac
     [ "\$text" = "\$before" ] || hidden_cleaned=1
     if [ "\$quick" = 1 ]; then
       was=\$text
@@ -7280,13 +7288,25 @@ clean_text() {
   done
 }
 
+# The cleaned text written whole: a new file beside it, moved over it. A link is not rewritten.
+write_text() {
+  local tmp
+  [ ! -L "\$file" ] || { echo "secret-scan.sh: \$file is a link; scan the file it names" >&2; exit 2; }
+  tmp=\$(mktemp "\$(dirname "\$file")/.secret-scan.XXXXXX") && printf '%s' "\$text" >"\$tmp" &&
+    mv -f "\$tmp" "\$file" || { rm -f "\${tmp-}"; echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+}
+
 read_text
+spaced=\$text
 if [ "\$clean" = 1 ]; then
   hidden_cleaned=0 quick_cleaned=0
   original=\$text
-  clean_text
+  # Also judged with each removed span a space, so a value it kept apart stays apart.
+  clean_text " "
+  spaced=\$text text=\$original
+  clean_text ""
   if [ "\$text" != "\$original" ]; then
-    printf '%s' "\$text" >"\$file" || { echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+    write_text
     [ "\$hidden_cleaned" = 0 ] ||
       echo "CLEANED hidden: HTML comments, invisible or control characters and CRs removed, link-reference definitions escaped" >&2
     [ "\$quick_cleaned" = 0 ] ||
@@ -7295,19 +7315,11 @@ if [ "\$clean" = 1 ]; then
   fi
 fi
 
-if [ "\$quick" = 1 ]; then
-  rc=0
-  # No pipe: grep stops at its first match, and an early exit under pipefail
-  # would read as a scan that could not run. A quick action behind a CR is
-  # refused as hidden below: the CR is \\001 by now.
-  LC_ALL=C grep -Eq "\$QUICK_RE" <<<"\$text" || rc=\$?
-  case \$rc in
-    0) refuse quick-action ;;
-    1) ;;
-    *) refuse quick-action error ;;
-  esac
-fi
+# hit (_report_text.sh) counts: a grep that did not run is no verdict. A quick action behind a
+# CR is refused as hidden below: the CR is \\001 by now.
+if [ "\$quick" = 1 ] && hit quick-action "\$text" -E -- "\$QUICK_RE"; then refuse quick-action; fi
 scan_hard "\$text"
+[ "\$spaced" = "\$text" ] || { text=\$spaced; scan_hard "\$text"; }
 echo CLEAN
 exit 0
 `,
@@ -8101,6 +8113,8 @@ echo "SET #\$NUM \$FIELD \$OPTION"
 #                 GitLab runs such a line as a command with the writer's token
 # The agent can clean both itself, so neither stops a write (cli#866). \`--no-clean\` judges
 # and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
+# A cleaned file is written whole, before it is judged: a new file beside it moved over it, never
+# through a link. So after a \`CLEANED\` line any exit may follow, 1 and 2 included.
 # Refused, named on stderr as \`REFUSED <class>\` with what to fix, never with the text:
 #   secret        a credential-like value, with the lines it is on: \`scan_hard\` of
 #                 \`../bash/_report_text.sh\`, its patterns \`../bash/_secret_patterns.txt\`
@@ -8173,8 +8187,7 @@ if ! . "\$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/
 fi
 # The cleaning removes what HIDDEN_RE refuses, read from its parts: the characters, the comment
 # opener, the link-reference definition. A HIDDEN_RE of another shape is no scan to clean by.
-INVISIBLE_RE=\${HIDDEN_RE%'|<!--|'*} LINKREF_RE=\${HIDDEN_RE##*'|'}
-[ "\$INVISIBLE_RE|<!--|\$LINKREF_RE" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
+[ -n "\${LABEL_OPEN_RE-}" ] && [ "\${INVISIBLE_RE-}|<!--|\${LINKREF_RE-}" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
 quick=0
 ! quick_actions_on || quick=1
 
@@ -8196,19 +8209,20 @@ sed_text() {
 # One pass: the characters first, so one inside \`<!--\` or before a \`/\` cannot hide it, then the
 # comments, then a line's opening. A removed comment can close up the bytes of a character around
 # it, so the passes run until one changes nothing. The trailing continuation bytes take the rest of
-# a character HIDDEN_RE names by its first bytes alone.
+# a character HIDDEN_RE names by its first bytes alone. \$1 is what each removed span becomes.
 clean_text() {
   local before was head tail
   while :; do
     before=\$text
-    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*//g"
+    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*/\$1/g"
     while :; do
       case \$text in *'<!--'*) ;; *) break ;; esac
       head=\${text%%'<!--'*} tail=\${text#*'<!--'}
       case \$tail in *'-->'*) tail=\${tail#*'-->'} ;; esac
-      text=\$head\$tail
+      text=\$head\$1\$tail
     done
     sed_text "\\\\%\$LINKREF_RE%s%\\\\[%\\\\\\\\[%"
+    case \$text in *']:'*) sed_text "\\\\%\$LABEL_OPEN_RE%s%\\\\[%\\\\\\\\[%" ;; esac
     [ "\$text" = "\$before" ] || hidden_cleaned=1
     if [ "\$quick" = 1 ]; then
       was=\$text
@@ -8219,13 +8233,25 @@ clean_text() {
   done
 }
 
+# The cleaned text written whole: a new file beside it, moved over it. A link is not rewritten.
+write_text() {
+  local tmp
+  [ ! -L "\$file" ] || { echo "secret-scan.sh: \$file is a link; scan the file it names" >&2; exit 2; }
+  tmp=\$(mktemp "\$(dirname "\$file")/.secret-scan.XXXXXX") && printf '%s' "\$text" >"\$tmp" &&
+    mv -f "\$tmp" "\$file" || { rm -f "\${tmp-}"; echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+}
+
 read_text
+spaced=\$text
 if [ "\$clean" = 1 ]; then
   hidden_cleaned=0 quick_cleaned=0
   original=\$text
-  clean_text
+  # Also judged with each removed span a space, so a value it kept apart stays apart.
+  clean_text " "
+  spaced=\$text text=\$original
+  clean_text ""
   if [ "\$text" != "\$original" ]; then
-    printf '%s' "\$text" >"\$file" || { echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+    write_text
     [ "\$hidden_cleaned" = 0 ] ||
       echo "CLEANED hidden: HTML comments, invisible or control characters and CRs removed, link-reference definitions escaped" >&2
     [ "\$quick_cleaned" = 0 ] ||
@@ -8234,19 +8260,11 @@ if [ "\$clean" = 1 ]; then
   fi
 fi
 
-if [ "\$quick" = 1 ]; then
-  rc=0
-  # No pipe: grep stops at its first match, and an early exit under pipefail
-  # would read as a scan that could not run. A quick action behind a CR is
-  # refused as hidden below: the CR is \\001 by now.
-  LC_ALL=C grep -Eq "\$QUICK_RE" <<<"\$text" || rc=\$?
-  case \$rc in
-    0) refuse quick-action ;;
-    1) ;;
-    *) refuse quick-action error ;;
-  esac
-fi
+# hit (_report_text.sh) counts: a grep that did not run is no verdict. A quick action behind a
+# CR is refused as hidden below: the CR is \\001 by now.
+if [ "\$quick" = 1 ] && hit quick-action "\$text" -E -- "\$QUICK_RE"; then refuse quick-action; fi
 scan_hard "\$text"
+[ "\$spaced" = "\$text" ] || { text=\$spaced; scan_hard "\$text"; }
 echo CLEAN
 exit 0
 `,
@@ -8974,6 +8992,8 @@ require_issue_number() {
 #                 GitLab runs such a line as a command with the writer's token
 # The agent can clean both itself, so neither stops a write (cli#866). \`--no-clean\` judges
 # and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
+# A cleaned file is written whole, before it is judged: a new file beside it moved over it, never
+# through a link. So after a \`CLEANED\` line any exit may follow, 1 and 2 included.
 # Refused, named on stderr as \`REFUSED <class>\` with what to fix, never with the text:
 #   secret        a credential-like value, with the lines it is on: \`scan_hard\` of
 #                 \`../bash/_report_text.sh\`, its patterns \`../bash/_secret_patterns.txt\`
@@ -9046,8 +9066,7 @@ if ! . "\$here/../bash/_report_text.sh" 2>/dev/null || ! declare -F scan_hard >/
 fi
 # The cleaning removes what HIDDEN_RE refuses, read from its parts: the characters, the comment
 # opener, the link-reference definition. A HIDDEN_RE of another shape is no scan to clean by.
-INVISIBLE_RE=\${HIDDEN_RE%'|<!--|'*} LINKREF_RE=\${HIDDEN_RE##*'|'}
-[ "\$INVISIBLE_RE|<!--|\$LINKREF_RE" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
+[ -n "\${LABEL_OPEN_RE-}" ] && [ "\${INVISIBLE_RE-}|<!--|\${LINKREF_RE-}" = "\$HIDDEN_RE" ] || { echo "secret-scan.sh: the secret scan is missing" >&2; exit 2; }
 quick=0
 ! quick_actions_on || quick=1
 
@@ -9069,19 +9088,20 @@ sed_text() {
 # One pass: the characters first, so one inside \`<!--\` or before a \`/\` cannot hide it, then the
 # comments, then a line's opening. A removed comment can close up the bytes of a character around
 # it, so the passes run until one changes nothing. The trailing continuation bytes take the rest of
-# a character HIDDEN_RE names by its first bytes alone.
+# a character HIDDEN_RE names by its first bytes alone. \$1 is what each removed span becomes.
 clean_text() {
   local before was head tail
   while :; do
     before=\$text
-    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*//g"
+    sed_text "s/(\$INVISIBLE_RE)[\$(printf '\\200-\\277')]*/\$1/g"
     while :; do
       case \$text in *'<!--'*) ;; *) break ;; esac
       head=\${text%%'<!--'*} tail=\${text#*'<!--'}
       case \$tail in *'-->'*) tail=\${tail#*'-->'} ;; esac
-      text=\$head\$tail
+      text=\$head\$1\$tail
     done
     sed_text "\\\\%\$LINKREF_RE%s%\\\\[%\\\\\\\\[%"
+    case \$text in *']:'*) sed_text "\\\\%\$LABEL_OPEN_RE%s%\\\\[%\\\\\\\\[%" ;; esac
     [ "\$text" = "\$before" ] || hidden_cleaned=1
     if [ "\$quick" = 1 ]; then
       was=\$text
@@ -9092,13 +9112,25 @@ clean_text() {
   done
 }
 
+# The cleaned text written whole: a new file beside it, moved over it. A link is not rewritten.
+write_text() {
+  local tmp
+  [ ! -L "\$file" ] || { echo "secret-scan.sh: \$file is a link; scan the file it names" >&2; exit 2; }
+  tmp=\$(mktemp "\$(dirname "\$file")/.secret-scan.XXXXXX") && printf '%s' "\$text" >"\$tmp" &&
+    mv -f "\$tmp" "\$file" || { rm -f "\${tmp-}"; echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+}
+
 read_text
+spaced=\$text
 if [ "\$clean" = 1 ]; then
   hidden_cleaned=0 quick_cleaned=0
   original=\$text
-  clean_text
+  # Also judged with each removed span a space, so a value it kept apart stays apart.
+  clean_text " "
+  spaced=\$text text=\$original
+  clean_text ""
   if [ "\$text" != "\$original" ]; then
-    printf '%s' "\$text" >"\$file" || { echo "secret-scan.sh: the file could not be written" >&2; exit 2; }
+    write_text
     [ "\$hidden_cleaned" = 0 ] ||
       echo "CLEANED hidden: HTML comments, invisible or control characters and CRs removed, link-reference definitions escaped" >&2
     [ "\$quick_cleaned" = 0 ] ||
@@ -9107,19 +9139,11 @@ if [ "\$clean" = 1 ]; then
   fi
 fi
 
-if [ "\$quick" = 1 ]; then
-  rc=0
-  # No pipe: grep stops at its first match, and an early exit under pipefail
-  # would read as a scan that could not run. A quick action behind a CR is
-  # refused as hidden below: the CR is \\001 by now.
-  LC_ALL=C grep -Eq "\$QUICK_RE" <<<"\$text" || rc=\$?
-  case \$rc in
-    0) refuse quick-action ;;
-    1) ;;
-    *) refuse quick-action error ;;
-  esac
-fi
+# hit (_report_text.sh) counts: a grep that did not run is no verdict. A quick action behind a
+# CR is refused as hidden below: the CR is \\001 by now.
+if [ "\$quick" = 1 ] && hit quick-action "\$text" -E -- "\$QUICK_RE"; then refuse quick-action; fi
 scan_hard "\$text"
+[ "\$spaced" = "\$text" ] || { text=\$spaced; scan_hard "\$text"; }
 echo CLEAN
 exit 0
 `,
@@ -24073,8 +24097,8 @@ here=\$(CDPATH="" cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)
 usage() { echo "usage: report-upstream.sh probe|search|prepare|create|link" >&2; exit 2; }
 refuse() { echo "REFUSED \$1"; exit 3; }
 [ -n "\${HOME:-}" ] || usage
-# shellcheck source-path=SCRIPTDIR source=_report_text.sh
-. "\$here/_report_text.sh" || usage
+# shellcheck source-path=SCRIPTDIR source=_report_text.sh source=_report_format.sh
+. "\$here/_report_text.sh" && . "\$here/_report_format.sh" || usage
 # shellcheck source-path=SCRIPTDIR source=_report_store.sh
 . "\$here/_report_store.sh" || usage
 
@@ -24266,13 +24290,13 @@ esac
     suffix: "scripts/bash/_report_text.sh",
     content: `# shellcheck shell=bash disable=SC2154
 # Sourced by report-upstream.sh (its \$DIR and \$here used here) and by the backlog's
-# secret-scan.sh: what is done to text, nothing that talks to a tracker. What the scans
+# secret-scan.sh: how text is judged, nothing that talks to a tracker (how it is written into a
+# URL or a title is _report_format.sh's). What the scans
 # refuse is listed once, in report-upstream.sh's header: a pattern added here is added there.
 # Every scan refuses by exiting through the caller's \`refuse\`, never by a verdict; a grep that
 # cannot run calls \`refuse <class> error\` (report-upstream.sh: the class; secret-scan.sh: 2).
 export LC_ALL=C # The patterns are bytes: under UTF-8, grep's error on HIDDEN_RE would refuse all.
-NL=\$'\\n'
-CR=\$'\\r'
+NL=\$'\\n' CR=\$'\\r'
 # The credential patterns, read from their one home beside it, which the binary reads too.
 SECRET_RE='' SECRET_ANYCASE_RE='' SCHEME_VALUE_RE='' TOKEN_LIKE_RE=''
 while IFS=' ' read -r _pat _re || [ -n "\$_pat" ]; do
@@ -24280,7 +24304,13 @@ while IFS=' ' read -r _pat _re || [ -n "\$_pat" ]; do
   printf -v "\$_pat" '%s' "\${!_pat:+\${!_pat}|}\${_re%"\$CR"}"
 done <"\${BASH_SOURCE[0]%/*}/_secret_patterns.txt" || return 1
 [ -n "\$SECRET_RE" ] && [ -n "\$SECRET_ANYCASE_RE" ] && [ -n "\$SCHEME_VALUE_RE" ] && [ -n "\$TOKEN_LIKE_RE" ] || return 1
-HIDDEN_RE=\$'[\\x01-\\x08\\x0b-\\x1f\\x7f]|\\xc2[\\x80-\\x9f\\xad]|\\xcd\\x8f|\\xd8\\x9c|\\xe1\\x85[\\x9f\\xa0]|\\xe1\\x9e[\\xb4\\xb5]|\\xe1\\xa0[\\x8b-\\x8e]|\\xe2\\x80[\\x8b-\\x8f\\xa8-\\xae]|\\xe2\\x81[\\xa0-\\xaf]|\\xe3\\x85\\xa4|\\xef\\xb8[\\x80-\\x8e]|\\xef\\xbb\\xbf|\\xef\\xbe\\xa0|\\xef\\xbf[\\xb9-\\xbb]|\\xf3\\xa0|<!--|^ {0,3}\\\\[[^]]*\\\\]:'
+# HIDDEN_RE: an invisible or control character, a comment opener, or a link-reference definition,
+# also inside a blockquote or a list item, its label holding an escaped \`]\`. LABEL_OPEN_RE: a line
+# opening such a label that runs on to a later line, hidden when the text holds a \`]:\`.
+INVISIBLE_RE=\$'[\\x01-\\x08\\x0b-\\x1f\\x7f]|\\xc2[\\x80-\\x9f\\xad]|\\xcd\\x8f|\\xd8\\x9c|\\xe1\\x85[\\x9f\\xa0]|\\xe1\\x9e[\\xb4\\xb5]|\\xe1\\xa0[\\x8b-\\x8e]|\\xe2\\x80[\\x8b-\\x8f\\xa8-\\xae]|\\xe2\\x81[\\xa0-\\xaf]|\\xe3\\x85\\xa4|\\xef\\xb8[\\x80-\\x8e]|\\xef\\xbb\\xbf|\\xef\\xbe\\xa0|\\xef\\xbf[\\xb9-\\xbb]|\\xf3\\xa0'
+LINK_LEAD='^([[:blank:]]*(>|[-+*]|[0-9]{1,9}[.)]))*[[:blank:]]*\\[(\\\\.|[^]\\\\])*'
+LINKREF_RE="\$LINK_LEAD\\\\]:" LABEL_OPEN_RE="\$LINK_LEAD\\\\\\\\?\\\$"
+HIDDEN_RE="\$INVISIBLE_RE|<!--|\$LINKREF_RE"
 ADDRESSING_RE='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\\.[A-Za-z0-9.-]+|/(Users|home)/[^/[:space:]]+|(^|[^A-Za-z0-9])[A-Za-z]:\\\\|(^|[^A-Za-z0-9_.~-])~/|(^|[^A-Za-z0-9_./-])/(srv|workspaces|builds)/|(^|[^A-Za-z0-9_.-])@[A-Za-z0-9]|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|(^|[^0-9.A-Za-z])(10\\.[0-9]{1,3}|192\\.168|172\\.(1[6-9]|2[0-9]|3[01]))\\.[0-9]{1,3}\\.[0-9]{1,3}'
 BARE_HOST_RE='(^|[^A-Za-z0-9_./@-])([A-Za-z0-9-]+\\.)+(internal|local|corp|lan|com|net|org|io|dev|cloud)[^[:space:]]*'
 
@@ -24299,19 +24329,21 @@ digest_of() {
   printf '%s' "\${out%%[!0-9a-f]*}"
 }
 
-# grep says 0 hit, 1 no hit; anything else is a scan that did not run, and that refuses.
+# hit <class> <text> <grep args…>: 0 a hit, 1 none. The text is piped, never a here-string, whose
+# temp file can fail to be made and leave grep unrun; and grep -c reads it all and prints a count,
+# so no count, or a status above 1, is a scan that did not run, and that refuses.
 hit() {
-  local class=\$1 rc
-  grep -aq "\${@:2}"
+  local class=\$1 n rc
+  n=\$(printf '%s\\n' "\$2" | grep -ac "\${@:3}")
   rc=\$?
-  [ "\$rc" -le 1 ] || refuse "\$class" error
-  return "\$rc"
+  [[ \$n =~ ^[0-9]+\$ ]] && [ "\$rc" -le 1 ] || refuse "\$class" error
+  [ "\$n" -gt 0 ]
 }
 
-# Sets FOUND to what grep -o prints, under the same rule.
+# found <class> <text> <grep args…>: FOUND set to what grep -o prints, under the same rule.
 found() {
   local class=\$1 rc
-  FOUND=\$(grep -ao "\${@:2}")
+  FOUND=\$(printf '%s\\n' "\$2" | grep -ao "\${@:3}")
   rc=\$?
   [ "\$rc" -le 1 ] || refuse "\$class" error
 }
@@ -24340,25 +24372,28 @@ env_secret_in() {
 # \`Bearer token\` and \`basic functionality\` are prose: a credential's value holds a
 # digit, a token symbol, mixed case or an inner dot.
 scheme_value_in() {
-  local _scheme value
-  found secret -Ei -- "\$SCHEME_VALUE_RE" <<<"\$1"
-  while read -r _scheme value; do
+  local rest value
+  found secret "\$1" -Ei -- "\$SCHEME_VALUE_RE"
+  rest=\$FOUND\$NL
+  while [ -n "\$rest" ]; do
+    value=\${rest%%"\$NL"*} rest=\${rest#*"\$NL"}
+    value=\${value#*[[:space:]]}
     [[ \$value =~ \$TOKEN_LIKE_RE ]] && return 0
-  done <<<"\$FOUND"
+  done
   return 1
 }
 
 # Hidden first: a zero-width character inside a token would defeat its pattern.
 scan_hard() {
-  hit hidden -E -- "\$HIDDEN_RE" <<<"\$1" && refuse hidden
-  hit secret -E -- "\$SECRET_RE" <<<"\$1" && refuse secret
-  hit secret -Ei -- "\$SECRET_ANYCASE_RE" <<<"\$1" && refuse secret
+  hit hidden "\$1" -E -- "\$HIDDEN_RE" && refuse hidden
+  hit hidden "\$1" -E -- "\$LABEL_OPEN_RE" && hit hidden "\$1" -F -- ']:' && refuse hidden
+  hit secret "\$1" -E -- "\$SECRET_RE" && refuse secret
+  hit secret "\$1" -Ei -- "\$SECRET_ANYCASE_RE" && refuse secret
   scheme_value_in "\$1" && refuse secret
   env_secret_in "\$1" && refuse secret
 }
 
-LITERALS=()
-KINDS=()
+LITERALS=() KINDS=()
 add_literal() {
   local kind=\$1 v low
   shift
@@ -24446,7 +24481,7 @@ scan_literals() {
   local i=0 text="\$1\$NL\${1//_/ }"
   collect_literals
   while [ "\$i" -lt "\${#LITERALS[@]}" ]; do
-    hit literal -iwF -- "\${LITERALS[\$i]}" <<<"\$text" && refuse "literal \${KINDS[\$i]}"
+    hit literal "\$text" -iwF -- "\${LITERALS[\$i]}" && refuse "literal \${KINDS[\$i]}"
     i=\$((i + 1))
   done
 }
@@ -24465,7 +24500,7 @@ allowed_location() {
 # a version (1.2.dev), and file:line:col in a stack trace.
 scan_bare_hosts() {
   local t host rest
-  found addressing -Ei -- "\$BARE_HOST_RE" <<<"\$1"
+  found addressing "\$1" -Ei -- "\$BARE_HOST_RE"
   for t in \$FOUND; do
     t=\${t#[!A-Za-z0-9]}
     host=\${t%%[!A-Za-z0-9.-]*}
@@ -24481,8 +24516,8 @@ scan_bare_hosts() {
 
 scan_addressing() {
   local url n
-  hit addressing -E -- "\$ADDRESSING_RE" <<<"\$1" && refuse addressing
-  found addressing -E -- '[A-Za-z][A-Za-z0-9+.-]*://[^[:space:]]+' <<<"\$1"
+  hit addressing "\$1" -E -- "\$ADDRESSING_RE" && refuse addressing
+  found addressing "\$1" -E -- '[A-Za-z][A-Za-z0-9+.-]*://[^[:space:]]+'
   for url in \$FOUND; do
     url=\${url#*://}
     case \$url in *://* | *..*) refuse addressing ;; esac
@@ -24493,7 +24528,7 @@ scan_addressing() {
     allowed_location "\$url" || refuse addressing
   done
   scan_bare_hosts "\$1"
-  found addressing -E -- '(^|[^A-Za-z0-9_/&#])#[0-9]+' <<<"\$1"
+  found addressing "\$1" -E -- '(^|[^A-Za-z0-9_/&#])#[0-9]+'
   for n in \$FOUND; do
     grep -qx -- "\${n##*#}" "\$DIR/matches" 2>/dev/null || refuse addressing
   done
@@ -24504,31 +24539,6 @@ scan_all() {
   scan_hard "\$1"
   [ "\$2" = 1 ] || scan_literals "\$1"
   scan_addressing "\$1"
-}
-
-url_encode() {
-  od -An -v -tx1 | tr ' ' '\\n' | awk '
-    BEGIN {
-      for (i = 48; i <= 57; i++) ok[sprintf("%02x", i)] = sprintf("%c", i)
-      for (i = 65; i <= 90; i++) ok[sprintf("%02x", i)] = sprintf("%c", i)
-      for (i = 97; i <= 122; i++) ok[sprintf("%02x", i)] = sprintf("%c", i)
-      ok["2d"] = "-"; ok["2e"] = "."; ok["5f"] = "_"; ok["7e"] = "~"
-    }
-    NF { printf "%s", ((\$1 in ok) ? ok[\$1] : "%" toupper(\$1)) }'
-}
-
-# Upstream text is untrusted: letters and plain punctuation survive, on one line.
-sanitise_title() {
-  local t=\$1
-  t=\${t//\\\\n/ }
-  t=\${t//\\\\t/ }
-  t=\${t//\\\\r/ }
-  t=\${t//:\\/\\// }
-  t=\$(printf '%s' "\$t" | tr -c "A-Za-z0-9 .,:;_()/+=?!'-" ' ' | tr -s ' ')
-  t=\${t# }
-  t=\${t:0:100}
-  t=\${t% }
-  printf '%s' "\${t:-untitled}"
 }
 `,
     executable: false,
@@ -24647,6 +24657,43 @@ load_report() {
   BODY=\${BODY#"\$NL"}
   case \$kind in bug) KIND_LABEL=bug ;; proposal) KIND_LABEL=enhancement ;; *) refuse digest ;; esac
   scan_hard "\$TEXT"
+}
+`,
+    executable: false,
+    backend: null,
+    skipIfExists: false,
+  },
+  {
+    category: "spec-root",
+    name: "specify",
+    suffix: "scripts/bash/_report_format.sh",
+    content: `# shellcheck shell=bash
+# Sourced by report-upstream.sh, after _report_text.sh: how text is written into a URL query or an
+# issue title, nothing that judges it.
+
+url_encode() {
+  od -An -v -tx1 | tr ' ' '\\n' | awk '
+    BEGIN {
+      for (i = 48; i <= 57; i++) ok[sprintf("%02x", i)] = sprintf("%c", i)
+      for (i = 65; i <= 90; i++) ok[sprintf("%02x", i)] = sprintf("%c", i)
+      for (i = 97; i <= 122; i++) ok[sprintf("%02x", i)] = sprintf("%c", i)
+      ok["2d"] = "-"; ok["2e"] = "."; ok["5f"] = "_"; ok["7e"] = "~"
+    }
+    NF { printf "%s", ((\$1 in ok) ? ok[\$1] : "%" toupper(\$1)) }'
+}
+
+# Upstream text is untrusted: letters and plain punctuation survive, on one line.
+sanitise_title() {
+  local t=\$1
+  t=\${t//\\\\n/ }
+  t=\${t//\\\\t/ }
+  t=\${t//\\\\r/ }
+  t=\${t//:\\/\\// }
+  t=\$(printf '%s' "\$t" | tr -c "A-Za-z0-9 .,:;_()/+=?!'-" ' ' | tr -s ' ')
+  t=\${t# }
+  t=\${t:0:100}
+  t=\${t% }
+  printf '%s' "\${t:-untitled}"
 }
 `,
     executable: false,
