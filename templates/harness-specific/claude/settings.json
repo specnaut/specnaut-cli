@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": ".claude/hooks/check-backlog-prereqs.sh",
+            "command": "/bin/sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/run-hook.sh\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-backlog-prereqs.sh\"",
             "timeout": 10
           }
         ]

@@ -7,6 +7,22 @@
 # Always exits 0 — this is informational, not blocking.
 set -euo pipefail
 
+# The PATH, cleaned before the first command is looked up on it: the launcher hands the hook the
+# session's own, where an entry inside the repository could supply `awk`, `gh` or `glab`
+# (_clean-path.sh).
+here=${BASH_SOURCE[0]%/*}
+[ "$here" != "${BASH_SOURCE[0]}" ] || here=.
+if [ ! -f "$here/_clean-path.sh" ]; then
+  echo "check-backlog-prereqs: $here/_clean-path.sh is missing - run specnaut upgrade to restore it" >&2
+  exit 0
+fi
+# shellcheck source-path=SCRIPTDIR source=_clean-path.sh
+. "$here/_clean-path.sh"
+d=$(cd "$here/../.." 2>/dev/null && pwd -P) || d=$(pwd -P)
+tree_top "$d"
+top=${top:-$d}
+clean_path
+
 LOCK="$(pwd)/.specnaut/installed.lock"
 [ -f "$LOCK" ] || exit 0
 

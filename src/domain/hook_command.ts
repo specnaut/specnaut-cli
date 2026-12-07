@@ -168,12 +168,13 @@ function codexPattern(
 }
 
 /**
- * The hooks 9.x registered from `.claude/hooks/`, all retired (`RETIRED_HOOK_SCRIPTS`), named so
- * that an upgrade still recognises their entries as Specnaut's and removes them, in either
- * spelling: launched through `run-hook.sh`, or as `bash "<script>"`, the way they were registered
- * before the launcher. Named, not globbed: that folder also holds the user's own scripts.
+ * Specnaut's hooks in `.claude/hooks/`: the backlog check, and those 9.x registered there, retired
+ * (`RETIRED_HOOK_SCRIPTS`). Named so an upgrade still recognises their entries as Specnaut's, in
+ * every spelling: launched through `run-hook.sh`, as `bash "<script>"`, or, for the backlog check,
+ * the bare path it was registered by before the launcher. Named, not globbed: that folder also
+ * holds the user's own scripts.
  */
-const REVIEW_HOOK = "(review-gate|review-lock|record-checkout)\\.sh";
+const CLAUDE_HOOK = "(review-gate|review-lock|record-checkout|check-backlog-prereqs)\\.sh";
 const CLAUDE_HOOKS = '"\\$CLAUDE_PROJECT_DIR/\\.claude/hooks/';
 const SPECNAUT_HOOKS = '"\\$CLAUDE_PROJECT_DIR/\\.specnaut/hooks/';
 const LAUNCH = `/bin/sh ${CLAUDE_HOOKS}run-hook\\.sh" `;
@@ -183,7 +184,7 @@ const ARGS = "(?: [a-z]+)?";
  * Every shape a Specnaut hook command has, each capturing the script's basename:
  * the Claude registration (`templates/harness-specific/claude/settings.json`) launched and as it
  * was before, the Codex one (`codexHookCommand`) and the two before it, and the
- * retired `.claude/hooks/` ones launched and as they were before.
+ * `.claude/hooks/` ones launched and as they were before.
  */
 export const SPECNAUT_HOOK_SHAPES: readonly RegExp[] = [
   new RegExp(`^${LAUNCH}${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
@@ -191,6 +192,7 @@ export const SPECNAUT_HOOK_SHAPES: readonly RegExp[] = [
   codexPattern((hash, script, args) => codexShape(hash, script, args)),
   codexPattern((hash, script, args) => namedToolsCodexShape(hash, script, args)),
   codexPattern(failClosedCodexShape),
-  new RegExp(`^${LAUNCH}${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
-  new RegExp(`^bash ${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
+  new RegExp(`^${LAUNCH}${CLAUDE_HOOKS}${CLAUDE_HOOK}"$`),
+  new RegExp(`^bash ${CLAUDE_HOOKS}${CLAUDE_HOOK}"$`),
+  /^\.claude\/hooks\/(check-backlog-prereqs)\.sh$/,
 ];

@@ -30,7 +30,7 @@ const BUNDLED = settings({
   PreToolUse: [{ matcher: "Edit|Write", hooks: [hook(NEW_PROTECT)] }],
   SubagentStart: [{ hooks: [hook(claude("log-subagent", "start"))] }],
   SubagentStop: [{ hooks: [hook(claude("log-subagent", "stop"))] }],
-  SessionStart: [{ hooks: [hook(".claude/hooks/check-backlog-prereqs.sh")] }],
+  SessionStart: [{ hooks: [hook(".claude/hooks/session-note.sh")] }],
 });
 
 Deno.test("hook splice: a user wrapper that mentions a Specnaut script is kept verbatim", () => {
@@ -78,7 +78,7 @@ Deno.test("hook splice: every other entry is untouched — other matchers, other
       { matcher: "Bash", hooks: [hook(".claude/hooks/my-protect.sh")] },
       { matcher: "Edit|Write", hooks: [{ ...hook("/usr/local/bin/lint.sh"), timeout: 30 }] },
     ],
-    SessionStart: [{ hooks: [{ ...hook(".claude/hooks/check-backlog-prereqs.sh"), timeout: 99 }] }],
+    SessionStart: [{ hooks: [{ ...hook(".claude/hooks/session-note.sh"), timeout: 99 }] }],
   };
   const { content } = mergeClaudeSettings(settings(userGroups), BUNDLED, DEST);
   const merged = JSON.parse(content).hooks;

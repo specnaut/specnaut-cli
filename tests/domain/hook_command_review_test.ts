@@ -19,11 +19,11 @@ const BASH_HOOKS = [
   [".specnaut", "guard-dispatch-model", " claude"],
   [".specnaut", "log-subagent", " start"],
   [".specnaut", "log-subagent", " stop"],
+  [".claude", "check-backlog-prereqs", ""],
 ] as const;
 /**
- * The hooks 9.x registered from `.claude/hooks/` for the untrusted-branch review and the
- * instruction check, both gone in 10.0: still recognised as Specnaut's, in either spelling, so an
- * upgrade removes their entries.
+ * The hooks 9.x registered from `.claude/hooks/` for the untrusted-branch review and the instruction
+ * check, both gone in 10.0: still Specnaut's, in either spelling, so an upgrade removes them.
  */
 const RETIRED = ["review-gate", "review-lock", "record-checkout"] as const;
 const script = (folder: string, name: string) => `"$CLAUDE_PROJECT_DIR/${folder}/hooks/${name}.sh"`;

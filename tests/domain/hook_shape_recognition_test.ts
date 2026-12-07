@@ -54,6 +54,8 @@ Deno.test("specnautHookFile: each exact shape Specnaut registers, or a retired o
       [codex("my_new-guard", "f", ""), "my_new-guard"],
       [FAIL_CLOSED, "protect-generated"],
       [NAMED_TOOLS, "protect-generated"],
+      // The backlog check as registered before the launcher: its bare path.
+      [".claude/hooks/check-backlog-prereqs.sh", "check-backlog-prereqs"],
       [NAMED_TOOLS.replace(" codex; f=", " start; f="), "protect-generated"],
       [
         FAIL_CLOSED.replace(" codex; echo", " start; echo").replace("exit 2", "exit 0"),
@@ -89,8 +91,8 @@ Deno.test("specnautHookFile: a command that only mentions a Specnaut script is t
 Deno.test("specnautHookFile: the user's own scripts, and Specnaut scripts that did not move, are not", () => {
   for (
     const command of [
-      ".claude/hooks/check-backlog-prereqs.sh",
       ".claude/hooks/my-protect.sh",
+      ".claude/hooks/check-backlog-prereqs.sh --verbose",
       // 7.1's spelling, before the scripts moved to `.specnaut/hooks/`: no 9.x project has it.
       ".claude/hooks/protect-generated.sh",
       "/usr/local/bin/lint.sh",
@@ -109,9 +111,8 @@ Deno.test("specnautHookFile: every Specnaut command the bundled Claude settings.
     ),
   );
   const ours = Object.values(bundled.hooks as Record<string, Group[]>)
-    .flatMap((groups) => groups.flatMap((g) => g.hooks.map((h) => h.command)))
-    .filter((c) => c.includes(".specnaut/hooks/"));
-  assertEquals(ours.length > 0, true, "the bundle registers .specnaut/hooks scripts");
+    .flatMap((groups) => groups.flatMap((g) => g.hooks.map((h) => h.command)));
+  assertEquals(ours.length > 0, true, "the bundle registers hooks");
   for (const command of ours) {
     assertEquals(specnautHookFile(command), /.*hooks\/([\w-]+)\.sh/.exec(command)?.[1], command);
   }
