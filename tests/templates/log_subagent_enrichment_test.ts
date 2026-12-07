@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
-import { fromFileUrl } from "@std/path";
+import { join } from "@std/path";
+import { bashPath, HOOKS_DIR } from "./hooks/hook_sandbox.ts";
 
 /**
  * Hermetic test for the enriched `log-subagent.sh` hook (#381 mechanism C,
@@ -27,12 +28,9 @@ import { fromFileUrl } from "@std/path";
  * (omit-if-absent — never emit an empty contract key) and MUST always exit 0.
  */
 
-const HOOK = fromFileUrl(
-  new URL(
-    "../../templates/harness-specific/shared/hooks/log-subagent.sh",
-    import.meta.url,
-  ),
-);
+// The hook finds `_clean-path.sh` beside it by the last `/` of its own path, as the harness always
+// names it; a `D:\a\…` path would send it looking in the working folder.
+const HOOK = bashPath(join(HOOKS_DIR, "log-subagent.sh"));
 
 interface HookRun {
   code: number;
