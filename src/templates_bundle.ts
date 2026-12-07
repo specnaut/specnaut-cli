@@ -23877,20 +23877,22 @@ full_gate: []
     suffix: "workflow.yml",
     content: `# How far the /task chain goes on its own.
 #
-# The chain is plan → tasks → implement → review → merge. Its one mandatory
-# stop is the end of \`plan\`: the architecture, both audits' findings and the
-# open questions are put to you there, before any code exists. That stop is
-# where the work is decided, so it is where your attention is asked for.
+# The chain is plan → implement → review → merge → push. The end of \`plan\` is
+# a report, not a stop: the architecture, both audits' findings and every open
+# product question, decided by its most reasonable assumption and recorded in
+# the plan. A part that is irreversible or destructive (deleting data, a spend)
+# is set aside and named, never built; everything else ships.
 #
-#   merge: auto    — the default. After you approve the plan, the chain runs
-#                    to the end without asking again: it implements, reviews,
-#                    fixes every CRITICAL or HIGH finding, merges into the base
-#                    branch, pushes it, and closes the backlog item. It still
-#                    halts when it is genuinely blocked — a CRITICAL or HIGH
-#                    finding it cannot fix, a failed or incomplete review, a
-#                    merge that cannot fast-forward, a push the remote refuses.
+#   merge: auto    — the default. Nothing asks: the chain plans, implements,
+#                    reviews, fixes every CRITICAL or HIGH finding, merges into
+#                    the base branch, pushes it, and closes the backlog item.
+#                    It still halts when it is genuinely blocked — a CRITICAL
+#                    or HIGH finding it cannot fix, a failed or incomplete
+#                    review, a merge that cannot fast-forward, a push the
+#                    remote refuses.
 #
-#   merge: manual  — the chain stops at the review verdict and asks once,
+#   merge: manual  — the one stop: the chain stops at the review verdict,
+#                    which lists the plan's assumptions, and asks once,
 #                    "Ready to merge?", naming the word to reply: \`merge\`.
 #                    That reply covers the merge, the push and the close.
 #                    Choose this when a human must read every change before
