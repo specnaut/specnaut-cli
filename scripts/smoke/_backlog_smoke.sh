@@ -57,6 +57,9 @@ backlog_smoke_common() {
   echo
   echo "═══ $backend: plan-check.sh checks plan values with a script ═══"
   printf '%s\n' '{"op":"move","target":5,"status":"Ready"}' '{"op":"move","target":"5; x","status":"Ready"}' >"$d/plan.jsonl"
+  # On Cloud a move is judged against the board's own columns, saved first.
+  [ "$backend" != cloud ] ||
+    printf '%s\n' '{"ok":true,"columns":[{"id":"c1","order":1,"name":"Ready"},{"id":"c9","order":9,"name":"Done"}]}' >"$d/columns.json"
   check "a value in its set is written for the rows, one outside it refused, the plan judged to the end" \
     "bash .specnaut/scripts/backlog/plan-check.sh '$d' >'$d/verdicts'; [ \$? = 1 ] &&
      grep -qx 'OK 1 move' '$d/verdicts' && grep -q '^REFUSED 2 target: ' '$d/verdicts' &&
