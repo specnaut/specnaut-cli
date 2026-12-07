@@ -86,3 +86,28 @@ Deno.test("cloud append: an old body the scan refuses sends nothing", async () =
   assert(!r.calls.includes("PATCH"), r.calls);
   assertEquals(r.bodies, []);
 });
+
+/**
+ * cli#848: the GitLab append writes the old body with `jq -r … > <d>/old.md`. A jq that wrote CRLF
+ * there would put a CR in front of every newline, and the scan refuses a CR as `hidden`. This runs
+ * the documented command with an old body of several lines, on every OS CI runs, and requires
+ * old.md to hold the body's own bytes, LF only: on Windows it is the observation the item asks for.
+ */
+Deno.test("gitlab append: an old body of several lines reaches old.md with no CR, and is sent", async () => {
+  const p = await project("gitlab");
+  const old = "## Why\n\nFirst line.\nSecond line.";
+  try {
+    await scanned(p, "work", { "append.md": APPEND });
+    const v = { "<path>": "acme%2Fmy-app", "<n>": "5", "<d>": "work" };
+    const r = await p.sh("set -o pipefail; " + fill(documented("gitlab", GITLAB), v), {
+      FAKE_OLD_BODY: old,
+    });
+    const written = await p.read("work/old.md");
+    assertEquals(written.includes("\r"), false, "old.md holds a CR: the jq on PATH writes CRLF");
+    assertEquals(written, `${old}\n`);
+    assertEquals(r.code, 0, r.stderr);
+    assertEquals(JSON.parse(r.bodies[0]), { description: `${old}\n${APPEND}` });
+  } finally {
+    await p.cleanup();
+  }
+});

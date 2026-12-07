@@ -5,6 +5,7 @@ import {
   AUTH_PROSE,
   CLEAN_BODY,
   CLEAN_TITLE,
+  CRLF_SAMPLE,
   ENV_VALUE,
   HIDDEN_SAMPLES,
   SECRET_NAMES,
@@ -23,7 +24,7 @@ const CASES: [string, string][] = [
   ...[...SECRET_SAMPLES, ...AUTH_PROSE, ...TOKEN_VALUED].map((
     t,
   ): [string, string] => [t, "1 secret"]),
-  ...HIDDEN_SAMPLES.map((t): [string, string] => [t, "1 hidden"]),
+  ...[...HIDDEN_SAMPLES, CRLF_SAMPLE].map((t): [string, string] => [t, "1 hidden"]),
   ...[...SURVIVORS, CLEAN_BODY, CLEAN_TITLE].map((t): [string, string] => [t, "0 "]),
 ];
 

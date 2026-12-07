@@ -97,7 +97,15 @@ export const TOKEN_VALUED: readonly string[] = [
  * link-reference definition. The second holds a NUL, which no argv can carry:
  * it reaches a script only as a file or on stdin.
  */
+/** A CRLF ending: the backlog scan refuses it as `hidden` (an old body a Windows
+ * jq.exe wrote with CRLF would refuse a GitLab append, cli#848); the bug
+ * report's prepare turns CRLF into LF before it scans, so it is not shared. */
+export const CRLF_SAMPLE = "first line\r\nsecond line\r\n";
+
 export const HIDDEN_SAMPLES: readonly string[] = [
+  // A bare CR is refused (cli#848). A CRLF ending is in CRLF_SAMPLE below: the
+  // backlog scan refuses it, while the bug report's prepare turns CRLF into LF.
+  "first line\rsecond line",
   "a\u0001b",
   "a\u0000b",
   "\u001b[31mred",
