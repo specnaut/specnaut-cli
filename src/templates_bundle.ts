@@ -3,7 +3,7 @@ import type { CoreBundle } from "./domain/core_bundle.ts";
 import type { TemplateFile } from "./domain/template.ts";
 import type { ReleaseHistory } from "./domain/release_notes.ts";
 
-export const TEMPLATES_VERSION = "10.0.0";
+export const TEMPLATES_VERSION = "10.1.0";
 
 export const CORE_BUNDLE: CoreBundle = [
   {
@@ -24009,7 +24009,7 @@ prompts cost more tokens and drift out of relevance.
     "specnaut-marketplace": {
       "source": {
         "source": "url",
-        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v10.0.0/packaging/marketplace/.claude-plugin/marketplace.json"
+        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v10.1.0/packaging/marketplace/.claude-plugin/marketplace.json"
       }
     }
   },
@@ -26841,6 +26841,14 @@ where prose cannot be exact (the secret scan, item reads, GitHub status options,
 
 **Upgrades start from 9.x.** A project an older release wrote is refused before anything is written:
 upgrade it with 9.x first.
+`,
+  },
+  {
+    version: "10.1.0",
+    content:
+      `SpecNaut Cloud backlog plans can now edit, classify, label, link and close tasks as not planned.
+GitHub backlog grooming now recognizes organization issue fields projected into a project, including
+native priority.
 `,
   },
 ];
