@@ -119,3 +119,52 @@ Deno.test("a guard whose _guard.sh is missing lets the call through, saying so o
     await sb.cleanup();
   }
 });
+
+/** A refused call of each guard, carrying wrongly typed fields of the other harness's shape. */
+const OTHER_SHAPE: ReadonlyArray<
+  [hook: string, harness: Harness, fixture: string, extra: (repo: string) => object]
+> = [
+  ["guard-dispatch-model.sh", "claude", "pre_tool_use_agent", () => ({
+    turn_id: 7,
+    agent_id: [],
+    tool_input: { subagent_type: "architect-expert", model: "haiku", agent_type: 7 },
+  })],
+  ["guard-dispatch-model.sh", "codex", "pre_tool_use_spawn_agent", () => ({
+    permission_mode: {},
+    tool_input: { agent_type: "architect-expert", model: "m", subagent_type: 7 },
+  })],
+  ["protect-generated.sh", "claude", "pre_tool_use_edit", (repo) => ({
+    session_id: 7,
+    tool_input: { file_path: `${repo}/.specnaut/installed.lock`, command: 7 },
+  })],
+  ["protect-generated.sh", "codex", "pre_tool_use_apply_patch", (repo) => ({
+    hook_event_name: [],
+    tool_input: {
+      command:
+        `*** Begin Patch\n*** Update File: ${repo}/.specnaut/installed.lock\n*** End Patch\n`,
+      file_path: 7,
+      notebook_path: {},
+    },
+  })],
+];
+
+Deno.test("a guard refuses on the fields its decision reads, whatever type the others have", async () => {
+  const sb = await sandbox();
+  try {
+    const repo = await makeRepo(sb, { mode: "auto" });
+    for (const [hook, harness, fixture, extra] of OTHER_SHAPE) {
+      const r = await runHook(
+        sb,
+        hook,
+        harness,
+        await payload(harness, fixture, {
+          cwd: repo,
+          ...extra(repo),
+        }),
+      );
+      assertEquals(r.code, 2, `${hook} ${harness}: ${r.stderr}`);
+    }
+  } finally {
+    await sb.cleanup();
+  }
+});

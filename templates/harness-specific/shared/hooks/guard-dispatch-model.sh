@@ -25,8 +25,8 @@ case ${BASH_SOURCE[0]} in */*) HOOK_DIR=${BASH_SOURCE[0]%/*} ;; *) HOOK_DIR=. ;;
 }
 # shellcheck source=_guard.sh
 . "$HOOK_DIR/_guard.sh"
-guard_init guard-dispatch-model "${1:-}" \
-  .tool_input.subagent_type .tool_input.agent_type any:.tool_input.model any:.tool_input.reasoning_effort
+guard_init guard-dispatch-model "${1:-}" claude:.tool_input.subagent_type codex:.tool_input.agent_type \
+  any:.tool_input.model codex:any:.tool_input.reasoning_effort
 
 case "$GUARD_HARNESS:$P_TOOL" in
   claude:Agent | claude:Task) name=${GF[0]} override=${GF[2]} ;;

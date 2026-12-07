@@ -15,24 +15,38 @@
  * Pure — no IO, no Deno globals.
  */
 
+import { HOOK_PATH_RULE } from "./hook_path_rule.ts";
+
 /** What one Codex registration runs: a script of `.specnaut/hooks/` and its args. */
 export type CodexHookCall = {
   readonly script: string;
   readonly args: string;
 };
 
-const SHA = `(sha256sum 2>/dev/null || shasum -a 256)`;
-const CHECK =
-  `(sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)`;
+/**
+ * The checksum tool and the bash the command runs, each found by the hooks' PATH rule
+ * (HOOK_PATH_RULE): the PATH is cleaned of every entry it drops, then each tool is followed to the
+ * file it runs as. `sha_of` is `sha256sum`, else `shasum -a 256`; a hash is its output's first
+ * word, read by the shell, so no other tool is looked up.
+ */
+const LOOKUP = [
+  HOOK_PATH_RULE,
+  `tree_top "$r"; top=\${top:-$r}; clean_path`,
+  `b=""; k=""; ka=""`,
+  `resolve_cmd bash && b=$cmd`,
+  `if resolve_cmd sha256sum; then k=$cmd; elif resolve_cmd shasum; then k=$cmd ka=1; fi`,
+  `sha_of() { if [ -n "$ka" ]; then "$k" -a 256 "$@"; else "$k" "$@"; fi; }`,
+  `[ -n "$b" ] && [ -n "$k" ] || { echo "specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped" >&2; exit 0; }`,
+].join("; ");
+
 /**
  * The first file SHA256SUMS lists whose hash differs, or that is gone: hashed one by one with the
- * same tools as the check, never read from `-c`'s report, whose words a locale translates.
+ * same tool as the check, never read from `-c`'s report, whose words a locale translates.
  * Every `2>/dev/null` here and in `codexShape` comes before the `<` it silences: the other way
  * round, the shell reports a missing file before the redirection applies, a second line.
  */
-const FIRST_CHANGED =
-  `while read -r x n; do [ "$( ${SHA} 2>/dev/null < "$n" | cut -c1-64)" = "$x" ] || ` +
-  `{ echo "$n"; break; }; done < SHA256SUMS`;
+const FIRST_CHANGED = `while read -r x n; do t=$(sha_of 2>/dev/null < "$n"); ` +
+  `[ "\${t%% *}" = "$x" ] || { echo "$n"; break; }; done < SHA256SUMS`;
 
 /**
  * The Codex command, every variable part a parameter. Codex trusts the hook
@@ -45,7 +59,8 @@ const FIRST_CHANGED =
  * one unable to edit or dispatch. The command names the first file that does
  * not match (SHA256SUMS itself when the pinned hash differs or nothing was
  * found), says how to restore it, and exits 0 - for a guard and a recorder
- * alike. Only the script it runs, once verified, may refuse.
+ * alike. Only the script it runs, once verified, may refuse. So does a PATH that
+ * leaves no bash or checksum tool once the rule has cleaned it (LOOKUP).
  *
  * The root is the nearest folder above the session cwd where
  * `.specnaut/hooks` exists — not the git toplevel, which for a project nested
@@ -61,8 +76,9 @@ function codexShape(hash: string, script: string, args: string): string {
     // Climb while nothing is at `.specnaut/hooks`.
     `r=$PWD; while [ -n "$r" ] && [ ! -e "$r/.specnaut/hooks" ] && [ ! -L "$r/.specnaut/hooks" ]; do r=\${r%/*}; done`,
     `h=$r/.specnaut/hooks`,
-    `s=$( ${SHA} 2>/dev/null < "$h/SHA256SUMS" | cut -c1-64)`,
-    `[ "$s" = "${hash}" ] && (cd "$h" && ${CHECK}) 2>/dev/null && exec bash "$r/.specnaut/hooks/${script}"${args}`,
+    LOOKUP,
+    `s=$(sha_of 2>/dev/null < "$h/SHA256SUMS"); s=\${s%% *}`,
+    `[ "$s" = "${hash}" ] && (cd "$h" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec "$b" "$r/.specnaut/hooks/${script}"${args}`,
     `f=SHA256SUMS`,
     `[ "$s" = "${hash}" ] && f=$(cd "$h" && ${FIRST_CHANGED})`,
     `echo "specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks" >&2`,
@@ -73,6 +89,31 @@ function codexShape(hash: string, script: string, args: string): string {
 /** The shell command Codex runs for one registration: verify the folder, then exec the script. */
 export function codexHookCommand(call: CodexHookCall, sumsHash: string): string {
   return codexShape(sumsHash, call.script, call.args === "" ? "" : ` ${call.args}`);
+}
+
+const SHA = `(sha256sum 2>/dev/null || shasum -a 256)`;
+const CHECK =
+  `(sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)`;
+
+/**
+ * The command releases registered before its tools were found by the PATH rule, frozen: it named
+ * `bash`, `sha256sum`, `shasum` and `cut` as the session's PATH found them. Never generated;
+ * spelled out so an upgrade still knows such an entry as Specnaut's and replaces it in place.
+ */
+function namedToolsCodexShape(hash: string, script: string, args: string): string {
+  const firstChanged =
+    `while read -r x n; do [ "$( ${SHA} 2>/dev/null < "$n" | cut -c1-64)" = "$x" ] || ` +
+    `{ echo "$n"; break; }; done < SHA256SUMS`;
+  return [
+    `r=$PWD; while [ -n "$r" ] && [ ! -e "$r/.specnaut/hooks" ] && [ ! -L "$r/.specnaut/hooks" ]; do r=\${r%/*}; done`,
+    `h=$r/.specnaut/hooks`,
+    `s=$( ${SHA} 2>/dev/null < "$h/SHA256SUMS" | cut -c1-64)`,
+    `[ "$s" = "${hash}" ] && (cd "$h" && ${CHECK}) 2>/dev/null && exec bash "$r/.specnaut/hooks/${script}"${args}`,
+    `f=SHA256SUMS`,
+    `[ "$s" = "${hash}" ] && f=$(cd "$h" && ${firstChanged})`,
+    `echo "specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks" >&2`,
+    `exit 0`,
+  ].join("; ");
 }
 
 /**
@@ -141,13 +182,14 @@ const ARGS = "(?: [a-z]+)?";
 /**
  * Every shape a Specnaut hook command has, each capturing the script's basename:
  * the Claude registration (`templates/harness-specific/claude/settings.json`) launched and as it
- * was before, the Codex one (`codexHookCommand`) and the fail-closed one before it, and the
+ * was before, the Codex one (`codexHookCommand`) and the two before it, and the
  * retired `.claude/hooks/` ones launched and as they were before.
  */
 export const SPECNAUT_HOOK_SHAPES: readonly RegExp[] = [
   new RegExp(`^${LAUNCH}${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
   new RegExp(`^bash ${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
   codexPattern((hash, script, args) => codexShape(hash, script, args)),
+  codexPattern((hash, script, args) => namedToolsCodexShape(hash, script, args)),
   codexPattern(failClosedCodexShape),
   new RegExp(`^${LAUNCH}${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),
   new RegExp(`^bash ${CLAUDE_HOOKS}${REVIEW_HOOK}"$`),

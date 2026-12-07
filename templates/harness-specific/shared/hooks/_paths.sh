@@ -8,6 +8,16 @@
 # a symlink, a case variant on APFS, or a path relative to a subdirectory
 # names the same file. Codex paths come from the patch headers
 # `*** Add|Update|Delete File:` and `*** Move to:` (indented, CRLF, any case).
+#
+# PATHS_WS — one white space character as UTF-8 bytes: ASCII [[:space:]], which
+# LC_ALL=C keeps to ASCII, or a Unicode White_Space one (U+0085, U+00A0, U+1680,
+# U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000). Each is a whole UTF-8
+# sequence, so none matches inside another character; listed whole, never as a
+# byte range, which not every regex library reads alike.
+PATHS_WS="([[:space:]]"$'|\xc2\x85|\xc2\xa0|\xe1\x9a\x80|\xe2\x81\x9f|\xe3\x80\x80'
+PATHS_WS+=$'|\xe2\x80\x80|\xe2\x80\x81|\xe2\x80\x82|\xe2\x80\x83|\xe2\x80\x84|\xe2\x80\x85'
+PATHS_WS+=$'|\xe2\x80\x86|\xe2\x80\x87|\xe2\x80\x88|\xe2\x80\x89|\xe2\x80\x8a'
+PATHS_WS+=$'|\xe2\x80\xa8|\xe2\x80\xa9|\xe2\x80\xaf)'
 
 # paths_of_edit <file_path> <notebook_path> <patch> — EDIT_PATHS: the files
 # this Edit/Write/MultiEdit/NotebookEdit or apply_patch call names, read from
@@ -16,20 +26,22 @@
 # (cli#859). Call it as a plain statement, never
 # under `||` or `if`: either would switch `set -e` and the ERR trap off inside.
 paths_of_edit() {
-  local re_file re_move line p
+  local re_file re_move re_end line p w=$PATHS_WS
   EDIT_PATHS=()
   case "$GUARD_HARNESS:$P_TOOL" in
     claude:Edit | claude:Write | claude:MultiEdit) EDIT_PATHS=("$1") ;;
     claude:NotebookEdit) EDIT_PATHS=("$2") ;;
     codex:apply_patch)
-      re_file='^[[:space:]]*\*\*\*[[:space:]]*(add|update|delete)[[:space:]]+file:[[:space:]]*(.*)$'
-      re_move='^[[:space:]]*\*\*\*[[:space:]]*move[[:space:]]+to:[[:space:]]*(.*)$'
+      re_file="^$w*\*\*\*$w*(add|update|delete)$w+file:$w*(.*)\$"
+      re_move="^$w*\*\*\*$w*move$w+to:$w*(.*)\$"
+      re_end="$w\$"
       shopt -s nocasematch
       while IFS= read -r line || [ -n "$line" ]; do
-        if [[ $line =~ $re_file ]]; then p=${BASH_REMATCH[2]}
-        elif [[ $line =~ $re_move ]]; then p=${BASH_REMATCH[1]}
+        # The path is the last group: each $w is one too.
+        if [[ $line =~ $re_file ]] || [[ $line =~ $re_move ]]; then p=${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]}
         else continue; fi
-        p=${p%"${p##*[![:space:]]}"} # trailing blanks, a CRLF's \r among them
+        # Trailing white space, a CRLF's \r among it.
+        while [[ $p =~ $re_end ]]; do p=${p%"${BASH_REMATCH[0]}"}; done
         if [ -n "$p" ]; then EDIT_PATHS+=("$p"); fi
       done <<<"$3"
       shopt -u nocasematch ;;

@@ -36,7 +36,7 @@ for hook in .specnaut/hooks/protect-generated.sh .specnaut/hooks/log-subagent.sh
   .specnaut/hooks/guard-dispatch-model.sh; do
   check "$hook executable" "[ -x $hook ]"
 done
-for support in .specnaut/hooks/_guard.sh .specnaut/hooks/_paths.sh \
+for support in .specnaut/hooks/_guard.sh .specnaut/hooks/_paths.sh .specnaut/hooks/_clean-path.sh \
   .specnaut/hooks/_agents.txt .specnaut/hooks/SHA256SUMS; do
   check "$support installed" "[ -f $support ]"
 done

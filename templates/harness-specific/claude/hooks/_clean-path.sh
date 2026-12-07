@@ -1,10 +1,13 @@
 # shellcheck shell=sh disable=SC3043 # `local`: every sh that runs a hook has it
-# Sourced, never run: the rule that cleans the PATH, read by run-hook.sh, which starts every hook
-# settings.json runs with bash. An empty or a relative entry is searched from the working folder,
-# and an entry in the tree finds what a branch put there, so either could supply `bash` itself.
-# The launcher drops such entries rather than refuse: it runs before every call of every session,
-# and removal gives the same guarantee. The rule of clean_unsafe_path in _hooks_off.sh; one test
-# holds both to the same functions.
+# Sourced, never run: the rule that cleans the PATH. Two copies ship, the same byte for byte (a
+# test holds them): `.claude/hooks/`, read by run-hook.sh, which starts every hook settings.json
+# runs with bash; and `.specnaut/hooks/`, read by _guard.sh before a guard looks up its first
+# command. The Codex hook command carries the same lines inline, as it looks up the tools that
+# verify that folder before anything in it may run. An empty or a relative entry is searched from
+# the working folder, and an entry in the tree finds what a branch put there, so either could
+# supply a command. Such entries are dropped rather than refused: the rule runs before every call
+# of every session, and removal gives the same guarantee. The rule of clean_unsafe_path in
+# _hooks_off.sh; one test holds both to the same functions.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
 # POSIX sh and `local`, so the /bin/sh that runs the launcher reads it as bash does; an assignment
 # is quoted, as a shell that splits the arguments of `local` and `export` reads it the same.

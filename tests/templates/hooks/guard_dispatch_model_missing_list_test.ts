@@ -17,7 +17,7 @@ import { assertSkipped } from "./skipped.ts";
 async function hooksWithoutList(sb: Sandbox): Promise<string> {
   const hooksDir = join(sb.dir, "hooks");
   await Deno.mkdir(hooksDir);
-  for (const f of ["guard-dispatch-model.sh", "_guard.sh"]) {
+  for (const f of ["guard-dispatch-model.sh", "_guard.sh", "_clean-path.sh"]) {
     await Deno.copyFile(join(HOOKS_DIR, f), join(hooksDir, f));
   }
   return hooksDir;

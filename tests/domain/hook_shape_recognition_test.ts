@@ -25,6 +25,24 @@ const FAIL_CLOSED = 'r=$PWD; while [ -n "$r" ] && [ ! -e "$r/.specnaut/hooks" ] 
   'codex; echo "specnaut: .specnaut/hooks changed since it was trusted \u2014 run specnaut ' +
   'upgrade, then /hooks" >&2; exit 2';
 
+/**
+ * The Codex command releases registered before the PATH rule found its tools, verbatim: it named
+ * `bash`, `sha256sum`, `shasum` and `cut`. Still Specnaut's, so an upgrade replaces it in place.
+ */
+const NAMED_TOOLS =
+  'r=$PWD; while [ -n "$r" ] && [ ! -e "$r/.specnaut/hooks" ] && [ ! -L "$r/.specnaut/hooks' +
+  '" ]; do r=${r%/*}; done; h=$r/.specnaut/hooks; s=$( (sha256sum 2>/dev/null || shasum -a ' +
+  '256) 2>/dev/null < "$h/SHA256SUMS" | cut -c1-64); [ "$s" = "f760379d1251fba729d79b37b346' +
+  'ac4b39db9edb4603a36f37f663a9979ee875" ] && (cd "$h" && (sha256sum -c --status SHA256SUMS' +
+  ' 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) 2>/dev/null && exec bash "$r/.spe' +
+  'cnaut/hooks/protect-generated.sh" codex; f=SHA256SUMS; [ "$s" = "f760379d1251fba729d79b3' +
+  '7b346ac4b39db9edb4603a36f37f663a9979ee875" ] && f=$(cd "$h" && while read -r x n; do [ "' +
+  '$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < "$n" | cut -c1-64)" = "$x" ] |' +
+  '| { echo "$n"; break; }; done < SHA256SUMS); echo "specnaut: .specnaut/hooks/${f:-SHA256' +
+  "SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skippe" +
+  "d - restore it with specnaut upgrade (--force if you edited it), then trust the hooks ag" +
+  'ain in /hooks" >&2; exit 0';
+
 Deno.test("specnautHookFile: each exact shape Specnaut registers, or a retired one, names its script", () => {
   for (
     const [command, script] of [
@@ -34,6 +52,8 @@ Deno.test("specnautHookFile: each exact shape Specnaut registers, or a retired o
       [codex("log-subagent", "0", "start"), "log-subagent"],
       [codex("my_new-guard", "f", ""), "my_new-guard"],
       [FAIL_CLOSED, "protect-generated"],
+      [NAMED_TOOLS, "protect-generated"],
+      [NAMED_TOOLS.replace(" codex; f=", " start; f="), "protect-generated"],
       [
         FAIL_CLOSED.replace(" codex; echo", " start; echo").replace("exit 2", "exit 0"),
         "protect-generated",
@@ -57,6 +77,7 @@ Deno.test("specnautHookFile: a command that only mentions a Specnaut script is t
       codex("guard-merge", "AB"),
       codex("guard-merge", "a").replace("exit 0", "exit 1"),
       FAIL_CLOSED.replace("exit 2", "exit 1"),
+      NAMED_TOOLS.replace("exit 0", "exit 1"),
       ".claude/hooks/protect-generated.sh --strict",
       "./wrap.sh .claude/hooks/log-subagent.sh start",
       ".claude/hooks/log-subagent.sh begin",

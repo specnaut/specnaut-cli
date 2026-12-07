@@ -16,13 +16,15 @@
 #
 # Usage: `[ -f "$HOOK_DIR/_guard.sh" ] || { …; exit 0; }; . "$HOOK_DIR/_guard.sh"`, then
 # `guard_init <guard-name> "$@" [field…]` ($1 = harness: claude | codex). It
-# reads stdin once and parses it in ONE jq call (a spawn costs tens of ms, and
-# a guard runs on every tool call), setting GUARD_HARNESS, GUARD_CWD (payload
-# cwd, else $PWD), P_TOOL, P_SESSION, P_TURN, P_MODE (permission_mode),
-# P_EVENT, P_AGENT (agent_id), and GF: one entry per extra field, in order. A
-# field is a jq path read as a string ("" when absent or null, any other type
-# a shape error), or prefixed: any:<path> any JSON value, as text; argv:<path>
-# a string, or argv as shell words; lines:<path> a string, or strings joined by newlines.
+# cleans the PATH first (_clean-path.sh), then reads stdin once and parses it in
+# ONE jq call (a spawn costs tens of ms, and a guard runs on every tool call),
+# setting GUARD_HARNESS, GUARD_CWD (payload cwd, else $PWD), P_TOOL, and GF: one
+# entry per extra field, in order. A field is a jq path read as a string (""
+# when absent or null, any other type a shape error), or prefixed: any:<path>
+# any JSON value, as text; argv:<path> a string, or argv as shell words;
+# lines:<path> a string, or strings joined by newlines. A field read on one
+# harness only is led by its name (`codex:any:<path>`): on the other it is ""
+# and never parsed, so only the fields a decision reads can stop it.
 set -Eeuo pipefail
 set -f          # words are split on purpose below, never globbed
 export LC_ALL=C # byte-wise string ops: fast, and case folding stays ASCII
@@ -85,6 +87,21 @@ _guard_expr() {
   e="(($p) as \$v | $t end)"
 }
 
+# guard_clean_path — the PATH less every entry _clean-path.sh drops, before the
+# first lookup: the tree is the project's above an installed `.specnaut/hooks/`,
+# as the launcher judges it, else (the source tree, its tests) the working folder's.
+guard_clean_path() {
+  local d
+  [ -f "$HOOK_DIR/_clean-path.sh" ] || guard_skip "$HOOK_DIR/_clean-path.sh is missing - run specnaut upgrade to restore it"
+  # shellcheck source=_clean-path.sh
+  . "$HOOK_DIR/_clean-path.sh"
+  d=$(cd "$HOOK_DIR" 2>/dev/null && pwd -P) || d=""
+  case $d in */.specnaut/hooks) d=${d%/.specnaut/hooks} ;; *) d="" ;; esac
+  tree_top "${d:-$(pwd -P)}"
+  top=${top:-$d}
+  clean_path
+}
+
 guard_init() {
   local spec prog="" e out
   GUARD_NAME=$1
@@ -92,10 +109,16 @@ guard_init() {
     claude | codex) GUARD_HARNESS=$2 ;;
     *) guard_skip "first argument must be the harness (claude or codex), got '${2:-}' - run specnaut upgrade to restore the registration" ;;
   esac
+  guard_clean_path
   command -v jq >/dev/null 2>&1 \
     || guard_skip "jq is not on PATH - install jq to turn this check back on"
   GUARD_INPUT=$(cat)
-  for spec in .cwd .tool_name .session_id .turn_id .permission_mode .hook_event_name .agent_id "${@:3}"; do
+  for spec in .cwd .tool_name "${@:3}"; do
+    case $spec in
+      claude:* | codex:*)
+        if [ "${spec%%:*}" != "$GUARD_HARNESS" ]; then prog+="${prog:+, }\"\""; continue; fi
+        spec=${spec#*:} ;;
+    esac
     _guard_expr "$spec"
     prog+="${prog:+, }$e"
   done
@@ -110,10 +133,10 @@ guard_init() {
   # shellcheck disable=SC2206 # split on the record separator on purpose; set -f is on
   GF=($out)
   IFS=$' \t\n' # bash 3.2 joins "${a[@]:n}" with spaces under an IFS without one
-  [ "${#GF[@]}" = $((8 + $# - 2)) ] && [ "${GF[${#GF[@]} - 1]}" = $'\n.' ] \
+  [ "${#GF[@]}" = $((3 + $# - 2)) ] && [ "${GF[${#GF[@]} - 1]}" = $'\n.' ] \
     || guard_skip "the payload did not parse into the fields this hook reads"
-  GUARD_CWD=${GF[0]} P_TOOL=${GF[1]} P_SESSION=${GF[2]} P_TURN=${GF[3]} P_MODE=${GF[4]} P_EVENT=${GF[5]} P_AGENT=${GF[6]}
-  GF=("${GF[@]:7}")
+  GUARD_CWD=${GF[0]} P_TOOL=${GF[1]}
+  GF=("${GF[@]:2}")
   unset 'GF[${#GF[@]}-1]' # the sentinel
   [ -n "$GUARD_CWD" ] || GUARD_CWD=$PWD
   guard_path GUARD_CWD "$GUARD_CWD"

@@ -88,3 +88,32 @@ Deno.test("protect-generated without _paths.sh lets the edit through, naming the
     await sb.cleanup();
   }
 });
+
+/** Unicode white space a patch header may carry around its words: U+00A0, U+3000, U+2028. */
+const WIDE = ["\u00a0", "\u3000", "\u2028"];
+
+Deno.test("protect-generated reads a patch header with Unicode white space before it or after its path", async () => {
+  const sb = await sandbox();
+  try {
+    const repo = await makeRepo(sb, { mode: "auto" });
+    const lock = `${repo}/.specnaut/installed.lock`;
+    for (const ws of WIDE) {
+      for (const header of [`${ws}*** Update File: ${lock}${ws}`, `*** Move to: ${lock}${ws}`]) {
+        const command = `*** Begin Patch\n*** Update File: src/a.ts\n${header}\n*** End Patch\n`;
+        const r = await runHook(
+          sb,
+          "protect-generated.sh",
+          "codex",
+          await payload("codex", "pre_tool_use_apply_patch", {
+            cwd: repo,
+            tool_input: { command },
+          }),
+        );
+        assertEquals(r.code, 2, `${JSON.stringify(header)}: ${r.stderr}`);
+        assertStringIncludes(r.stderr, "is .specnaut/installed.lock");
+      }
+    }
+  } finally {
+    await sb.cleanup();
+  }
+});

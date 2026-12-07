@@ -26053,13 +26053,15 @@ prompts cost more tokens and drift out of relevance.
 #
 # Usage: \`[ -f "\$HOOK_DIR/_guard.sh" ] || { …; exit 0; }; . "\$HOOK_DIR/_guard.sh"\`, then
 # \`guard_init <guard-name> "\$@" [field…]\` (\$1 = harness: claude | codex). It
-# reads stdin once and parses it in ONE jq call (a spawn costs tens of ms, and
-# a guard runs on every tool call), setting GUARD_HARNESS, GUARD_CWD (payload
-# cwd, else \$PWD), P_TOOL, P_SESSION, P_TURN, P_MODE (permission_mode),
-# P_EVENT, P_AGENT (agent_id), and GF: one entry per extra field, in order. A
-# field is a jq path read as a string ("" when absent or null, any other type
-# a shape error), or prefixed: any:<path> any JSON value, as text; argv:<path>
-# a string, or argv as shell words; lines:<path> a string, or strings joined by newlines.
+# cleans the PATH first (_clean-path.sh), then reads stdin once and parses it in
+# ONE jq call (a spawn costs tens of ms, and a guard runs on every tool call),
+# setting GUARD_HARNESS, GUARD_CWD (payload cwd, else \$PWD), P_TOOL, and GF: one
+# entry per extra field, in order. A field is a jq path read as a string (""
+# when absent or null, any other type a shape error), or prefixed: any:<path>
+# any JSON value, as text; argv:<path> a string, or argv as shell words;
+# lines:<path> a string, or strings joined by newlines. A field read on one
+# harness only is led by its name (\`codex:any:<path>\`): on the other it is ""
+# and never parsed, so only the fields a decision reads can stop it.
 set -Eeuo pipefail
 set -f          # words are split on purpose below, never globbed
 export LC_ALL=C # byte-wise string ops: fast, and case folding stays ASCII
@@ -26122,6 +26124,21 @@ _guard_expr() {
   e="((\$p) as \\\$v | \$t end)"
 }
 
+# guard_clean_path — the PATH less every entry _clean-path.sh drops, before the
+# first lookup: the tree is the project's above an installed \`.specnaut/hooks/\`,
+# as the launcher judges it, else (the source tree, its tests) the working folder's.
+guard_clean_path() {
+  local d
+  [ -f "\$HOOK_DIR/_clean-path.sh" ] || guard_skip "\$HOOK_DIR/_clean-path.sh is missing - run specnaut upgrade to restore it"
+  # shellcheck source=_clean-path.sh
+  . "\$HOOK_DIR/_clean-path.sh"
+  d=\$(cd "\$HOOK_DIR" 2>/dev/null && pwd -P) || d=""
+  case \$d in */.specnaut/hooks) d=\${d%/.specnaut/hooks} ;; *) d="" ;; esac
+  tree_top "\${d:-\$(pwd -P)}"
+  top=\${top:-\$d}
+  clean_path
+}
+
 guard_init() {
   local spec prog="" e out
   GUARD_NAME=\$1
@@ -26129,10 +26146,16 @@ guard_init() {
     claude | codex) GUARD_HARNESS=\$2 ;;
     *) guard_skip "first argument must be the harness (claude or codex), got '\${2:-}' - run specnaut upgrade to restore the registration" ;;
   esac
+  guard_clean_path
   command -v jq >/dev/null 2>&1 \\
     || guard_skip "jq is not on PATH - install jq to turn this check back on"
   GUARD_INPUT=\$(cat)
-  for spec in .cwd .tool_name .session_id .turn_id .permission_mode .hook_event_name .agent_id "\${@:3}"; do
+  for spec in .cwd .tool_name "\${@:3}"; do
+    case \$spec in
+      claude:* | codex:*)
+        if [ "\${spec%%:*}" != "\$GUARD_HARNESS" ]; then prog+="\${prog:+, }\\"\\""; continue; fi
+        spec=\${spec#*:} ;;
+    esac
     _guard_expr "\$spec"
     prog+="\${prog:+, }\$e"
   done
@@ -26147,10 +26170,10 @@ guard_init() {
   # shellcheck disable=SC2206 # split on the record separator on purpose; set -f is on
   GF=(\$out)
   IFS=\$' \\t\\n' # bash 3.2 joins "\${a[@]:n}" with spaces under an IFS without one
-  [ "\${#GF[@]}" = \$((8 + \$# - 2)) ] && [ "\${GF[\${#GF[@]} - 1]}" = \$'\\n.' ] \\
+  [ "\${#GF[@]}" = \$((3 + \$# - 2)) ] && [ "\${GF[\${#GF[@]} - 1]}" = \$'\\n.' ] \\
     || guard_skip "the payload did not parse into the fields this hook reads"
-  GUARD_CWD=\${GF[0]} P_TOOL=\${GF[1]} P_SESSION=\${GF[2]} P_TURN=\${GF[3]} P_MODE=\${GF[4]} P_EVENT=\${GF[5]} P_AGENT=\${GF[6]}
-  GF=("\${GF[@]:7}")
+  GUARD_CWD=\${GF[0]} P_TOOL=\${GF[1]}
+  GF=("\${GF[@]:2}")
   unset 'GF[\${#GF[@]}-1]' # the sentinel
   [ -n "\$GUARD_CWD" ] || GUARD_CWD=\$PWD
   guard_path GUARD_CWD "\$GUARD_CWD"
@@ -26225,6 +26248,16 @@ guard_git() { git --no-pager -c core.fsmonitor=false "\$@"; }
 # a symlink, a case variant on APFS, or a path relative to a subdirectory
 # names the same file. Codex paths come from the patch headers
 # \`*** Add|Update|Delete File:\` and \`*** Move to:\` (indented, CRLF, any case).
+#
+# PATHS_WS — one white space character as UTF-8 bytes: ASCII [[:space:]], which
+# LC_ALL=C keeps to ASCII, or a Unicode White_Space one (U+0085, U+00A0, U+1680,
+# U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000). Each is a whole UTF-8
+# sequence, so none matches inside another character; listed whole, never as a
+# byte range, which not every regex library reads alike.
+PATHS_WS="([[:space:]]"\$'|\\xc2\\x85|\\xc2\\xa0|\\xe1\\x9a\\x80|\\xe2\\x81\\x9f|\\xe3\\x80\\x80'
+PATHS_WS+=\$'|\\xe2\\x80\\x80|\\xe2\\x80\\x81|\\xe2\\x80\\x82|\\xe2\\x80\\x83|\\xe2\\x80\\x84|\\xe2\\x80\\x85'
+PATHS_WS+=\$'|\\xe2\\x80\\x86|\\xe2\\x80\\x87|\\xe2\\x80\\x88|\\xe2\\x80\\x89|\\xe2\\x80\\x8a'
+PATHS_WS+=\$'|\\xe2\\x80\\xa8|\\xe2\\x80\\xa9|\\xe2\\x80\\xaf)'
 
 # paths_of_edit <file_path> <notebook_path> <patch> — EDIT_PATHS: the files
 # this Edit/Write/MultiEdit/NotebookEdit or apply_patch call names, read from
@@ -26233,20 +26266,22 @@ guard_git() { git --no-pager -c core.fsmonitor=false "\$@"; }
 # (cli#859). Call it as a plain statement, never
 # under \`||\` or \`if\`: either would switch \`set -e\` and the ERR trap off inside.
 paths_of_edit() {
-  local re_file re_move line p
+  local re_file re_move re_end line p w=\$PATHS_WS
   EDIT_PATHS=()
   case "\$GUARD_HARNESS:\$P_TOOL" in
     claude:Edit | claude:Write | claude:MultiEdit) EDIT_PATHS=("\$1") ;;
     claude:NotebookEdit) EDIT_PATHS=("\$2") ;;
     codex:apply_patch)
-      re_file='^[[:space:]]*\\*\\*\\*[[:space:]]*(add|update|delete)[[:space:]]+file:[[:space:]]*(.*)\$'
-      re_move='^[[:space:]]*\\*\\*\\*[[:space:]]*move[[:space:]]+to:[[:space:]]*(.*)\$'
+      re_file="^\$w*\\*\\*\\*\$w*(add|update|delete)\$w+file:\$w*(.*)\\\$"
+      re_move="^\$w*\\*\\*\\*\$w*move\$w+to:\$w*(.*)\\\$"
+      re_end="\$w\\\$"
       shopt -s nocasematch
       while IFS= read -r line || [ -n "\$line" ]; do
-        if [[ \$line =~ \$re_file ]]; then p=\${BASH_REMATCH[2]}
-        elif [[ \$line =~ \$re_move ]]; then p=\${BASH_REMATCH[1]}
+        # The path is the last group: each \$w is one too.
+        if [[ \$line =~ \$re_file ]] || [[ \$line =~ \$re_move ]]; then p=\${BASH_REMATCH[\${#BASH_REMATCH[@]} - 1]}
         else continue; fi
-        p=\${p%"\${p##*[![:space:]]}"} # trailing blanks, a CRLF's \\r among them
+        # Trailing white space, a CRLF's \\r among it.
+        while [[ \$p =~ \$re_end ]]; do p=\${p%"\${BASH_REMATCH[0]}"}; done
         if [ -n "\$p" ]; then EDIT_PATHS+=("\$p"); fi
       done <<<"\$3"
       shopt -u nocasematch ;;
@@ -26323,6 +26358,118 @@ _paths_names_at() {
 `,
       executable: false,
     },
+    ".specnaut/hooks/_clean-path.sh": {
+      content: `# shellcheck shell=sh disable=SC3043 # \`local\`: every sh that runs a hook has it
+# Sourced, never run: the rule that cleans the PATH. Two copies ship, the same byte for byte (a
+# test holds them): \`.claude/hooks/\`, read by run-hook.sh, which starts every hook settings.json
+# runs with bash; and \`.specnaut/hooks/\`, read by _guard.sh before a guard looks up its first
+# command. The Codex hook command carries the same lines inline, as it looks up the tools that
+# verify that folder before anything in it may run. An empty or a relative entry is searched from
+# the working folder, and an entry in the tree finds what a branch put there, so either could
+# supply a command. Such entries are dropped rather than refused: the rule runs before every call
+# of every session, and removal gives the same guarantee. The rule of clean_unsafe_path in
+# _hooks_off.sh; one test holds both to the same functions.
+# Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
+# POSIX sh and \`local\`, so the /bin/sh that runs the launcher reads it as bash does; an assignment
+# is quoted, as a shell that splits the arguments of \`local\` and \`export\` reads it the same.
+
+# The top of the tree \$1 is in, into \`top\`: the nearest folder at or above it holding a \`.git\`
+# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git;
+# any other \`.git\` folder is walked past. A \`.git\` file (a submodule's, a linked work tree's) is
+# walked through, as the superproject's folders are the same checkout's; with no folder above one,
+# the outermost holding a file. Empty with neither.
+tree_top() {
+  local d="\$1"
+  top=""
+  while :; do
+    if [ -f "\$d/.git/HEAD" ] && [ -d "\$d/.git/objects" ] && [ -d "\$d/.git/refs" ]; then
+      top=\${d:-/}
+      return 0
+    fi
+    [ ! -f "\$d/.git" ] || top=\${d:-/}
+    [ -n "\$d" ] || return 0
+    d=\${d%/*}
+  done
+}
+
+# Whether PATH entry \$1 can supply a command from the tree, its reason into \`why\`: empty, not
+# absolute, a \`.\` or \`..\` component, or in the tree under \`top\`.
+entry_unsafe() {
+  why=""
+  case \$1 in "") why="is empty" ;; /*) ;; *) why="is not an absolute path" ;; esac
+  case /\$1/ in */./* | */../*) [ -n "\$why" ] || why="has a . or .. component" ;; esac
+  [ -n "\$why" ] || entry_in_tree "\$1"
+}
+
+# Whether \$1, or a folder above it as it is spelled, is the top: \`-ef\` compares device and inode,
+# so neither case nor a spelling hides it.
+under_top() {
+  local a="\$1"
+  while [ "\$a" != / ] && ! [ "\$a" -ef "\$top" ]; do a=\${a%/*}; a=\${a:-/}; done
+  [ "\$a" -ef "\$top" ]
+}
+
+# Whether the absolute entry \$1 is in the tree, \`why\` naming how. Spelled in the tree, it is in it:
+# a link there points where the branch says. Else its longest part that is there is entered with
+# \`cd -P\`, every link on it followed - a link to a folder of the tree is in the tree - and walked
+# up the same way. A part that is there and cannot be entered (a file, a dangling link) could be
+# made one: it counts in.
+entry_in_tree() {
+  local a="\$1"
+  why="is inside the repository"
+  under_top "\$a" && return 0
+  while ! [ -e "\$a" ] && ! [ -L "\$a" ]; do a=\${a%/*}; a=\${a:-/}; done
+  if ! a=\$(cd -P "\$a" 2>/dev/null && pwd); then
+    why="names a folder that cannot be entered"
+    return 0
+  fi
+  under_top "\$a" && return 0
+  why=""
+  return 1
+}
+
+# PATH rebuilt from the entries the rule keeps, in order, and exported, so the launcher finds bash
+# on it; the first entry dropped, and why, into \`dropped\`.
+# With none kept, \`/dev/null\`: an empty PATH is searched from the working folder.
+clean_path() {
+  local rest="\${PATH-}:" e kept=""
+  dropped=""
+  while [ -n "\$rest" ]; do
+    e=\${rest%%:*}
+    rest=\${rest#*:}
+    if ! entry_unsafe "\$e"; then
+      kept=\${kept:+\$kept:}\$e
+    elif [ -z "\$dropped" ]; then
+      dropped="entry '\$e' \$why"
+    fi
+  done
+  export PATH="\${kept:-/dev/null}"
+}
+
+# The command \$1 (\`bash\`), into \`cmd\`: the physical file, each link followed one hop at a time,
+# neither its folder nor a link on the way in the tree. A refusal leaves \`why\` naming the path and the reason; no such command on
+# the PATH leaves it empty.
+resolve_cmd() {
+  local p d t n=0
+  cmd="" why=""
+  p=\$(command -v "\$1") || return 1
+  case \$p in /*) ;; *) why="is not an absolute path" ;; esac
+  while [ -z "\$why" ]; do
+    if ! d=\$(cd -P "\${p%/*}/" && pwd); then why="names a folder that cannot be entered"; break; fi
+    p="\$d/\${p##*/}"
+    if under_top "\$d"; then why="is inside the repository"; break; fi
+    # shellcheck disable=SC2034 # cmd: read by the file that sources this one
+    if ! [ -L "\$p" ]; then cmd=\$p; return 0; fi
+    n=\$((n + 1)); if [ "\$n" -gt 40 ]; then why="links more than 40 times"; break; fi
+    if ! t=\$(readlink "\$p"); then why="is a link that cannot be read"; break; fi
+    case \$t in /*) p=\$t ;; *) p="\$d/\$t" ;; esac
+  done
+  why="\$p \$why"
+  return 1
+}
+`,
+      executable: false,
+    },
     ".specnaut/hooks/guard-dispatch-model.sh": {
       content: `#!/usr/bin/env bash
 # PreToolUse(Agent|Task on Claude, spawn_agent on Codex) — a Specnaut agent
@@ -26351,8 +26498,8 @@ case \${BASH_SOURCE[0]} in */*) HOOK_DIR=\${BASH_SOURCE[0]%/*} ;; *) HOOK_DIR=. 
 }
 # shellcheck source=_guard.sh
 . "\$HOOK_DIR/_guard.sh"
-guard_init guard-dispatch-model "\${1:-}" \\
-  .tool_input.subagent_type .tool_input.agent_type any:.tool_input.model any:.tool_input.reasoning_effort
+guard_init guard-dispatch-model "\${1:-}" claude:.tool_input.subagent_type codex:.tool_input.agent_type \\
+  any:.tool_input.model codex:any:.tool_input.reasoning_effort
 
 case "\$GUARD_HARNESS:\$P_TOOL" in
   claude:Agent | claude:Task) name=\${GF[0]} override=\${GF[2]} ;;
@@ -26400,7 +26547,8 @@ GUARD_NAME=protect-generated # before guard_init: a skip below names this guard
   || guard_skip "_paths.sh is missing beside protect-generated.sh - run specnaut upgrade to restore it"
 # shellcheck source=_paths.sh
 . "\$HOOK_DIR/_paths.sh"
-guard_init protect-generated "\${1:-}" .tool_input.file_path .tool_input.notebook_path lines:.tool_input.command
+guard_init protect-generated "\${1:-}" \\
+  claude:.tool_input.file_path claude:.tool_input.notebook_path codex:lines:.tool_input.command
 
 paths_of_edit "\${GF[0]}" "\${GF[1]}" "\${GF[2]}"
 guard_root
@@ -26586,11 +26734,12 @@ specnaut-guide
     ".specnaut/hooks/SHA256SUMS": {
       content: `e51a8a1291eb7e2e5a5a21122b971ee78c5392d4dbbabd28798f8f89df9ca08a  .gitattributes
 7a9b8bd4ecba4a1f8bfdece11124399c2e5811d17c42f07cdd60a3c7fe3346ea  _agents.txt
-3eb256f31e7773ff221168366c6a8345d99563aabb0f87d00f529fa54e8acbc6  _guard.sh
-02e47e86c6eeaf4b5e4959a40ead121b6091fead65dad0715d20019db0257a15  _paths.sh
-312cee0d0581f06ca07176c9e763c1896c869831c2778de1f78caedb19dfcc34  guard-dispatch-model.sh
+cd4eb4f0d5d83e6ac4e35b3aeb7777029e39250cce918c998ec86015517490a8  _clean-path.sh
+97911f186f11984a738fe239ac5aef77fe4248a23128440aba48c820c071030a  _guard.sh
+f5769b90191bebd58a8540662e4d47009829dbb9a9249b25112c8bd17f9d13c4  _paths.sh
+b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch-model.sh
 3364feb0f3a7892224b67e4f857bb6c085456da98c892d7199c4bbd10f122f8b  log-subagent.sh
-18464b9dd388f22290a4f8e185e3815f25466d37e544a005e616801d01fd2976  protect-generated.sh
+551d3b35489a1fac2f4aa14eda2ae3fcc8aa667eeda36af3dfc62ffb207c4fe3  protect-generated.sh
 `,
       executable: false,
     },
@@ -26604,12 +26753,15 @@ specnaut-guide
     },
     ".claude/hooks/_clean-path.sh": {
       content: `# shellcheck shell=sh disable=SC3043 # \`local\`: every sh that runs a hook has it
-# Sourced, never run: the rule that cleans the PATH, read by run-hook.sh, which starts every hook
-# settings.json runs with bash. An empty or a relative entry is searched from the working folder,
-# and an entry in the tree finds what a branch put there, so either could supply \`bash\` itself.
-# The launcher drops such entries rather than refuse: it runs before every call of every session,
-# and removal gives the same guarantee. The rule of clean_unsafe_path in _hooks_off.sh; one test
-# holds both to the same functions.
+# Sourced, never run: the rule that cleans the PATH. Two copies ship, the same byte for byte (a
+# test holds them): \`.claude/hooks/\`, read by run-hook.sh, which starts every hook settings.json
+# runs with bash; and \`.specnaut/hooks/\`, read by _guard.sh before a guard looks up its first
+# command. The Codex hook command carries the same lines inline, as it looks up the tools that
+# verify that folder before anything in it may run. An empty or a relative entry is searched from
+# the working folder, and an entry in the tree finds what a branch put there, so either could
+# supply a command. Such entries are dropped rather than refused: the rule runs before every call
+# of every session, and removal gives the same guarantee. The rule of clean_unsafe_path in
+# _hooks_off.sh; one test holds both to the same functions.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
 # POSIX sh and \`local\`, so the /bin/sh that runs the launcher reads it as bash does; an assignment
 # is quoted, as a shell that splits the arguments of \`local\` and \`export\` reads it the same.
@@ -26842,13 +26994,15 @@ exec "\$cmd" -p "\$@"
 #
 # Usage: \`[ -f "\$HOOK_DIR/_guard.sh" ] || { …; exit 0; }; . "\$HOOK_DIR/_guard.sh"\`, then
 # \`guard_init <guard-name> "\$@" [field…]\` (\$1 = harness: claude | codex). It
-# reads stdin once and parses it in ONE jq call (a spawn costs tens of ms, and
-# a guard runs on every tool call), setting GUARD_HARNESS, GUARD_CWD (payload
-# cwd, else \$PWD), P_TOOL, P_SESSION, P_TURN, P_MODE (permission_mode),
-# P_EVENT, P_AGENT (agent_id), and GF: one entry per extra field, in order. A
-# field is a jq path read as a string ("" when absent or null, any other type
-# a shape error), or prefixed: any:<path> any JSON value, as text; argv:<path>
-# a string, or argv as shell words; lines:<path> a string, or strings joined by newlines.
+# cleans the PATH first (_clean-path.sh), then reads stdin once and parses it in
+# ONE jq call (a spawn costs tens of ms, and a guard runs on every tool call),
+# setting GUARD_HARNESS, GUARD_CWD (payload cwd, else \$PWD), P_TOOL, and GF: one
+# entry per extra field, in order. A field is a jq path read as a string (""
+# when absent or null, any other type a shape error), or prefixed: any:<path>
+# any JSON value, as text; argv:<path> a string, or argv as shell words;
+# lines:<path> a string, or strings joined by newlines. A field read on one
+# harness only is led by its name (\`codex:any:<path>\`): on the other it is ""
+# and never parsed, so only the fields a decision reads can stop it.
 set -Eeuo pipefail
 set -f          # words are split on purpose below, never globbed
 export LC_ALL=C # byte-wise string ops: fast, and case folding stays ASCII
@@ -26911,6 +27065,21 @@ _guard_expr() {
   e="((\$p) as \\\$v | \$t end)"
 }
 
+# guard_clean_path — the PATH less every entry _clean-path.sh drops, before the
+# first lookup: the tree is the project's above an installed \`.specnaut/hooks/\`,
+# as the launcher judges it, else (the source tree, its tests) the working folder's.
+guard_clean_path() {
+  local d
+  [ -f "\$HOOK_DIR/_clean-path.sh" ] || guard_skip "\$HOOK_DIR/_clean-path.sh is missing - run specnaut upgrade to restore it"
+  # shellcheck source=_clean-path.sh
+  . "\$HOOK_DIR/_clean-path.sh"
+  d=\$(cd "\$HOOK_DIR" 2>/dev/null && pwd -P) || d=""
+  case \$d in */.specnaut/hooks) d=\${d%/.specnaut/hooks} ;; *) d="" ;; esac
+  tree_top "\${d:-\$(pwd -P)}"
+  top=\${top:-\$d}
+  clean_path
+}
+
 guard_init() {
   local spec prog="" e out
   GUARD_NAME=\$1
@@ -26918,10 +27087,16 @@ guard_init() {
     claude | codex) GUARD_HARNESS=\$2 ;;
     *) guard_skip "first argument must be the harness (claude or codex), got '\${2:-}' - run specnaut upgrade to restore the registration" ;;
   esac
+  guard_clean_path
   command -v jq >/dev/null 2>&1 \\
     || guard_skip "jq is not on PATH - install jq to turn this check back on"
   GUARD_INPUT=\$(cat)
-  for spec in .cwd .tool_name .session_id .turn_id .permission_mode .hook_event_name .agent_id "\${@:3}"; do
+  for spec in .cwd .tool_name "\${@:3}"; do
+    case \$spec in
+      claude:* | codex:*)
+        if [ "\${spec%%:*}" != "\$GUARD_HARNESS" ]; then prog+="\${prog:+, }\\"\\""; continue; fi
+        spec=\${spec#*:} ;;
+    esac
     _guard_expr "\$spec"
     prog+="\${prog:+, }\$e"
   done
@@ -26936,10 +27111,10 @@ guard_init() {
   # shellcheck disable=SC2206 # split on the record separator on purpose; set -f is on
   GF=(\$out)
   IFS=\$' \\t\\n' # bash 3.2 joins "\${a[@]:n}" with spaces under an IFS without one
-  [ "\${#GF[@]}" = \$((8 + \$# - 2)) ] && [ "\${GF[\${#GF[@]} - 1]}" = \$'\\n.' ] \\
+  [ "\${#GF[@]}" = \$((3 + \$# - 2)) ] && [ "\${GF[\${#GF[@]} - 1]}" = \$'\\n.' ] \\
     || guard_skip "the payload did not parse into the fields this hook reads"
-  GUARD_CWD=\${GF[0]} P_TOOL=\${GF[1]} P_SESSION=\${GF[2]} P_TURN=\${GF[3]} P_MODE=\${GF[4]} P_EVENT=\${GF[5]} P_AGENT=\${GF[6]}
-  GF=("\${GF[@]:7}")
+  GUARD_CWD=\${GF[0]} P_TOOL=\${GF[1]}
+  GF=("\${GF[@]:2}")
   unset 'GF[\${#GF[@]}-1]' # the sentinel
   [ -n "\$GUARD_CWD" ] || GUARD_CWD=\$PWD
   guard_path GUARD_CWD "\$GUARD_CWD"
@@ -27014,6 +27189,16 @@ guard_git() { git --no-pager -c core.fsmonitor=false "\$@"; }
 # a symlink, a case variant on APFS, or a path relative to a subdirectory
 # names the same file. Codex paths come from the patch headers
 # \`*** Add|Update|Delete File:\` and \`*** Move to:\` (indented, CRLF, any case).
+#
+# PATHS_WS — one white space character as UTF-8 bytes: ASCII [[:space:]], which
+# LC_ALL=C keeps to ASCII, or a Unicode White_Space one (U+0085, U+00A0, U+1680,
+# U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000). Each is a whole UTF-8
+# sequence, so none matches inside another character; listed whole, never as a
+# byte range, which not every regex library reads alike.
+PATHS_WS="([[:space:]]"\$'|\\xc2\\x85|\\xc2\\xa0|\\xe1\\x9a\\x80|\\xe2\\x81\\x9f|\\xe3\\x80\\x80'
+PATHS_WS+=\$'|\\xe2\\x80\\x80|\\xe2\\x80\\x81|\\xe2\\x80\\x82|\\xe2\\x80\\x83|\\xe2\\x80\\x84|\\xe2\\x80\\x85'
+PATHS_WS+=\$'|\\xe2\\x80\\x86|\\xe2\\x80\\x87|\\xe2\\x80\\x88|\\xe2\\x80\\x89|\\xe2\\x80\\x8a'
+PATHS_WS+=\$'|\\xe2\\x80\\xa8|\\xe2\\x80\\xa9|\\xe2\\x80\\xaf)'
 
 # paths_of_edit <file_path> <notebook_path> <patch> — EDIT_PATHS: the files
 # this Edit/Write/MultiEdit/NotebookEdit or apply_patch call names, read from
@@ -27022,20 +27207,22 @@ guard_git() { git --no-pager -c core.fsmonitor=false "\$@"; }
 # (cli#859). Call it as a plain statement, never
 # under \`||\` or \`if\`: either would switch \`set -e\` and the ERR trap off inside.
 paths_of_edit() {
-  local re_file re_move line p
+  local re_file re_move re_end line p w=\$PATHS_WS
   EDIT_PATHS=()
   case "\$GUARD_HARNESS:\$P_TOOL" in
     claude:Edit | claude:Write | claude:MultiEdit) EDIT_PATHS=("\$1") ;;
     claude:NotebookEdit) EDIT_PATHS=("\$2") ;;
     codex:apply_patch)
-      re_file='^[[:space:]]*\\*\\*\\*[[:space:]]*(add|update|delete)[[:space:]]+file:[[:space:]]*(.*)\$'
-      re_move='^[[:space:]]*\\*\\*\\*[[:space:]]*move[[:space:]]+to:[[:space:]]*(.*)\$'
+      re_file="^\$w*\\*\\*\\*\$w*(add|update|delete)\$w+file:\$w*(.*)\\\$"
+      re_move="^\$w*\\*\\*\\*\$w*move\$w+to:\$w*(.*)\\\$"
+      re_end="\$w\\\$"
       shopt -s nocasematch
       while IFS= read -r line || [ -n "\$line" ]; do
-        if [[ \$line =~ \$re_file ]]; then p=\${BASH_REMATCH[2]}
-        elif [[ \$line =~ \$re_move ]]; then p=\${BASH_REMATCH[1]}
+        # The path is the last group: each \$w is one too.
+        if [[ \$line =~ \$re_file ]] || [[ \$line =~ \$re_move ]]; then p=\${BASH_REMATCH[\${#BASH_REMATCH[@]} - 1]}
         else continue; fi
-        p=\${p%"\${p##*[![:space:]]}"} # trailing blanks, a CRLF's \\r among them
+        # Trailing white space, a CRLF's \\r among it.
+        while [[ \$p =~ \$re_end ]]; do p=\${p%"\${BASH_REMATCH[0]}"}; done
         if [ -n "\$p" ]; then EDIT_PATHS+=("\$p"); fi
       done <<<"\$3"
       shopt -u nocasematch ;;
@@ -27112,6 +27299,118 @@ _paths_names_at() {
 `,
       executable: false,
     },
+    ".specnaut/hooks/_clean-path.sh": {
+      content: `# shellcheck shell=sh disable=SC3043 # \`local\`: every sh that runs a hook has it
+# Sourced, never run: the rule that cleans the PATH. Two copies ship, the same byte for byte (a
+# test holds them): \`.claude/hooks/\`, read by run-hook.sh, which starts every hook settings.json
+# runs with bash; and \`.specnaut/hooks/\`, read by _guard.sh before a guard looks up its first
+# command. The Codex hook command carries the same lines inline, as it looks up the tools that
+# verify that folder before anything in it may run. An empty or a relative entry is searched from
+# the working folder, and an entry in the tree finds what a branch put there, so either could
+# supply a command. Such entries are dropped rather than refused: the rule runs before every call
+# of every session, and removal gives the same guarantee. The rule of clean_unsafe_path in
+# _hooks_off.sh; one test holds both to the same functions.
+# Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
+# POSIX sh and \`local\`, so the /bin/sh that runs the launcher reads it as bash does; an assignment
+# is quoted, as a shell that splits the arguments of \`local\` and \`export\` reads it the same.
+
+# The top of the tree \$1 is in, into \`top\`: the nearest folder at or above it holding a \`.git\`
+# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git;
+# any other \`.git\` folder is walked past. A \`.git\` file (a submodule's, a linked work tree's) is
+# walked through, as the superproject's folders are the same checkout's; with no folder above one,
+# the outermost holding a file. Empty with neither.
+tree_top() {
+  local d="\$1"
+  top=""
+  while :; do
+    if [ -f "\$d/.git/HEAD" ] && [ -d "\$d/.git/objects" ] && [ -d "\$d/.git/refs" ]; then
+      top=\${d:-/}
+      return 0
+    fi
+    [ ! -f "\$d/.git" ] || top=\${d:-/}
+    [ -n "\$d" ] || return 0
+    d=\${d%/*}
+  done
+}
+
+# Whether PATH entry \$1 can supply a command from the tree, its reason into \`why\`: empty, not
+# absolute, a \`.\` or \`..\` component, or in the tree under \`top\`.
+entry_unsafe() {
+  why=""
+  case \$1 in "") why="is empty" ;; /*) ;; *) why="is not an absolute path" ;; esac
+  case /\$1/ in */./* | */../*) [ -n "\$why" ] || why="has a . or .. component" ;; esac
+  [ -n "\$why" ] || entry_in_tree "\$1"
+}
+
+# Whether \$1, or a folder above it as it is spelled, is the top: \`-ef\` compares device and inode,
+# so neither case nor a spelling hides it.
+under_top() {
+  local a="\$1"
+  while [ "\$a" != / ] && ! [ "\$a" -ef "\$top" ]; do a=\${a%/*}; a=\${a:-/}; done
+  [ "\$a" -ef "\$top" ]
+}
+
+# Whether the absolute entry \$1 is in the tree, \`why\` naming how. Spelled in the tree, it is in it:
+# a link there points where the branch says. Else its longest part that is there is entered with
+# \`cd -P\`, every link on it followed - a link to a folder of the tree is in the tree - and walked
+# up the same way. A part that is there and cannot be entered (a file, a dangling link) could be
+# made one: it counts in.
+entry_in_tree() {
+  local a="\$1"
+  why="is inside the repository"
+  under_top "\$a" && return 0
+  while ! [ -e "\$a" ] && ! [ -L "\$a" ]; do a=\${a%/*}; a=\${a:-/}; done
+  if ! a=\$(cd -P "\$a" 2>/dev/null && pwd); then
+    why="names a folder that cannot be entered"
+    return 0
+  fi
+  under_top "\$a" && return 0
+  why=""
+  return 1
+}
+
+# PATH rebuilt from the entries the rule keeps, in order, and exported, so the launcher finds bash
+# on it; the first entry dropped, and why, into \`dropped\`.
+# With none kept, \`/dev/null\`: an empty PATH is searched from the working folder.
+clean_path() {
+  local rest="\${PATH-}:" e kept=""
+  dropped=""
+  while [ -n "\$rest" ]; do
+    e=\${rest%%:*}
+    rest=\${rest#*:}
+    if ! entry_unsafe "\$e"; then
+      kept=\${kept:+\$kept:}\$e
+    elif [ -z "\$dropped" ]; then
+      dropped="entry '\$e' \$why"
+    fi
+  done
+  export PATH="\${kept:-/dev/null}"
+}
+
+# The command \$1 (\`bash\`), into \`cmd\`: the physical file, each link followed one hop at a time,
+# neither its folder nor a link on the way in the tree. A refusal leaves \`why\` naming the path and the reason; no such command on
+# the PATH leaves it empty.
+resolve_cmd() {
+  local p d t n=0
+  cmd="" why=""
+  p=\$(command -v "\$1") || return 1
+  case \$p in /*) ;; *) why="is not an absolute path" ;; esac
+  while [ -z "\$why" ]; do
+    if ! d=\$(cd -P "\${p%/*}/" && pwd); then why="names a folder that cannot be entered"; break; fi
+    p="\$d/\${p##*/}"
+    if under_top "\$d"; then why="is inside the repository"; break; fi
+    # shellcheck disable=SC2034 # cmd: read by the file that sources this one
+    if ! [ -L "\$p" ]; then cmd=\$p; return 0; fi
+    n=\$((n + 1)); if [ "\$n" -gt 40 ]; then why="links more than 40 times"; break; fi
+    if ! t=\$(readlink "\$p"); then why="is a link that cannot be read"; break; fi
+    case \$t in /*) p=\$t ;; *) p="\$d/\$t" ;; esac
+  done
+  why="\$p \$why"
+  return 1
+}
+`,
+      executable: false,
+    },
     ".specnaut/hooks/guard-dispatch-model.sh": {
       content: `#!/usr/bin/env bash
 # PreToolUse(Agent|Task on Claude, spawn_agent on Codex) — a Specnaut agent
@@ -27140,8 +27439,8 @@ case \${BASH_SOURCE[0]} in */*) HOOK_DIR=\${BASH_SOURCE[0]%/*} ;; *) HOOK_DIR=. 
 }
 # shellcheck source=_guard.sh
 . "\$HOOK_DIR/_guard.sh"
-guard_init guard-dispatch-model "\${1:-}" \\
-  .tool_input.subagent_type .tool_input.agent_type any:.tool_input.model any:.tool_input.reasoning_effort
+guard_init guard-dispatch-model "\${1:-}" claude:.tool_input.subagent_type codex:.tool_input.agent_type \\
+  any:.tool_input.model codex:any:.tool_input.reasoning_effort
 
 case "\$GUARD_HARNESS:\$P_TOOL" in
   claude:Agent | claude:Task) name=\${GF[0]} override=\${GF[2]} ;;
@@ -27189,7 +27488,8 @@ GUARD_NAME=protect-generated # before guard_init: a skip below names this guard
   || guard_skip "_paths.sh is missing beside protect-generated.sh - run specnaut upgrade to restore it"
 # shellcheck source=_paths.sh
 . "\$HOOK_DIR/_paths.sh"
-guard_init protect-generated "\${1:-}" .tool_input.file_path .tool_input.notebook_path lines:.tool_input.command
+guard_init protect-generated "\${1:-}" \\
+  claude:.tool_input.file_path claude:.tool_input.notebook_path codex:lines:.tool_input.command
 
 paths_of_edit "\${GF[0]}" "\${GF[1]}" "\${GF[2]}"
 guard_root
@@ -27375,11 +27675,12 @@ specnaut-guide
     ".specnaut/hooks/SHA256SUMS": {
       content: `e51a8a1291eb7e2e5a5a21122b971ee78c5392d4dbbabd28798f8f89df9ca08a  .gitattributes
 7a9b8bd4ecba4a1f8bfdece11124399c2e5811d17c42f07cdd60a3c7fe3346ea  _agents.txt
-3eb256f31e7773ff221168366c6a8345d99563aabb0f87d00f529fa54e8acbc6  _guard.sh
-02e47e86c6eeaf4b5e4959a40ead121b6091fead65dad0715d20019db0257a15  _paths.sh
-312cee0d0581f06ca07176c9e763c1896c869831c2778de1f78caedb19dfcc34  guard-dispatch-model.sh
+cd4eb4f0d5d83e6ac4e35b3aeb7777029e39250cce918c998ec86015517490a8  _clean-path.sh
+97911f186f11984a738fe239ac5aef77fe4248a23128440aba48c820c071030a  _guard.sh
+f5769b90191bebd58a8540662e4d47009829dbb9a9249b25112c8bd17f9d13c4  _paths.sh
+b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch-model.sh
 3364feb0f3a7892224b67e4f857bb6c085456da98c892d7199c4bbd10f122f8b  log-subagent.sh
-18464b9dd388f22290a4f8e185e3815f25466d37e544a005e616801d01fd2976  protect-generated.sh
+551d3b35489a1fac2f4aa14eda2ae3fcc8aa667eeda36af3dfc62ffb207c4fe3  protect-generated.sh
 `,
       executable: false,
     },
@@ -27400,7 +27701,7 @@ specnaut-guide
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; s=\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$h/SHA256SUMS\\" | cut -c1-64); [ \\"\$s\\" = \\"f760379d1251fba729d79b37b346ac4b39db9edb4603a36f37f663a9979ee875\\" ] && (cd \\"\$h\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) 2>/dev/null && exec bash \\"\$r/.specnaut/hooks/protect-generated.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"f760379d1251fba729d79b37b346ac4b39db9edb4603a36f37f663a9979ee875\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$n\\" | cut -c1-64)\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\nlocal d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$d/.git/HEAD\\" ] && [ -d \\"\$d/.git/objects\\" ] && [ -d \\"\$d/.git/refs\\" ]; then\\ntop=\${d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$d/.git\\" ] || top=\${d:-/}\\n[ -n \\"\$d\\" ] || return 0\\nd=\${d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nlocal a=\\"\$1\\"\\nwhile [ \\"\$a\\" != / ] && ! [ \\"\$a\\" -ef \\"\$top\\" ]; do a=\${a%/*}; a=\${a:-/}; done\\n[ \\"\$a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nlocal a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$a\\" && return 0\\nwhile ! [ -e \\"\$a\\" ] && ! [ -L \\"\$a\\" ]; do a=\${a%/*}; a=\${a:-/}; done\\nif ! a=\$(cd -P \\"\$a\\" 2>/dev/null && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nunder_top \\"\$a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\nlocal rest=\\"\${PATH-}:\\" e kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$rest\\" ]; do\\ne=\${rest%%:*}\\nrest=\${rest#*:}\\nif ! entry_unsafe \\"\$e\\"; then\\nkept=\${kept:+\$kept:}\$e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nlocal p d t n=0\\ncmd=\\"\\" why=\\"\\"\\np=\$(command -v \\"\$1\\") || return 1\\ncase \$p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! d=\$(cd -P \\"\${p%/*}/\\" && pwd); then why=\\"names a folder that cannot be entered\\"; break; fi\\np=\\"\$d/\${p##*/}\\"\\nif under_top \\"\$d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$p\\" ]; then cmd=\$p; return 0; fi\\nn=\$((n + 1)); if [ \\"\$n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! t=\$(readlink \\"\$p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$t in /*) p=\$t ;; *) p=\\"\$d/\$t\\" ;; esac\\ndone\\nwhy=\\"\$p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"8a0ebb7e58f97455a5bebbd9757140319a8843e345d26ed15302209d47fef0fd\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/protect-generated.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"8a0ebb7e58f97455a5bebbd9757140319a8843e345d26ed15302209d47fef0fd\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -27410,7 +27711,7 @@ specnaut-guide
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; s=\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$h/SHA256SUMS\\" | cut -c1-64); [ \\"\$s\\" = \\"f760379d1251fba729d79b37b346ac4b39db9edb4603a36f37f663a9979ee875\\" ] && (cd \\"\$h\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) 2>/dev/null && exec bash \\"\$r/.specnaut/hooks/guard-dispatch-model.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"f760379d1251fba729d79b37b346ac4b39db9edb4603a36f37f663a9979ee875\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$n\\" | cut -c1-64)\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\nlocal d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$d/.git/HEAD\\" ] && [ -d \\"\$d/.git/objects\\" ] && [ -d \\"\$d/.git/refs\\" ]; then\\ntop=\${d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$d/.git\\" ] || top=\${d:-/}\\n[ -n \\"\$d\\" ] || return 0\\nd=\${d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nlocal a=\\"\$1\\"\\nwhile [ \\"\$a\\" != / ] && ! [ \\"\$a\\" -ef \\"\$top\\" ]; do a=\${a%/*}; a=\${a:-/}; done\\n[ \\"\$a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nlocal a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$a\\" && return 0\\nwhile ! [ -e \\"\$a\\" ] && ! [ -L \\"\$a\\" ]; do a=\${a%/*}; a=\${a:-/}; done\\nif ! a=\$(cd -P \\"\$a\\" 2>/dev/null && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nunder_top \\"\$a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\nlocal rest=\\"\${PATH-}:\\" e kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$rest\\" ]; do\\ne=\${rest%%:*}\\nrest=\${rest#*:}\\nif ! entry_unsafe \\"\$e\\"; then\\nkept=\${kept:+\$kept:}\$e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nlocal p d t n=0\\ncmd=\\"\\" why=\\"\\"\\np=\$(command -v \\"\$1\\") || return 1\\ncase \$p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! d=\$(cd -P \\"\${p%/*}/\\" && pwd); then why=\\"names a folder that cannot be entered\\"; break; fi\\np=\\"\$d/\${p##*/}\\"\\nif under_top \\"\$d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$p\\" ]; then cmd=\$p; return 0; fi\\nn=\$((n + 1)); if [ \\"\$n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! t=\$(readlink \\"\$p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$t in /*) p=\$t ;; *) p=\\"\$d/\$t\\" ;; esac\\ndone\\nwhy=\\"\$p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"8a0ebb7e58f97455a5bebbd9757140319a8843e345d26ed15302209d47fef0fd\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/guard-dispatch-model.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"8a0ebb7e58f97455a5bebbd9757140319a8843e345d26ed15302209d47fef0fd\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -27421,7 +27722,7 @@ specnaut-guide
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; s=\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$h/SHA256SUMS\\" | cut -c1-64); [ \\"\$s\\" = \\"f760379d1251fba729d79b37b346ac4b39db9edb4603a36f37f663a9979ee875\\" ] && (cd \\"\$h\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) 2>/dev/null && exec bash \\"\$r/.specnaut/hooks/log-subagent.sh\\" start; f=SHA256SUMS; [ \\"\$s\\" = \\"f760379d1251fba729d79b37b346ac4b39db9edb4603a36f37f663a9979ee875\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$n\\" | cut -c1-64)\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\nlocal d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$d/.git/HEAD\\" ] && [ -d \\"\$d/.git/objects\\" ] && [ -d \\"\$d/.git/refs\\" ]; then\\ntop=\${d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$d/.git\\" ] || top=\${d:-/}\\n[ -n \\"\$d\\" ] || return 0\\nd=\${d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nlocal a=\\"\$1\\"\\nwhile [ \\"\$a\\" != / ] && ! [ \\"\$a\\" -ef \\"\$top\\" ]; do a=\${a%/*}; a=\${a:-/}; done\\n[ \\"\$a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nlocal a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$a\\" && return 0\\nwhile ! [ -e \\"\$a\\" ] && ! [ -L \\"\$a\\" ]; do a=\${a%/*}; a=\${a:-/}; done\\nif ! a=\$(cd -P \\"\$a\\" 2>/dev/null && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nunder_top \\"\$a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\nlocal rest=\\"\${PATH-}:\\" e kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$rest\\" ]; do\\ne=\${rest%%:*}\\nrest=\${rest#*:}\\nif ! entry_unsafe \\"\$e\\"; then\\nkept=\${kept:+\$kept:}\$e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nlocal p d t n=0\\ncmd=\\"\\" why=\\"\\"\\np=\$(command -v \\"\$1\\") || return 1\\ncase \$p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! d=\$(cd -P \\"\${p%/*}/\\" && pwd); then why=\\"names a folder that cannot be entered\\"; break; fi\\np=\\"\$d/\${p##*/}\\"\\nif under_top \\"\$d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$p\\" ]; then cmd=\$p; return 0; fi\\nn=\$((n + 1)); if [ \\"\$n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! t=\$(readlink \\"\$p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$t in /*) p=\$t ;; *) p=\\"\$d/\$t\\" ;; esac\\ndone\\nwhy=\\"\$p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"8a0ebb7e58f97455a5bebbd9757140319a8843e345d26ed15302209d47fef0fd\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" start; f=SHA256SUMS; [ \\"\$s\\" = \\"8a0ebb7e58f97455a5bebbd9757140319a8843e345d26ed15302209d47fef0fd\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -27432,7 +27733,7 @@ specnaut-guide
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; s=\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$h/SHA256SUMS\\" | cut -c1-64); [ \\"\$s\\" = \\"f760379d1251fba729d79b37b346ac4b39db9edb4603a36f37f663a9979ee875\\" ] && (cd \\"\$h\\" && (sha256sum -c --status SHA256SUMS 2>/dev/null || shasum -a 256 -c --status SHA256SUMS)) 2>/dev/null && exec bash \\"\$r/.specnaut/hooks/log-subagent.sh\\" stop; f=SHA256SUMS; [ \\"\$s\\" = \\"f760379d1251fba729d79b37b346ac4b39db9edb4603a36f37f663a9979ee875\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do [ \\"\$( (sha256sum 2>/dev/null || shasum -a 256) 2>/dev/null < \\"\$n\\" | cut -c1-64)\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\nlocal d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$d/.git/HEAD\\" ] && [ -d \\"\$d/.git/objects\\" ] && [ -d \\"\$d/.git/refs\\" ]; then\\ntop=\${d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$d/.git\\" ] || top=\${d:-/}\\n[ -n \\"\$d\\" ] || return 0\\nd=\${d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nlocal a=\\"\$1\\"\\nwhile [ \\"\$a\\" != / ] && ! [ \\"\$a\\" -ef \\"\$top\\" ]; do a=\${a%/*}; a=\${a:-/}; done\\n[ \\"\$a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nlocal a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$a\\" && return 0\\nwhile ! [ -e \\"\$a\\" ] && ! [ -L \\"\$a\\" ]; do a=\${a%/*}; a=\${a:-/}; done\\nif ! a=\$(cd -P \\"\$a\\" 2>/dev/null && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nunder_top \\"\$a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\nlocal rest=\\"\${PATH-}:\\" e kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$rest\\" ]; do\\ne=\${rest%%:*}\\nrest=\${rest#*:}\\nif ! entry_unsafe \\"\$e\\"; then\\nkept=\${kept:+\$kept:}\$e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nlocal p d t n=0\\ncmd=\\"\\" why=\\"\\"\\np=\$(command -v \\"\$1\\") || return 1\\ncase \$p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! d=\$(cd -P \\"\${p%/*}/\\" && pwd); then why=\\"names a folder that cannot be entered\\"; break; fi\\np=\\"\$d/\${p##*/}\\"\\nif under_top \\"\$d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$p\\" ]; then cmd=\$p; return 0; fi\\nn=\$((n + 1)); if [ \\"\$n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! t=\$(readlink \\"\$p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$t in /*) p=\$t ;; *) p=\\"\$d/\$t\\" ;; esac\\ndone\\nwhy=\\"\$p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"8a0ebb7e58f97455a5bebbd9757140319a8843e345d26ed15302209d47fef0fd\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" stop; f=SHA256SUMS; [ \\"\$s\\" = \\"8a0ebb7e58f97455a5bebbd9757140319a8843e345d26ed15302209d47fef0fd\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]

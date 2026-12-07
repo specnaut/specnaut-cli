@@ -22,7 +22,8 @@ GUARD_NAME=protect-generated # before guard_init: a skip below names this guard
   || guard_skip "_paths.sh is missing beside protect-generated.sh - run specnaut upgrade to restore it"
 # shellcheck source=_paths.sh
 . "$HOOK_DIR/_paths.sh"
-guard_init protect-generated "${1:-}" .tool_input.file_path .tool_input.notebook_path lines:.tool_input.command
+guard_init protect-generated "${1:-}" \
+  claude:.tool_input.file_path claude:.tool_input.notebook_path codex:lines:.tool_input.command
 
 paths_of_edit "${GF[0]}" "${GF[1]}" "${GF[2]}"
 guard_root

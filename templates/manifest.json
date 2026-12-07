@@ -1757,6 +1757,11 @@
     },
     {
       "harness": "claude",
+      "destination": ".specnaut/hooks/_clean-path.sh",
+      "source": "harness-specific/shared/hooks/_clean-path.sh"
+    },
+    {
+      "harness": "claude",
       "destination": ".specnaut/hooks/guard-dispatch-model.sh",
       "source": "harness-specific/shared/hooks/guard-dispatch-model.sh",
       "executable": true
@@ -1814,6 +1819,11 @@
       "harness": "codex",
       "destination": ".specnaut/hooks/_paths.sh",
       "source": "harness-specific/shared/hooks/_paths.sh"
+    },
+    {
+      "harness": "codex",
+      "destination": ".specnaut/hooks/_clean-path.sh",
+      "source": "harness-specific/shared/hooks/_clean-path.sh"
     },
     {
       "harness": "codex",
