@@ -19,8 +19,14 @@
 #   body       lines kept: U+2028-2029 become a newline; tab and newline stay
 #   inert_body body, kept to inert characters — the form issue text takes
 #              before a reader that acts on what it reads sees it
+#   web_url    the value if it is a web address a reader may link to or open,
+#              else null: http(s)://, a host starting with a letter or digit,
+#              then letters, digits and - . _ ~ / : % ? = & + , only, 2048 at
+#              most. No userinfo (@), nothing Markdown or a shell ends a link at.
+#              A tracker's address is rendered, never built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
+# shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.
 ISSUE_TEXT_JQ='
   def printable: . >= 32 and (. < 127 or . > 159)
     and (. < 8206 or . > 8207) and (. < 8232 or . > 8238) and (. < 8294 or . > 8297);
@@ -29,4 +35,10 @@ ISSUE_TEXT_JQ='
   def text: explode | map(if . == 9 or . == 10 or . == 8232 or . == 8233 then 32 else . end | select(printable)) | implode;
   def body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(printable or . == 9 or . == 10)) | implode;
   def inert_body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(inert or . == 9 or . == 10)) | implode;
+  def web_url: def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+    if type != "string" or length > 2048 then null
+    else (if startswith("https://") then .[8:] elif startswith("http://") then .[7:] else "" end | explode) as $c
+      | if ($c | length) > 0 and ($c[0] | alnum) and all($c[]; alnum or (. as $x | any(45, 46, 95, 126, 47, 58, 37, 63, 61, 38, 43, 44; . == $x)))
+        then . else null end
+    end;
 '

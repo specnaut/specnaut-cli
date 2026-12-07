@@ -59,21 +59,23 @@ Build the URL from those, by this table and nothing else.
 | `github` | `https://github.com/<repo>/issues/<n>` | `repo` |
 | `gitlab` | `<host>/<path>/-/issues/<n>` | `host` + `project_id` |
 | `local` | relative path `.specnaut/backlog/<n>-<slug>.md` | the task file on disk |
-| `cloud` | *no link* — see below | — |
+| `cloud` | the task's `url`, as the API returns it | the item's `url:` line in the items file |
 
 **GitLab `project_id` is the `group/project` path**, never a numeric id, so it
 links directly.
 
-**Cloud has no browser URL today** and is deliberately deferred. Its config
-carries an API base and a project key, and the task payloads expose no web
-address. So cloud takes the no-link fallback: number and title, no link. This is
-defined behaviour, not an unimplemented branch.
+**Cloud gives the address; nothing builds it.** On Cloud the number is written
+the way the board writes it, `<project_key>-<n>`, so the reference reads
+`[CLOUD-42 — <title>](https://app.example.com/t/CLOUD-42)`, its link the task's
+`url`. `read-items.sh` writes that `url` on the item's `url:` line when the task
+carries a plain http(s) address. A task with no `url` — a deployment with no
+public origin configured — takes the no-link fallback, `CLOUD-42 — <title>`, and
+that is defined behaviour: nothing reports an error.
 
 > **Never construct a browser URL from the API host.** An API base is not a web
 > origin; the guess is wrong more often than right, and a wrong link sends the
-> user somewhere that does not exist. When the Cloud side ships a web address as
-> a field on the task payload, this branch renders it — no change to the shape
-> above.
+> user somewhere that does not exist. The `url` the API returns is the only Cloud
+> link.
 
 ## Degradation
 

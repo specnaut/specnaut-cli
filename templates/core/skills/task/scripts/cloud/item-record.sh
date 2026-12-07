@@ -8,6 +8,7 @@
 #   item         the task number, as a string
 #   title, body  the task's `title` and `body`
 #   created      the task's `createdAt`; null without one
+#   url          the task's `url`, its web address; null without one
 #   author, association, by_viewer
 #                CANNOT be read: a task payload names no author. null.
 #   sizes        the task's `size`, upper-cased (the API carries `m`, `xl`, …)
@@ -63,6 +64,7 @@ record() {
     { item: $item,
       title: ($t.title // ""),
       created: ($t.createdAt // null),
+      url: ($t.url // null),
       body: ($t.body // ""),
       author: null,
       association: null,

@@ -16,7 +16,7 @@ pipes into `jq` runs after `set -o pipefail`, so a failed call is never read as 
 | `estimate <id>` | Estimate complexity |
 | `status` | Dashboard summary |
 | `brief <id>` | Product-owner business brief |
-| `kanban [--no-open]` | Show the backend's **board** address as a link and, without `--no-open`, open it with the platform's opener (`open` on macOS, `xdg-open` on Linux, `start ""` on Windows). Nothing else: no read, no dispatch, no write. |
+| `kanban [--no-open]` | Show the backend's **board** address as a link and, without `--no-open`, open it with the platform's opener (`open` on macOS, `xdg-open` on Linux, `start ""` on Windows). A **board** that gives no address: say the board has none to open, and open nothing. Nothing else: no read, no dispatch, no write. |
 | `<number>` | The session protocol with the verb `show`; when it is in progress, point to `/task resume <number>` |
 
 ## The session protocol — every product-owner dispatch
@@ -242,7 +242,7 @@ PATH. `<key>` is `project_key`.
 | **open children** | `bash .specnaut/scripts/backlog/request.sh GET "/tasks?projectKey={project}&parentNumber=$(jq -j .target <l>)" \| jq --arg done '<done id>' '.tasks[] \| select(.columnId != $done) \| .number'`, the done id from **columns** |
 | **parent** | `bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \| jq '.task.parentNumber // empty'` — empty: no parent |
 | **close** | the move to the done column with its reason: `jq --arg k <key> --slurpfile c <d>/columns.json '{projectKey: $k, number: .target, status: ($c[0].columns \| max_by(.order) \| .name), closeReason: .reason}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null` |
-| **board** | no browser address yet: say "open the board from the Specnaut Cloud web app", never one made from `api_url` |
+| **board** | `bash .specnaut/scripts/backlog/request.sh GET /projects \| jq -r --arg k <key> 'first(.projects[] \| select((.key \| ascii_downcase) == ($k \| ascii_downcase)) \| .url // empty)'` prints the board's address as the API gives it, which `request.sh` keeps only when it is a plain http(s) one. Nothing printed (a deployment with no public origin): there is no address — never make one from `api_url` |
 
 ### Stage reconcile (poll model)
 

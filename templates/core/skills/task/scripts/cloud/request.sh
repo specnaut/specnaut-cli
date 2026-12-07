@@ -128,11 +128,13 @@ esac
 
 # shellcheck source=./_issue_text.sh
 . "$here/_issue_text.sh"
+# Every `url` (a task's, a board's) is kept only as a plain web address, else null: the
+# session links to it, and `/task kanban` opens the board's.
 CLOUD_JSON="$ISSUE_TEXT_JQ"'
   def clean:
     if type == "object" then
       with_entries(.key as $k
-        | .value |= (if $k == "body" and type == "string" then body else clean end)
+        | .value |= (if $k == "body" and type == "string" then body elif $k == "url" then web_url else clean end)
         | .key |= text)
     elif type == "array" then map(clean)
     elif type == "string" then text

@@ -2059,7 +2059,7 @@ pipes into \`jq\` runs after \`set -o pipefail\`, so a failed call is never read
 | \`estimate <id>\` | Estimate complexity |
 | \`status\` | Dashboard summary |
 | \`brief <id>\` | Product-owner business brief |
-| \`kanban [--no-open]\` | Show the backend's **board** address as a link and, without \`--no-open\`, open it with the platform's opener (\`open\` on macOS, \`xdg-open\` on Linux, \`start ""\` on Windows). Nothing else: no read, no dispatch, no write. |
+| \`kanban [--no-open]\` | Show the backend's **board** address as a link and, without \`--no-open\`, open it with the platform's opener (\`open\` on macOS, \`xdg-open\` on Linux, \`start ""\` on Windows). A **board** that gives no address: say the board has none to open, and open nothing. Nothing else: no read, no dispatch, no write. |
 | \`<number>\` | The session protocol with the verb \`show\`; when it is in progress, point to \`/task resume <number>\` |
 
 ## The session protocol — every product-owner dispatch
@@ -2285,7 +2285,7 @@ PATH. \`<key>\` is \`project_key\`.
 | **open children** | \`bash .specnaut/scripts/backlog/request.sh GET "/tasks?projectKey={project}&parentNumber=\$(jq -j .target <l>)" \\| jq --arg done '<done id>' '.tasks[] \\| select(.columnId != \$done) \\| .number'\`, the done id from **columns** |
 | **parent** | \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \\| jq '.task.parentNumber // empty'\` — empty: no parent |
 | **close** | the move to the done column with its reason: \`jq --arg k <key> --slurpfile c <d>/columns.json '{projectKey: \$k, number: .target, status: (\$c[0].columns \\| max_by(.order) \\| .name), closeReason: .reason}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` |
-| **board** | no browser address yet: say "open the board from the Specnaut Cloud web app", never one made from \`api_url\` |
+| **board** | \`bash .specnaut/scripts/backlog/request.sh GET /projects \\| jq -r --arg k <key> 'first(.projects[] \\| select((.key \\| ascii_downcase) == (\$k \\| ascii_downcase)) \\| .url // empty)'\` prints the board's address as the API gives it, which \`request.sh\` keeps only when it is a plain http(s) one. Nothing printed (a deployment with no public origin): there is no address — never make one from \`api_url\` |
 
 ### Stage reconcile (poll model)
 
@@ -4149,21 +4149,23 @@ Build the URL from those, by this table and nothing else.
 | \`github\` | \`https://github.com/<repo>/issues/<n>\` | \`repo\` |
 | \`gitlab\` | \`<host>/<path>/-/issues/<n>\` | \`host\` + \`project_id\` |
 | \`local\` | relative path \`.specnaut/backlog/<n>-<slug>.md\` | the task file on disk |
-| \`cloud\` | *no link* — see below | — |
+| \`cloud\` | the task's \`url\`, as the API returns it | the item's \`url:\` line in the items file |
 
 **GitLab \`project_id\` is the \`group/project\` path**, never a numeric id, so it
 links directly.
 
-**Cloud has no browser URL today** and is deliberately deferred. Its config
-carries an API base and a project key, and the task payloads expose no web
-address. So cloud takes the no-link fallback: number and title, no link. This is
-defined behaviour, not an unimplemented branch.
+**Cloud gives the address; nothing builds it.** On Cloud the number is written
+the way the board writes it, \`<project_key>-<n>\`, so the reference reads
+\`[CLOUD-42 — <title>](https://app.example.com/t/CLOUD-42)\`, its link the task's
+\`url\`. \`read-items.sh\` writes that \`url\` on the item's \`url:\` line when the task
+carries a plain http(s) address. A task with no \`url\` — a deployment with no
+public origin configured — takes the no-link fallback, \`CLOUD-42 — <title>\`, and
+that is defined behaviour: nothing reports an error.
 
 > **Never construct a browser URL from the API host.** An API base is not a web
 > origin; the guess is wrong more often than right, and a wrong link sends the
-> user somewhere that does not exist. When the Cloud side ships a web address as
-> a field on the task payload, this branch renders it — no change to the shape
-> above.
+> user somewhere that does not exist. The \`url\` the API returns is the only Cloud
+> link.
 
 ## Degradation
 
@@ -6827,6 +6829,8 @@ exit "\$status"
 #     line each, each checked against its shape: item, created, status, size,
 #     priority, state, closed_reason, association, by_viewer, comments. A value
 #     outside its shape is not written on its line; it becomes a block below.
+#     Then \`url\`, only when the record carries a web address (\`_issue_text.sh\`'s
+#     web_url; Cloud's task \`url\`): anything else is no line, and no link.
 #   - every field another person can write — title, body, each comment — as
 #       <untrusted-issue-text nonce="N" item="42" field="comment" author="login" association="NONE" by_viewer="false">
 #       "the value, JSON-encoded on one line"
@@ -6930,6 +6934,7 @@ PROGRAM='
         "association: \\(\$r.association | assoc)",
         "by_viewer: \\(\$r.by_viewer | viewer)",
         "comments: \\(if \$r.comments == null then "unreadable" else \$r.comments | length end)",
+        (\$r.url | web_url // empty | "url: \\(.)"),
         (\$r.title | block(\$n; "title"; \$r; 512)),
         (\$r.body | block(\$n; "body"; \$r; 65536)),
         (\$r.comments // [] | .[] | . as \$c | .body | block(\$n; "comment"; \$c; 16384)))
@@ -6975,8 +6980,14 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
 #   body       lines kept: U+2028-2029 become a newline; tab and newline stay
 #   inert_body body, kept to inert characters — the form issue text takes
 #              before a reader that acts on what it reads sees it
+#   web_url    the value if it is a web address a reader may link to or open,
+#              else null: http(s)://, a host starting with a letter or digit,
+#              then letters, digits and - . _ ~ / : % ? = & + , only, 2048 at
+#              most. No userinfo (@), nothing Markdown or a shell ends a link at.
+#              A tracker's address is rendered, never built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
+# shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.
 ISSUE_TEXT_JQ='
   def printable: . >= 32 and (. < 127 or . > 159)
     and (. < 8206 or . > 8207) and (. < 8232 or . > 8238) and (. < 8294 or . > 8297);
@@ -6985,6 +6996,12 @@ ISSUE_TEXT_JQ='
   def text: explode | map(if . == 9 or . == 10 or . == 8232 or . == 8233 then 32 else . end | select(printable)) | implode;
   def body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(printable or . == 9 or . == 10)) | implode;
   def inert_body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(inert or . == 9 or . == 10)) | implode;
+  def web_url: def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+    if type != "string" or length > 2048 then null
+    else (if startswith("https://") then .[8:] elif startswith("http://") then .[7:] else "" end | explode) as \$c
+      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(\$c[]; alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 37, 63, 61, 38, 43, 44; . == \$x)))
+        then . else null end
+    end;
 '
 `,
     executable: true,
@@ -7644,6 +7661,8 @@ exit "\$status"
 #     line each, each checked against its shape: item, created, status, size,
 #     priority, state, closed_reason, association, by_viewer, comments. A value
 #     outside its shape is not written on its line; it becomes a block below.
+#     Then \`url\`, only when the record carries a web address (\`_issue_text.sh\`'s
+#     web_url; Cloud's task \`url\`): anything else is no line, and no link.
 #   - every field another person can write — title, body, each comment — as
 #       <untrusted-issue-text nonce="N" item="42" field="comment" author="login" association="NONE" by_viewer="false">
 #       "the value, JSON-encoded on one line"
@@ -7747,6 +7766,7 @@ PROGRAM='
         "association: \\(\$r.association | assoc)",
         "by_viewer: \\(\$r.by_viewer | viewer)",
         "comments: \\(if \$r.comments == null then "unreadable" else \$r.comments | length end)",
+        (\$r.url | web_url // empty | "url: \\(.)"),
         (\$r.title | block(\$n; "title"; \$r; 512)),
         (\$r.body | block(\$n; "body"; \$r; 65536)),
         (\$r.comments // [] | .[] | . as \$c | .body | block(\$n; "comment"; \$c; 16384)))
@@ -7792,8 +7812,14 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
 #   body       lines kept: U+2028-2029 become a newline; tab and newline stay
 #   inert_body body, kept to inert characters — the form issue text takes
 #              before a reader that acts on what it reads sees it
+#   web_url    the value if it is a web address a reader may link to or open,
+#              else null: http(s)://, a host starting with a letter or digit,
+#              then letters, digits and - . _ ~ / : % ? = & + , only, 2048 at
+#              most. No userinfo (@), nothing Markdown or a shell ends a link at.
+#              A tracker's address is rendered, never built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
+# shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.
 ISSUE_TEXT_JQ='
   def printable: . >= 32 and (. < 127 or . > 159)
     and (. < 8206 or . > 8207) and (. < 8232 or . > 8238) and (. < 8294 or . > 8297);
@@ -7802,6 +7828,12 @@ ISSUE_TEXT_JQ='
   def text: explode | map(if . == 9 or . == 10 or . == 8232 or . == 8233 then 32 else . end | select(printable)) | implode;
   def body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(printable or . == 9 or . == 10)) | implode;
   def inert_body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(inert or . == 9 or . == 10)) | implode;
+  def web_url: def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+    if type != "string" or length > 2048 then null
+    else (if startswith("https://") then .[8:] elif startswith("http://") then .[7:] else "" end | explode) as \$c
+      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(\$c[]; alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 37, 63, 61, 38, 43, 44; . == \$x)))
+        then . else null end
+    end;
 '
 `,
     executable: true,
@@ -8589,6 +8621,8 @@ exit "\$status"
 #     line each, each checked against its shape: item, created, status, size,
 #     priority, state, closed_reason, association, by_viewer, comments. A value
 #     outside its shape is not written on its line; it becomes a block below.
+#     Then \`url\`, only when the record carries a web address (\`_issue_text.sh\`'s
+#     web_url; Cloud's task \`url\`): anything else is no line, and no link.
 #   - every field another person can write — title, body, each comment — as
 #       <untrusted-issue-text nonce="N" item="42" field="comment" author="login" association="NONE" by_viewer="false">
 #       "the value, JSON-encoded on one line"
@@ -8692,6 +8726,7 @@ PROGRAM='
         "association: \\(\$r.association | assoc)",
         "by_viewer: \\(\$r.by_viewer | viewer)",
         "comments: \\(if \$r.comments == null then "unreadable" else \$r.comments | length end)",
+        (\$r.url | web_url // empty | "url: \\(.)"),
         (\$r.title | block(\$n; "title"; \$r; 512)),
         (\$r.body | block(\$n; "body"; \$r; 65536)),
         (\$r.comments // [] | .[] | . as \$c | .body | block(\$n; "comment"; \$c; 16384)))
@@ -8737,8 +8772,14 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
 #   body       lines kept: U+2028-2029 become a newline; tab and newline stay
 #   inert_body body, kept to inert characters — the form issue text takes
 #              before a reader that acts on what it reads sees it
+#   web_url    the value if it is a web address a reader may link to or open,
+#              else null: http(s)://, a host starting with a letter or digit,
+#              then letters, digits and - . _ ~ / : % ? = & + , only, 2048 at
+#              most. No userinfo (@), nothing Markdown or a shell ends a link at.
+#              A tracker's address is rendered, never built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
+# shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.
 ISSUE_TEXT_JQ='
   def printable: . >= 32 and (. < 127 or . > 159)
     and (. < 8206 or . > 8207) and (. < 8232 or . > 8238) and (. < 8294 or . > 8297);
@@ -8747,6 +8788,12 @@ ISSUE_TEXT_JQ='
   def text: explode | map(if . == 9 or . == 10 or . == 8232 or . == 8233 then 32 else . end | select(printable)) | implode;
   def body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(printable or . == 9 or . == 10)) | implode;
   def inert_body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(inert or . == 9 or . == 10)) | implode;
+  def web_url: def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+    if type != "string" or length > 2048 then null
+    else (if startswith("https://") then .[8:] elif startswith("http://") then .[7:] else "" end | explode) as \$c
+      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(\$c[]; alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 37, 63, 61, 38, 43, 44; . == \$x)))
+        then . else null end
+    end;
 '
 `,
     executable: true,
@@ -9468,6 +9515,8 @@ exit "\$status"
 #     line each, each checked against its shape: item, created, status, size,
 #     priority, state, closed_reason, association, by_viewer, comments. A value
 #     outside its shape is not written on its line; it becomes a block below.
+#     Then \`url\`, only when the record carries a web address (\`_issue_text.sh\`'s
+#     web_url; Cloud's task \`url\`): anything else is no line, and no link.
 #   - every field another person can write — title, body, each comment — as
 #       <untrusted-issue-text nonce="N" item="42" field="comment" author="login" association="NONE" by_viewer="false">
 #       "the value, JSON-encoded on one line"
@@ -9571,6 +9620,7 @@ PROGRAM='
         "association: \\(\$r.association | assoc)",
         "by_viewer: \\(\$r.by_viewer | viewer)",
         "comments: \\(if \$r.comments == null then "unreadable" else \$r.comments | length end)",
+        (\$r.url | web_url // empty | "url: \\(.)"),
         (\$r.title | block(\$n; "title"; \$r; 512)),
         (\$r.body | block(\$n; "body"; \$r; 65536)),
         (\$r.comments // [] | .[] | . as \$c | .body | block(\$n; "comment"; \$c; 16384)))
@@ -9616,8 +9666,14 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
 #   body       lines kept: U+2028-2029 become a newline; tab and newline stay
 #   inert_body body, kept to inert characters — the form issue text takes
 #              before a reader that acts on what it reads sees it
+#   web_url    the value if it is a web address a reader may link to or open,
+#              else null: http(s)://, a host starting with a letter or digit,
+#              then letters, digits and - . _ ~ / : % ? = & + , only, 2048 at
+#              most. No userinfo (@), nothing Markdown or a shell ends a link at.
+#              A tracker's address is rendered, never built (cli#874).
 #
 # Code points are numbers here: 8203 is U+200B, 917504 is U+E0000.
+# shellcheck disable=SC2016,SC2034  # A jq program, read by the scripts that source this file.
 ISSUE_TEXT_JQ='
   def printable: . >= 32 and (. < 127 or . > 159)
     and (. < 8206 or . > 8207) and (. < 8232 or . > 8238) and (. < 8294 or . > 8297);
@@ -9626,6 +9682,12 @@ ISSUE_TEXT_JQ='
   def text: explode | map(if . == 9 or . == 10 or . == 8232 or . == 8233 then 32 else . end | select(printable)) | implode;
   def body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(printable or . == 9 or . == 10)) | implode;
   def inert_body: explode | map(if . == 8232 or . == 8233 then 10 else . end | select(inert or . == 9 or . == 10)) | implode;
+  def web_url: def alnum: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122);
+    if type != "string" or length > 2048 then null
+    else (if startswith("https://") then .[8:] elif startswith("http://") then .[7:] else "" end | explode) as \$c
+      | if (\$c | length) > 0 and (\$c[0] | alnum) and all(\$c[]; alnum or (. as \$x | any(45, 46, 95, 126, 47, 58, 37, 63, 61, 38, 43, 44; . == \$x)))
+        then . else null end
+    end;
 '
 `,
     executable: true,
@@ -9646,6 +9708,7 @@ ISSUE_TEXT_JQ='
 #   item         the task number, as a string
 #   title, body  the task's \`title\` and \`body\`
 #   created      the task's \`createdAt\`; null without one
+#   url          the task's \`url\`, its web address; null without one
 #   author, association, by_viewer
 #                CANNOT be read: a task payload names no author. null.
 #   sizes        the task's \`size\`, upper-cased (the API carries \`m\`, \`xl\`, …)
@@ -9701,6 +9764,7 @@ record() {
     { item: \$item,
       title: (\$t.title // ""),
       created: (\$t.createdAt // null),
+      url: (\$t.url // null),
       body: (\$t.body // ""),
       author: null,
       association: null,
@@ -9859,11 +9923,13 @@ esac
 
 # shellcheck source=./_issue_text.sh
 . "\$here/_issue_text.sh"
+# Every \`url\` (a task's, a board's) is kept only as a plain web address, else null: the
+# session links to it, and \`/task kanban\` opens the board's.
 CLOUD_JSON="\$ISSUE_TEXT_JQ"'
   def clean:
     if type == "object" then
       with_entries(.key as \$k
-        | .value |= (if \$k == "body" and type == "string" then body else clean end)
+        | .value |= (if \$k == "body" and type == "string" then body elif \$k == "url" then web_url else clean end)
         | .key |= text)
     elif type == "array" then map(clean)
     elif type == "string" then text

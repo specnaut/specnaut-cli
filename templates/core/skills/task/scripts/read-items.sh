@@ -19,6 +19,8 @@
 #     line each, each checked against its shape: item, created, status, size,
 #     priority, state, closed_reason, association, by_viewer, comments. A value
 #     outside its shape is not written on its line; it becomes a block below.
+#     Then `url`, only when the record carries a web address (`_issue_text.sh`'s
+#     web_url; Cloud's task `url`): anything else is no line, and no link.
 #   - every field another person can write — title, body, each comment — as
 #       <untrusted-issue-text nonce="N" item="42" field="comment" author="login" association="NONE" by_viewer="false">
 #       "the value, JSON-encoded on one line"
@@ -122,6 +124,7 @@ PROGRAM='
         "association: \($r.association | assoc)",
         "by_viewer: \($r.by_viewer | viewer)",
         "comments: \(if $r.comments == null then "unreadable" else $r.comments | length end)",
+        ($r.url | web_url // empty | "url: \(.)"),
         ($r.title | block($n; "title"; $r; 512)),
         ($r.body | block($n; "body"; $r; 65536)),
         ($r.comments // [] | .[] | . as $c | .body | block($n; "comment"; $c; 16384)))

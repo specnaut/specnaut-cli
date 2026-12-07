@@ -152,3 +152,10 @@ Deno.test("the contract builds the URL from the configuration, and never from th
   assertStringIncludes(e.content, "| `github` | `https://github.com/<repo>/issues/<n>` | `repo` |");
   assertStringIncludes(e.content, "Never construct a browser URL from the API host.");
 });
+
+Deno.test("the cloud branch renders the url the API returns, and falls back without one (cli#874)", () => {
+  const e = entry("skill", CONTRACT)!;
+  assertStringIncludes(e.content, "| `cloud` | the task's `url`, as the API returns it |");
+  assertStringIncludes(e.content, "A task with no `url`");
+  assert(!e.content.includes("Cloud has no browser URL"), "the deferral is over");
+});

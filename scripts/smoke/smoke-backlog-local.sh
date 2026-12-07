@@ -43,6 +43,11 @@ check "read-items.sh hands the title as a nonce-delimited block, never a bare li
    grep -q "^<untrusted-issue-text nonce=\"[0-9a-f]\{32\}\" item=\"1\" field=\"title\"" "$f" &&
    ! grep -q "^title: " "$f"'
 rm -rf "$items_tmp"
+# cli#874: an address a tracker returns is linked or opened only when web_url keeps it.
+check "_issue_text.sh's web_url keeps a plain https address and drops any other" \
+  '. .specnaut/scripts/backlog/_issue_text.sh &&
+   [ "$(jq -rn "$ISSUE_TEXT_JQ \"https://example.com/t/K-1\" | web_url" | tr -d "\r")" = https://example.com/t/K-1 ] &&
+   [ "$(jq -n "$ISSUE_TEXT_JQ \"javascript:x\" | web_url" | tr -d "\r")" = null ]'
 
 echo
 check_context_file local
