@@ -12,11 +12,11 @@ import { roundedStat } from "../helpers/rounded_file_id.ts";
  */
 
 /** `fn` given `repo` (the tree's top, holding `bin`) and its sibling `outside`, made in turn. */
-async function siblings(fn: (repo: string, outside: string) => void) {
+async function siblings(fn: (repo: string, outside: string, tmp: string) => void) {
   const tmp = await Deno.realPath(await Deno.makeTempDir({ prefix: "identity-" }));
   try {
     for (const name of ["repo", join("repo", "bin"), "outside"]) await Deno.mkdir(join(tmp, name));
-    fn(join(tmp, "repo"), join(tmp, "outside"));
+    fn(join(tmp, "repo"), join(tmp, "outside"), tmp);
   } finally {
     await Deno.remove(tmp, { recursive: true });
   }
@@ -34,3 +34,38 @@ Deno.test("a folder in the tree is in it still when its file id is rounded", () 
       "is inside the repository",
     );
   }));
+
+const INSIDE = "is inside the repository";
+const WINDOWS = { ignore: Deno.build.os !== "windows" };
+
+/** A link outside the tree to its `bin`, judged with rounded ids: the link resolves into it. */
+function linkedIn(type?: "junction") {
+  return siblings((repo, _outside, tmp) => {
+    const link = join(tmp, "link");
+    Deno.symlinkSync(join(repo, "bin"), link, type === undefined ? undefined : { type });
+    assertEquals(entryInTree(link, repo, Deno.build.os, roundedStat), INSIDE);
+  });
+}
+
+Deno.test({
+  name: "a link outside the tree to a folder in it is in it when file ids are rounded",
+  ignore: Deno.build.os === "windows", // symlinks need a privilege Windows runners lack
+  fn: () => linkedIn(),
+});
+
+Deno.test({
+  ...WINDOWS,
+  name: "a junction outside the tree to a folder in it is in it when file ids are rounded",
+  fn: () => linkedIn("junction"),
+});
+
+Deno.test({
+  ...WINDOWS,
+  name: "the top spelled in another case is the top when file ids are rounded",
+  fn: () =>
+    siblings((repo, outside) => {
+      const top = join(repo, "..", "REPO");
+      assertEquals(entryInTree(join(repo, "bin"), top, "windows", roundedStat), INSIDE);
+      assertEquals(entryInTree(outside, top, "windows", roundedStat), undefined);
+    }),
+});
