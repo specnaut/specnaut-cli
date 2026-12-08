@@ -28,6 +28,9 @@ backlog_smoke_common() {
   for s in $RETIRED_BACKLOG_SCRIPTS; do
     check "$s not installed" "[ ! -e .specnaut/scripts/backlog/$s ]"
   done
+  [ "$backend" = cloud ] ||
+    check "no agent attribution on $backend (cli#882)" \
+      '[ ! -e .specnaut/scripts/backlog/attribute.sh ] && ! grep -q SPECNAUT_AGENT .claude/skills/task/SKILL.md'
   check "groom-rules.sh not installed (the groom re-reads its items instead)" \
     '[ ! -e .specnaut/scripts/bash/groom-rules.sh ]'
 

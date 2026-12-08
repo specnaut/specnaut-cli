@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# One request to Specnaut Cloud — the Cloud backend's only script besides the
-# shared read. `backlog.md` names every call the backend makes; this script
-# keeps the token where prose cannot: it comes from `specnaut cloud token` and
-# reaches curl on stdin, never on a command line and never on stdout.
+# One request to Specnaut Cloud — every Cloud script reaches it through this one.
+# `backlog.md` names every call the backend makes; this script keeps the token
+# where prose cannot: it comes from `specnaut cloud token` and reaches curl on
+# stdin, never on a command line and never on stdout.
 #
 # Usage: request.sh <method> <path> [< body.json]
-#   <method>  GET, POST, PATCH or DELETE
+#   <method>  GET, POST, PATCH, PUT or DELETE
 #   <path>    under the API base (`<api_url>/api/v1`), starting with `/`; every
 #             `{project}` in it is replaced by the configured project key:
 #             `request.sh GET '/tasks?projectKey={project}&number=42'`
-#   stdin     the JSON body of a POST or PATCH, sent from a private file; its
-#             `projectKey` must be the configured key
+#   stdin     the JSON body of a POST, PATCH or PUT, sent from a private file; its
+#             `projectKey` must be the configured key, and a PUT's `agent` the seat below
+# SPECNAUT_AGENT: the acting agent's seat (`developer`). A POST, PATCH or DELETE carries it as
+# X-Specnaut-Agent; one that is not a seat is said on stderr and left off, never fatal.
 # Output: the answer's JSON, each string kept to printable characters (a body
 # keeps its lines), per `_issue_text.sh` beside this file.
 # Exit: 0 · 2 usage, configuration, no token, no body or one naming another
-# project · 22 an HTTP error (a 429 or 503 once its retries are spent), a
+# project or agent · 22 an HTTP error (a 429 or 503 once its retries are spent), a
 # redirect (no request follows one), or an answer that is not JSON.
 #
 # Configuration: `api_url` and `project_key` in `.specnaut/backlog-config.yml`.
@@ -23,10 +25,10 @@
 # deployment may receive it, never the repository alone.
 set -euo pipefail
 
-usage() { echo "usage: request.sh <GET|POST|PATCH|DELETE> <path> [< body.json]" >&2; exit 2; }
+usage() { echo "usage: request.sh <GET|POST|PATCH|PUT|DELETE> <path> [< body.json]" >&2; exit 2; }
 [ "$#" -eq 2 ] || usage
 METHOD=$1
-case $METHOD in GET | POST | PATCH | DELETE) ;; *) usage ;; esac
+case $METHOD in GET | POST | PATCH | PUT | DELETE) ;; *) usage ;; esac
 here=$(CDPATH="" cd "$(dirname "$0")" && pwd)
 
 # jq_lf <jq args…> — jq, for every call in this script family (cli#701). A
@@ -108,14 +110,21 @@ if [[ $REQ_PATH == *[[:cntrl:]]* ]] ||
   exit 2
 fi
 
+# A seat, as the API takes it: lowercase words of letters and digits joined by `-`, a letter
+# first, 40 characters at most. Judged byte by byte (LC_ALL=C), as a whole string.
+AGENT=${SPECNAUT_AGENT:-} seat='^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+if [ -n "$AGENT" ] && ! (LC_ALL=C; [ "${#AGENT}" -le 40 ] && [[ $AGENT =~ $seat ]]); then
+  echo "request.sh: SPECNAUT_AGENT is not a seat; it is left off." >&2; AGENT=""
+fi
+
 # The body is read before the token is asked for: no body, no request.
 dir=$(mktemp -d "${TMPDIR:-/tmp}/cloud-body.XXXXXXXX") || { echo "request.sh: no temporary directory" >&2; exit 2; }
 trap 'rm -rf -- "$dir"' EXIT
 chmod 700 "$dir"
 # A native Windows curl opens a Windows path, not the one MSYS shows bash.
 cdir=$dir; if command -v cygpath >/dev/null 2>&1; then cdir=$(cygpath -m "$dir"); fi
-BODY_ARGS=()
-case $METHOD in POST | PATCH)
+REQ_ARGS=()
+case $METHOD in POST | PATCH | PUT)
   cat >"$dir/body.json" || { echo "request.sh: could not read the request body" >&2; exit 2; }
   [ -s "$dir/body.json" ] || { echo "request.sh: no request body on stdin; nothing was sent" >&2; exit 2; }
   # A read names its project through {project}, the configured key; a write names it in the
@@ -123,8 +132,12 @@ case $METHOD in POST | PATCH)
   # write reaches another project. The body is never echoed: it may hold issue text.
   jq_lf -e --arg k "$PROJECT_KEY" '.projectKey == $k' <"$dir/body.json" >/dev/null 2>&1 ||
     { echo "request.sh: the request body names another project than project_key; nothing was sent" >&2; exit 2; }
-  BODY_ARGS=(-H "Content-Type: application/json" --data-binary "@$cdir/body.json") ;;
+  # A PUT is an attribution: it names the acting agent, the one SPECNAUT_AGENT gives.
+  [ "$METHOD" != PUT ] || jq_lf -e --arg a "$AGENT" '$a != "" and .agent == $a' <"$dir/body.json" >/dev/null 2>&1 ||
+    { echo "request.sh: the request body names another agent than SPECNAUT_AGENT; nothing was sent" >&2; exit 2; }
+  REQ_ARGS=(-H "Content-Type: application/json" --data-binary "@$cdir/body.json") ;;
 esac
+case $METHOD in POST | PATCH | DELETE) [ -z "$AGENT" ] || REQ_ARGS+=(-H "X-Specnaut-Agent: $AGENT") ;; esac
 
 # A fresh access token (refreshed transparently; SPECNAUT_CLOUD_TOKEN for CI).
 # A failure has said why on stderr: logged out, Cloud unavailable, or a redirect.
@@ -161,7 +174,7 @@ while :; do
   rm -f -- "$dir/headers"; rc=0
   out=$(printf 'Authorization: Bearer %s\n' "$API_TOKEN" |
     curl -q -H @- -sS --connect-timeout 10 -D "$cdir/headers" -w '\n%{http_code}' -X "$METHOD" \
-      "${API_URL%/}/api/v1$REQ_PATH" ${BODY_ARGS[@]+"${BODY_ARGS[@]}"}) || rc=$?
+      "${API_URL%/}/api/v1$REQ_PATH" ${REQ_ARGS[@]+"${REQ_ARGS[@]}"}) || rc=$?
   [ "$rc" -eq 0 ] || exit "$rc"
   code=${out##*$'\n'}
   case $code in

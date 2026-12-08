@@ -92,8 +92,10 @@ const server = Deno.serve({
   // The request's path, not a file path: `pathname` is right here on every OS.
   const { origin, pathname: path } = new URL(req.url);
   const line = {
+    method: req.method,
     path,
     authorization: req.headers.get("authorization"),
+    agent: req.headers.get("x-specnaut-agent"),
     extra: req.headers.get("x-from-user-config"),
     body: await req.text(),
   };

@@ -6303,6 +6303,25 @@ backend's **list** and **board** commands may be run directly. The product owner
 decides what its "What you decide" section lists: the session neither asks the user those calls nor
 makes them (\`backlog.md\`, step 2).
 
+<!-- BEGIN: backend=cloud -->
+## The acting agent, on the Cloud board
+
+The board credits the agent that acts, by its seat: \`product-owner\` for a line of its plan, and for
+a phase its own — \`architect-expert\` for \`plan\`, \`developer\` for \`implement\` and \`merge\`,
+\`code-reviewer\` for \`review\`. \`<key>\` is \`project_key\` (\`backlog.md\`). Best-effort, all of it:
+\`attribute.sh\` always exits 0, and an \`attribute.sh: not sent\` line is reported, never retried.
+
+- **Every write.** A \`backlog.md\` row that writes runs after \`export SPECNAUT_AGENT=<seat>\`, in
+  the same Bash call (a variable does not outlive it).
+- **Status.** A phase acting on an item \`<n>\` runs \`SPECNAUT_AGENT=<seat> bash
+  .specnaut/scripts/backlog/attribute.sh status <key> <n> working <phase>\` when it starts and with
+  each commit it makes (Cloud forgets a working status after 30 minutes), and the same with \`idle\`
+  in place of \`working <phase>\` when it ends, however it ends.
+- **Verdicts.** When \`review\` reports, once per seat that reported, from that seat's own last
+  \`REVIEW SUMMARY\`: \`SPECNAUT_AGENT=<seat> bash .specnaut/scripts/backlog/attribute.sh verdict
+  <key> <n> <REVIEW_VERDICT> <CRITICAL_COUNT> <HIGH_COUNT> <MEDIUM_COUNT> <LOW_COUNT>\`.
+<!-- END: backend=cloud -->
+
 <!-- BEGIN: spec-autogen=on -->
 ## Auto-generate a task's spec at creation (cloud, opt-in)
 
@@ -9747,6 +9766,70 @@ ISSUE_TEXT_JQ='
   },
   {
     category: "backlog-script",
+    name: "attribute",
+    suffix: "attribute.sh",
+    content: `#!/usr/bin/env bash
+# Agent attribution on a Specnaut Cloud board, through \`request.sh\` beside it: the acting
+# agent's live status on a task, or a review seat's verdict. The agent is the seat
+# SPECNAUT_AGENT names, the one every write \`request.sh\` sends carries.
+#
+# Usage: attribute.sh status <key> <number> <working|idle> [<line>]
+#        attribute.sh verdict <key> <number> <pass|fail|needs_followup> [<critical> <high> <medium> <low>]
+#   <key>     \`project_key\`, as every Cloud row names it; \`request.sh\` holds it to the config
+#   <line>    shown beside a working status: control characters become spaces, then it is cut to
+#             120 characters. Cloud drops a working status not sent again within 30 minutes.
+#   counts    all four or none, each 0 to 10000
+#
+# Best-effort, always: attribution never fails what it reports on. Exit 0, whatever happens;
+# anything not sent is one \`attribute.sh: not sent: <why>\` line on stderr, after \`request.sh\`'s
+# own error when it is the one that refused.
+set -uo pipefail
+
+skip() { echo "attribute.sh: not sent: \$*" >&2; exit 0; }
+here=\$(CDPATH="" cd "\$(dirname "\$0")" && pwd) || skip "the script's directory cannot be read"
+# shellcheck source=../../../specnaut/scripts/bash/common.sh
+. "\$here/../bash/common.sh" || skip "the shared helpers cannot be read"
+[ "\$#" -ge 4 ] || skip "usage: attribute.sh <status|verdict> <key> <number> <state|verdict> [...]"
+kind=\$1 key=\$2 number=\$3 value=\$4
+shift 4
+[ -n "\${SPECNAUT_AGENT:-}" ] || skip "SPECNAUT_AGENT names no agent"
+nat='^[1-9][0-9]{0,8}\$' count='^(0|[1-9][0-9]{0,4})\$'
+[[ \$number =~ \$nat ]] || skip "not a task number: \$(printf '%q' "\$number")"
+
+case \$kind:\$value in
+  status:working | status:idle)
+    [ "\$#" -le 1 ] || skip "a status takes one line at most"
+    path=/tasks/agent-status
+    # A control character or a line or paragraph separator is a space; the cut counts a
+    # character beyond U+FFFF twice, as a UTF-16 reader does, so no reader counts past 120.
+    body=\$(jq_lf -n --arg k "\$key" --argjson n "\$number" --arg a "\$SPECNAUT_AGENT" --arg s "\$value" \\
+      --arg l "\${1-}" --argjson has "\$#" '{projectKey: \$k, number: \$n, agent: \$a, state: \$s}
+        + if \$has == 0 then {} else {line: ([foreach (\$l | explode[] | if . < 32 or (. >= 127
+          and . < 160) or . == 8232 or . == 8233 then 32 else . end) as \$c
+          (0; . + (if \$c > 65535 then 2 else 1 end); select(. <= 120) | \$c)] | implode)} end') ;;
+  verdict:pass | verdict:fail | verdict:needs_followup)
+    [ "\$#" -eq 0 ] || [ "\$#" -eq 4 ] || skip "a verdict takes all four counts or none"
+    for c in "\$@"; do
+      [[ \$c =~ \$count ]] && [ "\$c" -le 10000 ] || skip "not a count from 0 to 10000: \$(printf '%q' "\$c")"
+    done
+    path=/tasks/review-verdict
+    body=\$(jq_lf -n --arg k "\$key" --argjson n "\$number" --arg a "\$SPECNAUT_AGENT" --arg v "\$value" \\
+      --arg c "\$*" '{projectKey: \$k, number: \$n, agent: \$a, verdict: \$v}
+        + if \$c == "" then {} else {counts: (\$c | split(" ") | map(tonumber)
+          | {critical: .[0], high: .[1], medium: .[2], low: .[3]})} end') ;;
+  *) skip "neither a status (working, idle) nor a verdict (pass, fail, needs_followup): \$(printf '%q' "\$kind \$value")" ;;
+esac
+[ -n "\$body" ] || skip "jq could not build the request"
+
+printf '%s\\n' "\$body" | bash "\$here/request.sh" PUT "\$path" >/dev/null ||
+  skip "Specnaut Cloud did not take it (request.sh exit \$?)"
+`,
+    executable: true,
+    backend: "cloud",
+    skipIfExists: false,
+  },
+  {
+    category: "backlog-script",
     name: "item-record",
     suffix: "item-record.sh",
     content: `#!/usr/bin/env bash
@@ -9856,22 +9939,24 @@ printf '%s' "\$RECORDS"
     name: "request",
     suffix: "request.sh",
     content: `#!/usr/bin/env bash
-# One request to Specnaut Cloud — the Cloud backend's only script besides the
-# shared read. \`backlog.md\` names every call the backend makes; this script
-# keeps the token where prose cannot: it comes from \`specnaut cloud token\` and
-# reaches curl on stdin, never on a command line and never on stdout.
+# One request to Specnaut Cloud — every Cloud script reaches it through this one.
+# \`backlog.md\` names every call the backend makes; this script keeps the token
+# where prose cannot: it comes from \`specnaut cloud token\` and reaches curl on
+# stdin, never on a command line and never on stdout.
 #
 # Usage: request.sh <method> <path> [< body.json]
-#   <method>  GET, POST, PATCH or DELETE
+#   <method>  GET, POST, PATCH, PUT or DELETE
 #   <path>    under the API base (\`<api_url>/api/v1\`), starting with \`/\`; every
 #             \`{project}\` in it is replaced by the configured project key:
 #             \`request.sh GET '/tasks?projectKey={project}&number=42'\`
-#   stdin     the JSON body of a POST or PATCH, sent from a private file; its
-#             \`projectKey\` must be the configured key
+#   stdin     the JSON body of a POST, PATCH or PUT, sent from a private file; its
+#             \`projectKey\` must be the configured key, and a PUT's \`agent\` the seat below
+# SPECNAUT_AGENT: the acting agent's seat (\`developer\`). A POST, PATCH or DELETE carries it as
+# X-Specnaut-Agent; one that is not a seat is said on stderr and left off, never fatal.
 # Output: the answer's JSON, each string kept to printable characters (a body
 # keeps its lines), per \`_issue_text.sh\` beside this file.
 # Exit: 0 · 2 usage, configuration, no token, no body or one naming another
-# project · 22 an HTTP error (a 429 or 503 once its retries are spent), a
+# project or agent · 22 an HTTP error (a 429 or 503 once its retries are spent), a
 # redirect (no request follows one), or an answer that is not JSON.
 #
 # Configuration: \`api_url\` and \`project_key\` in \`.specnaut/backlog-config.yml\`.
@@ -9880,10 +9965,10 @@ printf '%s' "\$RECORDS"
 # deployment may receive it, never the repository alone.
 set -euo pipefail
 
-usage() { echo "usage: request.sh <GET|POST|PATCH|DELETE> <path> [< body.json]" >&2; exit 2; }
+usage() { echo "usage: request.sh <GET|POST|PATCH|PUT|DELETE> <path> [< body.json]" >&2; exit 2; }
 [ "\$#" -eq 2 ] || usage
 METHOD=\$1
-case \$METHOD in GET | POST | PATCH | DELETE) ;; *) usage ;; esac
+case \$METHOD in GET | POST | PATCH | PUT | DELETE) ;; *) usage ;; esac
 here=\$(CDPATH="" cd "\$(dirname "\$0")" && pwd)
 
 # jq_lf <jq args…> — jq, for every call in this script family (cli#701). A
@@ -9965,14 +10050,21 @@ if [[ \$REQ_PATH == *[[:cntrl:]]* ]] ||
   exit 2
 fi
 
+# A seat, as the API takes it: lowercase words of letters and digits joined by \`-\`, a letter
+# first, 40 characters at most. Judged byte by byte (LC_ALL=C), as a whole string.
+AGENT=\${SPECNAUT_AGENT:-} seat='^[a-z][a-z0-9]*(-[a-z0-9]+)*\$'
+if [ -n "\$AGENT" ] && ! (LC_ALL=C; [ "\${#AGENT}" -le 40 ] && [[ \$AGENT =~ \$seat ]]); then
+  echo "request.sh: SPECNAUT_AGENT is not a seat; it is left off." >&2; AGENT=""
+fi
+
 # The body is read before the token is asked for: no body, no request.
 dir=\$(mktemp -d "\${TMPDIR:-/tmp}/cloud-body.XXXXXXXX") || { echo "request.sh: no temporary directory" >&2; exit 2; }
 trap 'rm -rf -- "\$dir"' EXIT
 chmod 700 "\$dir"
 # A native Windows curl opens a Windows path, not the one MSYS shows bash.
 cdir=\$dir; if command -v cygpath >/dev/null 2>&1; then cdir=\$(cygpath -m "\$dir"); fi
-BODY_ARGS=()
-case \$METHOD in POST | PATCH)
+REQ_ARGS=()
+case \$METHOD in POST | PATCH | PUT)
   cat >"\$dir/body.json" || { echo "request.sh: could not read the request body" >&2; exit 2; }
   [ -s "\$dir/body.json" ] || { echo "request.sh: no request body on stdin; nothing was sent" >&2; exit 2; }
   # A read names its project through {project}, the configured key; a write names it in the
@@ -9980,8 +10072,12 @@ case \$METHOD in POST | PATCH)
   # write reaches another project. The body is never echoed: it may hold issue text.
   jq_lf -e --arg k "\$PROJECT_KEY" '.projectKey == \$k' <"\$dir/body.json" >/dev/null 2>&1 ||
     { echo "request.sh: the request body names another project than project_key; nothing was sent" >&2; exit 2; }
-  BODY_ARGS=(-H "Content-Type: application/json" --data-binary "@\$cdir/body.json") ;;
+  # A PUT is an attribution: it names the acting agent, the one SPECNAUT_AGENT gives.
+  [ "\$METHOD" != PUT ] || jq_lf -e --arg a "\$AGENT" '\$a != "" and .agent == \$a' <"\$dir/body.json" >/dev/null 2>&1 ||
+    { echo "request.sh: the request body names another agent than SPECNAUT_AGENT; nothing was sent" >&2; exit 2; }
+  REQ_ARGS=(-H "Content-Type: application/json" --data-binary "@\$cdir/body.json") ;;
 esac
+case \$METHOD in POST | PATCH | DELETE) [ -z "\$AGENT" ] || REQ_ARGS+=(-H "X-Specnaut-Agent: \$AGENT") ;; esac
 
 # A fresh access token (refreshed transparently; SPECNAUT_CLOUD_TOKEN for CI).
 # A failure has said why on stderr: logged out, Cloud unavailable, or a redirect.
@@ -10018,7 +10114,7 @@ while :; do
   rm -f -- "\$dir/headers"; rc=0
   out=\$(printf 'Authorization: Bearer %s\\n' "\$API_TOKEN" |
     curl -q -H @- -sS --connect-timeout 10 -D "\$cdir/headers" -w '\\n%{http_code}' -X "\$METHOD" \\
-      "\${API_URL%/}/api/v1\$REQ_PATH" \${BODY_ARGS[@]+"\${BODY_ARGS[@]}"}) || rc=\$?
+      "\${API_URL%/}/api/v1\$REQ_PATH" \${REQ_ARGS[@]+"\${REQ_ARGS[@]}"}) || rc=\$?
   [ "\$rc" -eq 0 ] || exit "\$rc"
   code=\${out##*\$'\\n'}
   case \$code in

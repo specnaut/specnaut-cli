@@ -54,7 +54,7 @@ Deno.test("request.sh: a path that is not a plain API path, or a write with no b
         [["GET", "/tasks x"], ""],
         [["GET", "/@evil.example/x"], ""],
         [["DELETE"], ""],
-        [["PUT", "/tasks"], BODY],
+        [["OPTIONS", "/tasks"], BODY],
         [["POST", "/tasks"], ""],
       ] as [string[], string][]
     ) {

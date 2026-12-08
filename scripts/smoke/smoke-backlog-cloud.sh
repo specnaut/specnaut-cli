@@ -20,7 +20,7 @@ cd "$DIR"
 
 check "credentials are NOT written into the config" \
   '! grep -qiE "token|secret|password|api_key" .specnaut/backlog-config.yml'
-backlog_smoke_common cloud request.sh
+backlog_smoke_common cloud request.sh _retry_wait.sh attribute.sh
 
 check "the read and the scan this backend runs ship beside its scripts" \
   '[ -x .specnaut/scripts/backlog/item-record.sh ] && [ -x .specnaut/scripts/backlog/secret-scan.sh ] && [ -x .specnaut/scripts/backlog/plan-check.sh ] && [ -x .specnaut/scripts/backlog/read-items.sh ]'
@@ -49,6 +49,16 @@ check "tasks.sh ships beside request.sh, and the list rows read through it" \
 check "a filter tasks.sh owns is refused before a token is asked for" \
   'out=$(PATH="/nonexistent:$PATH" bash .specnaut/scripts/backlog/tasks.sh cursor=x 2>&1); rc=$?;
    [ $rc = 2 ] && printf "%s" "$out" | grep -q "set by tasks.sh itself"'
+
+echo
+echo "═══ cli#882  cloud: the acting agent is credited, best-effort ═══"
+check "the task skill names the seat on every write, the status and the verdicts" \
+  'grep -qF "export SPECNAUT_AGENT=<seat>" .claude/skills/task/SKILL.md &&
+   grep -qF "attribute.sh status <key> <n>" .claude/skills/task/SKILL.md &&
+   grep -qF "attribute.sh verdict" .claude/skills/task/SKILL.md'
+check "an attribution that cannot be sent exits 0 and says so" \
+  'out=$(SPECNAUT_AGENT=developer PATH="/nonexistent:$PATH" bash .specnaut/scripts/backlog/attribute.sh status K 1 working smoke 2>&1) &&
+   printf "%s" "$out" | grep -q "attribute.sh: not sent"'
 
 echo
 check_context_file cloud

@@ -13,8 +13,11 @@ const BASH = fromFileUrl(new URL("../../templates/core/specnaut/scripts/bash", i
 export const TOKEN = "tok-Secret.123";
 
 export type StubRequest = {
+  method: string;
   path: string;
   authorization: string | null;
+  /** The X-Specnaut-Agent header: the acting agent's seat. */
+  agent: string | null;
   extra: string | null;
   body: string;
 };

@@ -503,6 +503,14 @@
     },
     {
       "category": "backlog-script",
+      "name": "attribute",
+      "suffix": "attribute.sh",
+      "source": "core/skills/task/scripts/cloud/attribute.sh",
+      "executable": true,
+      "backend": "cloud"
+    },
+    {
+      "category": "backlog-script",
       "name": "item-record",
       "suffix": "item-record.sh",
       "source": "core/skills/task/scripts/cloud/item-record.sh",
