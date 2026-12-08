@@ -24,10 +24,14 @@ function pagedFetch(pages: Record<string, unknown>, status = 200) {
     auth.push(new Headers(init?.headers).get("Authorization"));
     const body = pages[url];
     return Promise.resolve(
-      new Response(JSON.stringify(body ?? { error: "no such page" }), {
-        status: body === undefined ? 404 : status,
-        headers: { "Content-Type": "application/json" },
-      }),
+      // A string is sent as the body itself: "" is a 200 with no body.
+      new Response(
+        typeof body === "string" ? body : JSON.stringify(body ?? { error: "no such page" }),
+        {
+          status: body === undefined ? 404 : status,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
     );
   }) as typeof fetch;
   return { fn, urls, auth };
@@ -103,6 +107,22 @@ Deno.test("listTasks: more pages and no cursor, or a hasMore that is no boolean,
     const e = await assertRejects(() => new CloudClient(API, fn).listTasks("AT", "K"));
     assertStringIncludes(String(e), "the task list", JSON.stringify(page));
     assertEquals(urls, [LIST], JSON.stringify(page));
+  }
+});
+
+/** readJson reads a body that is no JSON object as `{}`: no task list, so no page of the board. */
+Deno.test("listTasks: a page with no task list rejects, a later one too", async () => {
+  for (
+    const [first, second] of [
+      [{ ok: true, hasMore: false }, undefined],
+      [{ ok: true, tasks: { number: 5 } }, undefined],
+      [{ ok: true, tasks: [task(5)], hasMore: true, cursor: "p1" }, ""],
+      [{ ok: true, tasks: [task(5)], hasMore: true, cursor: "p1" }, { ok: true, hasMore: false }],
+    ]
+  ) {
+    const { fn } = pagedFetch({ [LIST]: first, [`${LIST}&cursor=p1`]: second });
+    const e = await assertRejects(() => new CloudClient(API, fn).listTasks("AT", "K"));
+    assertStringIncludes(String(e), "no task list", JSON.stringify([first, second]));
   }
 });
 

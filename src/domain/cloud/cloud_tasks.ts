@@ -39,8 +39,12 @@ export function encodeCursor(cursor: string): string {
   );
 }
 
-/** The cursor of the page after `page`, or null when it is the last; throws when it cannot say. */
+/**
+ * The cursor of the page after `page`, or null when it is the last; throws when it cannot say, or
+ * when `page` holds no task list (readJson reads an empty or non-JSON 200 as `{}`).
+ */
 function nextCursor(page: Record<string, unknown>): string | null {
+  if (!Array.isArray(page.tasks)) throw new Error("a page of the task list has no task list");
   if (page.hasMore === false || page.hasMore === undefined || page.hasMore === null) return null;
   if (page.hasMore !== true) throw new Error("the task list's hasMore is not true or false");
   if (typeof page.cursor !== "string" || page.cursor === "") {
@@ -66,7 +70,7 @@ export async function everyTaskPage(
     pages.push(page);
     cursor = nextCursor(page);
     if (cursor === null) return pages;
-    if (seen.has(cursor)) throw new Error("the task list repeated a page cursor");
+    if (seen.has(cursor)) throw new Error("the task list repeated a cursor the API already gave");
     if (pages.length >= MAX_TASK_PAGES) {
       throw new Error(`the task list runs past ${MAX_TASK_PAGES} pages`);
     }
