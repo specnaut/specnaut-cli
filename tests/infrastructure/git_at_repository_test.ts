@@ -1,6 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { join } from "@std/path";
-import { atRepository } from "../../src/infrastructure/git_path.ts";
+import { atRepository } from "../../src/infrastructure/git_at_repository.ts";
 import { UNTRUSTED_GIT_FLAGS } from "../../src/infrastructure/untrusted_git_flags.ts";
 
 /**

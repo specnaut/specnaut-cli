@@ -1,5 +1,6 @@
 import type { GitAdapter } from "../application/ports.ts";
-import { atRepository, type Dropped, filterGitPath, gitMissing } from "./git_path.ts";
+import { atRepository } from "./git_at_repository.ts";
+import { type Dropped, filterGitPath, gitMissing } from "./git_path.ts";
 import { startOutside } from "./neutral_folder.ts";
 import { programOnPath } from "./program_on_path.ts";
 import { UNREACHABLE } from "./fs_containment.ts";
