@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { join } from "@std/path";
 import { entryInTree } from "../../src/infrastructure/git_path.ts";
+import { roundedStat } from "../helpers/rounded_file_id.ts";
 
 /**
  * A PATH entry is in the tree when a folder it names is the tree's top, compared by device and
@@ -9,12 +10,6 @@ import { entryInTree } from "../../src/infrastructure/git_path.ts";
  * rounded away, and folders made one after the other share one number. These cases stat the real
  * folders and report the id as Deno would there, so they run on every platform.
  */
-
-/** An NTFS file index — reuse count 40, record `record` — as Deno reads it into a number. */
-const ntfsIndex = (record: bigint) => Number((40n << 48n) | record);
-
-/** The real folder's stat, its file id as Deno would read two neighbours' on Windows: one number. */
-const rounded = (p: string) => ({ ...Deno.statSync(p), ino: ntfsIndex(1000n) });
 
 /** `fn` given `repo` (the tree's top, holding `bin`) and its sibling `outside`, made in turn. */
 async function siblings(fn: (repo: string, outside: string) => void) {
@@ -27,19 +22,15 @@ async function siblings(fn: (repo: string, outside: string) => void) {
   }
 }
 
-Deno.test("two NTFS records side by side read as one number past 2^53", () => {
-  assertEquals(ntfsIndex(1000n), ntfsIndex(1001n));
-});
-
 Deno.test("a folder whose rounded file id is the top's is not in the tree", () =>
   siblings((repo, outside) => {
-    assertEquals(entryInTree(outside, repo, Deno.build.os, rounded), undefined);
+    assertEquals(entryInTree(outside, repo, Deno.build.os, roundedStat), undefined);
   }));
 
 Deno.test("a folder in the tree is in it still when its file id is rounded", () =>
   siblings((repo) => {
     assertEquals(
-      entryInTree(join(repo, "bin"), repo, Deno.build.os, rounded),
+      entryInTree(join(repo, "bin"), repo, Deno.build.os, roundedStat),
       "is inside the repository",
     );
   }));

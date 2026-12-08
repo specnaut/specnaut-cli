@@ -1,3 +1,4 @@
+import { exactFileId } from "./file_id.ts";
 import { changedStagedEntryRefusal } from "./fs_refusals.ts";
 
 /**
@@ -11,7 +12,7 @@ import { changedStagedEntryRefusal } from "./fs_refusals.ts";
  * Per platform: Linux and macOS report the inode, Windows the file index, so a
  * replacement is caught by identity. Deno reads Windows' 64-bit index into a number,
  * which past 2^53 is rounded and can be another file's (cli#880): that is no identity
- * either (`exactId`). Where a platform reports none, the device alone
+ * either (`exactFileId`). Where a platform reports none, the device alone
  * proves nothing, so the handle's `fstat` before the read and a second `lstat` after
  * it must both match the first one's size and mtime (`sameEntry`). The handle's check
  * catches a replacement before the open; the second `lstat` catches a write during the
@@ -32,7 +33,7 @@ export async function readSameEntry(
   if (!seen.isFile) throw changedStagedEntryRefusal(root, full);
   const file = await openSameEntry(root, full, seen, stats);
   const text = await new Response(file.readable).text();
-  if (!exactId(seen) && !sameEntry(seen, await stats.lstat(full))) {
+  if (!exactFileId(seen) && !sameEntry(seen, await stats.lstat(full))) {
     throw changedStagedEntryRefusal(root, full);
   }
   return text;
@@ -71,11 +72,8 @@ const SYSTEM_STATS: EntryStats = { fstat: (file) => file.stat(), lstat: Deno.lst
  */
 export function sameEntry(seen: Deno.FileInfo, now: Deno.FileInfo): boolean {
   if (!now.isFile || now.dev !== seen.dev || now.ino !== seen.ino) return false;
-  return exactId(seen) || sameShape(now, seen);
+  return exactFileId(seen) || sameShape(now, seen);
 }
-
-/** Whether `info`'s inode is one: reported, and no larger than a number holds exactly. */
-const exactId = (info: Deno.FileInfo) => Number.isSafeInteger(info.ino);
 
 /** Same kind, size and mtime: the fallback evidence where no inode is reported. */
 const sameShape = (a: Deno.FileInfo, b: Deno.FileInfo) =>

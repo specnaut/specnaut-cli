@@ -1,5 +1,6 @@
 import * as posix from "@std/path/posix";
 import * as windows from "@std/path/windows";
+import { exactFileId } from "./file_id.ts";
 import { UNREACHABLE } from "./fs_containment.ts";
 
 /**
@@ -176,8 +177,7 @@ function sameAs(top: string, stat: Stat): (p: string) => boolean {
 function identity(p: string, stat: Stat): string | undefined {
   const info = attempt(() => stat(p));
   if (info === undefined) return undefined;
-  const exact = Number.isSafeInteger(info.ino);
-  return exact ? `${info.dev}:${info.ino}` : attempt(() => Deno.realPathSync(p));
+  return exactFileId(info) ? `${info.dev}:${info.ino}` : attempt(() => Deno.realPathSync(p));
 }
 
 /**

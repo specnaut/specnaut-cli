@@ -2,6 +2,7 @@ import { assertEquals, assertRejects } from "@std/assert";
 import { join } from "@std/path";
 import { readSameEntry, sameEntry } from "../../src/infrastructure/fs_staged_read.ts";
 import { ContainmentRefusal } from "../../src/infrastructure/fs_refusals.ts";
+import { ROUNDED_INO } from "../helpers/rounded_file_id.ts";
 
 /**
  * A staged copy is read through the one handle that was checked to be the entry `lstat` saw
@@ -40,12 +41,6 @@ Deno.test("a staged file replaced between the check and the read is refused, not
   });
 });
 
-/**
- * A file index past 2^53, as Deno reads Windows' 64-bit one into a number: rounded, two files can
- * share it, so it proves no more than no inode does (cli#880).
- */
-const ROUNDED = Number((40n << 48n) | 1000n);
-
 /** Where a platform reports no inode: `lstat`'s view and the handle's, both with `ino`. */
 async function noInode(change: Partial<Deno.FileInfo> = {}, ino: number | null = null) {
   let infos: [Deno.FileInfo, Deno.FileInfo] | undefined;
@@ -57,9 +52,9 @@ async function noInode(change: Partial<Deno.FileInfo> = {}, ino: number | null =
 }
 
 Deno.test("with a rounded file index, a replacement that changes the size or mtime is caught", async () => {
-  assertEquals(sameEntry(...await noInode({ size: 99 }, ROUNDED)), false);
-  assertEquals(sameEntry(...await noInode({ mtime: new Date(0) }, ROUNDED)), false);
-  assertEquals(sameEntry(...await noInode({}, ROUNDED)), true);
+  assertEquals(sameEntry(...await noInode({ size: 99 }, ROUNDED_INO)), false);
+  assertEquals(sameEntry(...await noInode({ mtime: new Date(0) }, ROUNDED_INO)), false);
+  assertEquals(sameEntry(...await noInode({}, ROUNDED_INO)), true);
 });
 
 Deno.test("with no inode, a replacement that changes the size or the mtime is caught", async () => {
@@ -75,7 +70,7 @@ Deno.test("with no inode, the stated limit: a replacement keeping size and mtime
   assertEquals(sameEntry(...await noInode({ isFile: false })), false);
 });
 
-for (const [what, ino] of [["no inode", null], ["a rounded file index", ROUNDED]] as const) {
+for (const [what, ino] of [["no inode", null], ["a rounded file index", ROUNDED_INO]] as const) {
   Deno.test(`with ${what}, a write during the read is refused after the read`, () =>
     writtenDuring(ino));
 }
