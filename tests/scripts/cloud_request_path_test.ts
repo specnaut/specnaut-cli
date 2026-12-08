@@ -14,7 +14,10 @@ Deno.test("request.sh: a control character anywhere in the path sends nothing, n
     for (
       const path of [
         "/tasks?projectKey={project}\nx",
-        "/tasks?projectKey={project}\r",
+        "/tasks\r?projectKey={project}",
+        // Windows' argument passing drops a CR that ends an argument before bash sees it, so
+        // there the path request.sh is handed is plain: the case is asserted where it arrives.
+        ...(Deno.build.os === "windows" ? [] : ["/tasks?projectKey={project}\r"]),
         "/tasks\t?projectKey={project}",
         "/tasks?projectKey={project}\x1b[2J",
       ]
