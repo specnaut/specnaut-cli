@@ -93,6 +93,16 @@ Deno.test("cloud tasks.sh: an empty answer, or two documents in one, is no page"
     }
   }));
 
+/** request.sh's 2 is a refusal before anything is sent (no token, a bad config): kept as 2, not 22. */
+Deno.test("cloud tasks.sh: request.sh's own refusal passes through as exit 2", () =>
+  withPages({ "0": { ok: true, tasks: tasks(5) } }, async (p) => {
+    await p.write("bin/specnaut", 'echo "error: not logged in" >&2; exit 1');
+    const r = await p.run("tasks.sh", []);
+    assertEquals([r.code, r.stdout], [2, ""], r.stderr);
+    assertStringIncludes(r.stderr, "page 1 of the task list could not be read");
+    assertEquals(await urls(p), []);
+  }));
+
 Deno.test("cloud tasks.sh: a filter is sent on every page, before the cursor", () =>
   withPages({
     "0": { ok: true, tasks: tasks(5), hasMore: true, cursor: "n1" },
