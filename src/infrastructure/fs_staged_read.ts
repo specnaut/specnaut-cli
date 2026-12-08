@@ -6,22 +6,22 @@ import { changedStagedEntryRefusal } from "./fs_refusals.ts";
  * still that entry (cli#776): between the check and the open, the entry can be
  * replaced by a link or another file, and `open` follows whatever is there.
  * Only a regular file is opened — a FIFO would block the open — and the
- * handle's `fstat` must be a regular file on the device and inode `lstat` saw,
- * as `readChecked` in `fs_tree_walker.ts` does for a checkout.
+ * handle's `fstat` must be a regular file with the device and file id `lstat` saw.
  *
  * Per platform: Linux and macOS report the inode, Windows the file index, so a
- * replacement is caught by identity. Deno reads Windows' 64-bit index into a number,
- * which past 2^53 is rounded and can be another file's (cli#880): that is no identity
- * either (`exactFileId`). Where a platform reports none, the device alone
- * proves nothing, so the handle's `fstat` before the read and a second `lstat` after
- * it must both match the first one's size and mtime (`sameEntry`). The handle's check
+ * replacement is caught by that id. The id is missing where a platform reports
+ * none, and rounded where Deno reads Windows' 64-bit index into a number past
+ * 2^53, which another file's can round to as well (`exactFileId`, cli#880). Either
+ * way the device and id prove nothing, so the handle's `fstat` before the read and
+ * a second `lstat` after it must both match the first one's size and mtime
+ * (`sameEntry`). The handle's check
  * catches a replacement before the open; the second `lstat` catches a write during the
  * read, which changes the size or the mtime of the entry the handle reads. Where the
  * platform reports no mtime either, both mtimes are null and compare equal, so the
  * size alone is left to tell a change apart.
  *
- * The limit, stated rather than detected (cli#785): with no inode, a replacement by a
- * file of the same size and mtime is read as the staged copy. Nothing else a
+ * The limit, stated rather than detected (cli#785): where the id is missing or
+ * rounded, a replacement by a file of the same size and mtime is read as the staged copy. Nothing else a
  * stat reports would make the check sound: a creation time is set as an mtime is.
  */
 export async function readSameEntry(
@@ -67,7 +67,7 @@ const SYSTEM_STATS: EntryStats = { fstat: (file) => file.stat(), lstat: Deno.lst
 
 /**
  * Whether `now` is still the regular file `seen` described: the same device and
- * inode, and, where neither reports an inode, the same size and mtime — the
+ * file id and, where that id is missing or rounded, the same size and mtime — the
  * stated limit above.
  */
 export function sameEntry(seen: Deno.FileInfo, now: Deno.FileInfo): boolean {
@@ -75,6 +75,6 @@ export function sameEntry(seen: Deno.FileInfo, now: Deno.FileInfo): boolean {
   return exactFileId(seen) || sameShape(now, seen);
 }
 
-/** Same kind, size and mtime: the fallback evidence where no inode is reported. */
+/** Same kind, size and mtime: the fallback evidence where the file id is missing or rounded. */
 const sameShape = (a: Deno.FileInfo, b: Deno.FileInfo) =>
   a.isFile && !a.isSymlink && a.size === b.size && a.mtime?.getTime() === b.mtime?.getTime();
