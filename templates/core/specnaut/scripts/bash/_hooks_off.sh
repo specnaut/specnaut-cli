@@ -44,6 +44,11 @@ unexpected() {
 }
 trap 'unexpected $? "$BASH_COMMAND"' ERR
 
+# The functions of the PATH rule, from the copy of _clean-path.sh beside this file: the hooks' own,
+# byte for byte, so the landing and the hooks judge an entry alike.
+# shellcheck source=./_clean-path.sh
+. "${BASH_SOURCE[0]%/*}/_clean-path.sh"
+
 # The PATH, judged before the first command it names runs - `bash`, `git` and `specnaut` are all
 # looked up on it. An empty or a relative entry is searched from the working folder, and an entry
 # in the tree finds what the branch put there, so either can supply any command: each one is
@@ -93,90 +98,4 @@ clean_unsafe_path() {
         exit 13 ;;
     esac
   done
-}
-
-# The top of the tree $1 is in, into `top`: the nearest folder at or above it holding a `.git`
-# folder laid out as git's own (`HEAD` a file, `objects/` and `refs/` folders), found without git;
-# any other `.git` folder is walked past. A `.git` file (a submodule's, a linked work tree's) is
-# walked through, as the superproject's folders are the same checkout's; with no folder above one,
-# the outermost holding a file. Empty with neither.
-tree_top() {
-  tt_d="$1"
-  top=""
-  while :; do
-    if [ -f "$tt_d/.git/HEAD" ] && [ -d "$tt_d/.git/objects" ] && [ -d "$tt_d/.git/refs" ]; then
-      top=${tt_d:-/}
-      return 0
-    fi
-    [ ! -f "$tt_d/.git" ] || top=${tt_d:-/}
-    [ -n "$tt_d" ] || return 0
-    tt_d=${tt_d%/*}
-  done
-}
-
-# Whether PATH entry $1 can supply a command from the tree, its reason into `why`: empty, not
-# absolute, a `.` or `..` component, or in the tree under `top`.
-entry_unsafe() {
-  why=""
-  case $1 in "") why="is empty" ;; /*) ;; *) why="is not an absolute path" ;; esac
-  case /$1/ in */./* | */../*) [ -n "$why" ] || why="has a . or .. component" ;; esac
-  [ -n "$why" ] || entry_in_tree "$1"
-}
-
-# Whether $1, or a folder above it as it is spelled, is the top: `-ef` compares device and inode,
-# so neither case nor a spelling hides it.
-under_top() {
-  ut_a="$1"
-  while [ "$ut_a" != / ] && ! [ "$ut_a" -ef "$top" ]; do ut_a=${ut_a%/*}; ut_a=${ut_a:-/}; done
-  [ "$ut_a" -ef "$top" ]
-}
-
-# Whether the absolute entry $1 is in the tree, `why` naming how. Spelled in the tree, it is in it:
-# a link there points where the branch says. Else its longest part that is there is entered with
-# `cd -P`, every link on it followed - a link to a folder of the tree is in the tree - and walked
-# up the same way. A part that is there and cannot be entered (a file, a dangling link) could be
-# made one: it counts in.
-entry_in_tree() {
-  ei_a="$1"
-  why="is inside the repository"
-  under_top "$ei_a" && return 0
-  while ! [ -e "$ei_a" ] && ! [ -L "$ei_a" ]; do ei_a=${ei_a%/*}; ei_a=${ei_a:-/}; done
-  ei_o=$PWD
-  if ! cd -P "$ei_a" 2>/dev/null; then
-    why="names a folder that cannot be entered"
-    return 0
-  fi
-  ei_a=$PWD
-  if ! cd "$ei_o" 2>/dev/null; then
-    why="leaves a working folder that cannot be entered again"
-    return 0
-  fi
-  under_top "$ei_a" && return 0
-  why=""
-  return 1
-}
-
-# The command $1 (`bash`), into `cmd`: the physical file, each link followed one hop at a time,
-# neither its folder nor a link on the way in the tree. A refusal leaves `why` naming the path and
-# the reason; no such command on the PATH leaves it empty. The same function as _clean-path.sh's.
-resolve_cmd() {
-  rc_n=0
-  cmd="" why=""
-  rc_p=$(command -v "$1") || return 1
-  case $rc_p in /*) ;; *) why="is not an absolute path" ;; esac
-  while [ -z "$why" ]; do
-    if ! rc_d=$(cd -P "${rc_p%/*}/" && pwd); then
-      why="names a folder that cannot be entered"
-      break
-    fi
-    rc_p="$rc_d/${rc_p##*/}"
-    if under_top "$rc_d"; then why="is inside the repository"; break; fi
-    # shellcheck disable=SC2034 # cmd: read by the file that sources this one
-    if ! [ -L "$rc_p" ]; then cmd=$rc_p; return 0; fi
-    rc_n=$((rc_n + 1)); if [ "$rc_n" -gt 40 ]; then why="links more than 40 times"; break; fi
-    if ! rc_t=$(readlink "$rc_p"); then why="is a link that cannot be read"; break; fi
-    case $rc_t in /*) rc_p=$rc_t ;; *) rc_p="$rc_d/$rc_t" ;; esac
-  done
-  why="$rc_p $why"
-  return 1
 }

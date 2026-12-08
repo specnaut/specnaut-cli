@@ -1,13 +1,13 @@
 # shellcheck shell=sh
-# Sourced, never run: the rule that cleans the PATH. Two copies ship, the same byte for byte (a
+# Sourced, never run: the rule that cleans the PATH. Three copies ship, the same byte for byte (a
 # test holds them): one beside run-hook.sh, the launcher that starts every hook the harness runs
-# with bash; and one in `.specnaut/hooks/`, read by _guard.sh before a guard looks up its first
-# command. The Codex hook command carries the same lines inline, as it looks up the tools that
-# verify that folder before anything in it may run. An empty or a relative entry is searched from
-# the working folder, and an entry in the tree finds what a branch put there, so either could
-# supply a command. Such entries are dropped rather than refused: the rule runs before every call
-# of every session, and removal gives the same guarantee. The rule of clean_unsafe_path in
-# _hooks_off.sh; one test holds both to the same functions.
+# with bash; one in `.specnaut/hooks/`, read by _guard.sh before a guard looks up its first
+# command; and one in `.specnaut/scripts/bash/`, read by _hooks_off.sh, whose clean_unsafe_path
+# judges the landing's PATH with these functions. The Codex hook command carries the same lines
+# inline, as it looks up the tools that verify that folder before anything in it may run. An empty
+# or a relative entry is searched from the working folder, and an entry in the tree finds what a
+# branch put there, so either could supply a command. Such entries are dropped rather than refused:
+# the rule runs before every call of every session, and removal gives the same guarantee.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
 # POSIX sh, so the /bin/sh that runs the launcher reads it as bash does, and no `local`, which POSIX
 # does not name: each function keeps its own names, led by its initials. An assignment is quoted,

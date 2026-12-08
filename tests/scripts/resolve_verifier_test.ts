@@ -10,7 +10,7 @@ import { type Case, NO_TOP, table } from "./resolve_verifier_table.ts";
  * `clean_unsafe_path` of `_hooks_off.sh`, which `land-feature.sh` and `lfs-push.sh` source, and
  * `_clean-path.sh`, which the launcher of the Claude Code hooks sources. One table of PATHs runs
  * both, and each case must get the same answer from the landing's snippet and script, and the same
- * kept PATH from the hooks' `clean_path`; the two files hold the same functions (below).
+ * kept PATH from the hooks' `clean_path`; the landing sources a copy of the hooks' file (below).
  *
  * A PATH entry that is empty, relative, holds a `.` or `..`, or sits in the tree can supply any
  * command the scripts look up, and the branch being landed can put one there. The landing drops
@@ -88,21 +88,11 @@ Deno.test({
     }),
 });
 
-/** The body of shell function `name` in `text`, its `local $1` spelled one way. */
-function body(text: string, name: string): string {
-  // A Windows checkout may hold the scripts with CRLF line ends.
-  const lf = text.replaceAll("\r\n", "\n");
-  const m = new RegExp(`^${name}\\(\\) \\{\\n([\\s\\S]*?)\\n\\}$`, "m").exec(lf);
-  if (!m) throw new Error(`no function ${name}`);
-  return m[1].replaceAll('="$1"', "=$1");
-}
-
-// The landing's copy and the hooks' cannot share a file yet: one is a core template, the other a
-// Claude Code one. Until they do, every function of the rule both hold is the same text in each.
-Deno.test("the landing's and the hooks' copies of the PATH rule hold the same functions", () => {
-  const land = Deno.readTextFileSync(join(BASH_DIR, "_hooks_off.sh"));
-  const hooks = Deno.readTextFileSync(join(HOOKS, "_clean-path.sh"));
-  for (const name of ["tree_top", "entry_unsafe", "under_top", "entry_in_tree", "resolve_cmd"]) {
-    assertEquals(body(hooks, name), body(land, name), name);
-  }
+// The landing sources a copy of the hooks' rule file beside _hooks_off.sh: a core template cannot
+// read a Claude Code one. The copy is the hooks' file, the same text in each.
+Deno.test("the landing's copy of the PATH rule is the hooks' file", () => {
+  // A Windows checkout may hold the core scripts with CRLF line ends.
+  const read = (dir: string) =>
+    Deno.readTextFileSync(join(dir, "_clean-path.sh")).replaceAll("\r\n", "\n");
+  assertEquals(read(BASH_DIR), read(HOOKS));
 });

@@ -18,7 +18,7 @@ const LOCK = "version: 2\nharness: claude\nbacklog_backend: local\nversion_schem
 const BASH_DIR = fromFileUrl(
   new URL("../../templates/core/specnaut/scripts/bash/", import.meta.url),
 );
-export const SCRIPTS = `_base_refs.sh _hooks_off.sh base-branch.sh
+export const SCRIPTS = `_base_refs.sh _clean-path.sh _hooks_off.sh base-branch.sh
   epic-status.sh fold-fixups.sh land-feature.sh lfs-push.sh merge-mode.sh park-base.sh
   remove-spec.sh wip-audit.sh`.split(/\s+/);
 

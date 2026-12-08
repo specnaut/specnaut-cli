@@ -1604,6 +1604,12 @@
     {
       "category": "spec-root",
       "name": "specify",
+      "suffix": "scripts/bash/_clean-path.sh",
+      "source": "core/specnaut/scripts/bash/_clean-path.sh"
+    },
+    {
+      "category": "spec-root",
+      "name": "specify",
       "suffix": "scripts/bash/remove-spec.sh",
       "source": "core/specnaut/scripts/bash/remove-spec.sh",
       "executable": true

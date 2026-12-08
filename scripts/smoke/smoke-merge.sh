@@ -174,7 +174,7 @@ for s in land-feature.sh lfs-push.sh park-base.sh fold-fixups.sh epic-status.sh 
 done
 # Instruction only: which script the doc tells the agent to land with, and no inline copy.
 check "merge.md lands through land-feature.sh, not inline git (spec 042), which sources _hooks_off.sh alone" \
-  'B=.specnaut/scripts/bash && grep -qF "bash $B/land-feature.sh" .claude/skills/task/phases/merge.md && grep -qF "/_hooks_off.sh" "$B/land-feature.sh" && [ -f "$B/_hooks_off.sh" ] &&
+  'B=.specnaut/scripts/bash && grep -qF "bash $B/land-feature.sh" .claude/skills/task/phases/merge.md && grep -qF "/_hooks_off.sh" "$B/land-feature.sh" && [ -f "$B/_hooks_off.sh" ] && [ -f "$B/_clean-path.sh" ] &&
    [ ! -e "$B/_verifier.sh" ] && [ ! -e "$B/_approvals.sh" ] && ! grep -qE "git merge --ff-only|git branch -d" .claude/skills/task/phases/merge.md'
 # Instruction only: which script the doc tells the agent to fold with, and no inline copy.
 check "epic-fixups.md folds through fold-fixups.sh, not an inline rebase (spec 042)" \
