@@ -10,7 +10,7 @@ import { CLOUD } from "./cloud_stub.ts";
 
 /** `retry_wait`'s text, from its first line to the `}` closing it. */
 async function retryWait(): Promise<string> {
-  const lines = (await Deno.readTextFile(join(CLOUD, "request.sh"))).split("\n");
+  const lines = (await Deno.readTextFile(join(CLOUD, "request.sh"))).split(/\r?\n/);
   const start = lines.indexOf("retry_wait() {");
   assertEquals(start >= 0, true, "retry_wait moved out of request.sh");
   return lines.slice(start, lines.indexOf("}", start) + 1).join("\n");
