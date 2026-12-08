@@ -5,6 +5,7 @@
     "bundle": "deno run --allow-read --allow-write scripts/gen-hooks.ts && deno run --allow-read --allow-write scripts/bundle-templates.ts",
     "dev": "deno run --allow-read --allow-write --allow-run --allow-env src/main.ts",
     "test": "deno task bundle && deno test --allow-read --allow-write --allow-run --allow-env tests/",
+    "test:cloud-e2e": "SPECNAUT_CLOUD_E2E=1 deno test --allow-read --allow-write --allow-run --allow-env tests/e2e/cloud_backend_e2e_test.ts",
     "check": "deno check src/main.ts",
     "lint": "deno lint",
     "fmt": "deno fmt",
