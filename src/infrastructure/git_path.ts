@@ -1,7 +1,7 @@
 import * as posix from "@std/path/posix";
 import * as windows from "@std/path/windows";
 import { attempt } from "./fs_attempt.ts";
-import { sameAs, type Stat } from "./same_folder.ts";
+import { type FolderProbe, sameAs, SYSTEM_FOLDERS } from "./same_folder.ts";
 
 /**
  * The PATH the binary starts git with: only the entries no checkout can supply a program from. git
@@ -143,14 +143,14 @@ export function entryInTree(
   entry: string,
   top: string,
   os: Os = Deno.build.os,
-  stat: Stat = Deno.statSync,
+  fs: FolderProbe = SYSTEM_FOLDERS,
 ): string | undefined {
   const path = pathApi(os);
-  const isTop = sameAs(top, stat);
+  const isTop = sameAs(top, fs);
   if (upFrom(entry, path).some(isTop)) return INSIDE;
   const there = upFrom(entry, path).find((p) => attempt(() => Deno.lstatSync(p)) !== undefined);
-  const real = there === undefined ? undefined : attempt(() => Deno.realPathSync(there));
-  if (real === undefined || !attempt(() => stat(real))?.isDirectory) return UNENTERABLE;
+  const real = there === undefined ? undefined : attempt(() => fs.realPath(there));
+  if (real === undefined || !attempt(() => fs.stat(real))?.isDirectory) return UNENTERABLE;
   return upFrom(real, path).some(isTop) ? INSIDE : undefined;
 }
 
