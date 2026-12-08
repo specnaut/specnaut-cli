@@ -30133,7 +30133,7 @@ file it wrote instead of keeping it as customised. On Windows, a PATH entry next
 is no longer judged as inside it.
 
 **On Codex, trust the hooks again after upgrading.** Every command in \`.codex/hooks.json\` changed,
-and Codex runs none of them until you approve them in \`/hooks\`. See \`UPGRADING.md\`.
+and Codex runs none of them until you approve them in \`/hooks\`. The upgrade notes say more.
 `,
   },
 ];
