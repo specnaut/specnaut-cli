@@ -1,7 +1,7 @@
 import * as posix from "@std/path/posix";
 import * as windows from "@std/path/windows";
-import { exactFileId } from "./file_id.ts";
-import { UNREACHABLE } from "./fs_containment.ts";
+import { attempt } from "./fs_attempt.ts";
+import { sameAs, type Stat } from "./same_folder.ts";
 
 /**
  * The PATH the binary starts git with: only the entries no checkout can supply a program from. git
@@ -15,8 +15,6 @@ import { UNREACHABLE } from "./fs_containment.ts";
 
 type Os = typeof Deno.build.os;
 type PathApi = Pick<typeof posix, "dirname" | "join">;
-/** How a folder is stat-ed: the system's, or a test's that reports what another platform would. */
-type Stat = (path: string) => Deno.FileInfo;
 
 const INSIDE = "is inside the repository";
 const UNENTERABLE = "names a folder that cannot be entered";
@@ -161,37 +159,6 @@ function upFrom(p: string, path: PathApi): string[] {
   const all = [p];
   for (let up = path.dirname(p); up !== all.at(-1); up = path.dirname(up)) all.push(up);
   return all;
-}
-
-/**
- * Whether a path names the folder `top` names, compared as `-ef` compares, by device and file id,
- * so neither case nor a spelling hides it; by resolved path where the platform gives no exact id.
- * An id past 2^53 is not one: Deno reads Windows' 64-bit file index into a number, which rounds
- * it, and a folder made beside the top would share its id and be judged in the tree (cli#880).
- */
-function sameAs(top: string, stat: Stat): (p: string) => boolean {
-  const want = identity(top, stat);
-  return (p) => want !== undefined && identity(p, stat) === want;
-}
-
-function identity(p: string, stat: Stat): string | undefined {
-  const info = attempt(() => stat(p));
-  if (info === undefined) return undefined;
-  return exactFileId(info) ? `${info.dev}:${info.ino}` : attempt(() => Deno.realPathSync(p));
-}
-
-/**
- * `read()`, or undefined when no file is there for this process; any other failure throws. The one
- * guarded stat of both lookups, git's PATH and a program's (`programOnPath`), so the two never
- * differ on which entry is unreadable and which failure is a fault.
- */
-export function attempt<T>(read: () => T): T | undefined {
-  try {
-    return read();
-  } catch (err) {
-    if (UNREACHABLE.some((c) => err instanceof c)) return undefined;
-    throw err;
-  }
 }
 
 const pathApi = (os: Os): PathApi => os === "windows" ? windows : posix;

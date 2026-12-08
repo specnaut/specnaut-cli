@@ -1,6 +1,7 @@
 import * as posix from "@std/path/posix";
 import * as windows from "@std/path/windows";
-import { attempt, type Dropped, entryInTree } from "./git_path.ts";
+import { attempt } from "./fs_attempt.ts";
+import { type Dropped, entryInTree } from "./git_path.ts";
 
 type Os = typeof Deno.build.os;
 
