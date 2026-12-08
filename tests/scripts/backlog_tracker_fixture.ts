@@ -48,7 +48,7 @@ for a in "$@"; do
   prev=$a
 done`;
 
-const TASK = JSON.stringify(CLOUD.task);
+const [TASK, TASKS, KIDS] = [CLOUD.task, CLOUD.tasks, CLOUD.children].map((a) => JSON.stringify(a));
 const FAKES: Record<string, string> = {
   // An answer carries every field, asked for or not: what the session sees is
   // what the command's own --jq keeps, applied here as gh applies it. gh's --jq
@@ -95,7 +95,7 @@ case $url in
   *'/columns?'*) ans='${JSON.stringify(CLOUD.columns)}' ;;
   *'/labels?'*) ans='${JSON.stringify(CLOUD.labels)}' ;;
   *'/tasks?'*'&number='*) ans=$(MSYS2_ARG_CONV_EXCL='*' jq -cn --argjson t '${TASK}' --arg b "\${FAKE_OLD_BODY-}" 'if $b == "" then $t else $t | .task.body = $b end') ;;
-  *'/tasks?'*) ans='${JSON.stringify(CLOUD.tasks)}' ;;
+  *'/tasks?'*) ans='${TASKS}'; case $url in *'&parentNumber=2'*) ans='${KIDS}' ;; esac ;;
   *) ans='{"ok":true,"task":{"key":"K-5","number":5}}' ;;
 esac
 printf '%s\\n200' "$ans"`,

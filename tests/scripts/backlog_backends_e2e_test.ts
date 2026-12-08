@@ -377,7 +377,7 @@ Deno.test("cloud: list, column, open children, parent and activity print numbers
     ],
     [
       `${list} "parentNumber=$(jq -j .target <l>)" | jq --arg done '<done id>' '.tasks[] | select(.columnId != $done) | .number'`,
-      "5\n",
+      "7\n",
     ],
     [
       `${req} GET '/tasks?projectKey={project}&number=<n>' | jq '.task.parentNumber // empty'`,

@@ -38,6 +38,14 @@ export const CLOUD = {
       { number: 6, title: TRACKER_TEXT, columnId: "c9" },
     ],
   },
+  /** The tasks of `parentNumber=2`: a read that drops the filter gets `tasks` instead. */
+  children: {
+    ok: true,
+    tasks: [
+      { number: 7, title: TRACKER_TEXT, parentNumber: 2, columnId: "c1" },
+      { number: 8, title: TRACKER_TEXT, parentNumber: 2, columnId: "c9" },
+    ],
+  },
   task: { ok: true, task: { number: 5, title: TRACKER_TEXT, parentNumber: 2, columnId: "c1" } },
   activity: {
     ok: true,
