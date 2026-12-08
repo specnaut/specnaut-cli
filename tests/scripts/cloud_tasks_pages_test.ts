@@ -55,6 +55,8 @@ async function urls(p: Project): Promise<string[]> {
 }
 
 const tasks = (...ns: number[]) => ns.map((number) => ({ number, columnId: "c1" }));
+/** A last page: whatever asks for it reads a complete list. */
+const LAST = { ok: true, tasks: tasks(6), hasMore: false };
 
 Deno.test("cloud tasks.sh: every page is read, in order, and printed as one list", () =>
   withPages({
@@ -132,7 +134,8 @@ Deno.test("cloud tasks.sh: a cursor the API already gave fails the run, and prin
   }));
 
 Deno.test("cloud tasks.sh: more pages to read and no cursor, or no task list, fails the run", () =>
-  withPages({}, async (p) => {
+  // Any page after the first would end the list: only the guard can fail the run.
+  withPages({ "": LAST, "p1": LAST, "null": LAST }, async (p) => {
     for (
       const page of [
         { ok: true, tasks: tasks(5), hasMore: true },
@@ -143,9 +146,12 @@ Deno.test("cloud tasks.sh: more pages to read and no cursor, or no task list, fa
       ]
     ) {
       await p.write("page-0.json", JSON.stringify(page));
+      await p.write("urls.log", "");
       const r = await p.run("tasks.sh", []);
       assert(r.code !== 0, `${JSON.stringify(page)} passed`);
       assertEquals(r.stdout, "", JSON.stringify(page));
+      assertStringIncludes(r.stderr, "not a page of tasks", JSON.stringify(page));
+      assertEquals(await urls(p), ["/api/v1/tasks?projectKey=K"], JSON.stringify(page));
     }
   }));
 
