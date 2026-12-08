@@ -12,6 +12,7 @@ import {
   REDIRECT_REFUSED,
   strField,
 } from "./cloud_wire.ts";
+import { type CloudTask, taskOf } from "./cloud_tasks.ts";
 import { tokenPair } from "./token_pair.ts";
 import { type CredentialPatterns, refuseCredentials } from "./credential_check.ts";
 
@@ -51,13 +52,7 @@ export type CloudOrg = {
 
 export type CloudColumn = { id: string; name: string; order: number };
 
-export type CloudTask = {
-  number: number;
-  title: string;
-  columnId: string;
-  priority: string | null;
-  size: string | null;
-};
+export type { CloudTask };
 
 export type FetchFn = typeof fetch;
 
@@ -273,15 +268,4 @@ export class CloudClient {
 function listOf(json: Record<string, unknown>, field: string): Record<string, unknown>[] {
   const raw = json[field];
   return Array.isArray(raw) ? (raw as Record<string, unknown>[]) : [];
-}
-
-/** A task from its wire object; `title` stands in when the answer carries none. */
-function taskOf(o: Record<string, unknown>, title?: string): CloudTask {
-  return {
-    number: Number(o.number ?? 0),
-    title: cleanText(o.title ?? title),
-    columnId: String(o.columnId ?? ""),
-    priority: strField(o, "priority"),
-    size: strField(o, "size"),
-  };
 }
