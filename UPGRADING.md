@@ -4,7 +4,7 @@ After it runs, `specnaut upgrade` shows the highlights of every release it cross
 each with a link to its full notes. They come from the binary itself and need no network.
 `/specnaut upgrade` quotes them in its report. The sections below say what you must do by hand.
 
-## Unreleased
+## 10.1.0 → 10.2.0
 
 ### Hooks let the call through when they cannot run
 
