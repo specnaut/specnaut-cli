@@ -13,10 +13,12 @@
 # ending the shell). The script then starts in bash privileged (`-p`): it reads no BASH_ENV,
 # imports no exported function and ignores SHELLOPTS, so nothing of the environment runs before
 # its first line. A newer bash ignores BASHOPTS, CDPATH and GLOBIGNORE there too; bash 3.2 still
-# honours CDPATH and GLOBIGNORE, which no hook reaches: each `cd` is given an absolute folder or
-# `.`, and none expands a file name. It is given the session's PATH back, and every hook cleans it
-# itself, sourcing the same rule before its first lookup: a guard can then name an entry it drops,
-# and the rest run as they did. With no bash left once the PATH is cleaned, the hook does not run.
+# honours CDPATH, which no hook reaches: each `cd` is given an absolute folder or `.`. GLOBIGNORE,
+# honoured here and there, reaches the one file name the rule expands, each work tree's `gitdir`:
+# it can only hide work trees, so the rule drops no fewer entries than with none listed. The script
+# is given the session's PATH back, and every hook cleans it itself, sourcing the same rule before
+# its first lookup: a guard can then name an entry it drops, and the rest run as they did. With no
+# bash left once the PATH is cleaned, the hook does not run.
 #
 # A launcher that cannot start the hook lets the call through (cli#859): it says why on one line
 # and exits 0, never the 2 Claude Code stops a call on. Nothing an unattended agent can do repairs

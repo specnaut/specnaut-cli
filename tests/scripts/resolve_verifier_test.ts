@@ -1,16 +1,16 @@
 import { assertEquals } from "@std/assert";
 import { DELIMITER, join } from "@std/path";
-import { entryUnsafe, filterGitPath, treeTop } from "../../src/infrastructure/git_path.ts";
+import { entryUnsafe, filterGitPath, treeTops } from "../../src/infrastructure/git_path.ts";
 import { type Answer, answers, BASH_DIR, HOOKS } from "./resolve_verifier_fixture.ts";
 import { fired, inLayout } from "./resolve_verifier_layout.ts";
 import { type Case, NO_TOP, table } from "./resolve_verifier_table.ts";
 
 /**
- * The rule that judges the PATH before anything runs has two spellings that cannot share code:
- * `clean_unsafe_path` of `_hooks_off.sh`, which `land-feature.sh` and `lfs-push.sh` source, and
- * `_clean-path.sh`, which the launcher of the Claude Code hooks sources. One table of PATHs runs
- * both, and each case must get the same answer from the landing's snippet and script, and the same
- * kept PATH from the hooks' `clean_path`; the landing sources a copy of the hooks' file (below).
+ * The rule that judges the PATH before anything runs is `_clean-path.sh`: the launcher of the
+ * Claude Code hooks sources it, and `clean_unsafe_path` of `_hooks_off.sh`, which `land-feature.sh`
+ * and `lfs-push.sh` source, judges the landing's PATH with a copy of it (below). One table of PATHs
+ * runs both, and each case must get the same answer from the landing's snippet and script, and the
+ * same kept PATH from the hooks' `clean_path`.
  *
  * A PATH entry that is empty, relative, holds a `.` or `..`, or sits in the tree can supply any
  * command the scripts look up, and the branch being landed can put one there. The landing drops
@@ -66,9 +66,9 @@ Deno.test({
     inLayout((l) => {
       for (const c of table(l)) {
         if (c.skip) continue;
-        const top = treeTop(c.cwd);
+        const tops = treeTops(c.cwd);
         const why = c.entries.map((_, i) => i === c.bad?.[0] ? c.bad[1] : undefined);
-        assertEquals(c.entries.map((e) => entryUnsafe(e, top)), why, c.name);
+        assertEquals(c.entries.map((e) => entryUnsafe(e, tops)), why, c.name);
         const kept = c.entries.filter((_, i) => why[i] === undefined).join(DELIMITER);
         assertEquals(filterGitPath(c.entries.join(DELIMITER), c.cwd).kept, kept, c.name);
       }

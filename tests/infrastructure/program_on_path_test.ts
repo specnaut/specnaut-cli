@@ -15,7 +15,8 @@ const holds = (...files: string[]) => (file: string) => files.includes(file) ? {
 
 /** The program `name` is on `path` under `host`, or undefined: the lookup's file alone. */
 const found = (name: string, path: string, host?: LookupHost) =>
-  programOnPath(name, { kept: path, dropped: undefined, top: "/nowhere" }, host).program;
+  programOnPath(name, { kept: path, dropped: undefined, top: "/nowhere", tops: ["/nowhere"] }, host)
+    .program;
 
 Deno.test("on POSIX the first entry holding the program wins, in the PATH's order", () => {
   const host = { os: "linux", resolve: holds("/b/gh", "/c/gh") } as const;
@@ -61,7 +62,7 @@ Deno.test("on Windows the file a native name resolves to must be native too", ()
   const resolve = (f: string) => ({ file: f.replace(/\.EXE$/, ".CMD") });
   const host = { os: "windows", pathext: ".EXE", resolve } as const;
   assertEquals(
-    programOnPath("gh", { kept: "C:\\a", dropped: undefined, top: "C:\\t" }, host),
+    programOnPath("gh", { kept: "C:\\a", dropped: undefined, top: "C:\\t", tops: ["C:\\t"] }, host),
     {
       refused: {
         entry: "C:\\a\\gh.EXE",
@@ -79,7 +80,12 @@ Deno.test({
     try {
       await Deno.writeTextFile(join(tmp, "gh.CMD"), "@echo off\r\n");
       await Deno.symlink(join(tmp, "gh.CMD"), join(tmp, "gh.EXE"));
-      const path = { kept: tmp, dropped: undefined, top: join(tmp, "no-tree") };
+      const path = {
+        kept: tmp,
+        dropped: undefined,
+        top: join(tmp, "no-tree"),
+        tops: [join(tmp, "no-tree")],
+      };
       const { program, refused } = programOnPath("gh", path, { os: "windows", pathext: ".EXE" });
       assertEquals([program, refused?.entry], [undefined, join(tmp, "gh.EXE")]);
     } finally {
@@ -116,7 +122,7 @@ Deno.test("a file found outside the entry searched is never the program", () => 
 
 Deno.test("a hit resolving to a file of another name is refused, and the lookup goes on", () => {
   const resolve = (f: string) => ({ file: f === "/a/gh" ? "/bin/sh" : f });
-  const path = { kept: "/a:/b", dropped: undefined, top: "/nowhere" };
+  const path = { kept: "/a:/b", dropped: undefined, top: "/nowhere", tops: ["/nowhere"] };
   assertEquals(programOnPath("gh", path, { os: "linux", resolve }), {
     program: "/b/gh",
     refused: { entry: "/a/gh", why: 'resolves to "/bin/sh", a program of another name' },

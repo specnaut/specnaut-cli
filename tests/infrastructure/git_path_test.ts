@@ -139,7 +139,7 @@ Deno.test("an entry in the tree, made or not, is unsafe; one beside it or outsid
       [join(tmp, "out", "not", "made"), undefined],
       [tmp, undefined],
     ];
-    for (const [entry, why] of cases) assertEquals(entryUnsafe(entry, repo), why, entry);
+    for (const [entry, why] of cases) assertEquals(entryUnsafe(entry, [repo]), why, entry);
   }));
 
 Deno.test("the PATH git gets, from a folder of the tree, keeps only what is outside it", () =>
@@ -155,9 +155,15 @@ Deno.test("the PATH git gets names the first entry it left out, and why", () =>
     assertEquals(filterGitPath(path, repo), {
       kept: [join(tmp, "out"), tmp].join(DELIMITER),
       dropped: { entry: join(repo, "bin"), why: "is inside the repository" },
-      top: treeTop(repo),
+      top: repo,
+      tops: [repo],
     });
-    assertEquals(filterGitPath(tmp, repo), { kept: tmp, dropped: undefined, top: treeTop(repo) });
+    assertEquals(filterGitPath(tmp, repo), {
+      kept: tmp,
+      dropped: undefined,
+      top: repo,
+      tops: [repo],
+    });
   }));
 
 Deno.test("a git not found names the entry left out, which may be where it is", () => {
@@ -189,6 +195,6 @@ Deno.test({
   fn: () =>
     inTree((_, repo) => {
       const upper = repo.slice(0, -"repo".length) + "REPO";
-      assertEquals(entryUnsafe(join(upper, "bin"), repo), "is inside the repository");
+      assertEquals(entryUnsafe(join(upper, "bin"), [repo]), "is inside the repository");
     }),
 });

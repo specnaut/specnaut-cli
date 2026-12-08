@@ -15,7 +15,11 @@
  * Pure — no IO, no Deno globals.
  */
 
-import { failClosedCodexShape, namedToolsCodexShape } from "./hook_command_frozen.ts";
+import {
+  failClosedCodexShape,
+  namedToolsCodexShape,
+  oneTopCodexShape,
+} from "./hook_command_frozen.ts";
 import { HOOK_PATH_RULE } from "./hook_path_rule.ts";
 
 /** What one Codex registration runs: a script of `.specnaut/hooks/` and its args. */
@@ -142,13 +146,14 @@ const ARGS = "(?: [a-z]+)?";
 /**
  * Every shape a Specnaut hook command has, each capturing the script's basename:
  * the Claude registration (`templates/harness-specific/claude/settings.json`) launched and as it
- * was before, the Codex one (`codexHookCommand`) and the two before it, and the
+ * was before, the Codex one (`codexHookCommand`) and the three before it, and the
  * `.claude/hooks/` ones launched and as they were before.
  */
 export const SPECNAUT_HOOK_SHAPES: readonly RegExp[] = [
   new RegExp(`^${LAUNCH}${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
   new RegExp(`^bash ${SPECNAUT_HOOKS}${SCRIPT_NAME}"${ARGS}$`),
   codexPattern((hash, script, args) => codexShape(hash, script, args)),
+  codexPattern((hash, script, args) => oneTopCodexShape(hash, script, args)),
   codexPattern((hash, script, args) => namedToolsCodexShape(hash, script, args)),
   codexPattern(failClosedCodexShape),
   new RegExp(`^${LAUNCH}${CLAUDE_HOOKS}${CLAUDE_HOOK}"$`),

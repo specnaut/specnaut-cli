@@ -23,7 +23,7 @@ function inLayout(name: string, fn: (l: Layout) => Promise<void>): void {
 
 /** `gh` looked up on `bin` alone, judged against `tree`. */
 const lookup = ({ bin, tree }: Layout) =>
-  programOnPath("gh", { kept: bin, dropped: undefined, top: tree });
+  programOnPath("gh", { kept: bin, dropped: undefined, top: tree, tops: [tree] });
 
 inLayout("a link pointing out of the tree is started at the file it leads to", async (l) => {
   await Deno.symlink(join(l.out, "gh"), join(l.bin, "gh"));

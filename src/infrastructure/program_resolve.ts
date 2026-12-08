@@ -17,7 +17,7 @@ const TOO_MANY = `is reached through more than ${MAX_LINKS} links`;
 type Walk = { at: string; rest: string[]; links: number };
 
 /**
- * `file`, a PATH hit, resolved on the real file system against the tree whose top is `top`;
+ * `file`, a PATH hit, resolved on the real file system against the tree whose tops are `tops`;
  * undefined when it is no program this process could start. It is resolved as the kernel resolves
  * it, one component at a time from its folder's real path, each link's target spliced in where
  * the link was, and each `..` taken from the real folder reached, never from a spelling: a path
@@ -26,13 +26,17 @@ type Walk = { at: string; rest: string[]; links: number };
  * folder in the tree, or a link in one, points wherever a branch says. A chain past the limit is
  * refused; a hit that does not resolve is not taken, its spelling never used in its place.
  */
-export function resolvedProgram(file: string, top: string, os: Os): Resolved | undefined {
+export function resolvedProgram(
+  file: string,
+  tops: readonly string[],
+  os: Os,
+): Resolved | undefined {
   const api = os === "windows" ? windows : posix;
   const folder = attempt(() => Deno.realPathSync(api.dirname(file)));
   if (folder === undefined) return undefined;
   const walk: Walk = { at: folder, rest: [api.basename(file)], links: 0 };
   while (walk.rest.length > 0) {
-    const refused = stepRefused(walk, top, os);
+    const refused = stepRefused(walk, tops, os);
     if (refused === null) return undefined;
     if (refused !== undefined) return { refused: { entry: file, why: refused } };
   }
@@ -43,11 +47,11 @@ export function resolvedProgram(file: string, top: string, os: Os): Resolved | u
  * Takes `walk` one component on. Why it stops there, as a refusal; `null` when the component is
  * not there (or a link vanished as it was read); undefined to go on.
  */
-function stepRefused(walk: Walk, top: string, os: Os): string | null | undefined {
+function stepRefused(walk: Walk, tops: readonly string[], os: Os): string | null | undefined {
   const api = os === "windows" ? windows : posix;
   const part = walk.rest.shift()!;
   if (part === "" || part === ".") return undefined;
-  const why = entryInTree(walk.at, top, os);
+  const why = entryInTree(walk.at, tops, os);
   if (why !== undefined) return `leads to "${walk.at}", whose folder ${why}`;
   if (part === "..") return void (walk.at = api.dirname(walk.at));
   const next = api.join(walk.at, part);

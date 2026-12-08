@@ -8,17 +8,65 @@
  */
 export const HOOK_PATH_RULE = `tree_top() {
 tt_d="$1"
-top=""
+top="" tops="" nl="
+"
 while :; do
 if [ -f "$tt_d/.git/HEAD" ] && [ -d "$tt_d/.git/objects" ] && [ -d "$tt_d/.git/refs" ]; then
 top=\${tt_d:-/}
+common_tops "$tt_d/.git"
 return 0
 fi
-[ ! -f "$tt_d/.git" ] || top=\${tt_d:-/}
+if [ -f "$tt_d/.git" ]; then top=\${tt_d:-/}; linked_tops "$tt_d"; fi
 [ -n "$tt_d" ] || return 0
 tt_d=\${tt_d%/*}
 done
 }
+linked_tops() {
+git_line "$1/.git" || return 0
+case $gl in "gitdir: "?*) rel_to "$1" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+lt_g=$rt
+if [ -e "$lt_g/commondir" ]; then
+git_line "$lt_g/commondir" || return 0
+rel_to "$lt_g" "$gl"
+fi
+lt_c=$(cd -P "$rt" 2>/dev/null && pwd) || return 0
+common_tops "$lt_c"
+}
+common_tops() {
+[ -f "$1/HEAD" ] && [ -d "$1/objects" ] && [ -d "$1/refs" ] || return 0
+case $1 in ?*/.git) add_top "\${1%/.git}" ;; esac
+[ -d "$1/worktrees" ] || return 0
+ct_l=$( {
+set +f
+for ct_w in "$1"/worktrees/*/gitdir; do work_tree "\${ct_w%/gitdir}"; done
+} 2>/dev/null) || :
+while [ -n "$ct_l" ]; do
+ct_a=\${ct_l%%"$nl"*}
+ct_l=\${ct_l#"$ct_a"}
+ct_l=\${ct_l#"$nl"}
+add_top "$ct_a"
+done
+}
+work_tree() {
+git_line "$1/gitdir" || return 0
+rel_to "$1" "$gl"
+case $rt in ?*/.git) cd -P "\${rt%/.git}" || return 0 ;; *) return 0 ;; esac
+case $PWD in *"$nl"*) return 0 ;; esac
+git_line "$PWD/.git" || return 0
+case $gl in "gitdir: "?*) rel_to "$PWD" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+[ "$rt" -ef "$1" ] || return 0
+pwd
+}
+git_line() {
+gl=""
+[ -f "$1" ] && [ -r "$1" ] || return 1
+IFS= read -r gl 2>/dev/null <"$1" || [ -n "$gl" ] || return 1
+gl=\${gl%[[:cntrl:]]}
+while [ "\${gl%/}" != "$gl" ]; do gl=\${gl%/}; done
+[ -n "$gl" ]
+}
+rel_to() { case $2 in /*) rt=$2 ;; *) rt="$1/$2" ;; esac; }
+add_top() { [ "$1" -ef / ] || tops="$tops$1$nl"; }
 entry_unsafe() {
 why=""
 case $1 in "") why="is empty" ;; /*) ;; *) why="is not an absolute path" ;; esac
@@ -27,8 +75,20 @@ case /$1/ in */./* | */../*) [ -n "$why" ] || why="has a . or .. component" ;; e
 }
 under_top() {
 ut_a="$1"
-while [ "$ut_a" != / ] && ! [ "$ut_a" -ef "$top" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done
-[ "$ut_a" -ef "$top" ]
+until is_top "$ut_a"; do
+[ "$ut_a" != / ] || return 1
+ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}
+done
+}
+is_top() {
+[ "$1" -ef "$top" ] && return 0
+it_r=$tops
+while [ -n "$it_r" ]; do
+it_t=\${it_r%%"$nl"*}
+it_r=\${it_r#*"$nl"}
+[ "$1" -ef "$it_t" ] && return 0
+done
+return 1
 }
 entry_in_tree() {
 ei_a="$1"

@@ -1,4 +1,4 @@
-import { entryInTree, treeTop } from "./git_path.ts";
+import { entryInTree, treeTops } from "./git_path.ts";
 
 /**
  * The folder every program the binary starts starts in, and the `PWD` it is told: a program found
@@ -36,11 +36,11 @@ export function neutralFolder(os: Os, systemRoot: string | undefined): string {
 }
 
 /**
- * `folder`, refused when it is in the tree `tree` is in, at `treeTop`'s width and compared as the
+ * `folder`, refused when it is in the tree `tree` is in, at `treeTops`' width and compared as the
  * PATH's entries are (`entryInTree`): no folder outside that tree is then known.
  */
 export function checkedOutside(folder: string, tree: string, os: Os): string {
-  const why = entryInTree(folder, treeTop(tree, os), os);
+  const why = entryInTree(folder, treeTops(tree, os), os);
   if (why !== undefined) {
     throw new NoFolderOutside(`the folder programs start in, ${folder}, ${why}`);
   }

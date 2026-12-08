@@ -45,7 +45,7 @@ unexpected() {
 trap 'unexpected $? "$BASH_COMMAND"' ERR
 
 # The functions of the PATH rule, from the copy of _clean-path.sh beside this file: the hooks' own,
-# byte for byte, so the landing and the hooks judge an entry alike.
+# the same text, so the landing and the hooks judge an entry alike.
 # shellcheck source=./_clean-path.sh
 . "${BASH_SOURCE[0]%/*}/_clean-path.sh"
 

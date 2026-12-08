@@ -11,8 +11,8 @@ export type LookupHost = {
   readonly os: Os;
   /** Windows' PATHEXT; ours when not given, Windows' own default when we have none. */
   readonly pathext?: string;
-  /** What a hit is, given the tree's top: the real file system's `resolvedProgram` by default. */
-  readonly resolve?: (file: string, top: string) => Resolved | undefined;
+  /** What a hit is, given the tree's tops: the real file system's `resolvedProgram` by default. */
+  readonly resolve?: (file: string, tops: readonly string[]) => Resolved | undefined;
 };
 
 /** The program a lookup found, as the file to start, and the first hit it refused. */
@@ -56,10 +56,10 @@ export function programOnPath(
   const win = host.os === "windows";
   if ((win ? /[\\/]/ : /\//).test(name)) return { program: name };
   const api: PathApi = win ? windows : posix;
-  const resolve = host.resolve ?? ((file, top) => resolvedProgram(file, top, host.os));
+  const resolve = host.resolve ?? ((file, tops) => resolvedProgram(file, tops, host.os));
   let refused: Dropped | undefined;
   for (const file of hits(name, filtered.kept, host, api)) {
-    const hit = judged(file, resolve(file, filtered.top), host.os);
+    const hit = judged(file, resolve(file, filtered.tops), host.os);
     if (hit !== undefined && "file" in hit) return { program: hit.file, refused };
     if (hit !== undefined) refused ??= hit.refused;
   }

@@ -118,9 +118,27 @@ Deno.test("specnautHookFile: every Specnaut command the bundled Claude settings.
   }
 });
 
+/**
+ * The Codex hooks.json registered with the PATH rule as it read one top per tree, verbatim. Still
+ * Specnaut's, every command.
+ */
+Deno.test("specnautHookFile: every command the Codex hooks.json of the one-top PATH rule registered is recognised", async () => {
+  const before = JSON.parse(
+    await Deno.readTextFile(
+      new URL("../fixtures/codex_hooks/path_rule_one_top.json", import.meta.url),
+    ),
+  );
+  const commands = Object.values(before.hooks as Record<string, Group[]>)
+    .flatMap((groups) => groups.flatMap((g) => g.hooks.map((h) => h.command)));
+  assertEquals(commands.length > 0, true, "the fixture registers hooks");
+  for (const command of commands) {
+    assertEquals(specnautHookFile(command), /hooks\/([\w-]+)\.sh"/.exec(command)?.[1], command);
+  }
+});
+
 Deno.test("the Codex command is the one this test was written against: a new one freezes the old", async () => {
   // An installed command is known only by a shape listed in SPECNAUT_HOOK_SHAPES. Before changing
-  // this digest, add the command it pinned there as a frozen shape, spelled out, as NAMED_TOOLS is.
+  // this digest, add the command it pinned there as a frozen shape in hook_command_frozen.ts.
   const command = codexHookCommand(
     { script: "protect-generated.sh", args: "codex" },
     "0".repeat(64),
@@ -128,6 +146,6 @@ Deno.test("the Codex command is the one this test was written against: a new one
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(command));
   assertEquals(
     Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join(""),
-    "c6e775d32b7eaa580bf1f391ffa414205abedffb4817d8917e988f6be232e977",
+    "b854d72ec684109fd3b13e06b8d75b88a6e7ffbe723ed2843076e1f8ff268227",
   );
 });

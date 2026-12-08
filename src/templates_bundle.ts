@@ -23716,7 +23716,7 @@ unexpected() {
 trap 'unexpected \$? "\$BASH_COMMAND"' ERR
 
 # The functions of the PATH rule, from the copy of _clean-path.sh beside this file: the hooks' own,
-# byte for byte, so the landing and the hooks judge an entry alike.
+# the same text, so the landing and the hooks judge an entry alike.
 # shellcheck source=./_clean-path.sh
 . "\${BASH_SOURCE[0]%/*}/_clean-path.sh"
 
@@ -23780,42 +23780,106 @@ clean_unsafe_path() {
     name: "specify",
     suffix: "scripts/bash/_clean-path.sh",
     content: `# shellcheck shell=sh
-# Sourced, never run: the rule that cleans the PATH. Three copies ship, the same byte for byte (a
-# test holds them): one beside run-hook.sh, the launcher that starts every hook the harness runs
-# with bash; one in \`.specnaut/hooks/\`, read by _guard.sh before a guard looks up its first
-# command; and one in \`.specnaut/scripts/bash/\`, read by _hooks_off.sh, whose clean_unsafe_path
-# judges the landing's PATH with these functions. The Codex hook command carries the same lines
-# inline, as it looks up the tools that verify that folder before anything in it may run. An empty
-# or a relative entry is searched from the working folder, and an entry in the tree finds what a
-# branch put there, so either could supply a command. Such entries are dropped rather than refused:
-# the rule runs before every call of every session, and removal gives the same guarantee.
+# Sourced, never run: the rule that cleans the PATH. Three copies ship, the same text (a test holds
+# them): beside run-hook.sh, the launcher of every hook; in \`.specnaut/hooks/\`, read by _guard.sh;
+# and in \`.specnaut/scripts/bash/\`, read by _hooks_off.sh for the landing. The Codex hook command
+# carries its lines inline, as it looks up the tools that verify that folder. An empty or relative
+# entry is searched from the working folder, and an entry in the tree finds what a branch put
+# there: either could supply a command, so it is dropped, which the rule can do on every call.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
-# POSIX sh, so the /bin/sh that runs the launcher reads it as bash does, and no \`local\`, which POSIX
-# does not name: each function keeps its own names, led by its initials. An assignment is quoted,
-# as a shell that splits the arguments of \`export\` reads it the same. No subshell is spawned per
-# PATH entry: a folder is entered and left again in this shell.
+# POSIX sh, as the launcher's /bin/sh reads it; no \`local\`: each function's names lead with its
+# initials. An assignment is quoted, as a shell that splits \`export\`'s arguments reads it the same.
+# No subshell is spawned per PATH entry: a folder is entered and left again in this shell.
 
 # The top of the tree \$1 is in, into \`top\`: the nearest folder at or above it holding a \`.git\`
-# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git;
-# any other \`.git\` folder is walked past. A \`.git\` file (a submodule's, a linked work tree's) is
-# walked through, as the superproject's folders are the same checkout's; with no folder above one,
-# the outermost holding a file. Empty with neither.
+# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git.
+# A \`.git\` file (a submodule's, a linked work tree's) is walked through; with no folder above one,
+# the outermost holding a file. Empty with neither. The other checkouts of the repository are the
+# tree too (linked_tops, common_tops): into \`tops\`, each ended by \`nl\`, a newline.
 tree_top() {
   tt_d="\$1"
-  top=""
+  top="" tops="" nl="
+"
   while :; do
     if [ -f "\$tt_d/.git/HEAD" ] && [ -d "\$tt_d/.git/objects" ] && [ -d "\$tt_d/.git/refs" ]; then
       top=\${tt_d:-/}
+      common_tops "\$tt_d/.git"
       return 0
     fi
-    [ ! -f "\$tt_d/.git" ] || top=\${tt_d:-/}
+    if [ -f "\$tt_d/.git" ]; then top=\${tt_d:-/}; linked_tops "\$tt_d"; fi
     [ -n "\$tt_d" ] || return 0
     tt_d=\${tt_d%/*}
   done
 }
 
+# The checkouts of the repository whose \`.git\` file is in folder \$1 (common_tops), read with
+# builtins, as git is the program being looked up. \`gitdir:\` is relative to \$1, \`commondir\` to that
+# folder, without which it is the common one. A file missing, unreadable or malformed adds none.
+linked_tops() {
+  git_line "\$1/.git" || return 0
+  case \$gl in "gitdir: "?*) rel_to "\$1" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+  lt_g=\$rt
+  if [ -e "\$lt_g/commondir" ]; then
+    git_line "\$lt_g/commondir" || return 0
+    rel_to "\$lt_g" "\$gl"
+  fi
+  lt_c=\$(cd -P "\$rt" 2>/dev/null && pwd) || return 0
+  common_tops "\$lt_c"
+}
+
+# The checkouts of common git folder \$1, laid out as git's own, added to \`tops\`: its main checkout
+# (none for a submodule's, in \`.git/modules/\`) and each work tree its \`worktrees/\` lists. They are
+# listed in a subshell, expansion on: a caller's \`set -f\` (a guard's) stays its own, and a shell
+# refusing a pattern that matches nothing (zsh, bash's failglob) ends that subshell alone.
+common_tops() {
+  [ -f "\$1/HEAD" ] && [ -d "\$1/objects" ] && [ -d "\$1/refs" ] || return 0
+  case \$1 in ?*/.git) add_top "\${1%/.git}" ;; esac
+  [ -d "\$1/worktrees" ] || return 0
+  ct_l=\$( {
+    set +f
+    for ct_w in "\$1"/worktrees/*/gitdir; do work_tree "\${ct_w%/gitdir}"; done
+  } 2>/dev/null) || :
+  while [ -n "\$ct_l" ]; do
+    ct_a=\${ct_l%%"\$nl"*}
+    ct_l=\${ct_l#"\$ct_a"}
+    ct_l=\${ct_l#"\$nl"}
+    add_top "\$ct_a"
+  done
+}
+
+# In common_tops' subshell: the real path of the work tree git folder \$1 lists, printed when its
+# \`gitdir\` names \`<folder>/.git\` and that \`.git\` file names \$1 back, as git checks it. A stale entry
+# prints nothing; nor does a path holding a newline, which would read as two.
+work_tree() {
+  git_line "\$1/gitdir" || return 0
+  rel_to "\$1" "\$gl"
+  case \$rt in ?*/.git) cd -P "\${rt%/.git}" || return 0 ;; *) return 0 ;; esac
+  case \$PWD in *"\$nl"*) return 0 ;; esac
+  git_line "\$PWD/.git" || return 0
+  case \$gl in "gitdir: "?*) rel_to "\$PWD" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+  [ "\$rt" -ef "\$1" ] || return 0
+  pwd
+}
+
+# The first line of file \$1 into \`gl\`, the CR of a CRLF end and every trailing \`/\` cut; false when
+# it is not a file this shell can read, or the line is empty.
+git_line() {
+  gl=""
+  [ -f "\$1" ] && [ -r "\$1" ] || return 1
+  IFS= read -r gl 2>/dev/null <"\$1" || [ -n "\$gl" ] || return 1
+  gl=\${gl%[[:cntrl:]]}
+  while [ "\${gl%/}" != "\$gl" ]; do gl=\${gl%/}; done
+  [ -n "\$gl" ]
+}
+
+# Path \$2, relative to folder \$1 unless it is absolute, into \`rt\`.
+rel_to() { case \$2 in /*) rt=\$2 ;; *) rt="\$1/\$2" ;; esac; }
+
+# Folder \$1 added to \`tops\`, unless it is the root: every folder would then be in the tree.
+add_top() { [ "\$1" -ef / ] || tops="\$tops\$1\$nl"; }
+
 # Whether PATH entry \$1 can supply a command from the tree, its reason into \`why\`: empty, not
-# absolute, a \`.\` or \`..\` component, or in the tree under \`top\`.
+# absolute, a \`.\` or \`..\` component, or in the tree under a top.
 entry_unsafe() {
   why=""
   case \$1 in "") why="is empty" ;; /*) ;; *) why="is not an absolute path" ;; esac
@@ -23823,12 +23887,25 @@ entry_unsafe() {
   [ -n "\$why" ] || entry_in_tree "\$1"
 }
 
-# Whether \$1, or a folder above it as it is spelled, is the top: \`-ef\` compares device and inode,
-# so neither case nor a spelling hides it.
+# Whether \$1, or a folder above it as it is spelled, is a top (is_top).
 under_top() {
   ut_a="\$1"
-  while [ "\$ut_a" != / ] && ! [ "\$ut_a" -ef "\$top" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done
-  [ "\$ut_a" -ef "\$top" ]
+  until is_top "\$ut_a"; do
+    [ "\$ut_a" != / ] || return 1
+    ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}
+  done
+}
+
+# Whether folder \$1 is \`top\` or one of \`tops\`, by device and inode (\`-ef\`), however it is spelled.
+is_top() {
+  [ "\$1" -ef "\$top" ] && return 0
+  it_r=\$tops
+  while [ -n "\$it_r" ]; do
+    it_t=\${it_r%%"\$nl"*}
+    it_r=\${it_r#*"\$nl"}
+    [ "\$1" -ef "\$it_t" ] && return 0
+  done
+  return 1
 }
 
 # Whether the absolute entry \$1 is in the tree, \`why\` naming how. Spelled in the tree, it is in it:
@@ -26752,42 +26829,106 @@ _paths_names_at() {
     },
     ".specnaut/hooks/_clean-path.sh": {
       content: `# shellcheck shell=sh
-# Sourced, never run: the rule that cleans the PATH. Three copies ship, the same byte for byte (a
-# test holds them): one beside run-hook.sh, the launcher that starts every hook the harness runs
-# with bash; one in \`.specnaut/hooks/\`, read by _guard.sh before a guard looks up its first
-# command; and one in \`.specnaut/scripts/bash/\`, read by _hooks_off.sh, whose clean_unsafe_path
-# judges the landing's PATH with these functions. The Codex hook command carries the same lines
-# inline, as it looks up the tools that verify that folder before anything in it may run. An empty
-# or a relative entry is searched from the working folder, and an entry in the tree finds what a
-# branch put there, so either could supply a command. Such entries are dropped rather than refused:
-# the rule runs before every call of every session, and removal gives the same guarantee.
+# Sourced, never run: the rule that cleans the PATH. Three copies ship, the same text (a test holds
+# them): beside run-hook.sh, the launcher of every hook; in \`.specnaut/hooks/\`, read by _guard.sh;
+# and in \`.specnaut/scripts/bash/\`, read by _hooks_off.sh for the landing. The Codex hook command
+# carries its lines inline, as it looks up the tools that verify that folder. An empty or relative
+# entry is searched from the working folder, and an entry in the tree finds what a branch put
+# there: either could supply a command, so it is dropped, which the rule can do on every call.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
-# POSIX sh, so the /bin/sh that runs the launcher reads it as bash does, and no \`local\`, which POSIX
-# does not name: each function keeps its own names, led by its initials. An assignment is quoted,
-# as a shell that splits the arguments of \`export\` reads it the same. No subshell is spawned per
-# PATH entry: a folder is entered and left again in this shell.
+# POSIX sh, as the launcher's /bin/sh reads it; no \`local\`: each function's names lead with its
+# initials. An assignment is quoted, as a shell that splits \`export\`'s arguments reads it the same.
+# No subshell is spawned per PATH entry: a folder is entered and left again in this shell.
 
 # The top of the tree \$1 is in, into \`top\`: the nearest folder at or above it holding a \`.git\`
-# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git;
-# any other \`.git\` folder is walked past. A \`.git\` file (a submodule's, a linked work tree's) is
-# walked through, as the superproject's folders are the same checkout's; with no folder above one,
-# the outermost holding a file. Empty with neither.
+# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git.
+# A \`.git\` file (a submodule's, a linked work tree's) is walked through; with no folder above one,
+# the outermost holding a file. Empty with neither. The other checkouts of the repository are the
+# tree too (linked_tops, common_tops): into \`tops\`, each ended by \`nl\`, a newline.
 tree_top() {
   tt_d="\$1"
-  top=""
+  top="" tops="" nl="
+"
   while :; do
     if [ -f "\$tt_d/.git/HEAD" ] && [ -d "\$tt_d/.git/objects" ] && [ -d "\$tt_d/.git/refs" ]; then
       top=\${tt_d:-/}
+      common_tops "\$tt_d/.git"
       return 0
     fi
-    [ ! -f "\$tt_d/.git" ] || top=\${tt_d:-/}
+    if [ -f "\$tt_d/.git" ]; then top=\${tt_d:-/}; linked_tops "\$tt_d"; fi
     [ -n "\$tt_d" ] || return 0
     tt_d=\${tt_d%/*}
   done
 }
 
+# The checkouts of the repository whose \`.git\` file is in folder \$1 (common_tops), read with
+# builtins, as git is the program being looked up. \`gitdir:\` is relative to \$1, \`commondir\` to that
+# folder, without which it is the common one. A file missing, unreadable or malformed adds none.
+linked_tops() {
+  git_line "\$1/.git" || return 0
+  case \$gl in "gitdir: "?*) rel_to "\$1" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+  lt_g=\$rt
+  if [ -e "\$lt_g/commondir" ]; then
+    git_line "\$lt_g/commondir" || return 0
+    rel_to "\$lt_g" "\$gl"
+  fi
+  lt_c=\$(cd -P "\$rt" 2>/dev/null && pwd) || return 0
+  common_tops "\$lt_c"
+}
+
+# The checkouts of common git folder \$1, laid out as git's own, added to \`tops\`: its main checkout
+# (none for a submodule's, in \`.git/modules/\`) and each work tree its \`worktrees/\` lists. They are
+# listed in a subshell, expansion on: a caller's \`set -f\` (a guard's) stays its own, and a shell
+# refusing a pattern that matches nothing (zsh, bash's failglob) ends that subshell alone.
+common_tops() {
+  [ -f "\$1/HEAD" ] && [ -d "\$1/objects" ] && [ -d "\$1/refs" ] || return 0
+  case \$1 in ?*/.git) add_top "\${1%/.git}" ;; esac
+  [ -d "\$1/worktrees" ] || return 0
+  ct_l=\$( {
+    set +f
+    for ct_w in "\$1"/worktrees/*/gitdir; do work_tree "\${ct_w%/gitdir}"; done
+  } 2>/dev/null) || :
+  while [ -n "\$ct_l" ]; do
+    ct_a=\${ct_l%%"\$nl"*}
+    ct_l=\${ct_l#"\$ct_a"}
+    ct_l=\${ct_l#"\$nl"}
+    add_top "\$ct_a"
+  done
+}
+
+# In common_tops' subshell: the real path of the work tree git folder \$1 lists, printed when its
+# \`gitdir\` names \`<folder>/.git\` and that \`.git\` file names \$1 back, as git checks it. A stale entry
+# prints nothing; nor does a path holding a newline, which would read as two.
+work_tree() {
+  git_line "\$1/gitdir" || return 0
+  rel_to "\$1" "\$gl"
+  case \$rt in ?*/.git) cd -P "\${rt%/.git}" || return 0 ;; *) return 0 ;; esac
+  case \$PWD in *"\$nl"*) return 0 ;; esac
+  git_line "\$PWD/.git" || return 0
+  case \$gl in "gitdir: "?*) rel_to "\$PWD" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+  [ "\$rt" -ef "\$1" ] || return 0
+  pwd
+}
+
+# The first line of file \$1 into \`gl\`, the CR of a CRLF end and every trailing \`/\` cut; false when
+# it is not a file this shell can read, or the line is empty.
+git_line() {
+  gl=""
+  [ -f "\$1" ] && [ -r "\$1" ] || return 1
+  IFS= read -r gl 2>/dev/null <"\$1" || [ -n "\$gl" ] || return 1
+  gl=\${gl%[[:cntrl:]]}
+  while [ "\${gl%/}" != "\$gl" ]; do gl=\${gl%/}; done
+  [ -n "\$gl" ]
+}
+
+# Path \$2, relative to folder \$1 unless it is absolute, into \`rt\`.
+rel_to() { case \$2 in /*) rt=\$2 ;; *) rt="\$1/\$2" ;; esac; }
+
+# Folder \$1 added to \`tops\`, unless it is the root: every folder would then be in the tree.
+add_top() { [ "\$1" -ef / ] || tops="\$tops\$1\$nl"; }
+
 # Whether PATH entry \$1 can supply a command from the tree, its reason into \`why\`: empty, not
-# absolute, a \`.\` or \`..\` component, or in the tree under \`top\`.
+# absolute, a \`.\` or \`..\` component, or in the tree under a top.
 entry_unsafe() {
   why=""
   case \$1 in "") why="is empty" ;; /*) ;; *) why="is not an absolute path" ;; esac
@@ -26795,12 +26936,25 @@ entry_unsafe() {
   [ -n "\$why" ] || entry_in_tree "\$1"
 }
 
-# Whether \$1, or a folder above it as it is spelled, is the top: \`-ef\` compares device and inode,
-# so neither case nor a spelling hides it.
+# Whether \$1, or a folder above it as it is spelled, is a top (is_top).
 under_top() {
   ut_a="\$1"
-  while [ "\$ut_a" != / ] && ! [ "\$ut_a" -ef "\$top" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done
-  [ "\$ut_a" -ef "\$top" ]
+  until is_top "\$ut_a"; do
+    [ "\$ut_a" != / ] || return 1
+    ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}
+  done
+}
+
+# Whether folder \$1 is \`top\` or one of \`tops\`, by device and inode (\`-ef\`), however it is spelled.
+is_top() {
+  [ "\$1" -ef "\$top" ] && return 0
+  it_r=\$tops
+  while [ -n "\$it_r" ]; do
+    it_t=\${it_r%%"\$nl"*}
+    it_r=\${it_r#*"\$nl"}
+    [ "\$1" -ef "\$it_t" ] && return 0
+  done
+  return 1
 }
 
 # Whether the absolute entry \$1 is in the tree, \`why\` naming how. Spelled in the tree, it is in it:
@@ -27177,7 +27331,7 @@ specnaut-guide
     ".specnaut/hooks/SHA256SUMS": {
       content: `e51a8a1291eb7e2e5a5a21122b971ee78c5392d4dbbabd28798f8f89df9ca08a  .gitattributes
 7a9b8bd4ecba4a1f8bfdece11124399c2e5811d17c42f07cdd60a3c7fe3346ea  _agents.txt
-35360bd21bc87ca0a4f3d56ff9e57f702dede052db9e801c7fbcc6678fea48b6  _clean-path.sh
+b47b9ec1107a01f3c5c0e59d197094314f77ead10d5cc5dde1a9f5e2ad5d09bd  _clean-path.sh
 97911f186f11984a738fe239ac5aef77fe4248a23128440aba48c820c071030a  _guard.sh
 a96f62c7168b02fd2d05079724e15cd6dcbecf6680ee1c4ce60a49fe2dc26520  _paths.sh
 b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch-model.sh
@@ -27196,42 +27350,106 @@ b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch
     },
     ".claude/hooks/_clean-path.sh": {
       content: `# shellcheck shell=sh
-# Sourced, never run: the rule that cleans the PATH. Three copies ship, the same byte for byte (a
-# test holds them): one beside run-hook.sh, the launcher that starts every hook the harness runs
-# with bash; one in \`.specnaut/hooks/\`, read by _guard.sh before a guard looks up its first
-# command; and one in \`.specnaut/scripts/bash/\`, read by _hooks_off.sh, whose clean_unsafe_path
-# judges the landing's PATH with these functions. The Codex hook command carries the same lines
-# inline, as it looks up the tools that verify that folder before anything in it may run. An empty
-# or a relative entry is searched from the working folder, and an entry in the tree finds what a
-# branch put there, so either could supply a command. Such entries are dropped rather than refused:
-# the rule runs before every call of every session, and removal gives the same guarantee.
+# Sourced, never run: the rule that cleans the PATH. Three copies ship, the same text (a test holds
+# them): beside run-hook.sh, the launcher of every hook; in \`.specnaut/hooks/\`, read by _guard.sh;
+# and in \`.specnaut/scripts/bash/\`, read by _hooks_off.sh for the landing. The Codex hook command
+# carries its lines inline, as it looks up the tools that verify that folder. An empty or relative
+# entry is searched from the working folder, and an entry in the tree finds what a branch put
+# there: either could supply a command, so it is dropped, which the rule can do on every call.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
-# POSIX sh, so the /bin/sh that runs the launcher reads it as bash does, and no \`local\`, which POSIX
-# does not name: each function keeps its own names, led by its initials. An assignment is quoted,
-# as a shell that splits the arguments of \`export\` reads it the same. No subshell is spawned per
-# PATH entry: a folder is entered and left again in this shell.
+# POSIX sh, as the launcher's /bin/sh reads it; no \`local\`: each function's names lead with its
+# initials. An assignment is quoted, as a shell that splits \`export\`'s arguments reads it the same.
+# No subshell is spawned per PATH entry: a folder is entered and left again in this shell.
 
 # The top of the tree \$1 is in, into \`top\`: the nearest folder at or above it holding a \`.git\`
-# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git;
-# any other \`.git\` folder is walked past. A \`.git\` file (a submodule's, a linked work tree's) is
-# walked through, as the superproject's folders are the same checkout's; with no folder above one,
-# the outermost holding a file. Empty with neither.
+# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git.
+# A \`.git\` file (a submodule's, a linked work tree's) is walked through; with no folder above one,
+# the outermost holding a file. Empty with neither. The other checkouts of the repository are the
+# tree too (linked_tops, common_tops): into \`tops\`, each ended by \`nl\`, a newline.
 tree_top() {
   tt_d="\$1"
-  top=""
+  top="" tops="" nl="
+"
   while :; do
     if [ -f "\$tt_d/.git/HEAD" ] && [ -d "\$tt_d/.git/objects" ] && [ -d "\$tt_d/.git/refs" ]; then
       top=\${tt_d:-/}
+      common_tops "\$tt_d/.git"
       return 0
     fi
-    [ ! -f "\$tt_d/.git" ] || top=\${tt_d:-/}
+    if [ -f "\$tt_d/.git" ]; then top=\${tt_d:-/}; linked_tops "\$tt_d"; fi
     [ -n "\$tt_d" ] || return 0
     tt_d=\${tt_d%/*}
   done
 }
 
+# The checkouts of the repository whose \`.git\` file is in folder \$1 (common_tops), read with
+# builtins, as git is the program being looked up. \`gitdir:\` is relative to \$1, \`commondir\` to that
+# folder, without which it is the common one. A file missing, unreadable or malformed adds none.
+linked_tops() {
+  git_line "\$1/.git" || return 0
+  case \$gl in "gitdir: "?*) rel_to "\$1" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+  lt_g=\$rt
+  if [ -e "\$lt_g/commondir" ]; then
+    git_line "\$lt_g/commondir" || return 0
+    rel_to "\$lt_g" "\$gl"
+  fi
+  lt_c=\$(cd -P "\$rt" 2>/dev/null && pwd) || return 0
+  common_tops "\$lt_c"
+}
+
+# The checkouts of common git folder \$1, laid out as git's own, added to \`tops\`: its main checkout
+# (none for a submodule's, in \`.git/modules/\`) and each work tree its \`worktrees/\` lists. They are
+# listed in a subshell, expansion on: a caller's \`set -f\` (a guard's) stays its own, and a shell
+# refusing a pattern that matches nothing (zsh, bash's failglob) ends that subshell alone.
+common_tops() {
+  [ -f "\$1/HEAD" ] && [ -d "\$1/objects" ] && [ -d "\$1/refs" ] || return 0
+  case \$1 in ?*/.git) add_top "\${1%/.git}" ;; esac
+  [ -d "\$1/worktrees" ] || return 0
+  ct_l=\$( {
+    set +f
+    for ct_w in "\$1"/worktrees/*/gitdir; do work_tree "\${ct_w%/gitdir}"; done
+  } 2>/dev/null) || :
+  while [ -n "\$ct_l" ]; do
+    ct_a=\${ct_l%%"\$nl"*}
+    ct_l=\${ct_l#"\$ct_a"}
+    ct_l=\${ct_l#"\$nl"}
+    add_top "\$ct_a"
+  done
+}
+
+# In common_tops' subshell: the real path of the work tree git folder \$1 lists, printed when its
+# \`gitdir\` names \`<folder>/.git\` and that \`.git\` file names \$1 back, as git checks it. A stale entry
+# prints nothing; nor does a path holding a newline, which would read as two.
+work_tree() {
+  git_line "\$1/gitdir" || return 0
+  rel_to "\$1" "\$gl"
+  case \$rt in ?*/.git) cd -P "\${rt%/.git}" || return 0 ;; *) return 0 ;; esac
+  case \$PWD in *"\$nl"*) return 0 ;; esac
+  git_line "\$PWD/.git" || return 0
+  case \$gl in "gitdir: "?*) rel_to "\$PWD" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+  [ "\$rt" -ef "\$1" ] || return 0
+  pwd
+}
+
+# The first line of file \$1 into \`gl\`, the CR of a CRLF end and every trailing \`/\` cut; false when
+# it is not a file this shell can read, or the line is empty.
+git_line() {
+  gl=""
+  [ -f "\$1" ] && [ -r "\$1" ] || return 1
+  IFS= read -r gl 2>/dev/null <"\$1" || [ -n "\$gl" ] || return 1
+  gl=\${gl%[[:cntrl:]]}
+  while [ "\${gl%/}" != "\$gl" ]; do gl=\${gl%/}; done
+  [ -n "\$gl" ]
+}
+
+# Path \$2, relative to folder \$1 unless it is absolute, into \`rt\`.
+rel_to() { case \$2 in /*) rt=\$2 ;; *) rt="\$1/\$2" ;; esac; }
+
+# Folder \$1 added to \`tops\`, unless it is the root: every folder would then be in the tree.
+add_top() { [ "\$1" -ef / ] || tops="\$tops\$1\$nl"; }
+
 # Whether PATH entry \$1 can supply a command from the tree, its reason into \`why\`: empty, not
-# absolute, a \`.\` or \`..\` component, or in the tree under \`top\`.
+# absolute, a \`.\` or \`..\` component, or in the tree under a top.
 entry_unsafe() {
   why=""
   case \$1 in "") why="is empty" ;; /*) ;; *) why="is not an absolute path" ;; esac
@@ -27239,12 +27457,25 @@ entry_unsafe() {
   [ -n "\$why" ] || entry_in_tree "\$1"
 }
 
-# Whether \$1, or a folder above it as it is spelled, is the top: \`-ef\` compares device and inode,
-# so neither case nor a spelling hides it.
+# Whether \$1, or a folder above it as it is spelled, is a top (is_top).
 under_top() {
   ut_a="\$1"
-  while [ "\$ut_a" != / ] && ! [ "\$ut_a" -ef "\$top" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done
-  [ "\$ut_a" -ef "\$top" ]
+  until is_top "\$ut_a"; do
+    [ "\$ut_a" != / ] || return 1
+    ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}
+  done
+}
+
+# Whether folder \$1 is \`top\` or one of \`tops\`, by device and inode (\`-ef\`), however it is spelled.
+is_top() {
+  [ "\$1" -ef "\$top" ] && return 0
+  it_r=\$tops
+  while [ -n "\$it_r" ]; do
+    it_t=\${it_r%%"\$nl"*}
+    it_r=\${it_r#*"\$nl"}
+    [ "\$1" -ef "\$it_t" ] && return 0
+  done
+  return 1
 }
 
 # Whether the absolute entry \$1 is in the tree, \`why\` naming how. Spelled in the tree, it is in it:
@@ -27408,10 +27639,12 @@ exit 0
 # ending the shell). The script then starts in bash privileged (\`-p\`): it reads no BASH_ENV,
 # imports no exported function and ignores SHELLOPTS, so nothing of the environment runs before
 # its first line. A newer bash ignores BASHOPTS, CDPATH and GLOBIGNORE there too; bash 3.2 still
-# honours CDPATH and GLOBIGNORE, which no hook reaches: each \`cd\` is given an absolute folder or
-# \`.\`, and none expands a file name. It is given the session's PATH back, and every hook cleans it
-# itself, sourcing the same rule before its first lookup: a guard can then name an entry it drops,
-# and the rest run as they did. With no bash left once the PATH is cleaned, the hook does not run.
+# honours CDPATH, which no hook reaches: each \`cd\` is given an absolute folder or \`.\`. GLOBIGNORE,
+# honoured here and there, reaches the one file name the rule expands, each work tree's \`gitdir\`:
+# it can only hide work trees, so the rule drops no fewer entries than with none listed. The script
+# is given the session's PATH back, and every hook cleans it itself, sourcing the same rule before
+# its first lookup: a guard can then name an entry it drops, and the rest run as they did. With no
+# bash left once the PATH is cleaned, the hook does not run.
 #
 # A launcher that cannot start the hook lets the call through (cli#859): it says why on one line
 # and exits 0, never the 2 Claude Code stops a call on. Nothing an unattended agent can do repairs
@@ -27798,42 +28031,106 @@ _paths_names_at() {
     },
     ".specnaut/hooks/_clean-path.sh": {
       content: `# shellcheck shell=sh
-# Sourced, never run: the rule that cleans the PATH. Three copies ship, the same byte for byte (a
-# test holds them): one beside run-hook.sh, the launcher that starts every hook the harness runs
-# with bash; one in \`.specnaut/hooks/\`, read by _guard.sh before a guard looks up its first
-# command; and one in \`.specnaut/scripts/bash/\`, read by _hooks_off.sh, whose clean_unsafe_path
-# judges the landing's PATH with these functions. The Codex hook command carries the same lines
-# inline, as it looks up the tools that verify that folder before anything in it may run. An empty
-# or a relative entry is searched from the working folder, and an entry in the tree finds what a
-# branch put there, so either could supply a command. Such entries are dropped rather than refused:
-# the rule runs before every call of every session, and removal gives the same guarantee.
+# Sourced, never run: the rule that cleans the PATH. Three copies ship, the same text (a test holds
+# them): beside run-hook.sh, the launcher of every hook; in \`.specnaut/hooks/\`, read by _guard.sh;
+# and in \`.specnaut/scripts/bash/\`, read by _hooks_off.sh for the landing. The Codex hook command
+# carries its lines inline, as it looks up the tools that verify that folder. An empty or relative
+# entry is searched from the working folder, and an entry in the tree finds what a branch put
+# there: either could supply a command, so it is dropped, which the rule can do on every call.
 # Builtins only until PATH is exported: a command looked up before could come from a dropped entry.
-# POSIX sh, so the /bin/sh that runs the launcher reads it as bash does, and no \`local\`, which POSIX
-# does not name: each function keeps its own names, led by its initials. An assignment is quoted,
-# as a shell that splits the arguments of \`export\` reads it the same. No subshell is spawned per
-# PATH entry: a folder is entered and left again in this shell.
+# POSIX sh, as the launcher's /bin/sh reads it; no \`local\`: each function's names lead with its
+# initials. An assignment is quoted, as a shell that splits \`export\`'s arguments reads it the same.
+# No subshell is spawned per PATH entry: a folder is entered and left again in this shell.
 
 # The top of the tree \$1 is in, into \`top\`: the nearest folder at or above it holding a \`.git\`
-# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git;
-# any other \`.git\` folder is walked past. A \`.git\` file (a submodule's, a linked work tree's) is
-# walked through, as the superproject's folders are the same checkout's; with no folder above one,
-# the outermost holding a file. Empty with neither.
+# folder laid out as git's own (\`HEAD\` a file, \`objects/\` and \`refs/\` folders), found without git.
+# A \`.git\` file (a submodule's, a linked work tree's) is walked through; with no folder above one,
+# the outermost holding a file. Empty with neither. The other checkouts of the repository are the
+# tree too (linked_tops, common_tops): into \`tops\`, each ended by \`nl\`, a newline.
 tree_top() {
   tt_d="\$1"
-  top=""
+  top="" tops="" nl="
+"
   while :; do
     if [ -f "\$tt_d/.git/HEAD" ] && [ -d "\$tt_d/.git/objects" ] && [ -d "\$tt_d/.git/refs" ]; then
       top=\${tt_d:-/}
+      common_tops "\$tt_d/.git"
       return 0
     fi
-    [ ! -f "\$tt_d/.git" ] || top=\${tt_d:-/}
+    if [ -f "\$tt_d/.git" ]; then top=\${tt_d:-/}; linked_tops "\$tt_d"; fi
     [ -n "\$tt_d" ] || return 0
     tt_d=\${tt_d%/*}
   done
 }
 
+# The checkouts of the repository whose \`.git\` file is in folder \$1 (common_tops), read with
+# builtins, as git is the program being looked up. \`gitdir:\` is relative to \$1, \`commondir\` to that
+# folder, without which it is the common one. A file missing, unreadable or malformed adds none.
+linked_tops() {
+  git_line "\$1/.git" || return 0
+  case \$gl in "gitdir: "?*) rel_to "\$1" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+  lt_g=\$rt
+  if [ -e "\$lt_g/commondir" ]; then
+    git_line "\$lt_g/commondir" || return 0
+    rel_to "\$lt_g" "\$gl"
+  fi
+  lt_c=\$(cd -P "\$rt" 2>/dev/null && pwd) || return 0
+  common_tops "\$lt_c"
+}
+
+# The checkouts of common git folder \$1, laid out as git's own, added to \`tops\`: its main checkout
+# (none for a submodule's, in \`.git/modules/\`) and each work tree its \`worktrees/\` lists. They are
+# listed in a subshell, expansion on: a caller's \`set -f\` (a guard's) stays its own, and a shell
+# refusing a pattern that matches nothing (zsh, bash's failglob) ends that subshell alone.
+common_tops() {
+  [ -f "\$1/HEAD" ] && [ -d "\$1/objects" ] && [ -d "\$1/refs" ] || return 0
+  case \$1 in ?*/.git) add_top "\${1%/.git}" ;; esac
+  [ -d "\$1/worktrees" ] || return 0
+  ct_l=\$( {
+    set +f
+    for ct_w in "\$1"/worktrees/*/gitdir; do work_tree "\${ct_w%/gitdir}"; done
+  } 2>/dev/null) || :
+  while [ -n "\$ct_l" ]; do
+    ct_a=\${ct_l%%"\$nl"*}
+    ct_l=\${ct_l#"\$ct_a"}
+    ct_l=\${ct_l#"\$nl"}
+    add_top "\$ct_a"
+  done
+}
+
+# In common_tops' subshell: the real path of the work tree git folder \$1 lists, printed when its
+# \`gitdir\` names \`<folder>/.git\` and that \`.git\` file names \$1 back, as git checks it. A stale entry
+# prints nothing; nor does a path holding a newline, which would read as two.
+work_tree() {
+  git_line "\$1/gitdir" || return 0
+  rel_to "\$1" "\$gl"
+  case \$rt in ?*/.git) cd -P "\${rt%/.git}" || return 0 ;; *) return 0 ;; esac
+  case \$PWD in *"\$nl"*) return 0 ;; esac
+  git_line "\$PWD/.git" || return 0
+  case \$gl in "gitdir: "?*) rel_to "\$PWD" "\${gl#gitdir: }" ;; *) return 0 ;; esac
+  [ "\$rt" -ef "\$1" ] || return 0
+  pwd
+}
+
+# The first line of file \$1 into \`gl\`, the CR of a CRLF end and every trailing \`/\` cut; false when
+# it is not a file this shell can read, or the line is empty.
+git_line() {
+  gl=""
+  [ -f "\$1" ] && [ -r "\$1" ] || return 1
+  IFS= read -r gl 2>/dev/null <"\$1" || [ -n "\$gl" ] || return 1
+  gl=\${gl%[[:cntrl:]]}
+  while [ "\${gl%/}" != "\$gl" ]; do gl=\${gl%/}; done
+  [ -n "\$gl" ]
+}
+
+# Path \$2, relative to folder \$1 unless it is absolute, into \`rt\`.
+rel_to() { case \$2 in /*) rt=\$2 ;; *) rt="\$1/\$2" ;; esac; }
+
+# Folder \$1 added to \`tops\`, unless it is the root: every folder would then be in the tree.
+add_top() { [ "\$1" -ef / ] || tops="\$tops\$1\$nl"; }
+
 # Whether PATH entry \$1 can supply a command from the tree, its reason into \`why\`: empty, not
-# absolute, a \`.\` or \`..\` component, or in the tree under \`top\`.
+# absolute, a \`.\` or \`..\` component, or in the tree under a top.
 entry_unsafe() {
   why=""
   case \$1 in "") why="is empty" ;; /*) ;; *) why="is not an absolute path" ;; esac
@@ -27841,12 +28138,25 @@ entry_unsafe() {
   [ -n "\$why" ] || entry_in_tree "\$1"
 }
 
-# Whether \$1, or a folder above it as it is spelled, is the top: \`-ef\` compares device and inode,
-# so neither case nor a spelling hides it.
+# Whether \$1, or a folder above it as it is spelled, is a top (is_top).
 under_top() {
   ut_a="\$1"
-  while [ "\$ut_a" != / ] && ! [ "\$ut_a" -ef "\$top" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done
-  [ "\$ut_a" -ef "\$top" ]
+  until is_top "\$ut_a"; do
+    [ "\$ut_a" != / ] || return 1
+    ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}
+  done
+}
+
+# Whether folder \$1 is \`top\` or one of \`tops\`, by device and inode (\`-ef\`), however it is spelled.
+is_top() {
+  [ "\$1" -ef "\$top" ] && return 0
+  it_r=\$tops
+  while [ -n "\$it_r" ]; do
+    it_t=\${it_r%%"\$nl"*}
+    it_r=\${it_r#*"\$nl"}
+    [ "\$1" -ef "\$it_t" ] && return 0
+  done
+  return 1
 }
 
 # Whether the absolute entry \$1 is in the tree, \`why\` naming how. Spelled in the tree, it is in it:
@@ -28223,7 +28533,7 @@ specnaut-guide
     ".specnaut/hooks/SHA256SUMS": {
       content: `e51a8a1291eb7e2e5a5a21122b971ee78c5392d4dbbabd28798f8f89df9ca08a  .gitattributes
 7a9b8bd4ecba4a1f8bfdece11124399c2e5811d17c42f07cdd60a3c7fe3346ea  _agents.txt
-35360bd21bc87ca0a4f3d56ff9e57f702dede052db9e801c7fbcc6678fea48b6  _clean-path.sh
+b47b9ec1107a01f3c5c0e59d197094314f77ead10d5cc5dde1a9f5e2ad5d09bd  _clean-path.sh
 97911f186f11984a738fe239ac5aef77fe4248a23128440aba48c820c071030a  _guard.sh
 a96f62c7168b02fd2d05079724e15cd6dcbecf6680ee1c4ce60a49fe2dc26520  _paths.sh
 b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch-model.sh
@@ -28249,7 +28559,7 @@ b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"181151fd81bb65a99fd8cb54cccc57c87d7fa8099a8c145cba2bd461e33582b2\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/protect-generated.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"181151fd81bb65a99fd8cb54cccc57c87d7fa8099a8c145cba2bd461e33582b2\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\" tops=\\"\\" nl=\\"\\n\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\ncommon_tops \\"\$tt_d/.git\\"\\nreturn 0\\nfi\\nif [ -f \\"\$tt_d/.git\\" ]; then top=\${tt_d:-/}; linked_tops \\"\$tt_d\\"; fi\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nlinked_tops() {\\ngit_line \\"\$1/.git\\" || return 0\\ncase \$gl in \\"gitdir: \\"?*) rel_to \\"\$1\\" \\"\${gl#gitdir: }\\" ;; *) return 0 ;; esac\\nlt_g=\$rt\\nif [ -e \\"\$lt_g/commondir\\" ]; then\\ngit_line \\"\$lt_g/commondir\\" || return 0\\nrel_to \\"\$lt_g\\" \\"\$gl\\"\\nfi\\nlt_c=\$(cd -P \\"\$rt\\" 2>/dev/null && pwd) || return 0\\ncommon_tops \\"\$lt_c\\"\\n}\\ncommon_tops() {\\n[ -f \\"\$1/HEAD\\" ] && [ -d \\"\$1/objects\\" ] && [ -d \\"\$1/refs\\" ] || return 0\\ncase \$1 in ?*/.git) add_top \\"\${1%/.git}\\" ;; esac\\n[ -d \\"\$1/worktrees\\" ] || return 0\\nct_l=\$( {\\nset +f\\nfor ct_w in \\"\$1\\"/worktrees/*/gitdir; do work_tree \\"\${ct_w%/gitdir}\\"; done\\n} 2>/dev/null) || :\\nwhile [ -n \\"\$ct_l\\" ]; do\\nct_a=\${ct_l%%\\"\$nl\\"*}\\nct_l=\${ct_l#\\"\$ct_a\\"}\\nct_l=\${ct_l#\\"\$nl\\"}\\nadd_top \\"\$ct_a\\"\\ndone\\n}\\nwork_tree() {\\ngit_line \\"\$1/gitdir\\" || return 0\\nrel_to \\"\$1\\" \\"\$gl\\"\\ncase \$rt in ?*/.git) cd -P \\"\${rt%/.git}\\" || return 0 ;; *) return 0 ;; esac\\ncase \$PWD in *\\"\$nl\\"*) return 0 ;; esac\\ngit_line \\"\$PWD/.git\\" || return 0\\ncase \$gl in \\"gitdir: \\"?*) rel_to \\"\$PWD\\" \\"\${gl#gitdir: }\\" ;; *) return 0 ;; esac\\n[ \\"\$rt\\" -ef \\"\$1\\" ] || return 0\\npwd\\n}\\ngit_line() {\\ngl=\\"\\"\\n[ -f \\"\$1\\" ] && [ -r \\"\$1\\" ] || return 1\\nIFS= read -r gl 2>/dev/null <\\"\$1\\" || [ -n \\"\$gl\\" ] || return 1\\ngl=\${gl%[[:cntrl:]]}\\nwhile [ \\"\${gl%/}\\" != \\"\$gl\\" ]; do gl=\${gl%/}; done\\n[ -n \\"\$gl\\" ]\\n}\\nrel_to() { case \$2 in /*) rt=\$2 ;; *) rt=\\"\$1/\$2\\" ;; esac; }\\nadd_top() { [ \\"\$1\\" -ef / ] || tops=\\"\$tops\$1\$nl\\"; }\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nuntil is_top \\"\$ut_a\\"; do\\n[ \\"\$ut_a\\" != / ] || return 1\\nut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}\\ndone\\n}\\nis_top() {\\n[ \\"\$1\\" -ef \\"\$top\\" ] && return 0\\nit_r=\$tops\\nwhile [ -n \\"\$it_r\\" ]; do\\nit_t=\${it_r%%\\"\$nl\\"*}\\nit_r=\${it_r#*\\"\$nl\\"}\\n[ \\"\$1\\" -ef \\"\$it_t\\" ] && return 0\\ndone\\nreturn 1\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"4ff76651f840ff787e7402c8ff990649bc5ed3bc574143fa6e779b678b69b6c8\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/protect-generated.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"4ff76651f840ff787e7402c8ff990649bc5ed3bc574143fa6e779b678b69b6c8\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -28259,7 +28569,7 @@ b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"181151fd81bb65a99fd8cb54cccc57c87d7fa8099a8c145cba2bd461e33582b2\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/guard-dispatch-model.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"181151fd81bb65a99fd8cb54cccc57c87d7fa8099a8c145cba2bd461e33582b2\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\" tops=\\"\\" nl=\\"\\n\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\ncommon_tops \\"\$tt_d/.git\\"\\nreturn 0\\nfi\\nif [ -f \\"\$tt_d/.git\\" ]; then top=\${tt_d:-/}; linked_tops \\"\$tt_d\\"; fi\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nlinked_tops() {\\ngit_line \\"\$1/.git\\" || return 0\\ncase \$gl in \\"gitdir: \\"?*) rel_to \\"\$1\\" \\"\${gl#gitdir: }\\" ;; *) return 0 ;; esac\\nlt_g=\$rt\\nif [ -e \\"\$lt_g/commondir\\" ]; then\\ngit_line \\"\$lt_g/commondir\\" || return 0\\nrel_to \\"\$lt_g\\" \\"\$gl\\"\\nfi\\nlt_c=\$(cd -P \\"\$rt\\" 2>/dev/null && pwd) || return 0\\ncommon_tops \\"\$lt_c\\"\\n}\\ncommon_tops() {\\n[ -f \\"\$1/HEAD\\" ] && [ -d \\"\$1/objects\\" ] && [ -d \\"\$1/refs\\" ] || return 0\\ncase \$1 in ?*/.git) add_top \\"\${1%/.git}\\" ;; esac\\n[ -d \\"\$1/worktrees\\" ] || return 0\\nct_l=\$( {\\nset +f\\nfor ct_w in \\"\$1\\"/worktrees/*/gitdir; do work_tree \\"\${ct_w%/gitdir}\\"; done\\n} 2>/dev/null) || :\\nwhile [ -n \\"\$ct_l\\" ]; do\\nct_a=\${ct_l%%\\"\$nl\\"*}\\nct_l=\${ct_l#\\"\$ct_a\\"}\\nct_l=\${ct_l#\\"\$nl\\"}\\nadd_top \\"\$ct_a\\"\\ndone\\n}\\nwork_tree() {\\ngit_line \\"\$1/gitdir\\" || return 0\\nrel_to \\"\$1\\" \\"\$gl\\"\\ncase \$rt in ?*/.git) cd -P \\"\${rt%/.git}\\" || return 0 ;; *) return 0 ;; esac\\ncase \$PWD in *\\"\$nl\\"*) return 0 ;; esac\\ngit_line \\"\$PWD/.git\\" || return 0\\ncase \$gl in \\"gitdir: \\"?*) rel_to \\"\$PWD\\" \\"\${gl#gitdir: }\\" ;; *) return 0 ;; esac\\n[ \\"\$rt\\" -ef \\"\$1\\" ] || return 0\\npwd\\n}\\ngit_line() {\\ngl=\\"\\"\\n[ -f \\"\$1\\" ] && [ -r \\"\$1\\" ] || return 1\\nIFS= read -r gl 2>/dev/null <\\"\$1\\" || [ -n \\"\$gl\\" ] || return 1\\ngl=\${gl%[[:cntrl:]]}\\nwhile [ \\"\${gl%/}\\" != \\"\$gl\\" ]; do gl=\${gl%/}; done\\n[ -n \\"\$gl\\" ]\\n}\\nrel_to() { case \$2 in /*) rt=\$2 ;; *) rt=\\"\$1/\$2\\" ;; esac; }\\nadd_top() { [ \\"\$1\\" -ef / ] || tops=\\"\$tops\$1\$nl\\"; }\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nuntil is_top \\"\$ut_a\\"; do\\n[ \\"\$ut_a\\" != / ] || return 1\\nut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}\\ndone\\n}\\nis_top() {\\n[ \\"\$1\\" -ef \\"\$top\\" ] && return 0\\nit_r=\$tops\\nwhile [ -n \\"\$it_r\\" ]; do\\nit_t=\${it_r%%\\"\$nl\\"*}\\nit_r=\${it_r#*\\"\$nl\\"}\\n[ \\"\$1\\" -ef \\"\$it_t\\" ] && return 0\\ndone\\nreturn 1\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"4ff76651f840ff787e7402c8ff990649bc5ed3bc574143fa6e779b678b69b6c8\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/guard-dispatch-model.sh\\" codex; f=SHA256SUMS; [ \\"\$s\\" = \\"4ff76651f840ff787e7402c8ff990649bc5ed3bc574143fa6e779b678b69b6c8\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -28270,7 +28580,7 @@ b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"181151fd81bb65a99fd8cb54cccc57c87d7fa8099a8c145cba2bd461e33582b2\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" start; f=SHA256SUMS; [ \\"\$s\\" = \\"181151fd81bb65a99fd8cb54cccc57c87d7fa8099a8c145cba2bd461e33582b2\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\" tops=\\"\\" nl=\\"\\n\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\ncommon_tops \\"\$tt_d/.git\\"\\nreturn 0\\nfi\\nif [ -f \\"\$tt_d/.git\\" ]; then top=\${tt_d:-/}; linked_tops \\"\$tt_d\\"; fi\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nlinked_tops() {\\ngit_line \\"\$1/.git\\" || return 0\\ncase \$gl in \\"gitdir: \\"?*) rel_to \\"\$1\\" \\"\${gl#gitdir: }\\" ;; *) return 0 ;; esac\\nlt_g=\$rt\\nif [ -e \\"\$lt_g/commondir\\" ]; then\\ngit_line \\"\$lt_g/commondir\\" || return 0\\nrel_to \\"\$lt_g\\" \\"\$gl\\"\\nfi\\nlt_c=\$(cd -P \\"\$rt\\" 2>/dev/null && pwd) || return 0\\ncommon_tops \\"\$lt_c\\"\\n}\\ncommon_tops() {\\n[ -f \\"\$1/HEAD\\" ] && [ -d \\"\$1/objects\\" ] && [ -d \\"\$1/refs\\" ] || return 0\\ncase \$1 in ?*/.git) add_top \\"\${1%/.git}\\" ;; esac\\n[ -d \\"\$1/worktrees\\" ] || return 0\\nct_l=\$( {\\nset +f\\nfor ct_w in \\"\$1\\"/worktrees/*/gitdir; do work_tree \\"\${ct_w%/gitdir}\\"; done\\n} 2>/dev/null) || :\\nwhile [ -n \\"\$ct_l\\" ]; do\\nct_a=\${ct_l%%\\"\$nl\\"*}\\nct_l=\${ct_l#\\"\$ct_a\\"}\\nct_l=\${ct_l#\\"\$nl\\"}\\nadd_top \\"\$ct_a\\"\\ndone\\n}\\nwork_tree() {\\ngit_line \\"\$1/gitdir\\" || return 0\\nrel_to \\"\$1\\" \\"\$gl\\"\\ncase \$rt in ?*/.git) cd -P \\"\${rt%/.git}\\" || return 0 ;; *) return 0 ;; esac\\ncase \$PWD in *\\"\$nl\\"*) return 0 ;; esac\\ngit_line \\"\$PWD/.git\\" || return 0\\ncase \$gl in \\"gitdir: \\"?*) rel_to \\"\$PWD\\" \\"\${gl#gitdir: }\\" ;; *) return 0 ;; esac\\n[ \\"\$rt\\" -ef \\"\$1\\" ] || return 0\\npwd\\n}\\ngit_line() {\\ngl=\\"\\"\\n[ -f \\"\$1\\" ] && [ -r \\"\$1\\" ] || return 1\\nIFS= read -r gl 2>/dev/null <\\"\$1\\" || [ -n \\"\$gl\\" ] || return 1\\ngl=\${gl%[[:cntrl:]]}\\nwhile [ \\"\${gl%/}\\" != \\"\$gl\\" ]; do gl=\${gl%/}; done\\n[ -n \\"\$gl\\" ]\\n}\\nrel_to() { case \$2 in /*) rt=\$2 ;; *) rt=\\"\$1/\$2\\" ;; esac; }\\nadd_top() { [ \\"\$1\\" -ef / ] || tops=\\"\$tops\$1\$nl\\"; }\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nuntil is_top \\"\$ut_a\\"; do\\n[ \\"\$ut_a\\" != / ] || return 1\\nut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}\\ndone\\n}\\nis_top() {\\n[ \\"\$1\\" -ef \\"\$top\\" ] && return 0\\nit_r=\$tops\\nwhile [ -n \\"\$it_r\\" ]; do\\nit_t=\${it_r%%\\"\$nl\\"*}\\nit_r=\${it_r#*\\"\$nl\\"}\\n[ \\"\$1\\" -ef \\"\$it_t\\" ] && return 0\\ndone\\nreturn 1\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"4ff76651f840ff787e7402c8ff990649bc5ed3bc574143fa6e779b678b69b6c8\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" start; f=SHA256SUMS; [ \\"\$s\\" = \\"4ff76651f840ff787e7402c8ff990649bc5ed3bc574143fa6e779b678b69b6c8\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]
@@ -28281,7 +28591,7 @@ b5b1a4b40d7779dfa668b3beb48d42952eadb1ab00bb5e62132240507c837261  guard-dispatch
         "hooks": [
           {
             "type": "command",
-            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\nreturn 0\\nfi\\n[ ! -f \\"\$tt_d/.git\\" ] || top=\${tt_d:-/}\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nwhile [ \\"\$ut_a\\" != / ] && ! [ \\"\$ut_a\\" -ef \\"\$top\\" ]; do ut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}; done\\n[ \\"\$ut_a\\" -ef \\"\$top\\" ]\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"181151fd81bb65a99fd8cb54cccc57c87d7fa8099a8c145cba2bd461e33582b2\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" stop; f=SHA256SUMS; [ \\"\$s\\" = \\"181151fd81bb65a99fd8cb54cccc57c87d7fa8099a8c145cba2bd461e33582b2\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
+            "command": "r=\$PWD; while [ -n \\"\$r\\" ] && [ ! -e \\"\$r/.specnaut/hooks\\" ] && [ ! -L \\"\$r/.specnaut/hooks\\" ]; do r=\${r%/*}; done; h=\$r/.specnaut/hooks; tree_top() {\\ntt_d=\\"\$1\\"\\ntop=\\"\\" tops=\\"\\" nl=\\"\\n\\"\\nwhile :; do\\nif [ -f \\"\$tt_d/.git/HEAD\\" ] && [ -d \\"\$tt_d/.git/objects\\" ] && [ -d \\"\$tt_d/.git/refs\\" ]; then\\ntop=\${tt_d:-/}\\ncommon_tops \\"\$tt_d/.git\\"\\nreturn 0\\nfi\\nif [ -f \\"\$tt_d/.git\\" ]; then top=\${tt_d:-/}; linked_tops \\"\$tt_d\\"; fi\\n[ -n \\"\$tt_d\\" ] || return 0\\ntt_d=\${tt_d%/*}\\ndone\\n}\\nlinked_tops() {\\ngit_line \\"\$1/.git\\" || return 0\\ncase \$gl in \\"gitdir: \\"?*) rel_to \\"\$1\\" \\"\${gl#gitdir: }\\" ;; *) return 0 ;; esac\\nlt_g=\$rt\\nif [ -e \\"\$lt_g/commondir\\" ]; then\\ngit_line \\"\$lt_g/commondir\\" || return 0\\nrel_to \\"\$lt_g\\" \\"\$gl\\"\\nfi\\nlt_c=\$(cd -P \\"\$rt\\" 2>/dev/null && pwd) || return 0\\ncommon_tops \\"\$lt_c\\"\\n}\\ncommon_tops() {\\n[ -f \\"\$1/HEAD\\" ] && [ -d \\"\$1/objects\\" ] && [ -d \\"\$1/refs\\" ] || return 0\\ncase \$1 in ?*/.git) add_top \\"\${1%/.git}\\" ;; esac\\n[ -d \\"\$1/worktrees\\" ] || return 0\\nct_l=\$( {\\nset +f\\nfor ct_w in \\"\$1\\"/worktrees/*/gitdir; do work_tree \\"\${ct_w%/gitdir}\\"; done\\n} 2>/dev/null) || :\\nwhile [ -n \\"\$ct_l\\" ]; do\\nct_a=\${ct_l%%\\"\$nl\\"*}\\nct_l=\${ct_l#\\"\$ct_a\\"}\\nct_l=\${ct_l#\\"\$nl\\"}\\nadd_top \\"\$ct_a\\"\\ndone\\n}\\nwork_tree() {\\ngit_line \\"\$1/gitdir\\" || return 0\\nrel_to \\"\$1\\" \\"\$gl\\"\\ncase \$rt in ?*/.git) cd -P \\"\${rt%/.git}\\" || return 0 ;; *) return 0 ;; esac\\ncase \$PWD in *\\"\$nl\\"*) return 0 ;; esac\\ngit_line \\"\$PWD/.git\\" || return 0\\ncase \$gl in \\"gitdir: \\"?*) rel_to \\"\$PWD\\" \\"\${gl#gitdir: }\\" ;; *) return 0 ;; esac\\n[ \\"\$rt\\" -ef \\"\$1\\" ] || return 0\\npwd\\n}\\ngit_line() {\\ngl=\\"\\"\\n[ -f \\"\$1\\" ] && [ -r \\"\$1\\" ] || return 1\\nIFS= read -r gl 2>/dev/null <\\"\$1\\" || [ -n \\"\$gl\\" ] || return 1\\ngl=\${gl%[[:cntrl:]]}\\nwhile [ \\"\${gl%/}\\" != \\"\$gl\\" ]; do gl=\${gl%/}; done\\n[ -n \\"\$gl\\" ]\\n}\\nrel_to() { case \$2 in /*) rt=\$2 ;; *) rt=\\"\$1/\$2\\" ;; esac; }\\nadd_top() { [ \\"\$1\\" -ef / ] || tops=\\"\$tops\$1\$nl\\"; }\\nentry_unsafe() {\\nwhy=\\"\\"\\ncase \$1 in \\"\\") why=\\"is empty\\" ;; /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\ncase /\$1/ in */./* | */../*) [ -n \\"\$why\\" ] || why=\\"has a . or .. component\\" ;; esac\\n[ -n \\"\$why\\" ] || entry_in_tree \\"\$1\\"\\n}\\nunder_top() {\\nut_a=\\"\$1\\"\\nuntil is_top \\"\$ut_a\\"; do\\n[ \\"\$ut_a\\" != / ] || return 1\\nut_a=\${ut_a%/*}; ut_a=\${ut_a:-/}\\ndone\\n}\\nis_top() {\\n[ \\"\$1\\" -ef \\"\$top\\" ] && return 0\\nit_r=\$tops\\nwhile [ -n \\"\$it_r\\" ]; do\\nit_t=\${it_r%%\\"\$nl\\"*}\\nit_r=\${it_r#*\\"\$nl\\"}\\n[ \\"\$1\\" -ef \\"\$it_t\\" ] && return 0\\ndone\\nreturn 1\\n}\\nentry_in_tree() {\\nei_a=\\"\$1\\"\\nwhy=\\"is inside the repository\\"\\nunder_top \\"\$ei_a\\" && return 0\\nwhile ! [ -e \\"\$ei_a\\" ] && ! [ -L \\"\$ei_a\\" ]; do ei_a=\${ei_a%/*}; ei_a=\${ei_a:-/}; done\\nei_o=\$PWD\\nif ! cd -P \\"\$ei_a\\" 2>/dev/null; then\\nwhy=\\"names a folder that cannot be entered\\"\\nreturn 0\\nfi\\nei_a=\$PWD\\nif ! cd \\"\$ei_o\\" 2>/dev/null; then\\nwhy=\\"leaves a working folder that cannot be entered again\\"\\nreturn 0\\nfi\\nunder_top \\"\$ei_a\\" && return 0\\nwhy=\\"\\"\\nreturn 1\\n}\\nclean_path() {\\ncp_rest=\\"\${PATH-}:\\" cp_kept=\\"\\"\\ndropped=\\"\\"\\nwhile [ -n \\"\$cp_rest\\" ]; do\\ncp_e=\${cp_rest%%:*}\\ncp_rest=\${cp_rest#*:}\\nif ! entry_unsafe \\"\$cp_e\\"; then\\ncp_kept=\${cp_kept:+\$cp_kept:}\$cp_e\\nelif [ -z \\"\$dropped\\" ]; then\\ndropped=\\"entry '\$cp_e' \$why\\"\\nfi\\ndone\\nexport PATH=\\"\${cp_kept:-/dev/null}\\"\\n}\\nresolve_cmd() {\\nrc_n=0\\ncmd=\\"\\" why=\\"\\"\\nrc_p=\$(command -v \\"\$1\\") || return 1\\ncase \$rc_p in /*) ;; *) why=\\"is not an absolute path\\" ;; esac\\nwhile [ -z \\"\$why\\" ]; do\\nif ! rc_d=\$(cd -P \\"\${rc_p%/*}/\\" && pwd); then\\nwhy=\\"names a folder that cannot be entered\\"\\nbreak\\nfi\\nrc_p=\\"\$rc_d/\${rc_p##*/}\\"\\nif under_top \\"\$rc_d\\"; then why=\\"is inside the repository\\"; break; fi\\nif ! [ -L \\"\$rc_p\\" ]; then cmd=\$rc_p; return 0; fi\\nrc_n=\$((rc_n + 1)); if [ \\"\$rc_n\\" -gt 40 ]; then why=\\"links more than 40 times\\"; break; fi\\nif ! rc_t=\$(readlink \\"\$rc_p\\"); then why=\\"is a link that cannot be read\\"; break; fi\\ncase \$rc_t in /*) rc_p=\$rc_t ;; *) rc_p=\\"\$rc_d/\$rc_t\\" ;; esac\\ndone\\nwhy=\\"\$rc_p \$why\\"\\nreturn 1\\n}; tree_top \\"\$r\\"; top=\${top:-\$r}; clean_path; b=\\"\\"; k=\\"\\"; ka=\\"\\"; resolve_cmd bash && b=\$cmd; if resolve_cmd sha256sum; then k=\$cmd; elif resolve_cmd shasum; then k=\$cmd ka=1; fi; sha_of() { if [ -n \\"\$ka\\" ]; then \\"\$k\\" -a 256 \\"\$@\\"; else \\"\$k\\" \\"\$@\\"; fi; }; [ -n \\"\$b\\" ] && [ -n \\"\$k\\" ] || { echo \\"specnaut: no bash or no sha256sum/shasum is left on the PATH once its unsafe entries are dropped, so a Specnaut hook was skipped\\" >&2; exit 0; }; s=\$(sha_of 2>/dev/null < \\"\$h/SHA256SUMS\\"); s=\${s%% *}; [ \\"\$s\\" = \\"4ff76651f840ff787e7402c8ff990649bc5ed3bc574143fa6e779b678b69b6c8\\" ] && (cd \\"\$h\\" && sha_of -c --status SHA256SUMS) 2>/dev/null && exec \\"\$b\\" \\"\$r/.specnaut/hooks/log-subagent.sh\\" stop; f=SHA256SUMS; [ \\"\$s\\" = \\"4ff76651f840ff787e7402c8ff990649bc5ed3bc574143fa6e779b678b69b6c8\\" ] && f=\$(cd \\"\$h\\" && while read -r x n; do t=\$(sha_of 2>/dev/null < \\"\$n\\"); [ \\"\${t%% *}\\" = \\"\$x\\" ] || { echo \\"\$n\\"; break; }; done < SHA256SUMS); echo \\"specnaut: .specnaut/hooks/\${f:-SHA256SUMS} is missing or changed since Codex trusted the hooks, so a Specnaut hook was skipped - restore it with specnaut upgrade (--force if you edited it), then trust the hooks again in /hooks\\" >&2; exit 0",
             "timeout": 10
           }
         ]

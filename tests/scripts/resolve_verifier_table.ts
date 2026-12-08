@@ -107,7 +107,8 @@ function pastThePath(l: Layout): Case[] {
 
 /**
  * Trees of their own, judged from inside: a linked work tree outside the repository, whose `.git`
- * file is the top from any folder below it; a clone in a submodule, whose `.git` folder ends the
+ * file is the top from any folder below it, and whose main checkout and sibling work tree are the
+ * same tree; a clone in a submodule, whose `.git` folder ends the
  * walk, so the submodule's folders above it are outside. Below a `.git` folder git would not open,
  * in no repository, there is no tree: the landing refuses, and the binary takes the folder it starts
  * from, so the folder beside it is outside.
@@ -119,6 +120,11 @@ function ownTrees(l: Layout): Case[] {
   return [
     { ...bad(l, "a work tree's folder, from below its top", join(l.worktree, "bin"), INSIDE, sub),
       project: sub },
+    bad(l, "a linked work tree's folder, from the main checkout", join(l.worktree, "bin"), INSIDE),
+    { ...bad(l, "the main checkout's folder, from a linked work tree", l.bin, INSIDE, sub),
+      project: sub },
+    { ...bad(l, "a sibling work tree's folder, from a linked work tree", join(l.sibling, "bin"),
+      INSIDE, sub), project: sub },
     { name: "the folder of the submodule a clone is in, from the clone", cwd: l.clone, project: l.clone,
       entries: [join(l.submodule, "bin"), l.tools] },
     { name: "a folder beside a .git folder git would not open, in no repository", cwd: lone,

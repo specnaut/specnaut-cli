@@ -28,13 +28,13 @@ async function siblings(fn: (repo: string, outside: string, tmp: string) => void
 
 Deno.test("a folder whose rounded file id is the top's is not in the tree", () =>
   siblings((repo, outside) => {
-    assertEquals(entryInTree(outside, repo, Deno.build.os, ROUNDED), undefined);
+    assertEquals(entryInTree(outside, [repo], Deno.build.os, ROUNDED), undefined);
   }));
 
 Deno.test("a folder in the tree is in it still when its file id is rounded", () =>
   siblings((repo) => {
     assertEquals(
-      entryInTree(join(repo, "bin"), repo, Deno.build.os, ROUNDED),
+      entryInTree(join(repo, "bin"), [repo], Deno.build.os, ROUNDED),
       "is inside the repository",
     );
   }));
@@ -47,7 +47,7 @@ function linkedIn(type?: "junction") {
   return siblings((repo, _outside, tmp) => {
     const link = join(tmp, "link");
     Deno.symlinkSync(join(repo, "bin"), link, type === undefined ? undefined : { type });
-    assertEquals(entryInTree(link, repo, Deno.build.os, ROUNDED), INSIDE);
+    assertEquals(entryInTree(link, [repo], Deno.build.os, ROUNDED), INSIDE);
   });
 }
 
@@ -69,8 +69,8 @@ Deno.test({
   fn: () =>
     siblings((repo, outside) => {
       const top = join(repo, "..", "REPO");
-      assertEquals(entryInTree(join(repo, "bin"), top, "windows", ROUNDED), INSIDE);
-      assertEquals(entryInTree(outside, top, "windows", ROUNDED), undefined);
+      assertEquals(entryInTree(join(repo, "bin"), [top], "windows", ROUNDED), INSIDE);
+      assertEquals(entryInTree(outside, [top], "windows", ROUNDED), undefined);
     }),
 });
 
@@ -86,14 +86,14 @@ const unresolvedTop = (repo: string) => ({
 Deno.test("a top neither its rounded id nor its path names counts every folder in", () =>
   siblings((repo, outside) => {
     const fs = unresolvedTop(repo);
-    assertEquals(entryInTree(join(repo, "bin"), repo, Deno.build.os, fs), INSIDE);
-    assertEquals(entryInTree(outside, repo, Deno.build.os, fs), INSIDE);
+    assertEquals(entryInTree(join(repo, "bin"), [repo], Deno.build.os, fs), INSIDE);
+    assertEquals(entryInTree(outside, [repo], Deno.build.os, fs), INSIDE);
   }));
 
 Deno.test("a top that is not there holds nothing: a folder elsewhere is kept", () =>
   siblings((repo, outside) => {
     const gone = join(repo, "..", "gone");
-    assertEquals(entryInTree(outside, gone, Deno.build.os, ROUNDED), undefined);
+    assertEquals(entryInTree(outside, [gone], Deno.build.os, ROUNDED), undefined);
   }));
 
 /**
@@ -107,7 +107,7 @@ const aliasOf = (repo: string, alias: string) => ({
 
 Deno.test("a second name for the top, listed as the top is, is the top when ids are rounded", () =>
   siblings((repo, outside) => {
-    assertEquals(entryInTree(outside, repo, Deno.build.os, aliasOf(repo, outside)), INSIDE);
+    assertEquals(entryInTree(outside, [repo], Deno.build.os, aliasOf(repo, outside)), INSIDE);
   }));
 
 Deno.test("a folder sharing the top's rounded id that cannot be listed counts in", () =>
@@ -119,7 +119,7 @@ Deno.test("a folder sharing the top's rounded id that cannot be listed counts in
         return Deno.readDirSync(p);
       },
     };
-    assertEquals(entryInTree(outside, repo, Deno.build.os, fs), INSIDE);
+    assertEquals(entryInTree(outside, [repo], Deno.build.os, fs), INSIDE);
   }));
 
 Deno.test("a folder listed as the top is, on another rounded id, is not the top", () =>
@@ -129,7 +129,7 @@ Deno.test("a folder listed as the top is, on another rounded id, is not the top"
       ...aliasOf(repo, outside),
       stat: (p: string) => p === outside ? elsewhere(p) : roundedStat(p),
     };
-    assertEquals(entryInTree(outside, repo, Deno.build.os, fs), undefined);
+    assertEquals(entryInTree(outside, [repo], Deno.build.os, fs), undefined);
   }));
 
 Deno.test("a folder holding the top's names as other kinds is not the top", () =>
@@ -140,5 +140,5 @@ Deno.test("a folder holding the top's names as other kinds is not the top", () =
       readDir: (p: string) =>
         p === outside ? [...Deno.readDirSync(repo)].map(asFiles) : Deno.readDirSync(p),
     };
-    assertEquals(entryInTree(outside, repo, Deno.build.os, fs), undefined);
+    assertEquals(entryInTree(outside, [repo], Deno.build.os, fs), undefined);
   }));

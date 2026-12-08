@@ -5,7 +5,7 @@ import { git, run } from "./git_sandbox.ts";
 /**
  * The folders the PATH check's table runs in (resolve_verifier_test.ts): a repository whose folders
  * hold a marker for every command the spellings run, `specnaut` stubs outside and beside it,
- * links across its edge both ways, a submodule holding a clone, a linked work tree outside it,
+ * links across its edge both ways, a submodule holding a clone, two linked work trees outside it,
  * `.git` folders git would not open inside it and outside any repository, and a folder holding only
  * the real tools.
  */
@@ -23,6 +23,8 @@ export type Layout = {
   submodule: string;
   /** A linked work tree of the repository, outside it: its `.git` is a file, `bin` holds markers. */
   worktree: string;
+  /** A second linked work tree beside the first, `bin` holding markers too. */
+  sibling: string;
   /** A repository inside the submodule: its `.git` is a folder. */
   clone: string;
   tools: string;
@@ -90,8 +92,8 @@ async function unopened(l: Layout) {
 }
 
 /**
- * The trees beside the repository's own: a submodule, a linked work tree outside the repository
- * holding a folder `sub`, a repository inside the submodule, and a stub above that one.
+ * The trees beside the repository's own: a submodule, two linked work trees outside the repository,
+ * the first holding a folder `sub`, a repository inside the submodule, and a stub above that one.
  */
 async function trees(tmp: string, repo: string) {
   const submodule = join(repo, "mod");
@@ -103,10 +105,13 @@ async function trees(tmp: string, repo: string) {
   await git(repo, "worktree", "add", "--quiet", "--detach", worktree);
   await markers(tmp, join(worktree, "bin"));
   await Deno.mkdir(join(worktree, "sub"));
+  const sibling = join(tmp, "sibling");
+  await git(repo, "worktree", "add", "--quiet", "--detach", sibling);
+  await markers(tmp, join(sibling, "bin"));
   const clone = join(submodule, "clone");
   await git(submodule, "init", "--quiet", clone);
   await stub({ tmp }, join(submodule, "bin"));
-  return { submodule, worktree, clone };
+  return { submodule, worktree, sibling, clone };
 }
 
 /** An empty per-user state folder, the hooks' `XDG_STATE_HOME`. */

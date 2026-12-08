@@ -36,7 +36,12 @@ Deno.test("the hardened git turns off every program a repository's configuration
 
 Deno.test("only the allowlist of the caller's environment reaches git, and no GIT_* variable", () => {
   // The folder of the caller's own git: a PATH holding no git is refused before any env is made.
-  const ours = { kept: Deno.env.get("PATH") ?? "", dropped: undefined, top: "/nowhere" };
+  const ours = {
+    kept: Deno.env.get("PATH") ?? "",
+    dropped: undefined,
+    top: "/nowhere",
+    tops: ["/nowhere"],
+  };
   const bin = dirname(programOnPath("git", ours).program!);
   const caller: Record<string, string> = {
     PATH: bin,
