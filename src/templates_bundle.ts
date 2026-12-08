@@ -9956,9 +9956,11 @@ case \$API_URL in http://*)
 esac
 
 # The path joins the API base as it is: a plain path and query, nothing that
-# names another host or carries a space.
+# names another host or carries a space. grep judges a line at a time, so a
+# control character (a newline among them) is refused first, anywhere in it.
 REQ_PATH=\${2//\\{project\\}/\$PROJECT_KEY}
-if ! printf '%s\\n' "\$REQ_PATH" | LC_ALL=C grep -Eq '^/[A-Za-z0-9._~/?&=%:,+-]*\$'; then
+if [[ \$REQ_PATH == *[[:cntrl:]]* ]] ||
+  ! printf '%s\\n' "\$REQ_PATH" | LC_ALL=C grep -Eq '^/[A-Za-z0-9._~/?&=%:,+-]*\$'; then
   echo "request.sh: not a plain API path: \$(printf '%q' "\$2")" >&2
   exit 2
 fi
