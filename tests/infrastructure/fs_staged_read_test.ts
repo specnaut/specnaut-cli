@@ -41,8 +41,11 @@ Deno.test("a staged file replaced between the check and the read is refused, not
   });
 });
 
-/** Where a platform reports no inode: `lstat`'s view and the handle's, both with `ino`. */
-async function noInode(change: Partial<Deno.FileInfo> = {}, ino: number | null = null) {
+/**
+ * `lstat`'s view and the handle's with a file id that names no one file: none reported (`null`,
+ * the default), or one Deno rounded (`ROUNDED_INO`).
+ */
+async function inexactId(change: Partial<Deno.FileInfo> = {}, ino: number | null = null) {
   let infos: [Deno.FileInfo, Deno.FileInfo] | undefined;
   await withStagedFile(async (_dir, full) => {
     const info = await Deno.lstat(full);
@@ -52,22 +55,22 @@ async function noInode(change: Partial<Deno.FileInfo> = {}, ino: number | null =
 }
 
 Deno.test("with a rounded file index, a replacement that changes the size or mtime is caught", async () => {
-  assertEquals(sameEntry(...await noInode({ size: 99 }, ROUNDED_INO)), false);
-  assertEquals(sameEntry(...await noInode({ mtime: new Date(0) }, ROUNDED_INO)), false);
-  assertEquals(sameEntry(...await noInode({}, ROUNDED_INO)), true);
+  assertEquals(sameEntry(...await inexactId({ size: 99 }, ROUNDED_INO)), false);
+  assertEquals(sameEntry(...await inexactId({ mtime: new Date(0) }, ROUNDED_INO)), false);
+  assertEquals(sameEntry(...await inexactId({}, ROUNDED_INO)), true);
 });
 
 Deno.test("with no inode, a replacement that changes the size or the mtime is caught", async () => {
-  assertEquals(sameEntry(...await noInode({ size: 99 })), false);
-  assertEquals(sameEntry(...await noInode({ mtime: new Date(0) })), false);
-  assertEquals(sameEntry(...await noInode({ ino: 7 })), false);
+  assertEquals(sameEntry(...await inexactId({ size: 99 })), false);
+  assertEquals(sameEntry(...await inexactId({ mtime: new Date(0) })), false);
+  assertEquals(sameEntry(...await inexactId({ ino: 7 })), false);
 });
 
 Deno.test("with no inode, the stated limit: a replacement keeping size and mtime passes", async () => {
   // Pinned on purpose (cli#785): the limit is documented, not detected. A change here is a
   // decision to detect it, and the refusal's documentation must say so.
-  assertEquals(sameEntry(...await noInode()), true);
-  assertEquals(sameEntry(...await noInode({ isFile: false })), false);
+  assertEquals(sameEntry(...await inexactId()), true);
+  assertEquals(sameEntry(...await inexactId({ isFile: false })), false);
 });
 
 for (const [what, ino] of [["no inode", null], ["a rounded file index", ROUNDED_INO]] as const) {
