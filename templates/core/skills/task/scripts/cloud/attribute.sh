@@ -51,5 +51,6 @@ case $kind:$value in
 esac
 [ -n "$body" ] || skip "jq could not build the request"
 
-printf '%s\n' "$body" | bash "$here/request.sh" PUT "$path" >/dev/null ||
+# One attempt of at most 5s: a refusal (a 429, a 503) or a slow API never holds a phase.
+printf '%s\n' "$body" | SPECNAUT_REQUEST_ONCE=1 bash "$here/request.sh" PUT "$path" >/dev/null ||
   skip "Specnaut Cloud did not take it (request.sh exit $?)"

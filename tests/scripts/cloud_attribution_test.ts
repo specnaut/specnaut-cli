@@ -216,3 +216,18 @@ Deno.test("nothing is attributed on a GitHub, GitLab or local backend", () => {
     }
   }
 });
+
+Deno.test("a 429 or 503 is one attempt: no Retry-After wait holds the phase", async () => {
+  for (const status of [503, 429]) {
+    await withServer(async (port, requests) => {
+      const url = `http://127.0.0.1:${port}/limit/${status}/5/30`;
+      const began = performance.now();
+      const r = await run("attribute.sh", ["verdict", "K", "42", "pass"], url, as("code-reviewer"));
+      const took = performance.now() - began;
+      assertEquals(r.code, 0, r.out);
+      assertStringIncludes(r.out, "attribute.sh: not sent");
+      assert(took < 5000, `${status}: took ${took}ms`);
+      assertEquals((await requests()).length, 1, `${status}: sent again`);
+    });
+  }
+});

@@ -9821,7 +9821,8 @@ case \$kind:\$value in
 esac
 [ -n "\$body" ] || skip "jq could not build the request"
 
-printf '%s\\n' "\$body" | bash "\$here/request.sh" PUT "\$path" >/dev/null ||
+# One attempt of at most 5s: a refusal (a 429, a 503) or a slow API never holds a phase.
+printf '%s\\n' "\$body" | SPECNAUT_REQUEST_ONCE=1 bash "\$here/request.sh" PUT "\$path" >/dev/null ||
   skip "Specnaut Cloud did not take it (request.sh exit \$?)"
 `,
     executable: true,
@@ -9953,6 +9954,7 @@ printf '%s' "\$RECORDS"
 #             \`projectKey\` must be the configured key, and a PUT's \`agent\` the seat below
 # SPECNAUT_AGENT: the acting agent's seat (\`developer\`). A POST, PATCH or DELETE carries it as
 # X-Specnaut-Agent; one that is not a seat is said on stderr and left off, never fatal.
+# SPECNAUT_REQUEST_ONCE=1: one attempt of at most 5s, nothing resent (best-effort callers).
 # Output: the answer's JSON, each string kept to printable characters (a body
 # keeps its lines), per \`_issue_text.sh\` beside this file.
 # Exit: 0 · 2 usage, configuration, no token, no body or one naming another
@@ -10107,20 +10109,23 @@ CLOUD_JSON="\$ISSUE_TEXT_JQ"'
 . "\$here/_retry_wait.sh"
 
 # curl reads no config file (\`-q\`); the Authorization header comes on stdin, anew per attempt;
-# a connection gets 10s, a request in flight no limit (a cut write ends in doubt). No \`-f\`: any
+# a connection gets 10s, a request in flight no limit (a cut write ends in doubt; under
+# SPECNAUT_REQUEST_ONCE, 5s each and one attempt). No \`-f\`: any
 # status but a 2xx exits 22, a 3xx too (no redirect is followed); only retry_wait's are resent.
-attempt=1 waited=0
+attempt=1 waited=0 once=\${SPECNAUT_REQUEST_ONCE:-} limit=(--connect-timeout 10)
+[ "\$once" != 1 ] || limit=(--connect-timeout 5 --max-time 5)
 while :; do
   rm -f -- "\$dir/headers"; rc=0
   out=\$(printf 'Authorization: Bearer %s\\n' "\$API_TOKEN" |
-    curl -q -H @- -sS --connect-timeout 10 -D "\$cdir/headers" -w '\\n%{http_code}' -X "\$METHOD" \\
+    curl -q -H @- -sS "\${limit[@]}" -D "\$cdir/headers" -w '\\n%{http_code}' -X "\$METHOD" \\
       "\${API_URL%/}/api/v1\$REQ_PATH" \${REQ_ARGS[@]+"\${REQ_ARGS[@]}"}) || rc=\$?
   [ "\$rc" -eq 0 ] || exit "\$rc"
   code=\${out##*\$'\\n'}
   case \$code in
     2??) break ;;
     3*) echo "error: Specnaut Cloud redirected the request, and the CLI follows no redirect: check the API URL." >&2; exit 22 ;;
-    429 | 503) delay=\$(retry_wait "\$code" "\$METHOD" "\$attempt" "\$waited" "\$dir/headers") || exit 22 ;;
+    429 | 503) [ "\$once" != 1 ] || { echo "error: Specnaut Cloud answered HTTP \$code; not sent again." >&2; exit 22; }
+      delay=\$(retry_wait "\$code" "\$METHOD" "\$attempt" "\$waited" "\$dir/headers") || exit 22 ;;
     *) echo "error: Specnaut Cloud answered HTTP \$code." >&2; exit 22 ;;
   esac
   sleep "\$delay"
