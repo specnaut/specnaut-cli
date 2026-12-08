@@ -11,6 +11,7 @@ Deno.test("request.sh: a control character anywhere in the path sends nothing, n
   try {
     await p.write("bin/specnaut", 'printf "asked\\n" >>"$FAKE_ROOT/token.log"; echo tok-fixture');
     await p.write("token.log", "");
+    let sent = 0;
     for (
       const path of [
         "/tasks?projectKey={project}\nx",
@@ -22,17 +23,18 @@ Deno.test("request.sh: a control character anywhere in the path sends nothing, n
     ) {
       const r = await p.run("request.sh", ["GET", path]);
       if (Deno.build.os === "windows" && path.includes("\r") && r.code === 0) {
-        // On Windows a CR never reached request.sh in CI (it sent the request): the argument
-        // bash is handed there is not the one given. What holds everywhere is that no CR reaches
-        // curl, so a path request.sh was never shown is asserted by what it sent.
+        // On Windows the CR never reaches request.sh (CI: it sent the request, and no CR reached
+        // curl): the argument bash is handed there is not the one given. What holds everywhere is
+        // that no CR reaches curl, so such a path is asserted by what it sent.
         assertEquals(r.raw.includes("\r"), false, JSON.stringify(path));
+        sent++;
         continue;
       }
       assertEquals([r.code, r.stdout], [2, ""], JSON.stringify(path));
       assertStringIncludes(r.stderr, "not a plain API path", JSON.stringify(path));
       assertEquals(r.calls, "", JSON.stringify(path));
     }
-    assertEquals(await p.read("token.log"), "");
+    assertEquals(await p.read("token.log"), "asked\n".repeat(sent));
   } finally {
     await p.cleanup();
   }
