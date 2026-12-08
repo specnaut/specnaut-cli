@@ -1,11 +1,13 @@
-// A stand-in for the Cloud API, run as its own process through cloud_stub.ts, by cloud_curl_test.ts and cloud_real_fetch_test.ts (the
-// test suite itself holds no network permission). `/ok/…` answers; `/moved/…` sends a
-// 307 to `/elsewhere/…`; `/status/<n>/…` answers n; `/partial/…` answers a body that
-// is not the contract for a task or its children; `/dirty/…` and `/refused/…` answer
-// strings that need normalizing, the second with `ok: false`; `/garbage/…` answers no
-// JSON; `/created/<hex of a JSON value>/…` answers a task whose `createdAt` is that value and
-// whose body holds a `created:` line; `/nocreated/…` answers a task without the field. Every
-// request is one JSON line in `<dir>/requests.log`.
+// A stand-in for the Cloud API, run as its own process through cloud_stub.ts by the cloud_*_test.ts
+// beside it and by cloud_real_fetch_test.ts (the test suite itself holds no network permission).
+// `/ok/…` answers; `/moved/…` sends a 307 to `/elsewhere/…`; `/status/<n>/…` answers n;
+// `/partial/…` answers a body that is not the contract for a task or its children; `/dirty/…` and
+// `/refused/…` answer strings that need normalizing, the second with `ok: false`; `/garbage/…`
+// answers no JSON; `/created/<hex of a JSON value>/…` answers a task whose `createdAt` is that
+// value and whose body holds a `created:` line; `/nocreated/…` answers a task without the field;
+// `/limit/<status>/<n>/<retry-after>/…` answers <status> to the first <n> requests on any `/limit/`
+// path, with a Retry-After of <retry-after> (none for `-`, an HTTP-date for `date`), then answers.
+// Every request is one JSON line in `<dir>/requests.log`.
 
 const dir = Deno.args[0];
 const ANSWER = {
@@ -68,6 +70,20 @@ function createdAnswer(pathname: string): Response | null {
   return null;
 }
 
+/** How many requests the `/limit/` route has refused so far. */
+let refused = 0;
+
+/** The `/limit/` route's refusal, while it lasts; null once spent or for any other path. */
+function limitAnswer(pathname: string): Response | null {
+  const m = pathname.match(/^\/limit\/(\d+)\/(\d+)\/([^/]+)\//);
+  if (!m || refused >= Number(m[2])) return null;
+  refused++;
+  const value = m[3] === "date" ? new Date(Date.now() + 1000).toUTCString() : m[3];
+  // A name in neither usual case: a reader must match it case-insensitively.
+  const headers: Record<string, string> = value === "-" ? {} : { "retry-AFTER": value };
+  return new Response('{"ok":false}', { status: Number(m[1]), headers });
+}
+
 const server = Deno.serve({
   hostname: "127.0.0.1",
   port: 0,
@@ -86,6 +102,8 @@ const server = Deno.serve({
     const to = path.replace("/moved/", "/elsewhere/");
     return new Response("{}", { status: 307, headers: { Location: `${origin}${to}` } });
   }
+  const limited = limitAnswer(path);
+  if (limited) return limited;
   const status = path.match(/^\/status\/(\d+)\//)?.[1];
   if (status) return new Response(null, { status: Number(status) });
   if (path.startsWith("/partial/") && path.endsWith("/tasks")) {

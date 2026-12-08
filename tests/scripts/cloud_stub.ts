@@ -12,7 +12,12 @@ export const textRule = () => Deno.readTextFile(TEXT_RULE);
 const BASH = fromFileUrl(new URL("../../templates/core/specnaut/scripts/bash", import.meta.url));
 export const TOKEN = "tok-Secret.123";
 
-export type StubRequest = { path: string; authorization: string | null; extra: string | null };
+export type StubRequest = {
+  path: string;
+  authorization: string | null;
+  extra: string | null;
+  body: string;
+};
 
 /** A file's text, or "" when it does not exist yet. Any other failure is a failure. */
 async function readIfThere(path: string): Promise<string> {
@@ -103,7 +108,7 @@ export async function run(
   args: string[],
   apiUrl: string,
   opts: RunOptions = {},
-): Promise<{ code: number; out: string; curlLog: string }> {
+): Promise<{ code: number; out: string; stdout: string; curlLog: string }> {
   const dir = await Deno.makeTempDir({ prefix: "cloud-curl-" });
   try {
     await layOut(dir, apiUrl, opts);
@@ -117,6 +122,7 @@ export async function run(
     return {
       code,
       out: dec.decode(stdout) + dec.decode(stderr),
+      stdout: dec.decode(stdout),
       curlLog: await readIfThere(join(dir, "curl.log")),
     };
   } finally {
