@@ -111,8 +111,8 @@ redact_urls() {
 # A failed upload is tried once more before it is refused (cli#861): a push of objects origin
 # already holds sends nothing again, and a dropped connection is the usual cause.
 push_objects() {
-  local out try
-  for try in 1 2; do
+  local out _
+  for _ in 1 2; do
     if out=$(GIT_TERMINAL_PROMPT=0 git -c lfs.allowincompletepush=false lfs push origin "$c" 2>&1); then
       return 0
     fi
