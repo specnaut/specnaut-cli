@@ -14,6 +14,8 @@ import { UNREACHABLE } from "./fs_containment.ts";
 
 type Os = typeof Deno.build.os;
 type PathApi = Pick<typeof posix, "dirname" | "join">;
+/** How a folder is stat-ed: the system's, or a test's that reports what another platform would. */
+type Stat = (path: string) => Deno.FileInfo;
 
 const INSIDE = "is inside the repository";
 const UNENTERABLE = "names a folder that cannot be entered";
@@ -142,13 +144,14 @@ export function entryInTree(
   entry: string,
   top: string,
   os: Os = Deno.build.os,
+  stat: Stat = Deno.statSync,
 ): string | undefined {
   const path = pathApi(os);
-  const isTop = sameAs(top);
+  const isTop = sameAs(top, stat);
   if (upFrom(entry, path).some(isTop)) return INSIDE;
   const there = upFrom(entry, path).find((p) => attempt(() => Deno.lstatSync(p)) !== undefined);
   const real = there === undefined ? undefined : attempt(() => Deno.realPathSync(there));
-  if (real === undefined || !attempt(() => Deno.statSync(real))?.isDirectory) return UNENTERABLE;
+  if (real === undefined || !attempt(() => stat(real))?.isDirectory) return UNENTERABLE;
   return upFrom(real, path).some(isTop) ? INSIDE : undefined;
 }
 
@@ -161,17 +164,20 @@ function upFrom(p: string, path: PathApi): string[] {
 
 /**
  * Whether a path names the folder `top` names, compared as `-ef` compares, by device and file id,
- * so neither case nor a spelling hides it; by resolved path where the platform gives no id.
+ * so neither case nor a spelling hides it; by resolved path where the platform gives no exact id.
+ * An id past 2^53 is not one: Deno reads Windows' 64-bit file index into a number, which rounds
+ * it, and a folder made beside the top would share its id and be judged in the tree (cli#880).
  */
-function sameAs(top: string): (p: string) => boolean {
-  const want = identity(top);
-  return (p) => want !== undefined && identity(p) === want;
+function sameAs(top: string, stat: Stat): (p: string) => boolean {
+  const want = identity(top, stat);
+  return (p) => want !== undefined && identity(p, stat) === want;
 }
 
-function identity(p: string): string | undefined {
-  const info = attempt(() => Deno.statSync(p));
+function identity(p: string, stat: Stat): string | undefined {
+  const info = attempt(() => stat(p));
   if (info === undefined) return undefined;
-  return info.ino === null ? attempt(() => Deno.realPathSync(p)) : `${info.dev}:${info.ino}`;
+  const exact = Number.isSafeInteger(info.ino);
+  return exact ? `${info.dev}:${info.ino}` : attempt(() => Deno.realPathSync(p));
 }
 
 /**
