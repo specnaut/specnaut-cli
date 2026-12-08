@@ -6,7 +6,8 @@
 # cursor, hasMore }`. The next page is read with `&cursor=<cursor>` while
 # `hasMore` is true, each through `request.sh` beside this script, so a board of
 # 201 tasks is not read as one of 200. A deployment that predates paging sends
-# no `hasMore`: its one answer is the whole list it can give.
+# no `hasMore`: its one answer is the list, unless it says it cut it
+# (`truncated: true`), which fails: it cannot say where the rest is.
 #
 # Usage: tasks.sh [<name>=<value>]...
 #   each argument a filter the API takes, sent on every page:
@@ -17,7 +18,8 @@
 # Exit: 0 · 2 a filter that is not `<name>=<value>`, or one the script owns,
 # or request.sh's own refusal (configuration, no token) · 22 a page that
 # cannot be read (an HTTP error — a stale cursor is a 422), an answer that is
-# not one JSON document with a task list, a page naming more without a cursor,
+# not one JSON document with a task list, a list cut by a deployment that cannot
+# page, a page naming more without a cursor,
 # a cursor the API already gave, or more than MAX_PAGES pages. stderr says
 # which page and why. Any failure prints no task: a partial list is never
 # printed as if it were the board.
@@ -61,7 +63,10 @@ NEXT='
   elif .hasMore == true then
     if (.cursor | type) == "string" and .cursor != "" then "more \(.cursor | @uri | strict)"
     else "refused more pages and no cursor" end
-  elif .hasMore == false or .hasMore == null then "end"
+  elif .hasMore == false then "end"
+  elif .hasMore == null then
+    if .truncated == true then "refused cannot page past its cap, where this deployment cut the list"
+    else "end" end
   else "refused hasMore is not true or false" end'
 
 PAGES=""

@@ -45,7 +45,11 @@ export function encodeCursor(cursor: string): string {
  */
 function nextCursor(page: Record<string, unknown>): string | null {
   if (!Array.isArray(page.tasks)) throw new Error("a page of the task list has no task list");
-  if (page.hasMore === false || page.hasMore === undefined || page.hasMore === null) return null;
+  if (page.hasMore === false) return null;
+  if (page.hasMore === undefined || page.hasMore === null) {
+    if (page.truncated !== true) return null;
+    throw new Error("this Cloud deployment cut the task list and cannot page past its cap");
+  }
   if (page.hasMore !== true) throw new Error("the task list's hasMore is not true or false");
   if (typeof page.cursor !== "string" || page.cursor === "") {
     throw new Error("the task list names more pages and no cursor");
@@ -56,7 +60,8 @@ function nextCursor(page: Record<string, unknown>): string | null {
 /**
  * Every page of `GET /tasks`, in order. `read(cursor)` fetches one page — the first with `null` —
  * and rejects when it cannot. The next page is read with the answer's `cursor` while its `hasMore`
- * is true; a deployment that predates paging sends no `hasMore`, so its one answer is every page.
+ * is true; a deployment that predates paging sends no `hasMore`, so its one answer is every page —
+ * unless it says it cut the list (`truncated: true`), which rejects: the rest cannot be read.
  * More pages with no cursor, a cursor already given, a `hasMore` that is no boolean, or more than
  * MAX_TASK_PAGES pages rejects: a partial list is never returned as the board.
  */

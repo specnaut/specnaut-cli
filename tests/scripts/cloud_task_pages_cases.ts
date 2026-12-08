@@ -58,6 +58,13 @@ export const PAGE_CASES: PageCase[] = [
     outcome: { tasks: [5, 6] },
   },
   {
+    // It says it cut the list and cannot say where the rest is: an honest failure, not a short board.
+    name: "a deployment that predates paging and cut the list fails the read",
+    first: { ok: true, tasks: tasks(5, 6), truncated: true },
+    asked: [],
+    outcome: { refused: "cannot page past its cap" },
+  },
+  {
     name: "a page that cannot be read fails the read",
     first: { ok: true, tasks: tasks(5), hasMore: true, cursor: "gone" },
     asked: ["gone"],
