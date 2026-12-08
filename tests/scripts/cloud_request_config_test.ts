@@ -30,6 +30,7 @@ async function source(
     await Deno.mkdir(join(dir, "bin"));
     await Deno.writeTextFile(join(dir, ".specnaut", "backlog-config.yml"), config);
     await Deno.copyFile(REQUEST_SH, join(scripts, "request.sh"));
+    await Deno.copyFile(join(REQUEST_SH, "../_retry_wait.sh"), join(scripts, "_retry_wait.sh"));
     await Deno.copyFile(join(REQUEST_SH, "../../_issue_text.sh"), join(scripts, "_issue_text.sh"));
     await Deno.writeTextFile(join(dir, "bin", "specnaut"), specnaut);
     await Deno.writeTextFile(join(dir, "bin", "curl"), CURL);

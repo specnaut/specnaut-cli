@@ -6996,13 +6996,13 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
     suffix: "_issue_text.sh",
     content: `# shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by cloud's \`_config.sh\` (CLOUD_JSON, every Cloud answer) and by
+# never run — by cloud's \`request.sh\` (CLOUD_JSON, every Cloud answer) and by
 # \`read-items.sh\` (the issue text handed to the product owner), each installed
 # beside it.
 #
 # \`ISSUE_TEXT_JQ\` holds jq definitions only; a caller appends its own program.
 # They use no regex, so a jq built without one runs them
-# (tests/scripts/cloud_curl_test.ts):
+# (tests/scripts/cloud_request_sh_test.ts):
 #
 #   printable  a code point a terminal shows as itself: no C0 or C1 control,
 #              no DEL, no bidi mark or embedding (U+200E-200F, U+202A-202E,
@@ -7831,13 +7831,13 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
     suffix: "_issue_text.sh",
     content: `# shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by cloud's \`_config.sh\` (CLOUD_JSON, every Cloud answer) and by
+# never run — by cloud's \`request.sh\` (CLOUD_JSON, every Cloud answer) and by
 # \`read-items.sh\` (the issue text handed to the product owner), each installed
 # beside it.
 #
 # \`ISSUE_TEXT_JQ\` holds jq definitions only; a caller appends its own program.
 # They use no regex, so a jq built without one runs them
-# (tests/scripts/cloud_curl_test.ts):
+# (tests/scripts/cloud_request_sh_test.ts):
 #
 #   printable  a code point a terminal shows as itself: no C0 or C1 control,
 #              no DEL, no bidi mark or embedding (U+200E-200F, U+202A-202E,
@@ -8794,13 +8794,13 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
     suffix: "_issue_text.sh",
     content: `# shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by cloud's \`_config.sh\` (CLOUD_JSON, every Cloud answer) and by
+# never run — by cloud's \`request.sh\` (CLOUD_JSON, every Cloud answer) and by
 # \`read-items.sh\` (the issue text handed to the product owner), each installed
 # beside it.
 #
 # \`ISSUE_TEXT_JQ\` holds jq definitions only; a caller appends its own program.
 # They use no regex, so a jq built without one runs them
-# (tests/scripts/cloud_curl_test.ts):
+# (tests/scripts/cloud_request_sh_test.ts):
 #
 #   printable  a code point a terminal shows as itself: no C0 or C1 control,
 #              no DEL, no bidi mark or embedding (U+200E-200F, U+202A-202E,
@@ -9691,13 +9691,13 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
     suffix: "_issue_text.sh",
     content: `# shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by cloud's \`_config.sh\` (CLOUD_JSON, every Cloud answer) and by
+# never run — by cloud's \`request.sh\` (CLOUD_JSON, every Cloud answer) and by
 # \`read-items.sh\` (the issue text handed to the product owner), each installed
 # beside it.
 #
 # \`ISSUE_TEXT_JQ\` holds jq definitions only; a caller appends its own program.
 # They use no regex, so a jq built without one runs them
-# (tests/scripts/cloud_curl_test.ts):
+# (tests/scripts/cloud_request_sh_test.ts):
 #
 #   printable  a code point a terminal shows as itself: no C0 or C1 control,
 #              no DEL, no bidi mark or embedding (U+200E-200F, U+202A-202E,
@@ -10006,26 +10006,9 @@ CLOUD_JSON="\$ISSUE_TEXT_JQ"'
     else . end;
   clean'
 
-# retry_wait <status> <method> <attempt> <waited> <headers>: a 429 (rate limit) or a 503
-# (temporarily unavailable) is a refusal, so the request, a write too, may be resent; the
-# wait before it, on stdout. Retry-After in seconds (final header block, any case, CRLF or
-# LF), else 1s doubling; a 503 to a POST or PATCH is resent only on Retry-After seconds. At
-# most 4 attempts, one wait of 60s (the longest a per-minute budget asks), 75s in all (a
-# minute and a backoff): past one, the error on stderr and 22.
-retry_wait() {
-  local d why="Specnaut Cloud is temporarily unavailable (HTTP 503)"
-  [ "\$1" != 429 ] || why="the Specnaut Cloud rate limit was reached (HTTP 429)"
-  d=\$([ ! -f "\$5" ] || awk '/^HTTP\\//{v=""} tolower(\$0) ~ /^retry-after:/ {
-    sub(/\\r\$/, ""); sub(/^[^:]*:[ \\t]*/, ""); sub(/[ \\t]+\$/, ""); v=\$0 } END{print v}' "\$5")
-  case \$d in *[!0123456789]*) d="" ;; ?????*) d=99999 ;; ?*) d=\$((10#\$d)) ;; esac
-  [ -n "\$d" ] || case \$1\$2 in 503POST | 503PATCH) echo "error: \$why; a write is sent again only on a Retry-After in seconds." >&2; return 22 ;;
-    *) d=\$((1 << (\$3 - 1))) ;; esac
-  if [ "\$d" -gt 60 ]; then echo "error: \$why, and it asks for a wait over 60s; try again later." >&2
-  elif [ "\$3" -ge 4 ]; then echo "error: \$why, still after \$3 attempts; try again later." >&2
-  elif [ \$((\$4 + d)) -gt 75 ]; then echo "error: \$why, and \${d}s more would pass 75s in all; try again later." >&2
-  else echo "request.sh: \$why; retrying in \${d}s (attempt \$((\$3 + 1)) of 4)." >&2; echo "\$d"; return 0; fi
-  return 22
-}
+# retry_wait: whether a 429 or a 503 is sent again, and after how long.
+# shellcheck source=./_retry_wait.sh
+. "\$here/_retry_wait.sh"
 
 # curl reads no config file (\`-q\`); the Authorization header comes on stdin, anew per attempt;
 # a connection gets 10s, a request in flight no limit (a cut write ends in doubt). No \`-f\`: any
@@ -10055,6 +10038,39 @@ if ! printf '%s' "\$out" | jq_lf "\$CLOUD_JSON" 2>/dev/null; then
   fi
   echo "error: Specnaut Cloud answered with something other than JSON." >&2; exit 22
 fi
+`,
+    executable: true,
+    backend: "cloud",
+    skipIfExists: false,
+  },
+  {
+    category: "backlog-script",
+    name: "_retry_wait",
+    suffix: "_retry_wait.sh",
+    content: `# shellcheck shell=bash
+# The Cloud backend's one rule for a refused request: sourced, never run, by \`request.sh\`
+# beside it, which sends again only on the wait printed here.
+#
+# retry_wait <status> <method> <attempt> <waited> <headers>: a 429 (rate limit) or a 503
+# (temporarily unavailable) is a refusal, so the request, a write too, may be resent; the
+# wait before it, on stdout. Retry-After in seconds (final header block, any case, CRLF or
+# LF), else 1s doubling; a 503 to a POST or PATCH is resent only on Retry-After seconds. At
+# most 4 attempts, one wait of 60s (the longest a per-minute budget asks), 75s in all (a
+# minute and a backoff): past one, the error on stderr and 22.
+retry_wait() {
+  local d why="Specnaut Cloud is temporarily unavailable (HTTP 503)"
+  [ "\$1" != 429 ] || why="the Specnaut Cloud rate limit was reached (HTTP 429)"
+  d=\$([ ! -f "\$5" ] || awk '/^HTTP\\//{v=""} tolower(\$0) ~ /^retry-after:/ {
+    sub(/\\r\$/, ""); sub(/^[^:]*:[ \\t]*/, ""); sub(/[ \\t]+\$/, ""); v=\$0 } END{print v}' "\$5")
+  case \$d in *[!0123456789]*) d="" ;; ?????*) d=99999 ;; ?*) d=\$((10#\$d)) ;; esac
+  [ -n "\$d" ] || case \$1\$2 in 503POST | 503PATCH) echo "error: \$why; a write is sent again only on a Retry-After in seconds." >&2; return 22 ;;
+    *) d=\$((1 << (\$3 - 1))) ;; esac
+  if [ "\$d" -gt 60 ]; then echo "error: \$why, and it asks for a wait over 60s; try again later." >&2
+  elif [ "\$3" -ge 4 ]; then echo "error: \$why, still after \$3 attempts; try again later." >&2
+  elif [ \$((\$4 + d)) -gt 75 ]; then echo "error: \$why, and \${d}s more would pass 75s in all; try again later." >&2
+  else echo "request.sh: \$why; retrying in \${d}s (attempt \$((\$3 + 1)) of 4)." >&2; echo "\$d"; return 0; fi
+  return 22
+}
 `,
     executable: true,
     backend: "cloud",

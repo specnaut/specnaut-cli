@@ -519,6 +519,14 @@
     },
     {
       "category": "backlog-script",
+      "name": "_retry_wait",
+      "suffix": "_retry_wait.sh",
+      "source": "core/skills/task/scripts/cloud/_retry_wait.sh",
+      "executable": true,
+      "backend": "cloud"
+    },
+    {
+      "category": "backlog-script",
       "name": "tasks",
       "suffix": "tasks.sh",
       "source": "core/skills/task/scripts/cloud/tasks.sh",

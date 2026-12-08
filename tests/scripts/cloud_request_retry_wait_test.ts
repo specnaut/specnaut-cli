@@ -6,13 +6,13 @@ import { CLOUD } from "./cloud_stub.ts";
 // cli#881: `retry_wait`, request.sh's decision on a 429 or a 503, run alone on a headers
 // file written here: the header shapes and the limits a real server and a real wait make
 // slow or impossible to reach (a 1xx block first, an odd-case name, an ESC byte, the
-// total budget). The function is cut out of the one shipped script, never copied.
+// total budget). The function is cut out of the one shipped file, never copied.
 
 /** `retry_wait`'s text, from its first line to the `}` closing it. */
 async function retryWait(): Promise<string> {
-  const lines = (await Deno.readTextFile(join(CLOUD, "request.sh"))).split(/\r?\n/);
+  const lines = (await Deno.readTextFile(join(CLOUD, "_retry_wait.sh"))).split(/\r?\n/);
   const start = lines.indexOf("retry_wait() {");
-  assertEquals(start >= 0, true, "retry_wait moved out of request.sh");
+  assertEquals(start >= 0, true, "retry_wait moved out of _retry_wait.sh");
   return lines.slice(start, lines.indexOf("}", start) + 1).join("\n");
 }
 

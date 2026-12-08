@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by cloud's `_config.sh` (CLOUD_JSON, every Cloud answer) and by
+# never run — by cloud's `request.sh` (CLOUD_JSON, every Cloud answer) and by
 # `read-items.sh` (the issue text handed to the product owner), each installed
 # beside it.
 #
 # `ISSUE_TEXT_JQ` holds jq definitions only; a caller appends its own program.
 # They use no regex, so a jq built without one runs them
-# (tests/scripts/cloud_curl_test.ts):
+# (tests/scripts/cloud_request_sh_test.ts):
 #
 #   printable  a code point a terminal shows as itself: no C0 or C1 control,
 #              no DEL, no bidi mark or embedding (U+200E-200F, U+202A-202E,
