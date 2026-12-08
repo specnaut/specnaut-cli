@@ -137,21 +137,27 @@ Deno.test("cloud tasks.sh: more pages to read and no cursor, or no task list, fa
   // Any page after the first would end the list: only the guard can fail the run.
   withPages({ "": LAST, "p1": LAST, "null": LAST }, async (p) => {
     for (
-      const page of [
-        { ok: true, tasks: tasks(5), hasMore: true },
-        { ok: true, tasks: tasks(5), hasMore: true, cursor: "" },
-        { ok: true, hasMore: false },
-        { ok: true, tasks: { number: 5 } },
-        { ok: true, tasks: tasks(5), hasMore: "yes", cursor: "p1" },
+      const [page, why] of [
+        [{ ok: true, tasks: tasks(5), hasMore: true }, "more pages and no cursor"],
+        [{ ok: true, tasks: tasks(5), hasMore: true, cursor: "" }, "more pages and no cursor"],
+        [{ ok: true, hasMore: false }, "no task list"],
+        [{ ok: true, tasks: { number: 5 } }, "no task list"],
+        // A 200 with no body, or two documents in one answer: neither is one page.
+        ["", "is not a page of tasks"],
+        ['{"ok":true,"tasks":[]} {"ok":true,"tasks":[]}', "is not a page of tasks"],
+        [
+          { ok: true, tasks: tasks(5), hasMore: "yes", cursor: "p1" },
+          "hasMore is not true or false",
+        ],
       ]
     ) {
-      await p.write("page-0.json", JSON.stringify(page));
+      const body = typeof page === "string" ? page : JSON.stringify(page);
+      await p.write("page-0.json", body);
       await p.write("urls.log", "");
       const r = await p.run("tasks.sh", []);
-      assert(r.code !== 0, `${JSON.stringify(page)} passed`);
-      assertEquals(r.stdout, "", JSON.stringify(page));
-      assertStringIncludes(r.stderr, "not a page of tasks", JSON.stringify(page));
-      assertEquals(await urls(p), ["/api/v1/tasks?projectKey=K"], JSON.stringify(page));
+      assertEquals([r.code, r.stdout], [22, ""], body);
+      assertStringIncludes(r.stderr, `page 1: ${why}`, body);
+      assertEquals(await urls(p), ["/api/v1/tasks?projectKey=K"], body);
     }
   }));
 

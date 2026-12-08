@@ -10055,9 +10055,10 @@ fi
 # them — the shape of one answer, so a row reads \`.tasks[]\` either way.
 # Exit: 0 · 2 a filter that is not \`<name>=<value>\`, or one the script owns,
 # or request.sh's own refusal (configuration, no token) · 22 a page that
-# cannot be read (an HTTP error — a stale cursor is a 422 — or no task list), a
-# page naming more without a cursor, a cursor the API already gave, or more
-# than MAX_PAGES pages. Any failure prints no task: a partial list is never
+# cannot be read (an HTTP error — a stale cursor is a 422), an answer that is
+# not one JSON document with a task list, a page naming more without a cursor,
+# a cursor the API already gave, or more than MAX_PAGES pages. stderr says
+# which page and why. Any failure prints no task: a partial list is never
 # printed as if it were the board.
 set -euo pipefail
 
@@ -10085,18 +10086,18 @@ for a in "\$@"; do
   QUERY+="&\$a"
 done
 
-# One answer → \`<hasMore> <cursor, percent-encoded>\`, or an error when it is no
-# page: no task list, a \`hasMore\` neither true, false nor absent, or more to
-# read with no cursor. \`@uri\` keeps an opaque cursor one query value: a \`+\` in
-# it is not read as a space, a \`&\` not as another parameter.
+# One answer -> \`end\`, \`more <cursor, percent-encoded>\`, or \`refused <why>\` when
+# it is no page: no task list, a \`hasMore\` neither true, false nor absent, or
+# more to read with no cursor. \`@uri\` keeps an opaque cursor one query value: a
+# \`+\` in it is not read as a space, a \`&\` not as another parameter.
 # shellcheck disable=SC2016  # jq program.
 NEXT='
-  if (.tasks | type) != "array" then error("no task list")
+  if (.tasks | type) != "array" then "refused no task list"
   elif .hasMore == true then
     if (.cursor | type) == "string" and .cursor != "" then "more \\(.cursor | @uri)"
-    else error("more pages and no cursor") end
+    else "refused more pages and no cursor" end
   elif .hasMore == false or .hasMore == null then "end"
-  else error("hasMore is not true or false") end'
+  else "refused hasMore is not true or false" end'
 
 PAGES=""
 SEEN=\$'\\n'
@@ -10114,13 +10115,19 @@ while :; do
     [ "\$rc" -eq 2 ] && exit 2
     exit 22
   fi
-  if ! next=\$(printf '%s' "\$answer" | jq_lf -r "\$NEXT" 2>/dev/null); then
-    echo "tasks.sh: page \$page is not a page of tasks; no task is printed" >&2
+  # Exactly one JSON document is a page: a 200 with no body reaches here as
+  # nothing, and two documents would be read as two pages of one answer.
+  if ! next=\$(printf '%s' "\$answer" |
+    jq_lf -r -n "[inputs] | if length == 1 then .[0] | (\$NEXT) else \\"refused is not a page of tasks\\" end"); then
+    echo "tasks.sh: page \$page could not be judged; no task is printed" >&2
     exit 22
   fi
-  PAGES+="\$answer"\$'\\n'
-  [ "\$next" != end ] || break
-  cursor=\${next#more }
+  case \$next in
+    end) PAGES+="\$answer"\$'\\n'; break ;;
+    "more "?*) PAGES+="\$answer"\$'\\n'; cursor=\${next#more } ;;
+    "refused "*) echo "tasks.sh: page \$page: \${next#refused }; no task is printed" >&2; exit 22 ;;
+    *) echo "tasks.sh: page \$page could not be judged; no task is printed" >&2; exit 22 ;;
+  esac
   case \$SEEN in *\$'\\n'"\$cursor"\$'\\n'*)
     echo "tasks.sh: page \$page repeated a cursor the API already gave; no task is printed" >&2
     exit 22 ;;
