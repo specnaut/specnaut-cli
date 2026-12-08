@@ -34,9 +34,9 @@ MAX_PAGES=100
 
 QUERY=""
 for a in "$@"; do
-  # A name and a plain value: nothing that adds a parameter, or reads as more
-  # than one word in a query string.
-  if ! [[ $a =~ ^([A-Za-z][A-Za-z0-9]*)=[A-Za-z0-9._~-]*$ ]]; then
+  # A name and a plain, non-empty value: nothing that adds a parameter, or
+  # reads as more than one word in a query string.
+  if ! [[ $a =~ ^([A-Za-z][A-Za-z0-9]*)=[A-Za-z0-9._~-]+$ ]]; then
     printf 'tasks.sh: not a <name>=<value> filter: %q\n' "$a" >&2
     exit 2
   fi
@@ -50,12 +50,16 @@ done
 # One answer -> `end`, `more <cursor, percent-encoded>`, or `refused <why>` when
 # it is no page: no task list, a `hasMore` neither true, false nor absent, or
 # more to read with no cursor. `@uri` keeps an opaque cursor one query value: a
-# `+` in it is not read as a space, a `&` not as another parameter.
+# `+` in it is not read as a space, a `&` not as another parameter. `strict`
+# encodes the `!*'()` jq 1.6's `@uri` leaves as they are, which request.sh
+# refuses in a path; cloud_tasks.ts's encodeCursor sends the same bytes.
 # shellcheck disable=SC2016  # jq program.
 NEXT='
+  def strict: gsub("!"; "%21") | gsub("[*]"; "%2A") | gsub("\u0027"; "%27")
+    | gsub("[(]"; "%28") | gsub("[)]"; "%29");
   if (.tasks | type) != "array" then "refused no task list"
   elif .hasMore == true then
-    if (.cursor | type) == "string" and .cursor != "" then "more \(.cursor | @uri)"
+    if (.cursor | type) == "string" and .cursor != "" then "more \(.cursor | @uri | strict)"
     else "refused more pages and no cursor" end
   elif .hasMore == false or .hasMore == null then "end"
   else "refused hasMore is not true or false" end'

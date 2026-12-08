@@ -75,6 +75,21 @@ Deno.test("cloud tasks.sh: every page is read, in order, and printed as one list
     ]);
   }));
 
+/**
+ * jq 1.6's `@uri` leaves `!*'()` as they are, and request.sh refuses them in a path: the cursor
+ * must reach it with those five percent-encoded too, or the read fails as a bad path (exit 2).
+ */
+Deno.test("cloud tasks.sh: a cursor with !*'() reaches the API percent-encoded", () =>
+  withPages({
+    "0": { ok: true, tasks: tasks(5), hasMore: true, cursor: "a(b)!*'c" },
+    "a%28b%29%21%2A%27c": { ok: true, tasks: tasks(6), hasMore: false },
+  }, async (p) => {
+    const r = await p.run("tasks.sh", []);
+    assertEquals(r.code, 0, r.stderr);
+    assertEquals(JSON.parse(r.stdout).tasks.length, 2);
+    assertEquals((await urls(p))[1], "/api/v1/tasks?projectKey=K&cursor=a%28b%29%21%2A%27c");
+  }));
+
 Deno.test("cloud tasks.sh: a filter is sent on every page, before the cursor", () =>
   withPages({
     "0": { ok: true, tasks: tasks(5), hasMore: true, cursor: "n1" },
@@ -91,7 +106,16 @@ Deno.test("cloud tasks.sh: a filter is sent on every page, before the cursor", (
 
 Deno.test("cloud tasks.sh: a filter the script owns, or that is not name=value, sends nothing", () =>
   withPages({ "0": { ok: true, tasks: tasks(5) } }, async (p) => {
-    for (const arg of ["cursor=x", "projectKey=OTHER", "parentNumber", "a b=1", "n=1&cursor=x"]) {
+    for (
+      const arg of [
+        "cursor=x",
+        "projectKey=OTHER",
+        "parentNumber",
+        "parentNumber=",
+        "a b=1",
+        "n=1&cursor=x",
+      ]
+    ) {
       const r = await p.run("tasks.sh", [arg]);
       assertEquals([r.code, r.stdout], [2, ""], arg);
     }

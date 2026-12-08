@@ -53,6 +53,16 @@ Deno.test("listTasks: every page is read, in order, the cursor percent-encoded",
   assertEquals(auth, ["Bearer AT", "Bearer AT", "Bearer AT"]);
 });
 
+Deno.test("listTasks: a cursor's !*'() are percent-encoded too, as tasks.sh sends them", async () => {
+  const next = `${LIST}&cursor=a%28b%29%21%2A%27c`;
+  const { fn, urls } = pagedFetch({
+    [LIST]: { ok: true, tasks: [task(5)], hasMore: true, cursor: "a(b)!*'c" },
+    [next]: { ok: true, tasks: [task(6)], hasMore: false },
+  });
+  assertEquals(numbers(await new CloudClient(API, fn).listTasks("AT", "K")), [5, 6]);
+  assertEquals(urls, [LIST, next]);
+});
+
 Deno.test("listTasks: a deployment that predates paging is read once", async () => {
   const { fn, urls } = pagedFetch({ [LIST]: { ok: true, tasks: [task(5), task(6)] } });
   assertEquals(numbers(await new CloudClient(API, fn).listTasks("AT", "K")), [5, 6]);

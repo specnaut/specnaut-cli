@@ -28,6 +28,17 @@ export function taskOf(o: Record<string, unknown>, title?: string): CloudTask {
  */
 export const MAX_TASK_PAGES = 100;
 
+/**
+ * A cursor as one query value. `encodeURIComponent` leaves `!'()*` as they are; they are encoded
+ * too, as the Cloud backlog's `tasks.sh` sends them, so both readers ask for the same bytes.
+ */
+export function encodeCursor(cursor: string): string {
+  return encodeURIComponent(cursor).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
 /** The cursor of the page after `page`, or null when it is the last; throws when it cannot say. */
 function nextCursor(page: Record<string, unknown>): string | null {
   if (page.hasMore === false || page.hasMore === undefined || page.hasMore === null) return null;

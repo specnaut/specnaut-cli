@@ -12,7 +12,7 @@ import {
   REDIRECT_REFUSED,
   strField,
 } from "./cloud_wire.ts";
-import { type CloudTask, everyTaskPage, taskOf } from "./cloud_tasks.ts";
+import { type CloudTask, encodeCursor, everyTaskPage, taskOf } from "./cloud_tasks.ts";
 import { tokenPair } from "./token_pair.ts";
 import { type CredentialPatterns, refuseCredentials } from "./credential_check.ts";
 
@@ -222,7 +222,7 @@ export class CloudClient {
     const path = `/tasks?projectKey=${encodeURIComponent(projectKey)}`;
     const pages = await everyTaskPage((cursor) =>
       this.getJson(
-        cursor === null ? path : `${path}&cursor=${encodeURIComponent(cursor)}`,
+        cursor === null ? path : `${path}&cursor=${encodeCursor(cursor)}`,
         accessToken,
         "list tasks failed",
       )
