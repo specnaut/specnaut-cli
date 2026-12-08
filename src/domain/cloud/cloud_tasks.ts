@@ -21,3 +21,44 @@ export function taskOf(o: Record<string, unknown>, title?: string): CloudTask {
     size: strField(o, "size"),
   };
 }
+
+/**
+ * The bound on one task-list read: 100 pages of up to 200 tasks. A deployment that keeps answering
+ * `hasMore` past it is looping, not listing a board; the read rejects rather than run without end.
+ */
+export const MAX_TASK_PAGES = 100;
+
+/** The cursor of the page after `page`, or null when it is the last; throws when it cannot say. */
+function nextCursor(page: Record<string, unknown>): string | null {
+  if (page.hasMore === false || page.hasMore === undefined || page.hasMore === null) return null;
+  if (page.hasMore !== true) throw new Error("the task list's hasMore is not true or false");
+  if (typeof page.cursor !== "string" || page.cursor === "") {
+    throw new Error("the task list names more pages and no cursor");
+  }
+  return page.cursor;
+}
+
+/**
+ * Every page of `GET /tasks`, in order. `read(cursor)` fetches one page — the first with `null` —
+ * and rejects when it cannot. The next page is read with the answer's `cursor` while its `hasMore`
+ * is true; a deployment that predates paging sends no `hasMore`, so its one answer is every page.
+ * More pages with no cursor, a cursor already given, a `hasMore` that is no boolean, or more than
+ * MAX_TASK_PAGES pages rejects: a partial list is never returned as the board.
+ */
+export async function everyTaskPage(
+  read: (cursor: string | null) => Promise<Record<string, unknown>>,
+): Promise<Record<string, unknown>[]> {
+  const pages: Record<string, unknown>[] = [];
+  const seen = new Set<string>();
+  for (let cursor: string | null = null;;) {
+    const page = await read(cursor);
+    pages.push(page);
+    cursor = nextCursor(page);
+    if (cursor === null) return pages;
+    if (seen.has(cursor)) throw new Error("the task list repeated a page cursor");
+    if (pages.length >= MAX_TASK_PAGES) {
+      throw new Error(`the task list runs past ${MAX_TASK_PAGES} pages`);
+    }
+    seen.add(cursor);
+  }
+}

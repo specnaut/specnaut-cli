@@ -12,7 +12,7 @@ import {
   REDIRECT_REFUSED,
   strField,
 } from "./cloud_wire.ts";
-import { type CloudTask, taskOf } from "./cloud_tasks.ts";
+import { type CloudTask, everyTaskPage, taskOf } from "./cloud_tasks.ts";
 import { tokenPair } from "./token_pair.ts";
 import { type CredentialPatterns, refuseCredentials } from "./credential_check.ts";
 
@@ -217,14 +217,17 @@ export class CloudClient {
     }));
   }
 
-  /** The project's tasks (`specnaut cloud board`). */
+  /** The project's tasks, every page of them (`specnaut cloud board`). */
   async listTasks(accessToken: string, projectKey: string): Promise<CloudTask[]> {
-    const json = await this.getJson(
-      `/tasks?projectKey=${encodeURIComponent(projectKey)}`,
-      accessToken,
-      "list tasks failed",
+    const path = `/tasks?projectKey=${encodeURIComponent(projectKey)}`;
+    const pages = await everyTaskPage((cursor) =>
+      this.getJson(
+        cursor === null ? path : `${path}&cursor=${encodeURIComponent(cursor)}`,
+        accessToken,
+        "list tasks failed",
+      )
     );
-    return listOf(json, "tasks").map((o) => taskOf(o));
+    return pages.flatMap((json) => listOf(json, "tasks").map((o) => taskOf(o)));
   }
 
   async createProject(
