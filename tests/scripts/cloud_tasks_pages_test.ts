@@ -1,5 +1,6 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { assertEquals, assertStringIncludes } from "@std/assert";
 import { type Project, project } from "./backlog_tracker_fixture.ts";
+import { encodeCursor, MAX_TASK_PAGES, PAGE_CASES, tasks } from "./cloud_task_pages_cases.ts";
 
 /**
  * `GET /api/v1/tasks` answers one page of at most 200 tasks: `{ ok, tasks, truncated, cursor,
@@ -7,7 +8,8 @@ import { type Project, project } from "./backlog_tracker_fixture.ts";
  * `tasks.sh` drains every page through `request.sh` and prints the tasks as one `{tasks: [...]}`,
  * so the **list**, **column** and **open children** rows of `backlog.md` read the whole board, not
  * its first 200 tasks. A deployment that predates paging sends no `hasMore`: its one answer is
- * the list. Anything else that would leave a page unread fails the run, and prints nothing.
+ * the list. Anything else that would leave a page unread fails the run, and prints nothing. The
+ * rules are cloud_task_pages_cases.ts's, which `listTasks` is held to as well.
  */
 
 /**
@@ -27,9 +29,6 @@ f="$FAKE_ROOT/page-$c.json"
 printf '%s\\n200' "$(cat "$f")"
 `;
 
-/** Mirrors `MAX_PAGES` in `tasks.sh`: the run that would read one more page fails instead. */
-const MAX_PAGES = 100;
-
 /** A Cloud project whose curl answers from the given pages, for the length of `fn`. */
 async function withPages(
   pages: Record<string, unknown>,
@@ -40,7 +39,7 @@ async function withPages(
     await p.write("bin/curl", CURL);
     await p.write("urls.log", "");
     for (const [cursor, page] of Object.entries(pages)) {
-      await p.write(`page-${cursor}.json`, JSON.stringify(page));
+      await p.write(`page-${cursor}.json`, typeof page === "string" ? page : JSON.stringify(page));
     }
     await fn(p);
   } finally {
@@ -54,40 +53,44 @@ async function urls(p: Project): Promise<string[]> {
     .map((u) => u.slice(u.indexOf("/api/v1")));
 }
 
-const tasks = (...ns: number[]) => ns.map((number) => ({ number, columnId: "c1" }));
-/** A last page: whatever asks for it reads a complete list. */
-const LAST = { ok: true, tasks: tasks(6), hasMore: false };
+const BASE = "/api/v1/tasks?projectKey=K";
 
-Deno.test("cloud tasks.sh: every page is read, in order, and printed as one list", () =>
-  withPages({
-    // A cursor is opaque: `+`, `/` and `=` reach the API percent-encoded, never read as a space.
-    "0": { ok: true, tasks: tasks(5, 6), truncated: true, hasMore: true, cursor: "a+b/c=" },
-    "a%2Bb%2Fc%3D": { ok: true, tasks: tasks(7), truncated: true, hasMore: true, cursor: "z2" },
-    "z2": { ok: true, tasks: tasks(8), truncated: false, hasMore: false, cursor: null },
-  }, async (p) => {
-    const r = await p.run("tasks.sh", []);
-    assertEquals(r.code, 0, r.stderr);
-    assertEquals(JSON.parse(r.stdout).tasks.map((t: { number: number }) => t.number), [5, 6, 7, 8]);
-    assertEquals(await urls(p), [
-      "/api/v1/tasks?projectKey=K",
-      "/api/v1/tasks?projectKey=K&cursor=a%2Bb%2Fc%3D",
-      "/api/v1/tasks?projectKey=K&cursor=z2",
-    ]);
-  }));
+for (const c of PAGE_CASES) {
+  Deno.test(`cloud tasks.sh: ${c.name}`, () => {
+    const pages: Record<string, unknown> = { "0": c.first };
+    for (const [cursor, page] of Object.entries(c.after ?? {})) pages[encodeCursor(cursor)] = page;
+    return withPages(pages, async (p) => {
+      const r = await p.run("tasks.sh", []);
+      assertEquals(await urls(p), [
+        BASE,
+        ...c.asked.map((a) => `${BASE}&cursor=${encodeCursor(a)}`),
+      ]);
+      if ("tasks" in c.outcome) {
+        assertEquals(r.code, 0, r.stderr);
+        const read = JSON.parse(r.stdout).tasks.map((t: { number: number }) => t.number);
+        assertEquals(read, c.outcome.tasks);
+        return;
+      }
+      assertEquals([r.code, r.stdout], [22, ""], r.stderr);
+      const page = c.asked.length + 1;
+      if ("refused" in c.outcome) {
+        assertStringIncludes(r.stderr, `page ${page}: ${c.outcome.refused}`);
+      } else assertStringIncludes(r.stderr, `page ${page} of the task list could not be read`);
+    });
+  });
+}
 
-/**
- * jq 1.6's `@uri` leaves `!*'()` as they are, and request.sh refuses them in a path: the cursor
- * must reach it with those five percent-encoded too, or the read fails as a bad path (exit 2).
- */
-Deno.test("cloud tasks.sh: a cursor with !*'() reaches the API percent-encoded", () =>
-  withPages({
-    "0": { ok: true, tasks: tasks(5), hasMore: true, cursor: "a(b)!*'c" },
-    "a%28b%29%21%2A%27c": { ok: true, tasks: tasks(6), hasMore: false },
-  }, async (p) => {
-    const r = await p.run("tasks.sh", []);
-    assertEquals(r.code, 0, r.stderr);
-    assertEquals(JSON.parse(r.stdout).tasks.length, 2);
-    assertEquals((await urls(p))[1], "/api/v1/tasks?projectKey=K&cursor=a%28b%29%21%2A%27c");
+/** Answers only the script reads as they are: request.sh passes a body through, one or two. */
+Deno.test("cloud tasks.sh: an empty answer, or two documents in one, is no page", () =>
+  withPages({}, async (p) => {
+    for (const body of ["", '{"ok":true,"tasks":[]} {"ok":true,"tasks":[]}']) {
+      await p.write("page-0.json", body);
+      await p.write("urls.log", "");
+      const r = await p.run("tasks.sh", []);
+      assertEquals([r.code, r.stdout], [22, ""], body);
+      assertStringIncludes(r.stderr, "page 1: is not a page of tasks", body);
+      assertEquals(await urls(p), [BASE], body);
+    }
   }));
 
 Deno.test("cloud tasks.sh: a filter is sent on every page, before the cursor", () =>
@@ -122,69 +125,6 @@ Deno.test("cloud tasks.sh: a filter the script owns, or that is not name=value, 
     assertEquals(await urls(p), []);
   }));
 
-Deno.test("cloud tasks.sh: a deployment that predates paging is read once", () =>
-  withPages({
-    "0": { ok: true, tasks: tasks(5, 6) },
-    // Never asked for: with no `hasMore`, the first answer is the whole list.
-    "p1": { ok: true, tasks: tasks(99) },
-  }, async (p) => {
-    const r = await p.run("tasks.sh", []);
-    assertEquals(r.code, 0, r.stderr);
-    assertEquals(JSON.parse(r.stdout).tasks.map((t: { number: number }) => t.number), [5, 6]);
-    assertEquals(await urls(p), ["/api/v1/tasks?projectKey=K"]);
-  }));
-
-Deno.test("cloud tasks.sh: a page that cannot be read fails the run, and prints no task", () =>
-  withPages({
-    "0": { ok: true, tasks: tasks(5, 6), hasMore: true, cursor: "gone" },
-  }, async (p) => {
-    const r = await p.run("tasks.sh", []);
-    assert(r.code !== 0, "a failed page read passed");
-    assertEquals(r.stdout, "");
-    assertStringIncludes(r.stderr, "page 2");
-    assertEquals((await urls(p)).length, 2);
-  }));
-
-Deno.test("cloud tasks.sh: a cursor the API already gave fails the run, and prints no task", () =>
-  withPages({
-    "0": { ok: true, tasks: tasks(5), hasMore: true, cursor: "p1" },
-    "p1": { ok: true, tasks: tasks(6), hasMore: true, cursor: "p1" },
-  }, async (p) => {
-    const r = await p.run("tasks.sh", []);
-    assert(r.code !== 0, "a repeated cursor passed");
-    assertEquals(r.stdout, "");
-    assertStringIncludes(r.stderr, "repeated");
-    assertEquals((await urls(p)).length, 2);
-  }));
-
-Deno.test("cloud tasks.sh: more pages to read and no cursor, or no task list, fails the run", () =>
-  // Any page after the first would end the list: only the guard can fail the run.
-  withPages({ "": LAST, "p1": LAST, "null": LAST }, async (p) => {
-    for (
-      const [page, why] of [
-        [{ ok: true, tasks: tasks(5), hasMore: true }, "more pages and no cursor"],
-        [{ ok: true, tasks: tasks(5), hasMore: true, cursor: "" }, "more pages and no cursor"],
-        [{ ok: true, hasMore: false }, "no task list"],
-        [{ ok: true, tasks: { number: 5 } }, "no task list"],
-        // A 200 with no body, or two documents in one answer: neither is one page.
-        ["", "is not a page of tasks"],
-        ['{"ok":true,"tasks":[]} {"ok":true,"tasks":[]}', "is not a page of tasks"],
-        [
-          { ok: true, tasks: tasks(5), hasMore: "yes", cursor: "p1" },
-          "hasMore is not true or false",
-        ],
-      ]
-    ) {
-      const body = typeof page === "string" ? page : JSON.stringify(page);
-      await p.write("page-0.json", body);
-      await p.write("urls.log", "");
-      const r = await p.run("tasks.sh", []);
-      assertEquals([r.code, r.stdout], [22, ""], body);
-      assertStringIncludes(r.stderr, `page 1: ${why}`, body);
-      assertEquals(await urls(p), ["/api/v1/tasks?projectKey=K"], body);
-    }
-  }));
-
 /**
  * A `request.sh` that never runs out of pages: the cursor `p<n>` answers task `n` and names
  * `p<n+1>`. It stands in for the real one, which spawns a dozen processes a page, so a hundred
@@ -201,10 +141,9 @@ Deno.test("cloud tasks.sh: past its page bound the run fails, and prints no task
   withPages({}, async (p) => {
     await p.write(".specnaut/scripts/backlog/request.sh", ENDLESS);
     const r = await p.run("tasks.sh", []);
-    assert(r.code !== 0, "an endless list passed");
-    assertEquals(r.stdout, "");
-    assertStringIncludes(r.stderr, `${MAX_PAGES} pages`);
+    assertEquals([r.code, r.stdout], [22, ""]);
+    assertStringIncludes(r.stderr, `runs past ${MAX_TASK_PAGES} pages`);
     const asked = await urls(p);
-    assertEquals(asked.length, MAX_PAGES);
-    assertEquals(new Set(asked).size, MAX_PAGES, "the stand-in repeated a cursor");
+    assertEquals(asked.length, MAX_TASK_PAGES);
+    assertEquals(new Set(asked).size, MAX_TASK_PAGES, "the stand-in repeated a cursor");
   }));

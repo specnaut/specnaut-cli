@@ -10135,7 +10135,7 @@ while :; do
     *) echo "tasks.sh: page \$page could not be judged; no task is printed" >&2; exit 22 ;;
   esac
   case \$SEEN in *\$'\\n'"\$cursor"\$'\\n'*)
-    echo "tasks.sh: page \$page repeated a cursor the API already gave; no task is printed" >&2
+    echo "tasks.sh: page \$page: repeated a cursor the API already gave; no task is printed" >&2
     exit 22 ;;
   esac
   SEEN+="\$cursor"\$'\\n'
