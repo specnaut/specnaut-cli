@@ -2282,8 +2282,8 @@ PATH. \`<key>\` is \`project_key\`.
 | Operation | Command |
 | :--- | :--- |
 | **columns** | \`bash .specnaut/scripts/backlog/request.sh GET '/columns?projectKey={project}' > <d>/columns.json && bash .specnaut/scripts/backlog/plan-check.sh --columns <d>\` prints \`<id>  <order>  <name>\`, every id checked — the last by \`order\` is the done one |
-| **list** | \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \\| jq -r '.tasks[] \\| "#\\(.number)  \\(.columnId)"'\`, each column id named from **columns** |
-| **column** | \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}' \\| jq --arg c '<column id>' '.tasks[] \\| select(.columnId == \$c) \\| .number'\`, the id from **columns** |
+| **list** | \`bash .specnaut/scripts/backlog/tasks.sh \\| jq -r '.tasks[] \\| "#\\(.number)  \\(.columnId)"'\`, each column id named from **columns**. \`tasks.sh [<name>=<value>]...\` reads every page of \`GET /tasks\` (at most 200 tasks each) through \`request.sh\` and prints one \`{"tasks": [...]}\`; a page it cannot read fails it, nothing printed, never the first 200 as the whole board |
+| **column** | \`bash .specnaut/scripts/backlog/tasks.sh \\| jq --arg c '<column id>' '.tasks[] \\| select(.columnId == \$c) \\| .number'\`, the id from **columns** |
 | **create** | \`jq --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: \$k, title: (\$t \\| rtrimstr("\\n")), body: \$b} + (if .parent then {parentNumber: .parent} else {} end)' <l> > <d>/req.json\`, then \`bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json \\| jq .task.number \\| bash .specnaut/scripts/backlog/plan-check.sh --number <l>\`, which prints the number, checked, and binds the line's \`ref\`. A create with \`labels\`: **label** right after it, with the same \`<l>\`, which now holds the number |
 | **edit** | title: \`jq --arg k <key> --rawfile t <d>/title.txt '{projectKey: \$k, number: .target, title: (\$t \\| rtrimstr("\\n"))}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. Append, the old body never printed and the combined body scanned: \`set -o pipefail && bash .specnaut/scripts/backlog/request.sh GET "/tasks?projectKey={project}&number=\$(jq -j .target <l>)" \\| jq -r '.task.body // ""' \\| tr -d '\\r' > <d>/old.md && cat <d>/old.md <d>/append.md > <d>/body.md && [ "\$(bash .specnaut/scripts/backlog/secret-scan.sh --no-clean <d>/body.md)" = CLEAN ] && jq --arg k <key> --rawfile b <d>/body.md '{projectKey: \$k, number: .target, body: \$b}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`. \`set -o pipefail\` is the row's own: a failed read must fail it, never send the new text as the whole body. \`tr -d '\\r'\` drops every CR of the old body, not only the one a Windows \`jq\` adds: the body's own CRLF becomes LF, and a bare CR is deleted, joining the text either side. That is the decision, as the scan refuses any CR; \`jq_lf\`, by contrast, drops only the CR \`jq\` added |
 | **classify** | \`Priority\`, \`Size\`, \`IssueType\`: \`jq --arg k <key> '{projectKey: \$k, number: .target, ({Priority: "priority", Size: "size", IssueType: "type"}[.axis]): (.value \\| ascii_downcase)}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\`; the date and estimate axes do not exist here: say so |
@@ -2291,7 +2291,7 @@ PATH. \`<key>\` is \`project_key\`.
 | **link** | \`jq --arg k <key> '{projectKey: \$k, number: .target, parentNumber: .parent}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` — one level only: a parent that is itself a child is refused |
 | **comment** | \`jq --arg k <key> --rawfile b <d>/comment.md '{projectKey: \$k, number: .target, body: \$b}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh POST /comments < <d>/req.json >/dev/null\` |
 | **move** | \`jq --arg k <key> '{projectKey: \$k, number: .target, status}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` |
-| **open children** | \`bash .specnaut/scripts/backlog/request.sh GET "/tasks?projectKey={project}&parentNumber=\$(jq -j .target <l>)" \\| jq --arg done '<done id>' '.tasks[] \\| select(.columnId != \$done) \\| .number'\`, the done id from **columns** |
+| **open children** | \`bash .specnaut/scripts/backlog/tasks.sh "parentNumber=\$(jq -j .target <l>)" \\| jq --arg done '<done id>' '.tasks[] \\| select(.columnId != \$done) \\| .number'\`, the done id from **columns** |
 | **parent** | \`bash .specnaut/scripts/backlog/request.sh GET '/tasks?projectKey={project}&number=<n>' \\| jq '.task.parentNumber // empty'\` — empty: no parent |
 | **close** | the move to the done column with its reason: \`jq --arg k <key> --slurpfile c <d>/columns.json '{projectKey: \$k, number: .target, status: (\$c[0].columns \\| max_by(.order) \\| .name), closeReason: .reason}' <l> > <d>/req.json && bash .specnaut/scripts/backlog/request.sh PATCH /tasks < <d>/req.json >/dev/null\` |
 | **board** | \`bash .specnaut/scripts/backlog/request.sh GET /projects \\| jq -r --arg k <key> 'first(.projects[] \\| select((.key \\| ascii_downcase) == (\$k \\| ascii_downcase)) \\| .url // empty)'\` prints the board's address as the API gives it, which \`request.sh\` keeps only when it is a plain http(s) one. Nothing printed (a deployment with no public origin): there is no address — never make one from \`api_url\` |
@@ -10028,6 +10028,111 @@ if ! printf '%s' "\$out" | jq_lf "\$CLOUD_JSON" 2>/dev/null; then
   echo "error: Specnaut Cloud answered with something other than JSON." >&2
   exit 22
 fi
+`,
+    executable: true,
+    backend: "cloud",
+    skipIfExists: false,
+  },
+  {
+    category: "backlog-script",
+    name: "tasks",
+    suffix: "tasks.sh",
+    content: `#!/usr/bin/env bash
+# Every task of the project, every page of \`GET /tasks\` read — Specnaut Cloud.
+# The read behind the **list**, **column** and **open children** rows.
+#
+# One answer of \`GET /tasks\` holds at most 200 tasks: \`{ ok, tasks, truncated,
+# cursor, hasMore }\`. The next page is read with \`&cursor=<cursor>\` while
+# \`hasMore\` is true, each through \`request.sh\` beside this script, so a board of
+# 201 tasks is not read as one of 200. A deployment that predates paging sends
+# no \`hasMore\`: its one answer is the whole list it can give.
+#
+# Usage: tasks.sh [<name>=<value>]...
+#   each argument a filter the API takes, sent on every page:
+#   \`tasks.sh parentNumber=42\`, \`tasks.sh includeArchived=true\`. \`projectKey\`
+#   and \`cursor\` are this script's own and are refused.
+# Output: \`{"tasks": [...]}\`, every page's tasks in the order the API gave
+# them — the shape of one answer, so a row reads \`.tasks[]\` either way.
+# Exit: 0 · 2 a filter that is not \`<name>=<value>\`, or one the script owns,
+# or request.sh's own refusal (configuration, no token) · 22 a page that
+# cannot be read (an HTTP error — a stale cursor is a 422 — or no task list), a
+# page naming more without a cursor, a cursor the API already gave, or more
+# than MAX_PAGES pages. Any failure prints no task: a partial list is never
+# printed as if it were the board.
+set -euo pipefail
+
+here=\$(dirname "\$0")
+# shellcheck source=../../../specnaut/scripts/bash/common.sh
+. "\$here/../bash/common.sh"
+
+# The bound on one read: 100 pages of up to 200 tasks. A deployment that keeps
+# answering \`hasMore\` past it is looping, not listing a board; the read stops
+# and says so rather than run without end.
+MAX_PAGES=100
+
+QUERY=""
+for a in "\$@"; do
+  # A name and a plain value: nothing that adds a parameter, or reads as more
+  # than one word in a query string.
+  if ! [[ \$a =~ ^([A-Za-z][A-Za-z0-9]*)=[A-Za-z0-9._~-]*\$ ]]; then
+    printf 'tasks.sh: not a <name>=<value> filter: %q\\n' "\$a" >&2
+    exit 2
+  fi
+  case \${BASH_REMATCH[1]} in projectKey | cursor)
+    echo "tasks.sh: '\${BASH_REMATCH[1]}' is set by tasks.sh itself, never by a filter" >&2
+    exit 2 ;;
+  esac
+  QUERY+="&\$a"
+done
+
+# One answer → \`<hasMore> <cursor, percent-encoded>\`, or an error when it is no
+# page: no task list, a \`hasMore\` neither true, false nor absent, or more to
+# read with no cursor. \`@uri\` keeps an opaque cursor one query value: a \`+\` in
+# it is not read as a space, a \`&\` not as another parameter.
+# shellcheck disable=SC2016  # jq program.
+NEXT='
+  if (.tasks | type) != "array" then error("no task list")
+  elif .hasMore == true then
+    if (.cursor | type) == "string" and .cursor != "" then "more \\(.cursor | @uri)"
+    else error("more pages and no cursor") end
+  elif .hasMore == false or .hasMore == null then "end"
+  else error("hasMore is not true or false") end'
+
+PAGES=""
+SEEN=\$'\\n'
+cursor=""
+page=0
+while :; do
+  page=\$((page + 1))
+  path="/tasks?projectKey={project}\$QUERY"
+  [ -z "\$cursor" ] || path+="&cursor=\$cursor"
+  rc=0
+  answer=\$(bash "\$here/request.sh" GET "\$path") || rc=\$?
+  if [ "\$rc" -ne 0 ]; then
+    echo "tasks.sh: page \$page of the task list could not be read; no task is printed" >&2
+    # request.sh's 2 (configuration, token) is kept; anything else is a failed read.
+    [ "\$rc" -eq 2 ] && exit 2
+    exit 22
+  fi
+  if ! next=\$(printf '%s' "\$answer" | jq_lf -r "\$NEXT" 2>/dev/null); then
+    echo "tasks.sh: page \$page is not a page of tasks; no task is printed" >&2
+    exit 22
+  fi
+  PAGES+="\$answer"\$'\\n'
+  [ "\$next" != end ] || break
+  cursor=\${next#more }
+  case \$SEEN in *\$'\\n'"\$cursor"\$'\\n'*)
+    echo "tasks.sh: page \$page repeated a cursor the API already gave; no task is printed" >&2
+    exit 22 ;;
+  esac
+  SEEN+="\$cursor"\$'\\n'
+  if [ "\$page" -ge "\$MAX_PAGES" ]; then
+    echo "tasks.sh: the task list runs past \$MAX_PAGES pages; no task is printed" >&2
+    exit 22
+  fi
+done
+
+printf '%s' "\$PAGES" | jq_lf -c -n '{tasks: [inputs | .tasks[]]}'
 `,
     executable: true,
     backend: "cloud",

@@ -518,6 +518,14 @@
       "backend": "cloud"
     },
     {
+      "category": "backlog-script",
+      "name": "tasks",
+      "suffix": "tasks.sh",
+      "source": "core/skills/task/scripts/cloud/tasks.sh",
+      "executable": true,
+      "backend": "cloud"
+    },
+    {
       "category": "spec-root",
       "name": "specify",
       "suffix": "scripts/audit/collect-audit-scope.sh",

@@ -42,6 +42,15 @@ check "a path that is not a plain API path sends nothing" \
   '! bash .specnaut/scripts/backlog/request.sh GET "//elsewhere.example/x"'
 
 echo
+echo "═══ cloud: a task list is read past its first page ═══"
+check "tasks.sh ships beside request.sh, and the list rows read through it" \
+  '[ -x .specnaut/scripts/backlog/tasks.sh ] &&
+   grep -qF "| **list** | \`bash .specnaut/scripts/backlog/tasks.sh \\| jq" .claude/skills/task/backlog.md'
+check "a filter tasks.sh owns is refused before a token is asked for" \
+  'out=$(PATH="/nonexistent:$PATH" bash .specnaut/scripts/backlog/tasks.sh cursor=x 2>&1); rc=$?;
+   [ $rc = 2 ] && printf "%s" "$out" | grep -q "set by tasks.sh itself"'
+
+echo
 check_context_file cloud
 
 finish "BACKLOG-CLOUD"

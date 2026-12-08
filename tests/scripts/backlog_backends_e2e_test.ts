@@ -365,18 +365,18 @@ Deno.test("gitlab: list and the reads print numbers and columns past one page, n
 
 Deno.test("cloud: list, column, open children, parent and activity print numbers and ids, never a title", async () => {
   const req = "bash .specnaut/scripts/backlog/request.sh";
+  const list = "bash .specnaut/scripts/backlog/tasks.sh";
   await reads("cloud", { "<n>": "2", "<l>": "line.json", "<column id>": "c1", "<done id>": "c9" }, [
     [
-      String
-        .raw`${req} GET '/tasks?projectKey={project}' | jq -r '.tasks[] | "#\(.number)  \(.columnId)"'`,
+      String.raw`${list} | jq -r '.tasks[] | "#\(.number)  \(.columnId)"'`,
       "#5  c1\n#6  c9\n",
     ],
     [
-      `${req} GET '/tasks?projectKey={project}' | jq --arg c '<column id>' '.tasks[] | select(.columnId == $c) | .number'`,
+      `${list} | jq --arg c '<column id>' '.tasks[] | select(.columnId == $c) | .number'`,
       "5\n",
     ],
     [
-      `${req} GET "/tasks?projectKey={project}&parentNumber=$(jq -j .target <l>)" | jq --arg done '<done id>' '.tasks[] | select(.columnId != $done) | .number'`,
+      `${list} "parentNumber=$(jq -j .target <l>)" | jq --arg done '<done id>' '.tasks[] | select(.columnId != $done) | .number'`,
       "5\n",
     ],
     [
