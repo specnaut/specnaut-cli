@@ -2,6 +2,7 @@ import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { join } from "@std/path";
 import { DenoGit } from "../../src/infrastructure/deno_git.ts";
 import { DenoSubprocessRunner } from "../../src/infrastructure/deno_subprocess.ts";
+import { filterGitPath } from "../../src/infrastructure/git_path.ts";
 import {
   GitRefused,
   UntrustedGit,
@@ -31,11 +32,27 @@ async function plantedIn(name: string, fn: (f: Folders) => Promise<void>): Promi
     await Deno.writeTextFile(join(f.repo, ".git", "HEAD"), "ref: refs/heads/main\n");
     await Deno.mkdir(f.outside);
     await plantGit(f.repo, join(tmp, "fired"), name);
+    const seen = filterGitPath(f.outside, f.repo);
+    assertEquals(seen.dropped, undefined, placed(tmp, f, seen.top));
     await withPath([f.outside], () => fn(f));
     assertEquals(await ran(join(tmp, "fired")), false, `the planted ${name} ran`);
   } finally {
     await Deno.remove(tmp, { recursive: true });
   }
+}
+
+/**
+ * Where the fixture stands, for a filter that drops `outside` (cli#880): the tree's top it
+ * computed, where `outside` resolves, and each folder's device and file id, which is what the
+ * filter compares them by.
+ */
+function placed(tmp: string, f: Folders, top: string): string {
+  const id = (p: string) => {
+    const { dev, ino } = Deno.statSync(p);
+    return `${p} = ${dev}:${ino}`;
+  };
+  const ids = [tmp, f.repo, f.outside].map(id).join("; ");
+  return `top ${top}; outside resolves to ${Deno.realPathSync(f.outside)}; ${ids}`;
 }
 
 const NOT_ON_PATH = (program: string) => `${program} is not on the PATH`;
