@@ -2,7 +2,7 @@ import { assertEquals } from "@std/assert";
 import { join } from "@std/path";
 import { entryInTree } from "../../src/infrastructure/git_path.ts";
 import { SYSTEM_FOLDERS } from "../../src/infrastructure/same_folder.ts";
-import { roundedStat } from "../helpers/rounded_file_id.ts";
+import { ntfsIndex, roundedStat } from "../helpers/rounded_file_id.ts";
 
 /**
  * A PATH entry is in the tree when a folder it names is the tree's top, compared by device and
@@ -94,4 +94,51 @@ Deno.test("a top that is not there holds nothing: a folder elsewhere is kept", (
   siblings((repo, outside) => {
     const gone = join(repo, "..", "gone");
     assertEquals(entryInTree(outside, gone, Deno.build.os, ROUNDED), undefined);
+  }));
+
+/**
+ * Rounded ids, and `alias` listed as `repo` is: the same folder under a second mount or share
+ * name, which resolves to a path of its own.
+ */
+const aliasOf = (repo: string, alias: string) => ({
+  ...ROUNDED,
+  readDir: (p: string) => Deno.readDirSync(p === alias ? repo : p),
+});
+
+Deno.test("a second name for the top, listed as the top is, is the top when ids are rounded", () =>
+  siblings((repo, outside) => {
+    assertEquals(entryInTree(outside, repo, Deno.build.os, aliasOf(repo, outside)), INSIDE);
+  }));
+
+Deno.test("a folder sharing the top's rounded id that cannot be listed counts in", () =>
+  siblings((repo, outside) => {
+    const fs = {
+      ...ROUNDED,
+      readDir: (p: string) => {
+        if (p === outside) throw new Deno.errors.PermissionDenied(`readdir ${p}`);
+        return Deno.readDirSync(p);
+      },
+    };
+    assertEquals(entryInTree(outside, repo, Deno.build.os, fs), INSIDE);
+  }));
+
+Deno.test("a folder listed as the top is, on another rounded id, is not the top", () =>
+  siblings((repo, outside) => {
+    const elsewhere = (p: string) => ({ ...roundedStat(p), ino: ntfsIndex(1n << 20n) });
+    const fs = {
+      ...aliasOf(repo, outside),
+      stat: (p: string) => p === outside ? elsewhere(p) : roundedStat(p),
+    };
+    assertEquals(entryInTree(outside, repo, Deno.build.os, fs), undefined);
+  }));
+
+Deno.test("a folder holding the top's names as other kinds is not the top", () =>
+  siblings((repo, outside) => {
+    const asFiles = (e: Deno.DirEntry) => ({ ...e, isDirectory: false, isFile: true });
+    const fs = {
+      ...ROUNDED,
+      readDir: (p: string) =>
+        p === outside ? [...Deno.readDirSync(repo)].map(asFiles) : Deno.readDirSync(p),
+    };
+    assertEquals(entryInTree(outside, repo, Deno.build.os, fs), undefined);
   }));
