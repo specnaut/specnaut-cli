@@ -13,6 +13,7 @@ import { defaultCredentialStore } from "../../infrastructure/credential_store.ts
 import { FsBacklogConfigStore } from "../../infrastructure/fs_backlog_config_store.ts";
 import { resolveApiUrl } from "./cloud_api_url.ts";
 import { requireCloudToken } from "./cloud_token.ts";
+import { envCloudFetch } from "./cloud_env_fetch.ts";
 
 type Session = { client: CloudClient; token: string };
 
@@ -22,7 +23,7 @@ type Session = { client: CloudClient; token: string };
 async function authedSession(apiUrl: string | null): Promise<Session | number> {
   const resolved = await resolveApiUrl(apiUrl);
   if (!resolved) return 1;
-  const client = new CloudClient(resolved.url);
+  const client = new CloudClient(resolved.url, envCloudFetch());
   const token = await requireCloudToken(
     resolved.url,
     client,

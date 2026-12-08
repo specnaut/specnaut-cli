@@ -9,6 +9,7 @@ import { generateProjectKey } from "../../domain/cloud/project_key.ts";
 import { FsBacklogConfigStore } from "../../infrastructure/fs_backlog_config_store.ts";
 import { makeStdinSelectIO, selectInteractive, type SelectItem } from "../select.ts";
 import { requireCloudToken } from "./cloud_token.ts";
+import { envCloudFetch } from "./cloud_env_fetch.ts";
 import { errorText } from "../../domain/terminal_text.ts";
 
 /**
@@ -20,7 +21,10 @@ export function bindingClient(
   credentials: CredentialStore,
 ): { client: CloudClient; store: CredentialStore } {
   const { store, held } = watchedStore(credentials);
-  return { client: new CloudClient(apiUrl, fetch, bundledCredentialPatterns(), held), store };
+  return {
+    client: new CloudClient(apiUrl, envCloudFetch(), bundledCredentialPatterns(), held),
+    store,
+  };
 }
 
 /** Bind the project: list, then select or create. */

@@ -24,6 +24,7 @@ import { trustedTarget } from "./cloud_login_trust.ts";
 import { bindingClient, bindProject } from "./cloud_project_binding.ts";
 import { runBoard, runOrgs } from "./cloud_read_commands.ts";
 import { printToken, requireCloudToken } from "./cloud_token.ts";
+import { envCloudFetch } from "./cloud_env_fetch.ts";
 
 export type CloudIntent = {
   kind: "cloud";
@@ -117,7 +118,7 @@ async function runToken(intent: CloudIntent): Promise<number> {
   // the session beside it never disagree about the same project.
   if (headless) console.error(yellow(`warning: ${headlessRefusal(headless.refused)}`));
 
-  const client = new CloudClient(apiUrl);
+  const client = new CloudClient(apiUrl, envCloudFetch());
   const store = defaultCredentialStore();
   const hint = headless ? undefined : "run `specnaut cloud login` (or set SPECNAUT_CLOUD_TOKEN).";
   const token = await requireCloudToken(apiUrl, client, store, hint);

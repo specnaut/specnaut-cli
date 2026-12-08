@@ -20,6 +20,7 @@ import { accessToken, sessionToken } from "./auth_flow.ts";
 import { type CloudConfig, linkedApiUrl } from "./cloud_config.ts";
 import { type CredentialStore, watchedStore } from "./credentials.ts";
 import type { CredentialPatterns } from "./credential_check.ts";
+import { envFetch } from "./cloud_wire.ts";
 import type { SpecStep } from "../spec/spec_step.ts";
 
 /** A valid bearer token, or null when the user must re-authenticate. */
@@ -149,7 +150,8 @@ export function makeSpecSession(deps: {
   if (!apiUrl || !config.projectKey) return null;
 
   const now = deps.now ?? (() => Date.now());
-  const fetchFn = deps.fetchFn ?? fetch;
+  // The acting agent on every write, and SPECNAUT_REQUEST_ONCE's bound (cloud_wire.ts envFetch).
+  const fetchFn = envFetch(deps.fetchFn ?? fetch, env, deps.warn ?? (() => {}));
 
   const cloudClient = new CloudClient(apiUrl, fetchFn, deps.patterns, held);
   const specClient = new SpecClient(apiUrl, fetchFn, deps.patterns, held);
