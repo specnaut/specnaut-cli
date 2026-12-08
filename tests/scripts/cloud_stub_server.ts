@@ -6,7 +6,8 @@
 // answers no JSON; `/created/<hex of a JSON value>/…` answers a task whose `createdAt` is that
 // value and whose body holds a `created:` line; `/nocreated/…` answers a task without the field;
 // `/limit/<status>/<n>/<retry-after>/…` answers <status> to the first <n> requests on any `/limit/`
-// path, with a Retry-After of <retry-after> (none for `-`, an HTTP-date for `date`), then answers.
+// path, with a Retry-After of <retry-after> (none for `-`, an HTTP-date for `date`), then answers;
+// `/slow/<ms>/…` answers after <ms> milliseconds.
 // Every request is one JSON line in `<dir>/requests.log`.
 
 const dir = Deno.args[0];
@@ -104,6 +105,8 @@ const server = Deno.serve({
     const to = path.replace("/moved/", "/elsewhere/");
     return new Response("{}", { status: 307, headers: { Location: `${origin}${to}` } });
   }
+  const slow = path.match(/^\/slow\/(\d+)\//)?.[1];
+  if (slow) await new Promise((r) => setTimeout(r, Number(slow)));
   const limited = limitAnswer(path);
   if (limited) return limited;
   const status = path.match(/^\/status\/(\d+)\//)?.[1];

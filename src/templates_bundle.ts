@@ -9776,8 +9776,9 @@ ISSUE_TEXT_JQ='
 # Usage: attribute.sh status <key> <number> <working|idle> [<line>]
 #        attribute.sh verdict <key> <number> <pass|fail|needs_followup> [<critical> <high> <medium> <low>]
 #   <key>     \`project_key\`, as every Cloud row names it; \`request.sh\` holds it to the config
-#   <line>    shown beside a working status: control characters become spaces, then it is cut to
-#             120 characters. Cloud drops a working status not sent again within 30 minutes.
+#   <line>    shown beside a working status, sent with it only: what is not printable becomes a
+#             space, then it is cut to 120 characters. Cloud drops a working status not sent
+#             again within 30 minutes.
 #   counts    all four or none, each 0 to 10000
 #
 # Best-effort, always: attribution never fails what it reports on. Exit 0, whatever happens;
@@ -9789,6 +9790,8 @@ skip() { echo "attribute.sh: not sent: \$*" >&2; exit 0; }
 here=\$(CDPATH="" cd "\$(dirname "\$0")" && pwd) || skip "the script's directory cannot be read"
 # shellcheck source=../../../specnaut/scripts/bash/common.sh
 . "\$here/../bash/common.sh" || skip "the shared helpers cannot be read"
+# shellcheck source=../_issue_text.sh
+. "\$here/_issue_text.sh" || skip "the shared character rule cannot be read"
 [ "\$#" -ge 4 ] || skip "usage: attribute.sh <status|verdict> <key> <number> <state|verdict> [...]"
 kind=\$1 key=\$2 number=\$3 value=\$4
 shift 4
@@ -9800,12 +9803,13 @@ case \$kind:\$value in
   status:working | status:idle)
     [ "\$#" -le 1 ] || skip "a status takes one line at most"
     path=/tasks/agent-status
-    # A control character or a line or paragraph separator is a space; the cut counts a
-    # character beyond U+FFFF twice, as a UTF-16 reader does, so no reader counts past 120.
+    # A line goes with working only. What \`printable\` refuses (\`_issue_text.sh\`: controls, line
+    # breaks, bidi marks) is a space; the cut counts a character past U+FFFF twice, as a UTF-16
+    # reader does, so no reader counts past 120.
     body=\$(jq_lf -n --arg k "\$key" --argjson n "\$number" --arg a "\$SPECNAUT_AGENT" --arg s "\$value" \\
-      --arg l "\${1-}" --argjson has "\$#" '{projectKey: \$k, number: \$n, agent: \$a, state: \$s}
-        + if \$has == 0 then {} else {line: ([foreach (\$l | explode[] | if . < 32 or (. >= 127
-          and . < 160) or . == 8232 or . == 8233 then 32 else . end) as \$c
+      --arg l "\${1-}" "\$ISSUE_TEXT_JQ"'{projectKey: \$k, number: \$n, agent: \$a, state: \$s}
+        + if \$s != "working" or \$l == "" then {} else {line: ([foreach (\$l | explode[]
+          | if printable then . else 32 end) as \$c
           (0; . + (if \$c > 65535 then 2 else 1 end); select(. <= 120) | \$c)] | implode)} end') ;;
   verdict:pass | verdict:fail | verdict:needs_followup)
     [ "\$#" -eq 0 ] || [ "\$#" -eq 4 ] || skip "a verdict takes all four counts or none"
@@ -9955,8 +9959,7 @@ printf '%s' "\$RECORDS"
 # SPECNAUT_AGENT: the acting agent's seat (\`developer\`). A POST, PATCH or DELETE carries it as
 # X-Specnaut-Agent; one that is not a seat is said on stderr and left off, never fatal.
 # SPECNAUT_REQUEST_ONCE=1: one attempt of at most 5s, nothing resent (best-effort callers).
-# Output: the answer's JSON, each string kept to printable characters (a body
-# keeps its lines), per \`_issue_text.sh\` beside this file.
+# Output: the answer's JSON, each string kept printable (a body keeps its lines), per \`_issue_text.sh\`.
 # Exit: 0 · 2 usage, configuration, no token, no body or one naming another
 # project or agent · 22 an HTTP error (a 429 or 503 once its retries are spent), a
 # redirect (no request follows one), or an answer that is not JSON.
@@ -9966,6 +9969,7 @@ printf '%s' "\$RECORDS"
 # keychain; CI sets SPECNAUT_CLOUD_TOKEN. \`specnaut cloud token\` decides which
 # deployment may receive it, never the repository alone.
 set -euo pipefail
+set +o xtrace # The token is in this script's variables: never in a trace, under \`bash -x\` too.
 
 usage() { echo "usage: request.sh <GET|POST|PATCH|PUT|DELETE> <path> [< body.json]" >&2; exit 2; }
 [ "\$#" -eq 2 ] || usage
@@ -10053,9 +10057,11 @@ if [[ \$REQ_PATH == *[[:cntrl:]]* ]] ||
 fi
 
 # A seat, as the API takes it: lowercase words of letters and digits joined by \`-\`, a letter
-# first, 40 characters at most. Judged byte by byte (LC_ALL=C), as a whole string.
+# first, 40 characters at most. Judged byte by byte (LC_ALL=C), as a whole string. A PUT is an
+# attribution: its body names the agent, and must name this one.
 AGENT=\${SPECNAUT_AGENT:-} seat='^[a-z][a-z0-9]*(-[a-z0-9]+)*\$'
 if [ -n "\$AGENT" ] && ! (LC_ALL=C; [ "\${#AGENT}" -le 40 ] && [[ \$AGENT =~ \$seat ]]); then
+  [ "\$METHOD" != PUT ] || { echo "request.sh: SPECNAUT_AGENT is not a seat; nothing was sent" >&2; exit 2; }
   echo "request.sh: SPECNAUT_AGENT is not a seat; it is left off." >&2; AGENT=""
 fi
 
@@ -10074,7 +10080,6 @@ case \$METHOD in POST | PATCH | PUT)
   # write reaches another project. The body is never echoed: it may hold issue text.
   jq_lf -e --arg k "\$PROJECT_KEY" '.projectKey == \$k' <"\$dir/body.json" >/dev/null 2>&1 ||
     { echo "request.sh: the request body names another project than project_key; nothing was sent" >&2; exit 2; }
-  # A PUT is an attribution: it names the acting agent, the one SPECNAUT_AGENT gives.
   [ "\$METHOD" != PUT ] || jq_lf -e --arg a "\$AGENT" '\$a != "" and .agent == \$a' <"\$dir/body.json" >/dev/null 2>&1 ||
     { echo "request.sh: the request body names another agent than SPECNAUT_AGENT; nothing was sent" >&2; exit 2; }
   REQ_ARGS=(-H "Content-Type: application/json" --data-binary "@\$cdir/body.json") ;;
@@ -10109,9 +10114,8 @@ CLOUD_JSON="\$ISSUE_TEXT_JQ"'
 . "\$here/_retry_wait.sh"
 
 # curl reads no config file (\`-q\`); the Authorization header comes on stdin, anew per attempt;
-# a connection gets 10s, a request in flight no limit (a cut write ends in doubt; under
-# SPECNAUT_REQUEST_ONCE, 5s each and one attempt). No \`-f\`: any
-# status but a 2xx exits 22, a 3xx too (no redirect is followed); only retry_wait's are resent.
+# a connection gets 10s, a request in flight no limit (a cut write ends in doubt), both 5s under
+# SPECNAUT_REQUEST_ONCE. No \`-f\`: a status but 2xx exits 22, a 3xx too; retry_wait's are resent.
 attempt=1 waited=0 once=\${SPECNAUT_REQUEST_ONCE:-} limit=(--connect-timeout 10)
 [ "\$once" != 1 ] || limit=(--connect-timeout 5 --max-time 5)
 while :; do
