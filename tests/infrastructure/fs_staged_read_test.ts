@@ -40,15 +40,27 @@ Deno.test("a staged file replaced between the check and the read is refused, not
   });
 });
 
-/** Where a platform reports no inode: `lstat`'s view and the handle's, both with `ino: null`. */
-async function noInode(change: Partial<Deno.FileInfo> = {}) {
+/**
+ * A file index past 2^53, as Deno reads Windows' 64-bit one into a number: rounded, two files can
+ * share it, so it proves no more than no inode does (cli#880).
+ */
+const ROUNDED = Number((40n << 48n) | 1000n);
+
+/** Where a platform reports no inode: `lstat`'s view and the handle's, both with `ino`. */
+async function noInode(change: Partial<Deno.FileInfo> = {}, ino: number | null = null) {
   let infos: [Deno.FileInfo, Deno.FileInfo] | undefined;
   await withStagedFile(async (_dir, full) => {
     const info = await Deno.lstat(full);
-    infos = [{ ...info, ino: null }, { ...info, ino: null, ...change }];
+    infos = [{ ...info, ino }, { ...info, ino, ...change }];
   });
   return infos!;
 }
+
+Deno.test("with a rounded file index, a replacement that changes the size or mtime is caught", async () => {
+  assertEquals(sameEntry(...await noInode({ size: 99 }, ROUNDED)), false);
+  assertEquals(sameEntry(...await noInode({ mtime: new Date(0) }, ROUNDED)), false);
+  assertEquals(sameEntry(...await noInode({}, ROUNDED)), true);
+});
 
 Deno.test("with no inode, a replacement that changes the size or the mtime is caught", async () => {
   assertEquals(sameEntry(...await noInode({ size: 99 })), false);
@@ -63,9 +75,14 @@ Deno.test("with no inode, the stated limit: a replacement keeping size and mtime
   assertEquals(sameEntry(...await noInode({ isFile: false })), false);
 });
 
-Deno.test("with no inode, a write during the read is refused after the read", async () => {
+for (const [what, ino] of [["no inode", null], ["a rounded file index", ROUNDED]] as const) {
+  Deno.test(`with ${what}, a write during the read is refused after the read`, () =>
+    writtenDuring(ino));
+}
+
+async function writtenDuring(ino: number | null) {
   await withStagedFile(async (dir, full) => {
-    const seen = { ...await Deno.lstat(full), ino: null };
+    const seen = { ...await Deno.lstat(full), ino };
     const read: string[] = [];
     const stats = {
       fstat: () => Promise.resolve(seen),
@@ -82,4 +99,4 @@ Deno.test("with no inode, a write during the read is refused after the read", as
     );
     assertEquals(read, [full]);
   });
-});
+}
