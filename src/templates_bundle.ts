@@ -23717,8 +23717,12 @@ trap 'unexpected \$? "\$BASH_COMMAND"' ERR
 
 # The functions of the PATH rule, from the copy of _clean-path.sh beside this file: the hooks' own,
 # the same text, so the landing and the hooks judge an entry alike.
+# Its folder is cut at the last \`/\` or \`\\\`, as land-feature.sh finds its own: on Windows the path
+# can come spelled with backslashes.
+ho_dir=\${BASH_SOURCE[0]}
+case \$ho_dir in *[/\\\\]*) ho_dir=\${ho_dir%[/\\\\]*} ;; *) ho_dir=. ;; esac
 # shellcheck source=./_clean-path.sh
-. "\${BASH_SOURCE[0]%/*}/_clean-path.sh"
+. "\${ho_dir:-/}/_clean-path.sh"
 
 # The PATH, judged before the first command it names runs - \`bash\`, \`git\` and \`specnaut\` are all
 # looked up on it. An empty or a relative entry is searched from the working folder, and an entry
