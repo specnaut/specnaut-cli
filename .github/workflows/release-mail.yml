@@ -1,0 +1,57 @@
+name: release-mail
+
+# Emails the maintainers the announcement of a CLI release once it is published (cli#883).
+# release.yml's last job calls this after `build` succeeded; it is not triggered any other way.
+#
+# It never fails the release: the job continues on error, and scripts/release/announce.ts always
+# exits 0, saying a skip as a notice and a refused send as a warning. Its credentials are secrets
+# of the `release-mail` environment, which only `v*` tags may deploy to; without them the send is
+# skipped. They reach the one step that sends, through `env`.
+#
+# Once per tag: the script says `sent=true` only after Cloudflare accepted the mail, and only then
+# is the marker cached under the tag. A re-run finds it and sends nothing. A cache entry unused for
+# 7 days is evicted, so a re-run after that would send again.
+
+on:
+  workflow_call:
+
+jobs:
+  mail:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 10
+    environment: release-mail
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - name: Was this tag announced already
+        id: marker
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .release-mail-sent
+          key: release-mail-${{ github.ref_name }}
+          lookup-only: true
+      - name: Email the release announcement
+        id: mail
+        if: steps.marker.outputs.cache-hit != 'true'
+        env:
+          RELEASE_MAIL_CLOUDFLARE_TOKEN: ${{ secrets.RELEASE_MAIL_CLOUDFLARE_TOKEN }}
+          RELEASE_MAIL_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.RELEASE_MAIL_CLOUDFLARE_ACCOUNT_ID }}
+          RELEASE_MAIL_RECIPIENTS: ${{ secrets.RELEASE_MAIL_RECIPIENTS }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deno run --allow-env --allow-net=api.github.com,api.cloudflare.com \
+            --allow-write="$GITHUB_OUTPUT,$GITHUB_STEP_SUMMARY,.release-mail-sent" \
+            scripts/release/announce.ts "$GITHUB_REF_NAME" --marker ".release-mail-sent"
+      - name: Remember this tag was announced
+        if: steps.mail.outputs.sent == 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .release-mail-sent
+          key: release-mail-${{ github.ref_name }}

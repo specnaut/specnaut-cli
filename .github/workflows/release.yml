@@ -487,3 +487,10 @@ jobs:
       # them. `HOMEBREW_TAP_TOKEN`, `MARKETPLACE_SYNC_TOKEN` and
       # `CODEX_SYNC_TOKEN` are retired: do not re-provision any of them.
       # postflight.sh dispatches both syncs and verifies what they published.
+
+  # The maintainers' announcement mail, once the release is live: release-mail.yml says how.
+  announce:
+    needs: build
+    uses: ./.github/workflows/release-mail.yml
+    permissions:
+      contents: read

@@ -82,7 +82,8 @@ what each release published: `deno fmt` skips them, and nothing edits one after 
 
 ## Prerequisites — repo secrets
 
-**None.** This repository holds no Actions secrets, and must not.
+**None.** This repository holds no repository secrets, and must not. The one exception is scoped to
+an environment and is optional: the announcement mail, below.
 
 The macOS signing material is not a repository secret either: it lives in Google Cloud and is
 reached keylessly by release.yml's `sign-macos` job. Its setup and the gate to pass before the first
@@ -107,6 +108,28 @@ them within that window rather than within seconds. `postflight.sh` dispatches b
 after a release using the operator's own `gh` credentials, then reads the published formula and
 catalog back — so a normal release still publishes at once, and "dispatched" is never mistaken for
 "published".
+
+### The announcement mail — the `release-mail` environment
+
+Once `build` has published the release, release.yml's last job calls `release-mail.yml`, which runs
+`scripts/release/announce.ts`: one mail to the maintainers, `Specnaut CLI <tag> is out`, from
+`release@specnaut.com` through Cloudflare Email Sending, with that release's notes. It never fails
+the release: without its secrets it is skipped with a notice, and a refused send is a warning. A
+cache entry keyed on the tag, saved only after an accepted send, keeps a re-run from sending twice.
+
+Nothing pulls from Cloudflare, so the direction cannot be inverted here; what keeps this apart from
+the retired tokens is that it writes to no repository. To turn it on, a maintainer:
+
+1. Onboards `specnaut.com` for Cloudflare Email Sending, with `release@specnaut.com` an allowed
+   sender. No real send is attempted before this.
+2. Creates the `release-mail` environment, its deployments limited to tags matching `v*`.
+3. Adds three **environment** secrets to it, never repository secrets:
+   - `RELEASE_MAIL_CLOUDFLARE_TOKEN` — an API token limited to Email Sending on that account;
+   - `RELEASE_MAIL_CLOUDFLARE_ACCOUNT_ID` — the Cloudflare account ID;
+   - `RELEASE_MAIL_RECIPIENTS` — the maintainers' addresses, comma-separated, at most 50.
+
+To see the mail a tag would send, with no secret:
+`deno run --allow-env --allow-net=api.github.com scripts/release/announce.ts <tag> --dry-run`.
 
 ---
 

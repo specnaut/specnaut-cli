@@ -22,7 +22,10 @@ import { parse } from "@std/yaml";
  * Scope is keyed on the PERMISSION, not on a file name: any workflow
  * requesting `id-token: write` — `release.yml` today — can sign as this
  * repository, so a floating action in any of them runs with that power. A
- * per-file list is the one a new signing workflow is missing from.
+ * per-file list is the one a new signing workflow is missing from. A workflow
+ * of this repository that such a workflow calls (`uses: ./.github/workflows/…`)
+ * runs in the same run, so it is held to the same rule; the call itself is
+ * pinned by the commit both files come from.
  *
  * And `release.yml` stays uncallable: its triggers are exactly `push: tags`. A
  * `workflow_call` or `workflow_dispatch` added for any other caller would let
@@ -36,6 +39,8 @@ const RELEASE_YML = `${WORKFLOWS}/release.yml`;
 
 /** `owner/repo[/path]@<40 hex>` — a commit, never a tag or branch name. */
 const PINNED = /^[\w.-]+\/[\w.-]+(\/[\w./-]+)?@[0-9a-f]{40}$/;
+/** A reusable workflow of this repository, read from the caller's own commit. */
+const LOCAL_WORKFLOW = /^\.\/\.github\/workflows\/([\w.-]+\.ya?ml)$/;
 
 type Permissions = Record<string, string> | string | undefined;
 type Workflow = {
@@ -48,9 +53,9 @@ function grantsIdToken(p: Permissions): boolean {
   return p === "write-all" || (typeof p === "object" && p?.["id-token"] === "write");
 }
 
-/** Every workflow requesting `id-token: write`, at the top or in any job. */
+/** Every workflow requesting `id-token: write`, at the top or in any job, and those it calls. */
 async function signingWorkflows(): Promise<{ name: string; text: string }[]> {
-  const out = [];
+  const out: { name: string; text: string }[] = [];
   for await (const e of Deno.readDir(WORKFLOWS)) {
     if (!/\.ya?ml$/.test(e.name)) continue;
     const text = await Deno.readTextFile(`${WORKFLOWS}/${e.name}`);
@@ -58,6 +63,13 @@ async function signingWorkflows(): Promise<{ name: string; text: string }[]> {
     const jobs = Object.values(wf.jobs ?? {});
     if (grantsIdToken(wf.permissions) || jobs.some((j) => grantsIdToken(j.permissions))) {
       out.push({ name: e.name, text });
+    }
+  }
+  for (const { text } of [...out]) {
+    for (const uses of parsedUses(text)) {
+      const called = uses.match(LOCAL_WORKFLOW)?.[1];
+      if (!called || out.some((w) => w.name === called)) continue;
+      out.push({ name: called, text: await Deno.readTextFile(`${WORKFLOWS}/${called}`) });
     }
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -76,9 +88,9 @@ function parsedUses(text: string): string[] {
   ]);
 }
 
-/** The raw `uses:` lines — the only place the version comment survives. */
+/** The raw `uses:` lines of other repositories' actions — where the version comment survives. */
 function rawUsesLines(text: string): string[] {
-  return text.split("\n").filter((l) => /^\s*(-\s+)?uses:/.test(l));
+  return text.split("\n").filter((l) => /^\s*(-\s+)?uses:/.test(l) && !/uses:\s*\.\//.test(l));
 }
 
 Deno.test("release.yml requests id-token, so the pinning scope cannot be empty", async () => {
@@ -86,11 +98,16 @@ Deno.test("release.yml requests id-token, so the pinning scope cannot be empty",
   assert(names.includes("release.yml"), `signing workflows found: ${names.join(", ")}`);
 });
 
+Deno.test("the workflow release.yml calls is held to the same pins", async () => {
+  const names = (await signingWorkflows()).map((w) => w.name);
+  assert(names.includes("release-mail.yml"), `signing workflows found: ${names.join(", ")}`);
+});
+
 Deno.test("every id-token workflow pins every action to a full commit SHA", async () => {
   for (const { name, text } of await signingWorkflows()) {
     const uses = parsedUses(text);
     assert(uses.length > 0, `found no \`uses:\` in ${name} — the parser is not reading the file`);
-    const floating = uses.filter((u) => !PINNED.test(u));
+    const floating = uses.filter((u) => !PINNED.test(u) && !LOCAL_WORKFLOW.test(u));
     assertEquals(
       floating,
       [],
@@ -106,7 +123,7 @@ Deno.test("every id-token workflow names the version each pin corresponds to", a
     // the surface this test claims to cover.
     assertEquals(
       lines.length,
-      parsedUses(text).length,
+      parsedUses(text).filter((u) => !LOCAL_WORKFLOW.test(u)).length,
       `${name}: line scan and YAML parse disagree`,
     );
     for (const line of lines) {

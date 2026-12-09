@@ -18,7 +18,40 @@ import { parse } from "@std/yaml";
  * A secret is easy to re-add and hard to notice — a `secrets.X` reference is
  * one line in a workflow, and nothing about it looks wrong. This test is what
  * notices.
+ *
+ * One exception, named here and nowhere else: the release announcement mail
+ * (cli#883) sends through Cloudflare, which no public API lets anyone pull.
+ * Its three values are secrets of the `release-mail` environment, which only
+ * `v*` tags reach, read by release-mail.yml's job bound to that environment and
+ * by nothing else. The token can send mail; it writes to no repository, tap or
+ * catalog, which is what the rule above exists to keep out.
  */
+
+const MAIL_FILE = "release-mail.yml";
+const MAIL_ENVIRONMENT = "release-mail";
+const MAIL_SECRETS = [
+  "RELEASE_MAIL_CLOUDFLARE_TOKEN",
+  "RELEASE_MAIL_CLOUDFLARE_ACCOUNT_ID",
+  "RELEASE_MAIL_RECIPIENTS",
+];
+
+/** Every stored secret a text names, once per mention. */
+function secretRefs(text: string): string[] {
+  // `secrets.GITHUB_TOKEN` is not a stored secret — it is the run-scoped
+  // token GitHub mints for the job, and it expires with it.
+  return [...text.matchAll(/secrets\.([A-Za-z_][A-Za-z0-9_]*)/g)]
+    .map((m) => m[1])
+    .filter((n) => n !== "GITHUB_TOKEN");
+}
+
+/** The mail secrets `raw` names inside jobs bound to the mail environment, once per mention. */
+function mailSecretRefs(name: string, raw: string): string[] {
+  if (name !== MAIL_FILE) return [];
+  const wf = parse(raw) as { jobs?: Record<string, { environment?: unknown }> };
+  return Object.values(wf.jobs ?? {})
+    .filter((j) => j.environment === MAIL_ENVIRONMENT)
+    .flatMap((j) => secretRefs(JSON.stringify(j)).filter((n) => MAIL_SECRETS.includes(n)));
+}
 
 const ROOT = fromFileUrl(new URL("../../", import.meta.url));
 const WORKFLOWS = `${ROOT}.github/workflows`;
@@ -31,16 +64,16 @@ async function workflowFiles(): Promise<string[]> {
   return out.sort();
 }
 
-Deno.test("no workflow reads a repository secret", async () => {
+Deno.test("no workflow reads a repository secret but the release mail's three", async () => {
   const offenders: string[] = [];
   for (const name of await workflowFiles()) {
     const raw = await Deno.readTextFile(`${WORKFLOWS}/${name}`);
-    // `secrets.GITHUB_TOKEN` is not a stored secret — it is the run-scoped
-    // token GitHub mints for the job, and it expires with it.
-    const refs = [...raw.matchAll(/secrets\.([A-Za-z_][A-Za-z0-9_]*)/g)]
-      .map((m) => m[1])
-      .filter((n) => n !== "GITHUB_TOKEN");
-    for (const r of new Set(refs)) offenders.push(`${name}: secrets.${r}`);
+    const allowed = mailSecretRefs(name, raw);
+    for (const r of secretRefs(raw)) {
+      const i = allowed.indexOf(r);
+      if (i >= 0) allowed.splice(i, 1);
+      else offenders.push(`${name}: secrets.${r}`);
+    }
   }
   assertEquals(
     offenders,
@@ -48,6 +81,15 @@ Deno.test("no workflow reads a repository secret", async () => {
     "this repository is public and stores no secrets — invert the direction " +
       "(let the target pull from the public Releases API) instead of adding one",
   );
+});
+
+Deno.test("the release mail's secrets are read, and only inside its environment", async () => {
+  const raw = await Deno.readTextFile(`${WORKFLOWS}/${MAIL_FILE}`);
+  assertEquals([...new Set(mailSecretRefs(MAIL_FILE, raw))].sort(), [...MAIL_SECRETS].sort());
+  // The same names outside that environment's job are offenders: a copy of the job without
+  // `environment:` would read repository secrets any branch's workflow can read.
+  const unbound = raw.replace(`environment: ${MAIL_ENVIRONMENT}`, "environment: other");
+  assertEquals(mailSecretRefs(MAIL_FILE, unbound), []);
 });
 
 Deno.test("the release workflow pushes to no other repository", async () => {
