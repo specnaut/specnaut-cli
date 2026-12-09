@@ -24,7 +24,7 @@ done
 [ -n "$run_id" ] || { echo "❌ no release.yml run found for $TAG after 150s of polling"; exit 1; }
 echo "  run id: $run_id"
 
-echo "▶ watching release.yml until completion"
+echo "▶ waiting for the release jobs of release.yml"
 # Soft-warn, not exit. Under `set -e` a red job used to terminate postflight on
 # this line — before the asset assertion, the tap check, the marketplace check,
 # and above all the docs-site dispatch that refreshes specnaut.com/version.json.
@@ -37,9 +37,13 @@ echo "▶ watching release.yml until completion"
 # that did not, and #523 added a new way for the job to go red after publish,
 # which made the cascade reachable. The failure still reaches the final status —
 # this is about ordering, not about hiding it.
+#
+# The release jobs, not the whole run: the announcement mail runs after the
+# release is published and may fail or wait on its environment without saying
+# anything about what shipped. The script judges every job but that one.
 run_failed=0
-gh run watch "$run_id" --exit-status || run_failed=1
-[ "$run_failed" -eq 1 ] && echo "⚠ release.yml run $run_id ended red — verifying what shipped anyway"
+REPO="$REPO" bash scripts/release/wait-release-jobs.sh "$run_id" || run_failed=1
+[ "$run_failed" -eq 1 ] && echo "⚠ release.yml run $run_id: release jobs ended red — verifying what shipped anyway"
 
 echo "▶ verifying GitHub Release exists with assets"
 asset_count="$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets | length')"
@@ -421,7 +425,7 @@ fi
 # only while it is not the final command of the script. That makes the block
 # position-dependent, and the next edit that moves it turns a green release red.
 warnings=()
-[ "$run_failed" -eq 1 ] && warnings+=("release.yml run $run_id ended red — read its log before trusting this release") || true
+[ "$run_failed" -eq 1 ] && warnings+=("release.yml run $run_id: release jobs ended red — read its log before trusting this release") || true
 [ "$homebrew_warned" -eq 1 ] && warnings+=("tap bump unverified, re-check in ~60s") || true
 [ "$docs_warned" -eq 1 ] && warnings+=("docs site stale, specnaut.com/version.json not updated") || true
 [ "$marketplace_warned" -eq 1 ] && warnings+=("marketplace catalog stale or rejected, that channel is behind") || true
