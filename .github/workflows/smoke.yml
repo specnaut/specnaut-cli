@@ -31,9 +31,11 @@ on:
 #      The repository default is already read-only, but that is a GitHub-side
 #      toggle with no representation in this repo — declaring it makes the
 #      grant a reviewed artefact instead of a setting nobody re-checks.
-#   3. No secrets are referenced, and none should be. This repository has
-#      none at all (the packaging targets pull from the public Releases API
-#      instead — see release.yml). Provisioning one for an unrelated need
+#   3. No secrets are referenced, and none should be. This repository holds
+#      no repository secrets (the packaging targets pull from the public
+#      Releases API instead — see release.yml); the release mail's three are
+#      scoped to the `release-mail` environment, which this job never names,
+#      and only `v*` tags can deploy to. Provisioning one for an unrelated need
 #      would silently convert this job into "runs untrusted code next to a
 #      credential".
 #   4. `persist-credentials: false` on the checkout. Otherwise the action

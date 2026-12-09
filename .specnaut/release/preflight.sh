@@ -117,6 +117,15 @@ cat "$tp_log" 2>/dev/null || true; rm -f "$tp_log"
 [ "$tp_rc" -eq 0 ] || exit 1
 # END tag-protection-gate
 
+say "▶ the release-mail environment limited to the v* tags (read with your own gh credentials)"
+# BEGIN mail-environment-gate
+# Captured and printed like the tag-protection gate above, for the same reason.
+me_log="$(mktemp)"; me_rc=0
+REPO="$repo" bash scripts/release/require-mail-environment.sh >"$me_log" 2>&1 || me_rc=$?
+cat "$me_log" 2>/dev/null || true; rm -f "$me_log"
+[ "$me_rc" -eq 0 ] || exit 1
+# END mail-environment-gate
+
 say "▶ ci and smoke green on HEAD"
 sha="$(git rev-parse HEAD)"
 # BEGIN workflow-gate

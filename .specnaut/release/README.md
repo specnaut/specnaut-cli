@@ -114,16 +114,21 @@ catalog back — so a normal release still publishes at once, and "dispatched" i
 Once `build` has published the release, release.yml's last job calls `release-mail.yml`, which runs
 `scripts/release/announce.ts`: one mail to the maintainers, `Specnaut CLI <tag> is out`, from
 `release@specnaut.com` through Cloudflare Email Sending, with that release's notes. It never fails
-the release: without its secrets it is skipped with a notice, and a refused send is a warning. A
-cache entry keyed on the tag, saved only after an accepted send, keeps a re-run from sending twice.
+the release, and postflight judges the release jobs without it: without its secrets it is skipped
+with a notice, and a refused send is a warning. A cache entry keyed on the tag and the run, saved
+only after an accepted send, keeps a re-run of that run's jobs from sending twice.
 
 Nothing pulls from Cloudflare, so the direction cannot be inverted here; what keeps this apart from
-the retired tokens is that it writes to no repository. To turn it on, a maintainer:
+the retired tokens is that it writes to no repository. In this order:
 
-1. Onboards `specnaut.com` for Cloudflare Email Sending, with `release@specnaut.com` an allowed
+1. **Before the first tag that carries `release-mail.yml`**, create the `release-mail` environment
+   with its deployments limited to the tag rule `v*` (Selected branches and tags). A tag run that
+   finds no environment creates one open to every branch, and preflight's mail-environment gate
+   (`scripts/release/require-mail-environment.sh`) then refuses the next release until the rule is
+   `v*` and nothing else. An environment that does not exist yet passes it, with a notice.
+2. Onboard `specnaut.com` for Cloudflare Email Sending, with `release@specnaut.com` an allowed
    sender. No real send is attempted before this.
-2. Creates the `release-mail` environment, its deployments limited to tags matching `v*`.
-3. Adds three **environment** secrets to it, never repository secrets:
+3. Add three **environment** secrets to `release-mail`, never repository secrets:
    - `RELEASE_MAIL_CLOUDFLARE_TOKEN` — an API token limited to Email Sending on that account;
    - `RELEASE_MAIL_CLOUDFLARE_ACCOUNT_ID` — the Cloudflare account ID;
    - `RELEASE_MAIL_RECIPIENTS` — the maintainers' addresses, comma-separated, at most 50.
