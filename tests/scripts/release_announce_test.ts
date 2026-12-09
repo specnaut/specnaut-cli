@@ -36,7 +36,12 @@ const accepted: Cloudflare = () =>
 /** One run of the script, its files in a fresh folder, GitHub and Cloudflare stubbed. */
 async function run(
   args: string[],
-  opts: { env?: Record<string, string>; cloudflare?: Cloudflare; release?: Response } = {},
+  opts: {
+    env?: Record<string, string>;
+    cloudflare?: Cloudflare;
+    release?: Response;
+    marker?: string;
+  } = {},
 ) {
   const dir = await Deno.makeTempDir({ prefix: "announce-" });
   try {
@@ -44,7 +49,7 @@ async function run(
       GITHUB_OUTPUT: join(dir, "output"),
       GITHUB_STEP_SUMMARY: join(dir, "summary"),
     };
-    const marker = join(dir, "marker");
+    const marker = join(dir, opts.marker ?? "marker");
     const sends: Sent[] = [];
     const lines: string[] = [];
     const fetchStub = async (input: string | URL | Request, init?: RequestInit) => {
@@ -69,7 +74,12 @@ async function run(
       fetch: fetchStub as typeof fetch,
       print: (l) => lines.push(l),
     });
-    const read = async (p: string) => await Deno.readTextFile(p).catch(() => "");
+    // A file the run did not write reads as empty; any other read error fails the test.
+    const read = (p: string) =>
+      Deno.readTextFile(p).catch((e) => {
+        if (e instanceof Deno.errors.NotFound) return "";
+        throw e;
+      });
     return {
       outcome,
       sends,
@@ -157,6 +167,25 @@ Deno.test("a non-2xx answer, or one that is not JSON, is refused with its status
     assertEquals(r.output, "sent=false\n");
     assertEquals(r.marker, "");
   }
+});
+
+Deno.test("an answer that is not JSON says why in the warning", async () => {
+  const cloudflare = () => new Response("<html>", { status: 502 });
+  const r = await run(["v1.2.0"], { env: CONFIG, cloudflare });
+  assertStringIncludes(r.out, "HTTP 502, its body is not JSON: SyntaxError");
+  const release = new Response("oops", { status: 200 });
+  const g = await run(["v1.2.0"], { env: CONFIG, release });
+  assertStringIncludes(
+    g.out,
+    "GitHub returned no notes for v1.2.0 (HTTP 200, its body is not JSON",
+  );
+});
+
+Deno.test("a sent mail whose marker cannot be written is still sent, with a warning", async () => {
+  const r = await run(["v1.2.0"], { env: CONFIG, marker: "missing-dir/marker" });
+  assertEquals(r.outcome, "sent");
+  assertEquals(r.output, "sent=true\n");
+  assertStringIncludes(r.out, "::warning::release mail for v1.2.0 sent, marker not written");
 });
 
 Deno.test("a release GitHub cannot return, or a malformed tag, sends nothing", async () => {

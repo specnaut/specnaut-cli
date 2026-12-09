@@ -19,12 +19,12 @@
 
 import { renderMail, SENDER } from "./announce-mail.ts";
 
-export type Io = {
+type Io = {
   env: (name: string) => string | undefined;
   fetch: typeof fetch;
   print: (line: string) => void;
 };
-export type Outcome = "sent" | "skipped" | "refused" | "dry-run";
+type Outcome = "sent" | "skipped" | "refused" | "dry-run";
 
 const CONFIG = [
   "RELEASE_MAIL_CLOUDFLARE_TOKEN",
@@ -37,7 +37,7 @@ const REPO = /^[\w.-]+\/[\w.-]+$/;
 /** A failure to say as a warning: the send did not happen, and the release is untouched. */
 class Refused extends Error {}
 
-export function recipientsOf(list: string): string[] {
+function recipientsOf(list: string): string[] {
   return [...new Set(list.split(/[\s,;]+/).filter(Boolean))];
 }
 
@@ -62,6 +62,17 @@ async function append(path: string | undefined, text: string): Promise<void> {
   if (path) await Deno.writeTextFile(path, text, { append: true });
 }
 
+/** A response's JSON, or why it has none: the reason goes into the warning, never away. */
+type Answer = { body?: unknown; prerelease?: unknown; success?: unknown; errors?: unknown } | null;
+
+async function readJson(res: Response): Promise<{ value: Answer; why: string }> {
+  try {
+    return { value: await res.json(), why: "" };
+  } catch (e) {
+    return { value: null, why: `, its body is not JSON: ${String(e)}` };
+  }
+}
+
 /** The tag's release from GitHub: its notes and whether it is a prerelease. */
 async function fetchRelease(io: Io, repo: string, tag: string) {
   const token = io.env("GH_TOKEN");
@@ -72,9 +83,9 @@ async function fetchRelease(io: Io, repo: string, tag: string) {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
   });
-  const body = await res.json().catch(() => null);
+  const { value: body, why } = await readJson(res);
   if (!res.ok || typeof body?.body !== "string") {
-    throw new Refused(`GitHub returned no notes for ${tag} (HTTP ${res.status})`);
+    throw new Refused(`GitHub returned no notes for ${tag} (HTTP ${res.status}${why})`);
   }
   return { notes: body.body as string, prerelease: body.prerelease === true };
 }
@@ -93,15 +104,15 @@ async function send(io: Io, mail: ReturnType<typeof renderMail>, to: string[]): 
       body: JSON.stringify({ from: SENDER, to, ...mail }),
     },
   );
-  const answer = await res.json().catch(() => null);
+  const { value: answer, why } = await readJson(res);
   if (res.ok && answer?.success === true) return;
   const errors = Array.isArray(answer?.errors)
     ? answer.errors.map((e: { code?: unknown; message?: unknown }) => `${e.code} ${e.message}`)
     : [];
-  throw new Refused(`Cloudflare refused the send (HTTP ${res.status}) ${errors.join("; ")}`);
+  throw new Refused(`Cloudflare refused the send (HTTP ${res.status}${why}) ${errors.join("; ")}`);
 }
 
-export type Args = { tag: string; dryRun: boolean; marker?: string };
+type Args = { tag: string; dryRun: boolean; marker?: string };
 
 export function parseArgs(args: string[]): Args {
   const parsed: Args = { tag: "", dryRun: false };
@@ -132,7 +143,14 @@ async function run(args: Args, io: Io, say: (l: string) => void, report: Report)
   }
   const to = recipientsOf(io.env("RELEASE_MAIL_RECIPIENTS")!);
   await send(io, mail, to);
-  if (marker) await Deno.writeTextFile(marker, `${tag}\n`);
+  if (marker) {
+    // Sent is sent: a marker that cannot be written costs only the once-per-run guard.
+    try {
+      await Deno.writeTextFile(marker, `${tag}\n`);
+    } catch (e) {
+      await report("warning", `release mail for ${tag} sent, marker not written: ${String(e)}`);
+    }
+  }
   const n = `${to.length} recipient${to.length === 1 ? "" : "s"}`;
   await report("notice", `release mail for ${tag} sent to ${n}`);
   return "sent";
