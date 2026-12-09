@@ -5,8 +5,8 @@ import { parse } from "@std/yaml";
 /**
  * The release announcement (cli#883) runs after the release is published and can never fail it:
  * release.yml's last job calls release-mail.yml once `build` succeeded, and that job continues on
- * error. A cache entry keyed on the tag, saved only after an accepted send, keeps a re-run from
- * mailing the same release twice. The credentials reach the one step that sends, through `env`.
+ * error. A cache entry keyed on the tag and the run, saved only after an accepted send, keeps a
+ * re-run of the run's jobs from mailing the same release twice, and says so. The credentials reach the one step that sends, through `env`.
  */
 
 const WORKFLOWS = fromFileUrl(new URL("../../.github/workflows/", import.meta.url));
@@ -70,7 +70,9 @@ Deno.test("the marker is looked up first, and saved only after an accepted send"
   assert(restore >= 0 && restore < send && send < save, `order ${restore} ${send} ${save}`);
   const [r, m, w] = [steps[restore], steps[send], steps[save]];
   assertEquals(r.with?.["lookup-only"], true);
-  assertStringIncludes(String(r.with?.key), "${{ github.ref_name }}");
+  assertEquals(r.with?.key, "release-mail-${{ github.ref_name }}-${{ github.run_id }}");
+  const hit = steps.find((s) => s.if === `steps.${r.id}.outputs.cache-hit == 'true'`);
+  assertStringIncludes(hit?.run ?? "", "::notice::");
   assertEquals(w.with?.key, r.with?.key);
   assertEquals(w.with?.path, r.with?.path);
   assertEquals(m.if, `steps.${r.id}.outputs.cache-hit != 'true'`);
@@ -81,7 +83,10 @@ Deno.test("the marker is looked up first, and saved only after an accepted send"
 
 Deno.test("the credentials reach the sending step only, through env", async () => {
   const steps = Object.values((await load("release-mail.yml")).jobs)[0].steps ?? [];
-  const holding = steps.filter((s) => JSON.stringify(s).includes("secrets."));
+  // Any mention of the secrets context, in any form, not only `secrets.X`.
+  const holding = steps.filter((s) => /\bsecrets\b/.test(JSON.stringify(s)));
+  const job = Object.values((await load("release-mail.yml")).jobs)[0] as Job & { env?: unknown };
+  assert(!/\bsecrets\b/.test(JSON.stringify(job.env ?? {})), "a secret in the job's env");
   assertEquals(holding.length, 1);
   assertEquals(holding[0].env, {
     RELEASE_MAIL_CLOUDFLARE_TOKEN: "${{ secrets.RELEASE_MAIL_CLOUDFLARE_TOKEN }}",
