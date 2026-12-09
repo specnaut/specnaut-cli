@@ -153,11 +153,11 @@ Deno.test("the contract builds the URL from the configuration, and never from th
   assertStringIncludes(e.content, "Never construct a browser URL from the API host.");
 });
 
-Deno.test("the cloud branch renders the url the API returns, and falls back without one (cli#874)", () => {
+Deno.test("the project branch renders the url the API returns, and falls back without one (cli#874)", () => {
   const e = entry("skill", CONTRACT)!;
-  assertStringIncludes(e.content, "| `cloud` | the task's `url`, as the API returns it |");
+  assertStringIncludes(e.content, "| `project` | the task's `url`, as the API returns it |");
   assertStringIncludes(e.content, "A task with no `url`");
-  assert(!e.content.includes("Cloud has no browser URL"), "the deferral is over");
-  // Cloud's link is given, not built: the table resolves it.
+  assert(!e.content.includes("Specnaut Project has no browser URL"), "the deferral is over");
+  // Specnaut Project's link is given, not built: the table resolves it.
   assertStringIncludes(e.content, "Resolve the URL by this table and nothing else.");
 });

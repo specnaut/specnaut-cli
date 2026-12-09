@@ -85,14 +85,14 @@ Deno.test("#876: each well-formed FILED line counts towards filed_count", async 
   assertEquals((await record(block("pass", 0, [FILED_HIGH, short]))).filed_count, 2);
 });
 
-Deno.test("#876: a Cloud reference counts as the ticket, linked or not", async () => {
-  // backlog-reference-contract: Cloud writes `<project_key>-<n>`, linked by the task's url or not.
+Deno.test("#876: a Specnaut Project reference counts as the ticket, linked or not", async () => {
+  // backlog-reference-contract: Specnaut Project writes `<project_key>-<n>`, linked by the task's url or not.
   const linked =
-    "HIGH src/a.ts:12 — migration — [CLOUD-42 — Move the store](https://app.example.com/t/CLOUD-42)";
-  const bare = "MEDIUM src/b.ts:3 — migration — CLOUD-7 — Split the store";
+    "HIGH src/a.ts:12 — migration — [PROJECT-42 — Move the store](https://app.example.com/t/PROJECT-42)";
+  const bare = "MEDIUM src/b.ts:3 — migration — PROJECT-7 — Split the store";
   assertEquals((await record(block("pass", 0, [linked, bare]))).filed_count, 2);
   for (
-    const bad of ["HIGH src/a.ts:12 — migration — CLOUD — x", "HIGH src/a.ts:12 — m — cloud-7"]
+    const bad of ["HIGH src/a.ts:12 — migration — PROJECT — x", "HIGH src/a.ts:12 — m — project-7"]
   ) {
     assert(!("filed_count" in await record(block("pass", 0, [bad]))), `recorded: ${bad}`);
   }

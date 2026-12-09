@@ -5,7 +5,7 @@ import type { SpecStep } from "../../src/domain/spec/spec_step.ts";
 // Spec 020 / SC-004 — the gitignored materialisation cache. Writes ordered files
 // under `.specnaut/specs/.cache/<task>/<order>-<slug>.md`, clears stale files on
 // re-pull (US3 AC2), and reads content back (with a filename fallback when no
-// manifest exists, so a hand-authored cloud spec is still pushable).
+// manifest exists, so a hand-authored project spec is still pushable).
 
 const writer = new SpecCacheWriter();
 
@@ -85,7 +85,7 @@ Deno.test("read round-trips written steps and reflects an edit to a cached tab",
   });
 });
 
-Deno.test("read reconstructs steps from filenames when no manifest exists (cloud specify)", async () => {
+Deno.test("read reconstructs steps from filenames when no manifest exists (project specify)", async () => {
   await withTmp(async (dir) => {
     const cache = `${dir}/.specnaut/specs/.cache/9`;
     await Deno.mkdir(cache, { recursive: true });

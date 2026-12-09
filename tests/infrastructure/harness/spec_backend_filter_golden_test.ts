@@ -9,8 +9,8 @@ import { skillDocName } from "../../../src/domain/core_bundle.ts";
 // Spec 020 + 021 / SC-002 / FR-003 — LOCAL PARITY. The golden fixtures under
 // tests/fixtures/*_local_golden.md pin the `local` render of every phase doc that
 // carries `spec-backend=` marker blocks: plan.md / implement.md (spec 020) and
-// review.md / tasks.md (spec 021, the cloud pull-on-entry blocks). A `local`
-// project must see exactly this content — the cloud branches are stripped and
+// review.md / tasks.md (spec 021, the project pull-on-entry blocks). A `local`
+// project must see exactly this content — the project branches are stripped and
 // nothing else moves. The `specify` and `analyze` fixtures went with their phases
 // in #455; `plan`'s was re-captured in the same change, since #456 rewrote it.
 // If a future edit legitimately changes the local content, re-capture the fixture
@@ -82,7 +82,7 @@ for (const name of ["plan", "implement", "review"]) {
 
   Deno.test(`${name}.md leaves no stray spec-backend markers in either render`, () => {
     const entry = phaseEntry(name);
-    for (const backend of ["local", "cloud"] as const) {
+    for (const backend of ["local", "project"] as const) {
       const out = renderSpecBackend(entry.content, backend);
       assertEquals(out.includes("spec-backend="), false);
       assertEquals(out.includes("BEGIN:"), false);
@@ -90,22 +90,22 @@ for (const name of ["plan", "implement", "review"]) {
   });
 }
 
-Deno.test("cloud render diverges from local for every marked phase doc (markers are consumed)", () => {
+Deno.test("project render diverges from local for every marked phase doc (markers are consumed)", () => {
   for (const name of ["plan", "implement", "review"]) {
     const entry = phaseEntry(name);
     assertNotEquals(
-      renderSpecBackend(entry.content, "cloud"),
+      renderSpecBackend(entry.content, "project"),
       renderSpecBackend(entry.content, "local"),
     );
   }
-  // The cloud plan block instructs pushing steps instead of writing files.
+  // The project plan block instructs pushing steps instead of writing files.
   assertEquals(
-    renderSpecBackend(phaseEntry("plan").content, "cloud").includes("spec push"),
+    renderSpecBackend(phaseEntry("plan").content, "project").includes("spec push"),
     true,
   );
-  // The cloud implement block runs the branch-only decoupling point.
+  // The project implement block runs the branch-only decoupling point.
   assertEquals(
-    renderSpecBackend(phaseEntry("implement").content, "cloud").includes("--branch-only"),
+    renderSpecBackend(phaseEntry("implement").content, "project").includes("--branch-only"),
     true,
   );
 });
@@ -114,7 +114,7 @@ Deno.test("applySpecBackend only transforms `phase` entries; other categories pa
   const opts = {
     backlogBackend: "local" as const,
     versionScheme: "semver" as const,
-    specBackend: "cloud" as const,
+    specBackend: "project" as const,
   };
   // A non-phase entry is returned unchanged (same object identity is not
   // required, but content must be untouched).

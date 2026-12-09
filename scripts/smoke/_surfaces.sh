@@ -23,10 +23,10 @@ SURFACES=(
   'templates/core/skills/task/scripts/gitlab/*|smoke-backlog-gitlab.sh|gitlab-backlog-script'
   'templates/core/skills/task/scripts/local/*|smoke-backlog-local.sh|local-backlog-script'
   # #563: this directory had NO glob and NO smoke, so every script the
-  # cloud backend ships was asserted on by nothing — and the coverage scan
+  # project backend ships was asserted on by nothing — and the coverage scan
   # could not report it, because an unclaimed directory is invisible to a
   # map keyed on claims.
-  'templates/core/skills/task/scripts/cloud/*|smoke-backlog-cloud.sh|cloud-backlog-script'
+  'templates/core/skills/task/scripts/project/*|smoke-backlog-project.sh|project-backlog-script'
   'templates/core/hooks/*|smoke-hooks.sh|bundled-hook'
   'templates/core/specnaut/scripts/*/*|smoke-features.sh smoke-agents.sh smoke-contracts.sh smoke-merge.sh smoke-gates.sh|specnaut-helper-script'
   'templates/core/specnaut/LABELS.md|smoke-features.sh smoke-backlog-github.sh smoke-backlog-gitlab.sh|labels-doc'
@@ -40,8 +40,8 @@ SURFACES=(
   'templates/core/skills/task/scripts/collect-audit-scope.sh|smoke-task.sh|skill-script'
   # cli#846: the shared scripts every backend installs beside its own, each
   # run by the four backend smokes through backlog_smoke_common.
-  'templates/core/skills/task/scripts/secret-scan.sh|smoke-backlog-local.sh smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-cloud.sh|backlog-shared-body'
-  'templates/core/skills/task/scripts/plan-check.sh|smoke-backlog-local.sh smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-cloud.sh|backlog-shared-body'
+  'templates/core/skills/task/scripts/secret-scan.sh|smoke-backlog-local.sh smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-project.sh|backlog-shared-body'
+  'templates/core/skills/task/scripts/plan-check.sh|smoke-backlog-local.sh smoke-backlog-github.sh smoke-backlog-gitlab.sh smoke-backlog-project.sh|backlog-shared-body'
   'templates/core/skills/task/scripts/read-items.sh|smoke-backlog-local.sh|backlog-shared-body'
   'templates/core/skills/task/scripts/_issue_text.sh|smoke-backlog-local.sh|backlog-shared-body'
   'templates/core/skills/status-audit/scripts/*|smoke-features.sh smoke-contracts.sh|skill-script'

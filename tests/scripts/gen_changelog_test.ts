@@ -434,21 +434,21 @@ Deno.test("C4/SC-004: v1.13.0 range fixture ⇒ expected adoption entry count", 
   // Real v1.13.0-range feat commits. Of these:
   //  - five carry a (#NNN) ref AND a valid adoption block ⇒ 5 entries;
   //  - #350 is retrieved but carries NO adoption block ⇒ quiet skip;
-  //  - the `add cloud backend` feat has NO (#NNN) ⇒ quiet skip.
+  //  - the `add project backend` feat has NO (#NNN) ⇒ quiet skip.
   const commits: Classified[] = [
-    featCommit("Specnaut Cloud funnel — landing CTA + CLI nudges (#361)"),
+    featCommit("Specnaut Project funnel — landing CTA + CLI nudges (#361)"),
     featCommit("Native OS keychain for CLI credentials via Deno FFI (#360)"),
     featCommit("Gate-aware clarify phase + `specnaut gate` command (#358)"),
-    featCommit("Interactive Specnaut Cloud auth — `specnaut cloud login` (#353)"),
+    featCommit("Interactive Specnaut Project auth — `specnaut project login` (#353)"),
     featCommit("Add /specnaut brainstorm phase — optional step-0 spec discovery (#352)"),
     featCommit("Carry agent model tier into sub-agent TOML reasoning effort (#350)"),
-    featCommit("Add `cloud` backend — drive a Specnaut Cloud board from the CLI"),
+    featCommit("Add `project` backend — drive a Specnaut Project board from the CLI"),
   ];
   const map = new Map<number, PrBodyOutcome>([
     [361, { kind: "retrieved", body: adoptionBody("adopt funnel") }],
     [360, { kind: "retrieved", body: adoptionBody("adopt keychain") }],
     [358, { kind: "retrieved", body: adoptionBody("adopt gate") }],
-    [353, { kind: "retrieved", body: adoptionBody("adopt cloud login") }],
+    [353, { kind: "retrieved", body: adoptionBody("adopt project login") }],
     [352, { kind: "retrieved", body: adoptionBody("adopt brainstorm") }],
     // Retrieved but no adoption section — legitimate quiet skip, not a failure.
     [350, { kind: "retrieved", body: "## Summary\n\ninternal codex plumbing\n" }],

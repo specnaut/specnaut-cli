@@ -20,18 +20,18 @@ ${bold("Usage:")}
   specnaut reconcile --status         List files pending post-upgrade reconciliation
   specnaut reconcile <path> --accept-upstream | --accept-current
                                       Resolve a preserved file after upgrade
-  specnaut spec pull <task>           Materialise a task's cloud-hosted spec into .specnaut/specs/.cache/<task>/
-  specnaut spec push <task>           Upsert local spec content for <task> to Specnaut Cloud (cloud backend)
-  specnaut login [--api-url <url>]    Authenticate with Specnaut Cloud (alias for "cloud login")
-  specnaut cloud login [--api-url <url>]
-                                      Authenticate with Specnaut Cloud (browser device flow) and link a project
-  specnaut cloud logout [--api-url <url>]
-                                      Remove stored Specnaut Cloud credentials
-  specnaut cloud orgs [--api-url <url>]
+  specnaut spec pull <task>           Materialise a task's project-hosted spec into .specnaut/specs/.cache/<task>/
+  specnaut spec push <task>           Upsert local spec content for <task> to Specnaut Project (project backend)
+  specnaut login [--api-url <url>]    Authenticate with Specnaut Project (alias for "project login")
+  specnaut project login [--api-url <url>]
+                                      Authenticate with Specnaut Project (browser device flow) and link a project
+  specnaut project logout [--api-url <url>]
+                                      Remove stored Specnaut Project credentials
+  specnaut project orgs [--api-url <url>]
                                       List the organizations your account belongs to
-  specnaut cloud board [--api-url <url>]
+  specnaut project board [--api-url <url>]
                                       Show the linked project's board (tasks grouped by column)
-  specnaut cloud token [--api-url <url>]
+  specnaut project token [--api-url <url>]
                                       Print a fresh access token on stdout (for scripts)
   specnaut --version, -v              Print version
   specnaut --help, -h                 Show this help
@@ -40,9 +40,9 @@ ${bold("Flags (for init):")}
   --here              Scaffold into the current directory instead of creating a new one
   --no-git            Skip "git init" detection and prompt
   --ai <name>         Target AI harness: claude (default) | cursor | codex | copilot | opencode | antigravity
-  --backlog <name>    Backlog backend: cloud (default) | local | github | gitlab
-                      (non-interactive runs take the default, and cloud needs
-                       "specnaut cloud login" before the backlog works)
+  --backlog <name>    Backlog backend: project (default) | local | github | gitlab
+                      (non-interactive runs take the default, and project needs
+                       "specnaut project login" before the backlog works)
   --backlog-url <url> Kanban / project URL (e.g. https://github.com/orgs/<org>/projects/<N>)
                       Required for github/gitlab in non-interactive mode; pre-fills .specnaut/backlog-config.yml
   --backlog-repo <r>  GitHub repo override <owner>/<name>; falls back to "git remote get-url origin"
@@ -51,8 +51,8 @@ ${bold("Flags (for init):")}
                       Cargo.toml [lib], composer.json type=library), semver-shaped git tags
                       (v1.2.3), or a CHANGELOG.md with Keep-a-Changelog headers. Falls back to
                       "date" when no signal is found.
-  --spec-backend <n>  Where specs are stored: cloud (default, recommended) | local
-                      (cloud: hosted specs via Specnaut Cloud — run "specnaut cloud login" after init;
+  --spec-backend <n>  Where specs are stored: project (default, recommended) | local
+                      (project: hosted specs via Specnaut Project — run "specnaut project login" after init;
                        local: markdown files in .specnaut/specs/, unchanged from before)
   --force             Overwrite locally-customized files (existing content backed up to *.specnaut.bak)
   --reset-preserved   Ignore .specnaut/preserve.yml for this run so declared files are refreshed too
@@ -87,7 +87,7 @@ ${bold("Flags (for scan):")}
                       Function and class sizes are estimated and never change the exit code.
 
 ${bold("Docs:")}    ${cyan("https://specnaut.com")}
-${bold("Cloud:")}   ${cyan("https://specnaut.com")} ${
+${bold("Specnaut Project:")}   ${cyan("https://specnaut.com")} ${
   dim("— run headless, answer your agent from your phone")
 }
 ${bold("Source:")}  ${cyan("https://github.com/specnaut/specnaut-cli")}`;

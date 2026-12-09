@@ -47,7 +47,7 @@ export type InitIntent = {
   /** Explicit `--scheme` value (`semver` | `date`). Null = ask/detect. */
   scheme: VersionScheme | null;
   /**
-   * Explicit `--spec-backend` value (`local` | `cloud`). Null triggers the
+   * Explicit `--spec-backend` value (`local` | `project`). Null triggers the
    * interactive picker (TTY) or the recommended default (non-TTY). Spec 020.
    */
   specBackend: SpecBackend | null;

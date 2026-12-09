@@ -33,9 +33,9 @@ Deno.test("renderSpecAutogen is a no-op when no spec-autogen markers are present
 
 Deno.test("renderSpecAutogen leaves backlog `backend=` markers untouched (no collision)", () => {
   const src = [
-    "<!-- BEGIN: backend=cloud -->",
-    "cloud backlog",
-    "<!-- END: backend=cloud -->",
+    "<!-- BEGIN: backend=project -->",
+    "project backlog",
+    "<!-- END: backend=project -->",
   ].join("\n");
   assertEquals(renderSpecAutogen(src, true), src);
   assertEquals(renderSpecAutogen(src, false), src);

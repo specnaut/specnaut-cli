@@ -59,22 +59,22 @@ Resolve the URL by this table and nothing else.
 | `github` | `https://github.com/<repo>/issues/<n>` | `repo` |
 | `gitlab` | `<host>/<path>/-/issues/<n>` | `host` + `project_id` |
 | `local` | relative path `.specnaut/backlog/<n>-<slug>.md` | the task file on disk |
-| `cloud` | the task's `url`, as the API returns it | the item's `url:` line in the items file |
+| `project` | the task's `url`, as the API returns it | the item's `url:` line in the items file |
 
 **GitLab `project_id` is the `group/project` path**, never a numeric id, so it
 links directly.
 
-**Cloud gives the address; nothing builds it.** On Cloud the number is written
+**Specnaut Project gives the address; nothing builds it.** On Specnaut Project the number is written
 the way the board writes it, `<project_key>-<n>`, so the reference reads
-`[CLOUD-42 — <title>](https://app.example.com/t/CLOUD-42)`, its link the task's
+`[PROJECT-42 — <title>](https://app.example.com/t/PROJECT-42)`, its link the task's
 `url`. `read-items.sh` writes that `url` on the item's `url:` line when the task
 carries a plain http(s) address. A task with no `url` — a deployment with no
-public origin configured — takes the no-link fallback, `CLOUD-42 — <title>`, and
+public origin configured — takes the no-link fallback, `PROJECT-42 — <title>`, and
 that is defined behaviour: nothing reports an error.
 
 > **Never construct a browser URL from the API host.** An API base is not a web
 > origin; the guess is wrong more often than right, and a wrong link sends the
-> user somewhere that does not exist. The `url` the API returns is the only Cloud
+> user somewhere that does not exist. The `url` the API returns is the only Specnaut Project
 > link.
 
 ## Degradation

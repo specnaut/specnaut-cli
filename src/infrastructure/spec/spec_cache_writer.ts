@@ -6,7 +6,7 @@ import { assertInsideProject, resolveProjectRoot } from "../fs_containment.ts";
  * Filesystem adapter for the gitignored spec materialisation cache (spec 020,
  * D5). Writes one ordered markdown file per step under
  * `.specnaut/specs/.cache/<task>/<order>-<slug(key)>.md`, so any downstream agent
- * reads a cloud spec as ordinary files with no knowledge it lives in the cloud.
+ * reads a project spec as ordinary files with no knowledge it lives in the project.
  *
  * A small `steps.json` manifest sits beside the markdown files, recording each
  * step's `key` / `name` / `order` / filename. The markdown holds the (editable)
@@ -14,7 +14,7 @@ import { assertInsideProject, resolveProjectRoot } from "../fs_containment.ts";
  * `spec push` after a user edits a tab — the filename alone can't recover `name`.
  *
  * The cache is disposable and never the source of truth: `write` clears the
- * task's dir first so a re-pull reconciles stale files to the current cloud
+ * task's dir first so a re-pull reconciles stale files to the current project
  * state (US3 AC2).
  */
 export class SpecCacheWriter implements SpecCacheStore {
@@ -72,7 +72,7 @@ export class SpecCacheWriter implements SpecCacheStore {
     } catch (e) {
       if (!(e instanceof Deno.errors.NotFound)) throw e;
       // No manifest → fall back to reconstructing steps from `<order>-<slug>.md`
-      // filenames, so a spec authored by writing cache files directly (cloud
+      // filenames, so a spec authored by writing cache files directly (project
       // `specify`, before any `pull`) is still pushable.
       raw = null;
     }

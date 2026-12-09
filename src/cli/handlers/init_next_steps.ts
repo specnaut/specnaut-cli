@@ -15,7 +15,7 @@ type InitRun = {
 /**
  * The guidance `specnaut init` closes on: what to type first in the harness
  * the user just chose, the hook-trust note when that harness needs one, then
- * the Specnaut Cloud pointer. The first step is a plan: the bootstrap
+ * the Specnaut Project pointer. The first step is a plan: the bootstrap
  * constitution already carries its principles, so amending it is never a
  * prerequisite (spec 038, FR-013).
  *
@@ -62,20 +62,22 @@ export async function printInitNextSteps(
     { harness, projectDir: run.targetDir },
     [...run.written, ...run.mergedChanged],
   );
-  printCloudPointer(backlogBackend);
+  printProjectPointer(backlogBackend);
 }
 
 /**
- * Specnaut Cloud funnel: point CLI users at the hosted product once they've
+ * Specnaut Project funnel: point CLI users at the hosted product once they've
  * scaffolded — run headless + remote-control the agent's checkpoints. The
  * headless/remote pitch is worth showing regardless of backend, but when the
- * user already picked the cloud backlog backend the cloud strategy has already
- * emitted the `specnaut cloud login` CTA — so we drop the duplicate login line
+ * user already picked the project backlog backend the project strategy has already
+ * emitted the `specnaut project login` CTA — so we drop the duplicate login line
  * here and just point at the site, keeping the call-to-action to once (#407).
  */
-function printCloudPointer(backlogBackend: BacklogBackend): void {
+function printProjectPointer(backlogBackend: BacklogBackend): void {
   console.log(
-    `\n${cyan("✦ Specnaut Cloud")} — run Specnaut headless and answer your agent from your phone:`,
+    `\n${
+      cyan("✦ Specnaut Project")
+    } — run Specnaut headless and answer your agent from your phone:`,
   );
   console.log(
     dim(
@@ -83,9 +85,9 @@ function printCloudPointer(backlogBackend: BacklogBackend): void {
     ),
   );
   console.log(
-    backlogBackend === "cloud"
+    backlogBackend === "project"
       ? `     Learn more: ${cyan("https://specnaut.com")}`
-      : `     Start free: ${bold("specnaut cloud login")} ${dim("·")} ${
+      : `     Start free: ${bold("specnaut project login")} ${dim("·")} ${
         cyan("https://specnaut.com")
       }`,
   );

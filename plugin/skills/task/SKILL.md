@@ -89,8 +89,8 @@ backend's **list** and **board** commands may be run directly. The product owner
 decides what its "What you decide" section lists: the session neither asks the user those calls nor
 makes them (`backlog.md`, step 2).
 
-<!-- BEGIN: backend=cloud -->
-## The acting agent, on the Cloud board
+<!-- BEGIN: backend=project -->
+## The acting agent, on the Specnaut Project board
 
 The board credits the agent that acts, by its seat: `product-owner` for a line of its plan, and for
 a phase its own — `architect-expert` for `plan`, `developer` for `implement` and `merge`,
@@ -101,17 +101,17 @@ a phase its own — `architect-expert` for `plan`, `developer` for `implement` a
   the same Bash call (a variable does not outlive it).
 - **Status.** A phase acting on an item `<n>` runs `SPECNAUT_AGENT=<seat> bash
   .specnaut/scripts/backlog/attribute.sh status <key> <n> working <phase>` when it starts and with
-  each commit it makes (Cloud forgets a working status after 30 minutes), and the same with `idle`
+  each commit it makes (Specnaut Project forgets a working status after 30 minutes), and the same with `idle`
   in place of `working <phase>` when it ends, however it ends.
 - **Verdicts.** When `review` reports, once per seat that reported, from that seat's own last
   `REVIEW SUMMARY`: `SPECNAUT_AGENT=<seat> bash .specnaut/scripts/backlog/attribute.sh verdict
   <key> <n> <REVIEW_VERDICT> <CRITICAL_COUNT> <HIGH_COUNT> <MEDIUM_COUNT> <LOW_COUNT>`.
-<!-- END: backend=cloud -->
+<!-- END: backend=project -->
 
 <!-- BEGIN: spec-autogen=on -->
-## Auto-generate a task's spec at creation (cloud, opt-in)
+## Auto-generate a task's spec at creation (project, opt-in)
 
-This project has `spec_autogen: true` and stores its specs on SpecNaut Cloud. After every
+This project has `spec_autogen: true` and stores its specs on Specnaut Project. After every
 item `/task add` creates, also generate its spec — read `spec-autogen.md` and follow it.
 <!-- END: spec-autogen=on -->
 

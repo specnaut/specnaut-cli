@@ -11,29 +11,29 @@ async function withTempDir(fn: (dir: string) => Promise<void>) {
   }
 }
 
-Deno.test("readCloudConfig: an absent file is not Cloud-linked", async () => {
+Deno.test("readProjectConfig: an absent file is not Specnaut Project-linked", async () => {
   await withTempDir(async (dir) => {
-    assertEquals(await new FsBacklogConfigStore().readCloudConfig(dir), null);
+    assertEquals(await new FsBacklogConfigStore().readProjectConfig(dir), null);
   });
 });
 
-Deno.test("writeCloudConfig → readCloudConfig round-trips api_url + project_key", async () => {
+Deno.test("writeProjectConfig → readProjectConfig round-trips api_url + project_key", async () => {
   await withTempDir(async (dir) => {
     const store = new FsBacklogConfigStore();
-    await store.writeCloudConfig(dir, "https://api.example.com", "CLOUD");
-    assertEquals(await store.readCloudConfig(dir), {
+    await store.writeProjectConfig(dir, "https://api.example.com", "PROJECT");
+    assertEquals(await store.readProjectConfig(dir), {
       apiUrl: "https://api.example.com",
-      projectKey: "CLOUD",
+      projectKey: "PROJECT",
     });
   });
 });
 
-Deno.test("readCloudConfig: a read that fails for any reason but absence throws", async () => {
+Deno.test("readProjectConfig: a read that fails for any reason but absence throws", async () => {
   // A directory where the file should be: present, and unreadable. Reading it
   // as "not linked" would hide the fault behind the unlinked-project message.
   await withTempDir(async (dir) => {
     await Deno.mkdir(join(dir, ".specnaut", "backlog-config.yml"), { recursive: true });
-    await assertRejects(() => new FsBacklogConfigStore().readCloudConfig(dir));
+    await assertRejects(() => new FsBacklogConfigStore().readProjectConfig(dir));
   });
 });
 

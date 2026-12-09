@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import type { CloudCredentials } from "../../src/domain/cloud/credentials.ts";
+import type { ProjectCredentials } from "../../src/domain/project/credentials.ts";
 import { FileCredentialStore } from "../../src/infrastructure/credential_store.ts";
 
 async function withTempFile(fn: (path: string) => Promise<void>) {
@@ -11,7 +11,7 @@ async function withTempFile(fn: (path: string) => Promise<void>) {
   }
 }
 
-const creds = (over: Partial<CloudCredentials> = {}): CloudCredentials => ({
+const creds = (over: Partial<ProjectCredentials> = {}): ProjectCredentials => ({
   accessToken: "sfc_access",
   refreshToken: "sfr_refresh",
   accessExpiresAt: 1_000_000,

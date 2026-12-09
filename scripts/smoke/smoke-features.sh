@@ -103,8 +103,8 @@ check "companion doc epic-loop.md scaffolded (#554)" \
   '[ -f .claude/skills/task/phases/epic-loop.md ]'
 check "implement.md runs an epic as a loop (#554)" \
   'grep -qF "phases/epic-loop.md" .claude/skills/task/phases/implement.md'
-# Instruction only: the cloud spec generator's plan ends at its push, never at a plan stop.
-check "spec-autogen.md ends the cloud plan at its step-8 push, with no plan stop (cli#869)" \
+# Instruction only: the project spec generator's plan ends at its push, never at a plan stop.
+check "spec-autogen.md ends the project plan at its step-8 push, with no plan stop (cli#869)" \
   'flat="$(tr "\n" " " < .claude/skills/task/spec-autogen.md)";
    grep -qF "The flow ends with its push at step 8" <<<"$flat" && ! grep -qF "plan stop" <<<"$flat"'
 check "plan.md makes an epic ONE plan with ONE report, no stop (#554 AC9/AC10, cli#869)" \
@@ -311,9 +311,9 @@ check "the phase that creates the branch moves the linked item to In progress" \
 check "create-new-feature.sh exposes --issue flag" \
   'grep -q -- "--issue" .specnaut/scripts/bash/create-new-feature.sh'
 # The phase that cuts the branch persists the link: plan on the local spec
-# backend, implement on the cloud one (cli#730), whichever this init picked.
-if grep -q '^spec_backend: cloud' .specnaut/installed.lock; then
-  check "implement.md persists linked_issue into feature.json (cloud spec backend)" \
+# backend, implement on the project one (cli#730), whichever this init picked.
+if grep -q '^spec_backend: project' .specnaut/installed.lock; then
+  check "implement.md persists linked_issue into feature.json (project spec backend)" \
     'grep -q "\"linked_issue\": <task>" .claude/skills/task/phases/implement.md'
 else
   check "plan.md persists linked_issue into feature.json (local spec backend)" \

@@ -79,10 +79,10 @@ Deno.test("init --backlog local renders the local backlog skill", async () => {
     );
     assertStringIncludes(lock, "backlog_backend: local");
 
-    // #407: for a non-cloud backend, the Cloud funnel keeps its full
-    // "Start free: specnaut cloud login" call-to-action (genuine upsell).
+    // #407: for a non-project backend, the Specnaut Project funnel keeps its full
+    // "Start free: specnaut project login" call-to-action (genuine upsell).
     assertStringIncludes(r.stdout, "Start free:");
-    assertStringIncludes(r.stdout, "specnaut cloud login");
+    assertStringIncludes(r.stdout, "specnaut project login");
   });
 });
 
@@ -150,10 +150,10 @@ Deno.test("init --backlog github renders the github skill + writes config stub",
   });
 });
 
-Deno.test("init --backlog cloud renders the cloud skill + writes config stub (no URL needed)", async () => {
+Deno.test("init --backlog project renders the project skill + writes config stub (no URL needed)", async () => {
   await withTempDir(async (parent) => {
     const r = await runSpecnaut(
-      ["init", "demo", "--no-git", "--ai", "claude", "--backlog", "cloud"],
+      ["init", "demo", "--no-git", "--ai", "claude", "--backlog", "project"],
       { cwd: parent },
     );
     assertEquals(r.code, 0, r.stderr);
@@ -161,27 +161,27 @@ Deno.test("init --backlog cloud renders the cloud skill + writes config stub (no
     const skill = await Deno.readTextFile(
       join(parent, "demo/.claude/skills/task/backlog.md"),
     );
-    assertStringIncludes(skill, "Backend: Specnaut Cloud");
+    assertStringIncludes(skill, "Backend: Specnaut Project");
     assertEquals(skill.includes("Backend: local Markdown"), false);
     assertEquals(skill.includes("Backend: GitHub"), false);
 
-    // Cloud reaches the API through request.sh alone, which takes a fresh token from
-    // `specnaut cloud token` (credentials live in the keychain, not the yml).
+    // Specnaut Project reaches the API through request.sh alone, which takes a fresh token from
+    // `specnaut project token` (credentials live in the keychain, not the yml).
     assertEquals(await exists(join(parent, "demo/.specnaut/scripts/backlog/add.sh")), false);
     assertStringIncludes(skill, "bash .specnaut/scripts/backlog/request.sh POST /tasks");
     const request = await Deno.readTextFile(
       join(parent, "demo/.specnaut/scripts/backlog/request.sh"),
     );
     assertStringIncludes(request, "/api/v1");
-    assertStringIncludes(request, "specnaut cloud token");
+    assertStringIncludes(request, "specnaut project token");
     assertEquals(request.includes("extract api_token"), false);
 
     // Config stub: backend + non-secret coordinates only. No api_token field —
-    // the secret is obtained via `specnaut cloud login` and stored securely.
+    // the secret is obtained via `specnaut project login` and stored securely.
     const config = await Deno.readTextFile(
       join(parent, "demo/.specnaut/backlog-config.yml"),
     );
-    assertStringIncludes(config, "backend: cloud");
+    assertStringIncludes(config, "backend: project");
     assertStringIncludes(config, "api_url:");
     assertStringIncludes(config, "project_key:");
     assertEquals(config.includes("api_token:"), false);
@@ -189,13 +189,13 @@ Deno.test("init --backlog cloud renders the cloud skill + writes config stub (no
     const lock = await Deno.readTextFile(
       join(parent, "demo/.specnaut/installed.lock"),
     );
-    assertStringIncludes(lock, "backlog_backend: cloud");
+    assertStringIncludes(lock, "backlog_backend: project");
 
-    // #407: the cloud strategy already prints `specnaut cloud login`, so the
+    // #407: the project strategy already prints `specnaut project login`, so the
     // funnel footer drops its duplicate and just links the site.
     assertEquals(r.stdout.includes("Start free:"), false);
     assertStringIncludes(r.stdout, "Learn more:");
-    assertEquals(r.stdout.split("specnaut cloud login").length - 1, 1);
+    assertEquals(r.stdout.split("specnaut project login").length - 1, 1);
   });
 });
 

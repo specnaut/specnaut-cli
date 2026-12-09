@@ -34,22 +34,22 @@ function fakeIO(answers: ReadonlyArray<string | null>) {
   };
 }
 
-Deno.test("pickBacklogBackend defaults to cloud on empty input", () => {
+Deno.test("pickBacklogBackend defaults to project on empty input", () => {
   const { io, log } = fakeIO([""]);
-  assertEquals(pickBacklogBackend(io), "cloud");
-  assertEquals(DEFAULT_BACKLOG_BACKEND, "cloud");
+  assertEquals(pickBacklogBackend(io), "project");
+  assertEquals(DEFAULT_BACKLOG_BACKEND, "project");
   const all = log.join("\n");
-  // Cloud is listed first, marked recommended (default); the other backends
+  // Specnaut Project is listed first, marked recommended (default); the other backends
   // remain listed. No extra benefit note — the marker carries the recommendation.
-  assertEquals(all.includes("Specnaut Cloud"), true);
+  assertEquals(all.includes("Specnaut Project"), true);
   assertEquals(all.includes("recommended (default)"), true);
   assertEquals(all.includes("Local Markdown"), true);
   assertEquals(all.includes("GitHub"), true);
 });
 
-Deno.test("pickBacklogBackend picks 1 for cloud (listed first)", () => {
+Deno.test("pickBacklogBackend picks 1 for project (listed first)", () => {
   const { io } = fakeIO(["1"]);
-  assertEquals(pickBacklogBackend(io), "cloud");
+  assertEquals(pickBacklogBackend(io), "project");
 });
 
 Deno.test("pickBacklogBackend picks 2 for local", () => {
@@ -69,13 +69,13 @@ Deno.test("pickBacklogBackend picks 4 for gitlab", () => {
 
 Deno.test("pickBacklogBackend re-prompts on invalid input", () => {
   const { io, errLog } = fakeIO(["999", "bad", "1"]);
-  assertEquals(pickBacklogBackend(io), "cloud");
+  assertEquals(pickBacklogBackend(io), "project");
   assertEquals(errLog.length, 2);
 });
 
-Deno.test("pickBacklogBackendInteractive returns 'cloud' on Enter (default)", async () => {
+Deno.test("pickBacklogBackendInteractive returns 'project' on Enter (default)", async () => {
   const io = scriptedIO([new Uint8Array([0x0d])]);
-  assertEquals(await pickBacklogBackendInteractive(io), "cloud");
+  assertEquals(await pickBacklogBackendInteractive(io), "project");
 });
 
 Deno.test("pickBacklogBackendInteractive returns 'local' after one arrow-down + space", async () => {

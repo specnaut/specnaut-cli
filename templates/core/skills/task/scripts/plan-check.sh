@@ -10,7 +10,7 @@
 #   plan-check.sh --number <file>  a create's number, the tracker's answer on stdin (a number,
 #                                  or a URL ending in one); <file> is the create's checked line
 #   plan-check.sh --id             identifiers read from a tracker answer, one per line on stdin
-#   plan-check.sh --columns <d>    the Cloud columns answer saved as <d>/columns.json
+#   plan-check.sh --columns <d>    the Specnaut Project columns answer saved as <d>/columns.json
 #
 # The plan: per line k (its line number in plan.jsonl; blank lines are skipped),
 #   OK <k> <op>                    checked, written to <d>/line-<k>.json for the rows
@@ -30,12 +30,12 @@
 #             label target labels · close target reason · link target parent
 #   target, parent  an issue number, or the ref of an earlier create
 #   ref       @[A-Za-z0-9_-]+, once per plan
-#   status    Backlog, Ready, In progress, In review; on Cloud instead, a column
+#   status    Backlog, Ready, In progress, In review; on Specnaut Project instead, a column
 #             <d>/columns.json lists, by its name as listed, other than the done one
 #             (the last by order), matching [A-Za-z0-9 :._-]+: a board names its own
 #   axis, value  Priority P0-P3 · Size XS S M L XL · IssueType Task Bug Feature ·
 #             StartDate, TargetDate [0-9]{4}-[0-9]{2}-[0-9]{2} · Estimate [0-9]+(\.[0-9]+)?
-#   reason    completed, not_planned; on Cloud the done column's name matches
+#   reason    completed, not_planned; on Specnaut Project the done column's name matches
 #             [A-Za-z0-9 :._-]+
 #   labels    an array of names, or one string of comma-separated names, the spaces
 #             around each dropped; each matches [A-Za-z0-9 :._-]+ and is a line of
@@ -138,7 +138,7 @@ d=$1
 lock="$here/../../installed.lock"
 [ -r "$lock" ] || die "no .specnaut/installed.lock"
 backend=$(sed -n 's/^backlog_backend:[[:space:]]*["'\'']\{0,1\}\([a-z]*\).*/\1/p' "$lock" | head -n 1)
-case $backend in github | gitlab | local | cloud) ;; *) die "no backlog backend in the lock" ;; esac
+case $backend in github | gitlab | local | project) ;; *) die "no backlog backend in the lock" ;; esac
 
 labels=(--argjson labels null) cols=(--argjson cols null)
 [ ! -r "$d/labels.txt" ] || labels=(--rawfile labels "$d/labels.txt")
@@ -167,9 +167,9 @@ PROGRAM='
   def columns: if $cols == null then null
     else ($cols[0].columns // []) | if all(.[]; (.order | type) == "number") then . else null end end;
   def done_col: columns | if . == null or length == 0 then null else max_by(.order) end;
-  def cloud: $backend == "cloud";
+  def project: $backend == "project";
   def status_set: ["Backlog", "Ready", "In progress", "In review"] as $four
-    | if cloud then (columns // []) as $c | done_col as $done
+    | if project then (columns // []) as $c | done_col as $done
         | [$c[] | select(. != $done) | .name | select(name_ok)]
       else $four end;
   def label_names: if type == "array" then . elif type == "string" then split(",") else null end
@@ -200,7 +200,7 @@ PROGRAM='
         (refs_named | select($refs[$l[.]].ok | not)
           | {verdict: "HELD", key: ., why: "\($l[.]) is the ref of line \($refs[$l[.]].k), which was not checked"}),
         (select($l.op == "move" and ($l.status | IN(status_set[]) | not))
-          | no("status"; if cloud and columns == null then "no columns.json: save the **columns** answer there"
+          | no("status"; if project and columns == null then "no columns.json: save the **columns** answer there"
               else "not a column of the board (\(status_set | join(", ")))" end)),
         (select($l.op == "classify") | axis_sets as $v
           | if $v[$l.axis | tostring] == null then no("axis"; "one of \($v | keys_unsorted | join(", "))")
@@ -209,8 +209,8 @@ PROGRAM='
             else empty end),
         (select($l.op == "close")
           | if ($l.reason | IN("completed", "not_planned") | not) then no("reason"; "completed or not_planned")
-            elif cloud and done_col == null then no("reason"; "no columns.json: save the **columns** answer there")
-            elif cloud and (done_col.name | name_ok | not)
+            elif project and done_col == null then no("reason"; "no columns.json: save the **columns** answer there")
+            elif project and (done_col.name | name_ok | not)
               then no("reason"; "the done column'\''s name is outside ^[A-Za-z0-9 :._-]+$")
             else empty end),
         (select($l.labels != null) | ($l.labels | label_names) as $names

@@ -9,16 +9,16 @@
 // churn from #353. `CredentialStore` stays async (the file store does real I/O);
 // `KeychainCredentialStore` simply resolves the sync result.
 
-import type { CloudCredentials, CredentialStore } from "../../domain/cloud/credentials.ts";
+import type { CredentialStore, ProjectCredentials } from "../../domain/project/credentials.ts";
 import { keyFor } from "../credential_store.ts";
 
 /** All keychain items are filed under this service name; the account is the
- *  normalised Cloud API URL, so one machine holds tokens for several deployments.
+ *  normalised Specnaut Project API URL, so one machine holds tokens for several deployments.
  *  The service name IS user-visible — the macOS Keychain access dialog shows it
- *  ("… gardées dans « specnaut-cloud »"), so it must carry the current brand.
+ *  ("… gardées dans « specnaut-project »"), so it must carry the current brand.
  *  Pre-rebrand logins stored under `LEGACY_KEYCHAIN_SERVICE` are migrated
  *  forward on the next `load()` (see `KeychainCredentialStore`). */
-export const KEYCHAIN_SERVICE = "specnaut-cloud";
+export const KEYCHAIN_SERVICE = "specnaut-project";
 
 /** The pre-rebrand service name. Read-through only: `load()` copies a hit here
  *  into `KEYCHAIN_SERVICE` and removes it, so a user who logged in before the
@@ -54,9 +54,9 @@ export class KeychainUnavailableError extends Error {
   }
 }
 
-function parseCredentials(secret: string): CloudCredentials | null {
+function parseCredentials(secret: string): ProjectCredentials | null {
   try {
-    const v = JSON.parse(secret) as Partial<CloudCredentials>;
+    const v = JSON.parse(secret) as Partial<ProjectCredentials>;
     if (
       v && typeof v.accessToken === "string" &&
       typeof v.refreshToken === "string" &&
@@ -73,7 +73,7 @@ function parseCredentials(secret: string): CloudCredentials | null {
 }
 
 /**
- * `CredentialStore` backed by a native keychain. Serialises `CloudCredentials`
+ * `CredentialStore` backed by a native keychain. Serialises `ProjectCredentials`
  * as the JSON secret of a generic-password / credential item keyed by API URL.
  */
 export class KeychainCredentialStore implements CredentialStore {
@@ -84,7 +84,7 @@ export class KeychainCredentialStore implements CredentialStore {
   // A backend `unavailable` surfaces as a rejected promise (not a synchronous
   // throw), honouring the `CredentialStore` contract — the sync FFI result is
   // wrapped in Promise.resolve/reject.
-  load(apiUrl: string): Promise<CloudCredentials | null> {
+  load(apiUrl: string): Promise<ProjectCredentials | null> {
     const account = keyFor(apiUrl);
     const out = this.backend.get(KEYCHAIN_SERVICE, account);
     if (out.kind === "unavailable") return Promise.reject(new KeychainUnavailableError("load"));
@@ -103,7 +103,7 @@ export class KeychainCredentialStore implements CredentialStore {
     return Promise.resolve(creds);
   }
 
-  save(apiUrl: string, creds: CloudCredentials): Promise<void> {
+  save(apiUrl: string, creds: ProjectCredentials): Promise<void> {
     const out = this.backend.set(KEYCHAIN_SERVICE, keyFor(apiUrl), JSON.stringify(creds));
     if (out.kind === "unavailable") return Promise.reject(new KeychainUnavailableError("save"));
     return Promise.resolve();

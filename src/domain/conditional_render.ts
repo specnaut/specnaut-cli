@@ -79,7 +79,7 @@ export function assertKnownSpecBackend(s: string): asserts s is SpecBackend {
  * `enabled` maps to the active token `"on"` (true) / `"off"` (false): the block
  * whose token matches is preserved (markers stripped), the other is removed
  * entirely. This gates the opt-in auto-gen guidance (FR-005) — `enabled` is the
- * caller's `specAutogen && specBackend === "cloud"` decision, so `off` renders
+ * caller's `specAutogen && specBackend === "project"` decision, so `off` renders
  * are byte-identical to a doc that never carried the block. A source with no
  * `spec-autogen=` markers passes through unchanged.
  *

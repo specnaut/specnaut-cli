@@ -65,8 +65,8 @@ async function dispatch(argv: string[]): Promise<number> {
     case "reconcile-status":
     case "reconcile-path":
       return (await import("./cli/handlers/reconcile_handler.ts")).runReconcile(intent);
-    case "cloud":
-      return (await import("./cli/handlers/cloud_handler.ts")).runCloud(intent);
+    case "project":
+      return (await import("./cli/handlers/project_handler.ts")).runProject(intent);
     case "spec":
       return (await import("./cli/handlers/spec_handler.ts")).runSpec(intent);
     case "removed-harness":

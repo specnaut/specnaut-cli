@@ -8,8 +8,8 @@ import { BRANCH, files, shipped, state } from "./remove_spec_fixture.ts";
  * alone, so a closeout always clears its marker, a feature directory or not.
  */
 
-/** A landing whose marker names no directory: the cloud shape. */
-async function cloudLanding(link = 7) {
+/** A landing whose marker names no directory: the project shape. */
+async function projectLanding(link = 7) {
   const sb = await sandbox();
   await sb.commit("src/app.ts", "export {};\n", "feat(7): x");
   await sb.commit(".specnaut/feature.json", `{ "linked_issue": ${link} }\n`, "plan(7): link");
@@ -18,7 +18,7 @@ async function cloudLanding(link = 7) {
 }
 
 Deno.test("it removes the marker alone, in one commit naming the item, pushed", async () => {
-  const sb = await cloudLanding();
+  const sb = await projectLanding();
   try {
     const r = await sb.script("remove-spec.sh", "--marker-only", "7");
     assertEquals(r.code, 0, r.stderr);
@@ -58,7 +58,7 @@ Deno.test("it never touches a directory the marker names: only the file goes", a
 
 Deno.test("a marker linking another item is 22, and nothing changes", async () => {
   for (const link of ["8", "70", "null"]) {
-    const sb = await cloudLanding(link as unknown as number);
+    const sb = await projectLanding(link as unknown as number);
     try {
       const before = await state(sb.work);
       const r = await sb.script("remove-spec.sh", "--marker-only", "7");
@@ -72,7 +72,7 @@ Deno.test("a marker linking another item is 22, and nothing changes", async () =
 });
 
 Deno.test("usage: --marker-only takes one plain issue number", async () => {
-  const sb = await cloudLanding();
+  const sb = await projectLanding();
   try {
     const before = await state(sb.work);
     for (
@@ -90,7 +90,7 @@ Deno.test("usage: --marker-only takes one plain issue number", async () => {
 });
 
 Deno.test("the marker form keeps the shared refusals: off the base, staged work, an edited marker", async () => {
-  const sb = await cloudLanding();
+  const sb = await projectLanding();
   try {
     await Deno.writeTextFile(join(sb.work, "notes.md"), "mine\n");
     await git(sb.work, "add", "notes.md");
@@ -120,7 +120,7 @@ Deno.test(
   "something staged between the check and the commit is 23: only the marker is restored",
   { ignore: Deno.build.os === "windows" }, // the shim is a bash script named `git`
   async () => {
-    const sb = await cloudLanding();
+    const sb = await projectLanding();
     try {
       const head = await git(sb.work, "rev-parse", "HEAD");
       const r = await sb.scriptWithGit(
@@ -141,7 +141,7 @@ exec "$REAL_GIT" "$@"`,
 );
 
 Deno.test("a rejected push is 7; the removal commit stays on the local base", async () => {
-  const sb = await cloudLanding();
+  const sb = await projectLanding();
   try {
     await sb.refusePushes();
     const r = await sb.script("remove-spec.sh", "--marker-only", "7");

@@ -11,9 +11,9 @@ Deno.test("renderSpecBackend keeps only the active backend's block", () => {
     "<!-- BEGIN: spec-backend=local -->",
     "LOCAL steps",
     "<!-- END: spec-backend=local -->",
-    "<!-- BEGIN: spec-backend=cloud -->",
-    "CLOUD push",
-    "<!-- END: spec-backend=cloud -->",
+    "<!-- BEGIN: spec-backend=project -->",
+    "PROJECT push",
+    "<!-- END: spec-backend=project -->",
     "shared after",
   ].join("\n");
 
@@ -22,15 +22,15 @@ Deno.test("renderSpecBackend keeps only the active backend's block", () => {
     ["shared before", "LOCAL steps", "shared after"].join("\n"),
   );
   assertEquals(
-    renderSpecBackend(src, "cloud"),
-    ["shared before", "CLOUD push", "shared after"].join("\n"),
+    renderSpecBackend(src, "project"),
+    ["shared before", "PROJECT push", "shared after"].join("\n"),
   );
 });
 
 Deno.test("renderSpecBackend is a no-op when no spec-backend markers are present", () => {
   const src = "plain line\nsecond line\n";
   assertEquals(renderSpecBackend(src, "local"), src);
-  assertEquals(renderSpecBackend(src, "cloud"), src);
+  assertEquals(renderSpecBackend(src, "project"), src);
 });
 
 Deno.test("renderSpecBackend ignores backlog `backend=` markers (no collision)", () => {
@@ -46,9 +46,9 @@ Deno.test("renderSpecBackend ignores backlog `backend=` markers (no collision)",
 Deno.test("renderSpecBackend treats markers inside fenced code blocks as content", () => {
   const src = [
     "```",
-    "<!-- BEGIN: spec-backend=cloud -->",
+    "<!-- BEGIN: spec-backend=project -->",
     "not a marker",
-    "<!-- END: spec-backend=cloud -->",
+    "<!-- END: spec-backend=project -->",
     "```",
   ].join("\n");
   assertEquals(renderSpecBackend(src, "local"), src);
@@ -70,8 +70,8 @@ Deno.test("renderSpecBackend rejects unmatched / mismatched / nested markers", (
       renderSpecBackend(
         [
           "<!-- BEGIN: spec-backend=local -->",
-          "<!-- BEGIN: spec-backend=cloud -->",
-          "<!-- END: spec-backend=cloud -->",
+          "<!-- BEGIN: spec-backend=project -->",
+          "<!-- END: spec-backend=project -->",
           "<!-- END: spec-backend=local -->",
         ].join("\n"),
         "local",

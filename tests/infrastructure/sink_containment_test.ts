@@ -146,11 +146,11 @@ symlinkTest(
   },
 );
 
-symlinkTest("FsBacklogConfigStore.writeCloudConfig refuses a redirected .specnaut", async () => {
+symlinkTest("FsBacklogConfigStore.writeProjectConfig refuses a redirected .specnaut", async () => {
   const { root, proj, outside } = await redirected();
   try {
     await assertRejects(() =>
-      new FsBacklogConfigStore().writeCloudConfig(proj, "https://api.example.com", "CLOUD")
+      new FsBacklogConfigStore().writeProjectConfig(proj, "https://api.example.com", "PROJECT")
     );
     assertEquals(await nothingLandedIn(outside), 0);
   } finally {
@@ -182,12 +182,12 @@ symlinkTest("the stores still work on an ordinary project", async () => {
       to: "2.0.0",
       at: "2026-01-01",
     });
-    await new FsBacklogConfigStore().writeCloudConfig(root, "https://api.example.com", "CLOUD");
+    await new FsBacklogConfigStore().writeProjectConfig(root, "https://api.example.com", "PROJECT");
     assertEquals(
       await Deno.stat(join(root, ".specnaut/installed.lock")).then(() => true).catch(() => false),
       true,
     );
-    assertEquals((await new FsBacklogConfigStore().readCloudConfig(root))?.projectKey, "CLOUD");
+    assertEquals((await new FsBacklogConfigStore().readProjectConfig(root))?.projectKey, "PROJECT");
   } finally {
     await Deno.remove(root, { recursive: true });
   }

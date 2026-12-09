@@ -220,12 +220,12 @@ Deno.test("every harness and option set ships the script and the rules that call
         `${tag}: no WIP audit`,
       );
       assert(files.some((c) => c.includes("5. **Settle the card**")), `${tag}: no merge step 5`);
-      if (opts.backlogBackend === "cloud") {
+      if (opts.backlogBackend === "project") {
         assert(
           files.some((c) =>
             c.includes("A card that stays in In progress is audited by `/task groom`")
           ),
-          `${tag}: the cloud stage reconcile lost its pointer to groom`,
+          `${tag}: the project stage reconcile lost its pointer to groom`,
         );
       }
     }

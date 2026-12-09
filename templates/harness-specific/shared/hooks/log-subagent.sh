@@ -138,7 +138,7 @@ if [ "$HAVE_JQ" = "1" ] && [ "$EVENT" = "stop" ]; then
 
   # FILED_COUNT, recorded only when as many well-formed `FILED:` lines back it
   # (review-findings-contract, #876): `<SEVERITY> <file>:<line> — <reason> — <ticket>`, the ticket
-  # field opening on `#<n>` or a Cloud `<KEY>-<n>` (backlog-reference-contract), linked or not.
+  # field opening on `#<n>` or a Specnaut Project `<KEY>-<n>` (backlog-reference-contract), linked or not.
   # Whether the reason is one of the four, and the ticket on the session's filed list, is the
   # review session's check; the hook checks only the shape.
   claim=$(field_value "$REVIEW_SEG" "FILED_COUNT" "[0-9]+")

@@ -1,10 +1,10 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
-import { PATTERNS } from "../domain/cloud_patterns_fixture.ts";
+import { PATTERNS } from "../domain/project_patterns_fixture.ts";
 import { runSpec, type SpecDeps } from "../../src/cli/handlers/spec_handler.ts";
-import { InvalidApiUrl } from "../../src/domain/cloud/cloud_config.ts";
-import { makeSpecSession } from "../../src/domain/cloud/spec_session.ts";
-import type { FetchFn } from "../../src/domain/cloud/cloud_client.ts";
-import type { CredentialStore } from "../../src/domain/cloud/credentials.ts";
+import { InvalidApiUrl } from "../../src/domain/project/project_config.ts";
+import { makeSpecSession } from "../../src/domain/project/spec_session.ts";
+import type { FetchFn } from "../../src/domain/project/project_client.ts";
+import type { CredentialStore } from "../../src/domain/project/credentials.ts";
 import type { SpecCacheStore } from "../../src/application/ports.ts";
 import type { SpecStep } from "../../src/domain/spec/spec_step.ts";
 
@@ -26,7 +26,7 @@ function deps(over: Partial<SpecDeps>) {
     out: () => {},
     err: (s) => err.push(s),
     projectDir: ".",
-    readSpecBackend: () => Promise.resolve("cloud"),
+    readSpecBackend: () => Promise.resolve("project"),
     buildSession: () => Promise.resolve(null),
     cache: cacheOf(null),
     ...over,
@@ -37,7 +37,7 @@ function deps(over: Partial<SpecDeps>) {
 const session = (store: CredentialStore) =>
   makeSpecSession({
     patterns: PATTERNS,
-    config: { apiUrl: "https://cloud.example.test", projectKey: "CLOUD" },
+    config: { apiUrl: "https://project.example.test", projectKey: "PROJECT" },
     store,
     fetchFn: (() => Promise.resolve(new Response("{}", { status: 307 }))) as FetchFn,
     env: () => undefined,
@@ -55,7 +55,7 @@ Deno.test("spec: a refused api_url is the handler's own message and exit 1", asy
     buildSession: () => Promise.reject(new InvalidApiUrl("file:///tmp/x")),
   });
   assertEquals(await runSpec({ kind: "spec", sub: "pull", task: 1, apiUrl: null }, all), 1);
-  assertStringIncludes(err.join("\n"), "invalid Specnaut Cloud API URL");
+  assertStringIncludes(err.join("\n"), "invalid Specnaut Project API URL");
 });
 
 // A live token meets the redirect on the request; an expired one, on its refresh.
@@ -90,7 +90,7 @@ Deno.test("spec pull: a refresh with no verdict is unexpected, and the login is 
   const proxy = (() => Promise.resolve(new Response("<html>", { status: 200 }))) as FetchFn;
   const s = makeSpecSession({
     patterns: PATTERNS,
-    config: { apiUrl: "https://cloud.example.test", projectKey: "CLOUD" },
+    config: { apiUrl: "https://project.example.test", projectKey: "PROJECT" },
     store: login(0),
     fetchFn: proxy,
     env: () => undefined,

@@ -9,13 +9,13 @@ $ARGUMENTS
 
 ## Outline
 
-<!-- BEGIN: spec-backend=cloud -->
-**Materialise the spec (cloud backend):** run `specnaut spec pull <task>` ONCE now. It
+<!-- BEGIN: spec-backend=project -->
+**Materialise the spec (Specnaut Project backend):** run `specnaut spec pull <task>` ONCE now. It
 writes the spec's tabs to the gitignored `.specnaut/specs/.cache/<task>/`; read the spec
 from there as files. A non-zero exit is repaired as `phases/plan-reentry.md` says — exit 6 too,
-Cloud unreachable and an older cache reused: never review against an empty or stale spec.
+Specnaut Project unreachable and an older cache reused: never review against an empty or stale spec.
 
-<!-- END: spec-backend=cloud -->
+<!-- END: spec-backend=project -->
 1. **Fix the range.** The review reviews the working branch, from the project's root:
 
    ```bash

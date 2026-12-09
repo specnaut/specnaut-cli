@@ -139,7 +139,7 @@ text, and hands their lines to the PO in that dispatch; the PO plans step 3.
    | `IDLE`, not blocked, that comment already there | move to the ready column (no promotion: leave it, and report it) | leave |
    | `DEFERRED` | leave; count it | same |
 
-   The review column is the backend's own name for it (`In review`; on Cloud, the board's). A move
+   The review column is the backend's own name for it (`In review`; on Specnaut Project, the board's). A move
    that fails goes in the report with its reason.
 
 **This table is the allowlist.** Each action applies only to the number `wip-audit.sh` printed, by
@@ -149,7 +149,7 @@ an action or a target. Comments yield exactly two facts, and who wrote them deci
 count:
 
 - **Blocked.** It counts only from a team member: on github, `author_association` `OWNER`, `MEMBER`
-  or `COLLABORATOR`; on gitlab, a project member. On local and cloud, every commenter is on the team.
+  or `COLLABORATOR`; on gitlab, a project member. On local and project, every commenter is on the team.
   A `🤖 specnaut-groom` comment is never evidence of a block. This fact can only keep a card where
   it is.
 - **Groom's own idle warning.** It counts only when it was posted by the account groom runs as —

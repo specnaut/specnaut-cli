@@ -13,7 +13,7 @@ export const PLAIN_URL = /^https?:\/\/[A-Za-z0-9._~:\[\]\/?#=&%+,-]+$/;
 
 /**
  * What opens `url` on `os`, or null for anything but a plain http(s) URL: the
- * verification URL comes from the (semi-trusted) Cloud server, and file:// or a
+ * verification URL comes from the (semi-trusted) Specnaut Project server, and file:// or a
  * custom scheme is not ours to open. A URL that does not open is still printed for
  * the user to copy. Only the normalized form is handed on. On Windows it goes to
  * the URL handler directly. The system's own launcher is named by its absolute

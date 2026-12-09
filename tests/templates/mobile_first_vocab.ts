@@ -22,7 +22,7 @@ export function flat(s: string): string {
  *
  * `layout` and `component` are NOT in this vocabulary, and their absence is the
  * point. `layout` matched `product-owner` three times — on "Local Markdown
- * layout", "GitHub layout", "Specnaut Cloud layout", every one of them a
+ * layout", "GitHub layout", "Specnaut Project layout", every one of them a
  * backlog storage layout. A word that means two things recruits false
  * candidates, and the cure for a false candidate is a tighter word, never an
  * exclusion that records a decision nobody actually took.

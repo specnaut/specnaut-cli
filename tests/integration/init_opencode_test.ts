@@ -90,7 +90,7 @@ Deno.test("specnaut init --ai opencode scaffolds a complete OpenCode project lay
     const agentsRoot = await Deno.readTextFile(join(root, "AGENTS.md"));
     assertEquals(agentsRoot.length > 0, true);
     assertEquals(await exists(join(root, "tasks/backlog.md")), false);
-    // These inits take the DEFAULT backend, which is `cloud` — so there is no
+    // These inits take the DEFAULT backend, which is `project` — so there is no
     // `.specnaut/backlog/NNN-slug.md` tree for this file to index. It shipped
     // anyway until #525, giving every non-local project a second, empty source
     // of truth for data that lives elsewhere. See init_backlog_test.ts for the

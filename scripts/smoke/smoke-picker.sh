@@ -41,7 +41,7 @@ ARGS = ["deno", "run", "--allow-all", MAIN_TS, "init", "--here", "--no-git"]
 #
 #   1. harness picker         2× down + enter  → Codex CLI
 #   2. backlog backend        2× down + enter  → GitHub Issues
-#      (#406 order: cloud, local, github, gitlab — cloud is the default)
+#      (#406 order: project, local, github, gitlab — project is the default)
 #   3. versioning scheme      enter            → default   (#257)
 #   4. spec storage           enter            → default   ← was missing
 #   5. kanban URL prompt      enter            → skip      (#147)
@@ -147,10 +147,10 @@ grep -q "Choose your backlog backend" <<<"$out" \
   && pass "backlog picker prompt rendered" \
   || fail "backlog prompt missing" "$(detail)"
 
-# Since #406: Specnaut Cloud is listed first and marked recommended (default).
-grep -q "Specnaut Cloud.*recommended (default)" <<<"$out" \
-  && pass "Specnaut Cloud marked recommended (default)" \
-  || fail "Cloud not marked recommended (default)" "$(detail)"
+# Since #406: Specnaut Project is listed first and marked recommended (default).
+grep -q "Specnaut Project.*recommended (default)" <<<"$out" \
+  && pass "Specnaut Project marked recommended (default)" \
+  || fail "Specnaut Project not marked recommended (default)" "$(detail)"
 
 # This slot used to assert a separate "hosted online Kanban" benefit note.
 # That note no longer exists — it was folded into the backend's display name,
@@ -162,7 +162,7 @@ grep -q "Choose where your specs are stored" <<<"$out" \
   || fail "spec-storage picker missing" "$(detail)"
 
 grep -q "❯ GitHub Issues" <<<"$out" \
-  && pass "highlight reached GitHub backend after two arrow-downs (new cloud-first order)" \
+  && pass "highlight reached GitHub backend after two arrow-downs (new project-first order)" \
   || fail "❯ never reached GitHub backend" "$(detail)"
 
 grep -q "Open the project in Codex CLI" <<<"$out" \

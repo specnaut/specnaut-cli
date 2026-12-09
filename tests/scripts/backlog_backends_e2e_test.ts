@@ -1,13 +1,13 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { type Backend, localItem, project, TRACKER_TEXT } from "./backlog_tracker_fixture.ts";
 import {
-  CLOUD_LABEL,
   DOC,
   documented,
   fill,
   flat,
   ok,
   planned,
+  PROJECT_LABEL,
   scanned,
   section,
 } from "./backlog_doc.ts";
@@ -29,7 +29,7 @@ const PLAN = [
   { op: "move", target: "@new", status: "Ready" },
   { op: "close", target: "@new", reason: "completed" },
 ];
-/** A Cloud board, as its columns answer gives it: the last by order is the done one. */
+/** A Specnaut Project board, as its columns answer gives it: the last by order is the done one. */
 const COLUMNS = {
   ok: true,
   columns: [
@@ -239,8 +239,8 @@ Deno.test("local: add, move and close an item as backlog.md writes the files, re
   }
 });
 
-Deno.test("cloud: add, move and close an item with backlog.md's commands, the token never on a command line", async () => {
-  const p = await project("cloud");
+Deno.test("project: add, move and close an item with backlog.md's commands, the token never on a command line", async () => {
+  const p = await project("project");
   const v = { "<key>": "K", "<d>": "work" };
   try {
     await scanned(p, "work", { "title.txt": TITLE, "body.md": BODY });
@@ -250,7 +250,7 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
       p,
       fill(
         documented(
-          "cloud",
+          "project",
           `jq --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: $k, title: ($t | rtrimstr("\\n")), body: $b} + (if .parent then {parentNumber: .parent} else {} end)' <l> > <d>/req.json`,
         ),
         at(1),
@@ -260,7 +260,7 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
       p,
       "set -o pipefail; " + fill(
         documented(
-          "cloud",
+          "project",
           `bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json | jq .task.number${NUMBER}`,
         ),
         at(1),
@@ -280,7 +280,7 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
       p,
       fill(
         documented(
-          "cloud",
+          "project",
           `jq --arg k <key> '{projectKey: $k, number: .target, status}' <l> ${PATCH}`,
         ),
         at(2),
@@ -292,7 +292,7 @@ Deno.test("cloud: add, move and close an item with backlog.md's commands, the to
       p,
       fill(
         documented(
-          "cloud",
+          "project",
           `jq --arg k <key> --slurpfile c <d>/columns.json '{projectKey: $k, number: .target, status: ($c[0].columns | max_by(.order) | .name), closeReason: .reason}' <l> ${PATCH}`,
         ),
         at(3),
@@ -363,32 +363,36 @@ Deno.test("gitlab: list and the reads print numbers and columns past one page, n
   ]);
 });
 
-Deno.test("cloud: list, column, open children, parent and activity print numbers and ids, never a title", async () => {
+Deno.test("project: list, column, open children, parent and activity print numbers and ids, never a title", async () => {
   const req = "bash .specnaut/scripts/backlog/request.sh";
   const list = "bash .specnaut/scripts/backlog/tasks.sh";
-  await reads("cloud", { "<n>": "2", "<l>": "line.json", "<column id>": "c1", "<done id>": "c9" }, [
+  await reads(
+    "project",
+    { "<n>": "2", "<l>": "line.json", "<column id>": "c1", "<done id>": "c9" },
     [
-      String.raw`${list} | jq -r '.tasks[] | "#\(.number)  \(.columnId)"'`,
-      "#5  c1\n#6  c9\n",
+      [
+        String.raw`${list} | jq -r '.tasks[] | "#\(.number)  \(.columnId)"'`,
+        "#5  c1\n#6  c9\n",
+      ],
+      [
+        `${list} | jq --arg c '<column id>' '.tasks[] | select(.columnId == $c) | .number'`,
+        "5\n",
+      ],
+      [
+        `${list} "parentNumber=$(jq -j .target <l>)" | jq --arg done '<done id>' '.tasks[] | select(.columnId != $done) | .number'`,
+        "7\n",
+      ],
+      [
+        `${req} GET '/tasks?projectKey={project}&number=<n>' | jq '.task.parentNumber // empty'`,
+        "2\n",
+      ],
+      [
+        String
+          .raw`${req} GET '/activity?projectKey={project}&limit=50' | jq -r '(.events[] | "\(.kind) #\(.number) \(.fromStage // "-") -> \(.toStage // "-")"), "cursor \(.cursor) hasMore \(.hasMore)"'`,
+        "moved #5 Ready -> Done\ncursor c42 hasMore false\n",
+      ],
     ],
-    [
-      `${list} | jq --arg c '<column id>' '.tasks[] | select(.columnId == $c) | .number'`,
-      "5\n",
-    ],
-    [
-      `${list} "parentNumber=$(jq -j .target <l>)" | jq --arg done '<done id>' '.tasks[] | select(.columnId != $done) | .number'`,
-      "7\n",
-    ],
-    [
-      `${req} GET '/tasks?projectKey={project}&number=<n>' | jq '.task.parentNumber // empty'`,
-      "2\n",
-    ],
-    [
-      String
-        .raw`${req} GET '/activity?projectKey={project}&limit=50' | jq -r '(.events[] | "\(.kind) #\(.number) \(.fromStage // "-") -> \(.toStage // "-")"), "cursor \(.cursor) hasMore \(.hasMore)"'`,
-      "moved #5 Ready -> Done\ncursor c42 hasMore false\n",
-    ],
-  ]);
+  );
 });
 
 /**
@@ -426,7 +430,7 @@ Deno.test("local: a create binds its number, and the move waiting for its ref th
 
 /**
  * A create's `labels` reach the created item on every tracker: GitLab sends them with the column
- * label in the create request, and Cloud, whose create takes no labels, sends them through the
+ * label in the create request, and Specnaut Project, whose create takes no labels, sends them through the
  * **label** row run right after it on the same checked line.
  */
 Deno.test("gitlab create: the plan's labels are sent with Status::Backlog", async () => {
@@ -452,28 +456,28 @@ Deno.test("gitlab create: the plan's labels are sent with Status::Backlog", asyn
   }
 });
 
-Deno.test("cloud create: the plan's labels are sent by the label row right after it", async () => {
-  const p = await project("cloud");
+Deno.test("project create: the plan's labels are sent by the label row right after it", async () => {
+  const p = await project("project");
   const v = { "<key>": "K", "<d>": "work", "<l>": "work/line-1.json" };
   try {
     await scanned(p, "work", { "title.txt": TITLE, "body.md": BODY });
     await planned(p, "work", [{ op: "create", title: "T", labels: ["ui", "bug"] }], {
       "labels.txt": "bug\nui\n",
     });
-    const cloudSection = flat(section("cloud"));
+    const projectSection = flat(section("project"));
     assertStringIncludes(
-      cloudSection,
+      projectSection,
       "A create with `labels`: **label** right after it, with the same `<l>`",
     );
     assertStringIncludes(
-      cloudSection,
+      projectSection,
       "so two lines for one task, a create's labels included, add up",
     );
     await ok(
       p,
       fill(
         documented(
-          "cloud",
+          "project",
           `jq --arg k <key> --rawfile t <d>/title.txt --rawfile b <d>/body.md '{projectKey: $k, title: ($t | rtrimstr("\\n")), body: $b} + (if .parent then {parentNumber: .parent} else {} end)' <l> > <d>/req.json`,
         ),
         v,
@@ -483,13 +487,13 @@ Deno.test("cloud create: the plan's labels are sent by the label row right after
       p,
       "set -o pipefail; " + fill(
         documented(
-          "cloud",
+          "project",
           `bash .specnaut/scripts/backlog/request.sh POST /tasks < <d>/req.json | jq .task.number${NUMBER}`,
         ),
         v,
       ),
     );
-    const label = await ok(p, fill(documented("cloud", CLOUD_LABEL), v));
+    const label = await ok(p, fill(documented("project", PROJECT_LABEL), v));
     const sent = JSON.parse(label.bodies[0]);
     assertEquals(sent, { projectKey: "K", number: 5, labelIds: ["L2", "L1"] });
   } finally {

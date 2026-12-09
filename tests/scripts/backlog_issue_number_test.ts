@@ -4,7 +4,7 @@ import { type Backend, BACKENDS, localItem, project, SCRIPTS } from "./backlog_t
 
 /**
  * Every backlog script that takes an issue id accepts digits and nothing else,
- * through `require_issue_number` (its backend's `_config.sh`, or cloud's `item-record.sh`). An id reaches a
+ * through `require_issue_number` (its backend's `_config.sh`, or project's `item-record.sh`). An id reaches a
  * URL path, a query variable, a JSON number or a file glob, so a value that is
  * a URL, a flag, an `@file` argument, query text or a relative path is refused
  * with exit 2 (the script's own usage code where it has another) before
@@ -28,7 +28,7 @@ const CASES: Record<Backend, Case[]> = {
   github: [READ, ["set-status.sh", (id) => [id, "Ready"], 2]],
   gitlab: [READ],
   local: [READ],
-  cloud: [READ],
+  project: [READ],
 };
 
 /** Whether any logged argument carries `id` — whole, for an id too short to search for. */
@@ -94,7 +94,7 @@ async function helper(rel: string): Promise<string> {
 
 Deno.test("every backend carries the same require_issue_number", async () => {
   const github = await helper("github/_config.sh");
-  for (const rel of ["gitlab/_config.sh", "local/_config.sh", "cloud/item-record.sh"]) {
+  for (const rel of ["gitlab/_config.sh", "local/_config.sh", "project/item-record.sh"]) {
     assertEquals(await helper(rel), github, rel);
   }
 });

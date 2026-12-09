@@ -3,12 +3,12 @@ import type { BacklogBackendStrategy } from "../backlog_backend_strategy.ts";
 import { LocalBacklogStrategy } from "./local.ts";
 import { GithubBacklogStrategy } from "./github.ts";
 import { GitlabBacklogStrategy } from "./gitlab.ts";
-import { CloudBacklogStrategy } from "./cloud.ts";
+import { ProjectBacklogStrategy } from "./project.ts";
 
-// Order drives the picker: Specnaut Cloud is listed first and is the
+// Order drives the picker: Specnaut Project is listed first and is the
 // recommended default (see DEFAULT_BACKLOG_BACKEND in cli/backlog_picker.ts).
 export const BACKLOG_STRATEGIES: ReadonlyArray<BacklogBackendStrategy> = [
-  new CloudBacklogStrategy(),
+  new ProjectBacklogStrategy(),
   new LocalBacklogStrategy(),
   new GithubBacklogStrategy(),
   new GitlabBacklogStrategy(),

@@ -39,7 +39,7 @@ chosen this file. Re-entry differs only where it says.
 
      `<shipped>` is `<first>..<last>` from `land-feature.sh`'s `LANDED` line, matching
      `^[0-9a-f]{7,40}\.\.[0-9a-f]{7,40}$`; on re-entry, the `<sha>` of § Re-entry step 2, matching
-     `^[0-9a-f]{40}$`. No other text reaches it. On local and cloud the close is the move to
+     `^[0-9a-f]{40}$`. No other text reaches it. On local and Specnaut Project the close is the move to
      `Done`, so an epic's check sees the children this closeout closed.
 3. **A close or a move that fails** is tried once more; failing again, the card is reported as
    drift for groom and the loop goes on with the next item — an epic whose child did not close
@@ -49,7 +49,7 @@ chosen this file. Re-entry differs only where it says.
    A close that failed or was held back: remove nothing. `.specnaut/feature.json` stays
    on the base, so the item stays unsettled until the next run's intake gate settles it
    (`phases/auto-chain.md`). With a feature
-   directory, the removal takes it too; without one (cloud), the file goes alone:
+   directory, the removal takes it too; without one (project), the file goes alone:
    `bash .specnaut/scripts/bash/remove-spec.sh --marker-only <n>`. Otherwise:
 
    ```

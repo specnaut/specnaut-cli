@@ -1,12 +1,12 @@
 import type { SpecBackend } from "../installed_lock.ts";
 import type { SpecBackendStrategy } from "../spec_backend_strategy.ts";
 import { LocalSpecStrategy } from "./local.ts";
-import { CloudSpecStrategy } from "./cloud.ts";
+import { ProjectSpecStrategy } from "./project.ts";
 
-// Order drives the picker: SpecNaut Cloud is listed first and is the
+// Order drives the picker: Specnaut Project is listed first and is the
 // recommended default (see DEFAULT_SPEC_BACKEND in cli/spec_picker.ts).
 export const SPEC_STRATEGIES: ReadonlyArray<SpecBackendStrategy> = [
-  new CloudSpecStrategy(),
+  new ProjectSpecStrategy(),
   new LocalSpecStrategy(),
 ];
 

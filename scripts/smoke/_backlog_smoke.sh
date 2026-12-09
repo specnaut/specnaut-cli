@@ -10,7 +10,7 @@ RETIRED_BACKLOG_SCRIPTS="add.sh edit.sh move.sh close.sh list.sh view.sh label.s
   cascade-check.sh parent-of.sh propagate-parent-status.sh close-shipped.sh _close_shipped.sh
   sweep-closed.sh move-batch.sh groom-columns.sh groom-verify.sh detect-fields.sh set-field.sh
   ensure-labels.sh clarify-comment.sh render-index.sh kanban.sh _board.sh _open_url.sh
-  columns.sh reconcile.sh _cloud_send.sh"
+  columns.sh reconcile.sh _project_send.sh"
 
 # backlog_smoke_common <backend> <kept script>… — from the scaffold's root.
 backlog_smoke_common() {
@@ -28,7 +28,7 @@ backlog_smoke_common() {
   for s in $RETIRED_BACKLOG_SCRIPTS; do
     check "$s not installed" "[ ! -e .specnaut/scripts/backlog/$s ]"
   done
-  [ "$backend" = cloud ] ||
+  [ "$backend" = project ] ||
     check "no agent attribution on $backend (cli#882)" \
       '[ ! -e .specnaut/scripts/backlog/attribute.sh ] && ! grep -q SPECNAUT_AGENT .claude/skills/task/SKILL.md'
   check "groom-rules.sh not installed (the groom re-reads its items instead)" \
@@ -60,8 +60,8 @@ backlog_smoke_common() {
   echo
   echo "═══ $backend: plan-check.sh checks plan values with a script ═══"
   printf '%s\n' '{"op":"move","target":5,"status":"Ready"}' '{"op":"move","target":"5; x","status":"Ready"}' >"$d/plan.jsonl"
-  # On Cloud a move is judged against the board's own columns, saved first.
-  [ "$backend" != cloud ] ||
+  # On Specnaut Project a move is judged against the board's own columns, saved first.
+  [ "$backend" != project ] ||
     printf '%s\n' '{"ok":true,"columns":[{"id":"c1","order":1,"name":"Ready"},{"id":"c9","order":9,"name":"Done"}]}' >"$d/columns.json"
   check "a value in its set is written for the rows, one outside it refused, the plan judged to the end" \
     "bash .specnaut/scripts/backlog/plan-check.sh '$d' >'$d/verdicts'; [ \$? = 1 ] &&

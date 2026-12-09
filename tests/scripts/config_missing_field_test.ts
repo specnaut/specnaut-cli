@@ -2,7 +2,7 @@ import { assertEquals, assertMatch } from "@std/assert";
 import { scriptSource } from "./backend_scripts_fixture.ts";
 
 /**
- * The github and gitlab `_config.sh` and cloud's `request.sh` each refuse an unfilled field with
+ * The github and gitlab `_config.sh` and project's `request.sh` each refuse an unfilled field with
  * the same four-line loop (cli#804). It stays a copy in each file, as
  * `jq_lf` and `require_issue_number` do: a shared sourced helper would be one
  * more installed file per backend for four lines. So this test holds the
@@ -10,11 +10,11 @@ import { scriptSource } from "./backend_scripts_fixture.ts";
  * backend's own, and each field is read from the variable of its name.
  */
 
-const BACKENDS = ["github", "gitlab", "cloud"];
+const BACKENDS = ["github", "gitlab", "project"];
 
 /** The script that reads `backend`'s config. */
 const reader = (backend: string) =>
-  backend === "cloud" ? "cloud/request.sh" : `${backend}/_config.sh`;
+  backend === "project" ? "project/request.sh" : `${backend}/_config.sh`;
 
 /** The loop's four lines in `backend`'s config reader, from its `for _f in` line. */
 async function loop(backend: string): Promise<string[]> {

@@ -1,4 +1,4 @@
-import type { CloudConfig } from "../domain/cloud/cloud_config.ts";
+import type { ProjectConfig } from "../domain/project/project_config.ts";
 
 /**
  * Ports onto `.specnaut/backlog-config.yml` (cli#694, cli#695).
@@ -9,15 +9,15 @@ import type { CloudConfig } from "../domain/cloud/cloud_config.ts";
  */
 
 /**
- * The Cloud backend's coordinates in the project's backlog config. Mirrors
+ * The Specnaut Project backend's coordinates in the project's backlog config. Mirrors
  * `LockStore`: an absent file reads as `null`, and any other read failure
  * throws — a config that exists but cannot be read is a fault, not an unlinked
  * project. A file that does not parse also reads as `null`.
  */
-export interface CloudConfigStore {
-  readCloudConfig(projectDir: string): Promise<CloudConfig | null>;
+export interface ProjectConfigStore {
+  readProjectConfig(projectDir: string): Promise<ProjectConfig | null>;
   /** Overwrites the file; refuses a path that resolves outside the project (cli#574). */
-  writeCloudConfig(projectDir: string, apiUrl: string, projectKey: string): Promise<void>;
+  writeProjectConfig(projectDir: string, apiUrl: string, projectKey: string): Promise<void>;
 }
 
 /** The stub `init` leaves for a remote backlog backend, for the user to finish. */

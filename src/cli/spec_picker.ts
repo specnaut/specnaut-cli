@@ -2,7 +2,7 @@ import { type SpecBackend } from "../domain/installed_lock.ts";
 import { SPEC_STRATEGIES } from "../domain/spec_strategies/registry.ts";
 import { selectInteractive, type SelectIO } from "./select.ts";
 
-export const DEFAULT_SPEC_BACKEND: SpecBackend = "cloud";
+export const DEFAULT_SPEC_BACKEND: SpecBackend = "project";
 
 /** Suffix on the default backend's line — signals it's the recommended pick. */
 const RECOMMENDED_MARKER = " — recommended (default)";
@@ -15,7 +15,7 @@ export type SpecPickerIO = {
 
 /**
  * Non-interactive picker (numeric prompt / CI). Enter → the recommended default
- * (`cloud`); a valid number → that backend; anything else re-prompts.
+ * (`project`); a valid number → that backend; anything else re-prompts.
  * Mirrors {@link pickBacklogBackend}.
  */
 export function pickSpecBackend(io: SpecPickerIO): SpecBackend {

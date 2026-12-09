@@ -7,7 +7,7 @@ import {
 } from "../../src/domain/installed_lock.ts";
 
 // Spec 021 / FR-005 — the `spec_autogen` lock field: the opt-in toggle that
-// couples cloud-mode task creation with spec auto-generation. It round-trips
+// couples project-mode task creation with spec auto-generation. It round-trips
 // through serialize/parse and defaults to `false` when absent (backward-
 // compatible). Mirrors the `spec_backend` default-on-absent coverage, but is
 // serialised only when enabled (like `parent_managed`) so a project that never
@@ -19,7 +19,7 @@ function lockWith(specAutogen: boolean | undefined): InstalledLock {
     harness: "claude",
     backlogBackend: "local",
     versionScheme: "semver",
-    specBackend: "cloud",
+    specBackend: "project",
     ...(specAutogen === undefined ? {} : { specAutogen }),
     templatesVersion: "1.0.0",
     entries: new Map<string, LockEntry>([
@@ -53,7 +53,7 @@ Deno.test("serializeLock omits spec_autogen when absent on the lock object", () 
 Deno.test("parseLock defaults spec_autogen to false when absent (FR-005)", () => {
   const v2 = `version: 2
 harness: claude
-spec_backend: cloud
+spec_backend: project
 templates_version: 0.7.0
 entries: {}
 `;
@@ -63,7 +63,7 @@ entries: {}
 Deno.test("parseLock reads spec_autogen: true", () => {
   const v2 = `version: 2
 harness: claude
-spec_backend: cloud
+spec_backend: project
 spec_autogen: true
 templates_version: 0.7.0
 entries: {}
@@ -74,7 +74,7 @@ entries: {}
 Deno.test("parseLock coerces a non-true spec_autogen value to false", () => {
   const v2 = `version: 2
 harness: claude
-spec_backend: cloud
+spec_backend: project
 spec_autogen: yes-please
 templates_version: 0.7.0
 entries: {}

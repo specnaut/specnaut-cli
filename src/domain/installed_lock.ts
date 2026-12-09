@@ -28,12 +28,12 @@ export const KNOWN_HARNESSES: ReadonlyArray<KnownHarness> = [
   "antigravity",
 ];
 
-export type BacklogBackend = "local" | "github" | "gitlab" | "cloud";
+export type BacklogBackend = "local" | "github" | "gitlab" | "project";
 export const KNOWN_BACKLOG_BACKENDS: ReadonlyArray<BacklogBackend> = [
   "local",
   "github",
   "gitlab",
-  "cloud",
+  "project",
 ];
 
 export type VersionScheme = "semver" | "date";
@@ -45,13 +45,13 @@ export const KNOWN_VERSION_SCHEMES: ReadonlyArray<VersionScheme> = [
 /**
  * Where a project's specifications are stored (spec 020 / cli#424).
  * `local` = `.specnaut/specs/` markdown files (the pre-feature behaviour, first-
- * class default); `cloud` = hosted on SpecNaut Cloud via the versioned
+ * class default); `project` = hosted on Specnaut Project via the versioned
  * `/api/v1/specs*` contract. Sibling of {@link BacklogBackend}.
  */
-export type SpecBackend = "local" | "cloud";
+export type SpecBackend = "local" | "project";
 export const KNOWN_SPEC_BACKENDS: ReadonlyArray<SpecBackend> = [
   "local",
-  "cloud",
+  "project",
 ];
 
 export type LockEntry = {
@@ -71,14 +71,14 @@ export type InstalledLock = {
    */
   readonly specBackend: SpecBackend;
   /**
-   * Opt-in toggle (spec 021 / cli#425). When `true`, cloud-mode task creation
-   * ALSO auto-generates the new task's spec via the branch-free cloud `specify`
+   * Opt-in toggle (spec 021 / cli#425). When `true`, project-mode task creation
+   * ALSO auto-generates the new task's spec via the branch-free project `specify`
    * path, so the spec is ready before implementation starts (FR-005). Absent in
    * a pre-feature lock ⇒ `false` (default off — task creation is never surprised
    * by heavy spec-gen). Mirrors `specBackend`'s default-on-absent; serialised
    * only when enabled so existing locks stay byte-identical (cf. `parentManaged`).
    * Read by the rendered task-creation guidance, which gates on
-   * `specAutogen && specBackend === "cloud"`.
+   * `specAutogen && specBackend === "project"`.
    */
   readonly specAutogen?: boolean;
   readonly templatesVersion: string;

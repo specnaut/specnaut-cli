@@ -43,7 +43,7 @@ const PLAN_OP =
 
 /** The rows of the three tracker backends, whose commands the session runs. */
 function trackerRows(): string[] {
-  return ["github", "gitlab", "cloud"].flatMap((b) => {
+  return ["github", "gitlab", "project"].flatMap((b) => {
     const start = DOC.indexOf(`<!-- BEGIN: backend=${b} -->`);
     const end = DOC.indexOf(`<!-- END: backend=${b} -->`);
     assert(start >= 0 && end > start, `missing backend section: ${b}`);
@@ -123,9 +123,9 @@ Deno.test("the GitHub link row checks the sub-issue id it reads before it sends 
   );
 });
 
-Deno.test("on Cloud the columns answer is saved before the check, whatever the lines carry", () => {
+Deno.test("on Specnaut Project the columns answer is saved before the check, whatever the lines carry", () => {
   assertStringIncludes(
     applying(),
-    "On Cloud, first save the **columns** answer to `<d>/columns.json` (its row does).",
+    "On Specnaut Project, first save the **columns** answer to `<d>/columns.json` (its row does).",
   );
 });

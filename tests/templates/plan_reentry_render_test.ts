@@ -7,7 +7,7 @@ import { everyBundleOption } from "../../src/application/bundle_options.ts";
 /**
  * spec 055/056 (cli#729, cli#730) — what every harness and option set renders
  * of a re-entered plan: the re-entry row, plan.md with the plan-reentry.md it
- * loads (cli#774), and the cloud blocks only a cloud install carries. Split
+ * loads (cli#774), and the project blocks only a project install carries. Split
  * from plan_reentry_test.ts, which reads the source docs.
  */
 
@@ -49,15 +49,15 @@ function planText(files: { content?: string }[]): string {
   return plan && re ? flat(`${plan}\n${re}`) : "";
 }
 
-/** spec 056 (cli#730) — a cloud re-entry continues on the item's branch: only the cloud render says how. */
-const CLOUD_PLAN = [
+/** spec 056 (cli#730) — a project re-entry continues on the item's branch: only the project render says how. */
+const PROJECT_PLAN = [
   // cli#735: one rule per question — the epic's class picks the branch, the child's state the run.
   "for a child, `<task>` below is its parent epic, and the epic's class picks the branch. Only one thing is the child's own: open chains, closed runs alone (`phases/auto-chain.md`).",
   "Read the epic's creation time from its own items file's `created:` line and run `wip-audit.sh <task>@<epoch>`",
   // cli#732: an IDLE child of an ACTIVE epic continues on the epic's branch, never a stop at implement.
   "So an `IDLE` child of an `ACTIVE` epic continues on the epic's branch.",
   // cli#732: the stale-cache fallback is read by its exit code, never by its warning text.
-  "No plan is written over a non-zero exit — exit 6 too, Cloud unreachable and an older cache reused",
+  "No plan is written over a non-zero exit — exit 6 too, Specnaut Project unreachable and an older cache reused",
   "`IDLE` with a plan: one whose run was interrupted. It is an adopted plan; skip step 2.",
   "`ACTIVE`: adopt `<task>`'s branch as `resume.md` § 1 item 4 and § 3 do; a failed check takes the repair § 3 gives it. It is an adopted plan; skip step 2.",
   "A plan changed since it was approved, by `implement`'s `plan_blob` rule, is an open question at step 7.",
@@ -78,8 +78,8 @@ const CLOUD_PLAN = [
   "`specnaut spec pull <task>` again, a non-zero exit repaired as there; when `git hash-object .specnaut/specs/.cache/<task>/1-plan.md` is not `feature.json`'s `plan_blob`, set it",
   'git commit -m "plan(<task>): the approved plan"',
 ];
-/** Text the cloud render must not carry: the removed base-dirtying step, the false auto-create, the local branch. */
-const NOT_IN_CLOUD_PLAN = [
+/** Text the project render must not carry: the removed base-dirtying step, the false auto-create, the local branch. */
+const NOT_IN_PROJECT_PLAN = [
   "Persist `{",
   "auto-creates",
   "create-new-feature.sh --json --short-name",
@@ -89,7 +89,7 @@ const NOT_IN_CLOUD_PLAN = [
   // cli#869: the plan decides its open questions; it never stops on one.
   "Stopping here on a question",
 ];
-const CLOUD_IMPLEMENT = [
+const PROJECT_IMPLEMENT = [
   "`bash .specnaut/scripts/bash/wip-audit.sh <task>@<epoch>`; a non-zero exit takes the repair of `resume.md` § 1 item 3 and runs again",
   "`ACTIVE <task> <sha>`, HEAD's tip is `<sha>`, and HEAD's branch passes `resume.md` § 3: continue on it",
   "A re-entry creates no second branch.",
@@ -109,8 +109,8 @@ const CLOUD_IMPLEMENT = [
   'git commit --allow-empty -m "plan(<task>): link the branch to its task" -- .specnaut/feature.json',
 ];
 
-Deno.test("the cloud render carries the cloud re-entry and implement rules, and none of the local ones; the local render none of the cloud's", () => {
-  let cloud = 0;
+Deno.test("the project render carries the project re-entry and implement rules, and none of the local ones; the local render none of the project's", () => {
+  let project = 0;
   for (const h of HARNESSES) {
     for (const opts of everyBundleOption()) {
       const files = Object.values(h.mapBundle(CORE_BUNDLE, opts));
@@ -118,26 +118,26 @@ Deno.test("the cloud render carries the cloud re-entry and implement rules, and 
       const plan = planText(files);
       const impl = files.find((f) => (f.content ?? "").includes("**Done is the brief's checks.**"));
       assert(plan && impl, `${tag}: no plan or implement document`);
-      const isCloud = opts.specBackend === "cloud";
-      if (isCloud) cloud++;
-      for (const [doc, want] of [[plan, CLOUD_PLAN], [impl, CLOUD_IMPLEMENT]] as const) {
+      const isProject = opts.specBackend === "project";
+      if (isProject) project++;
+      for (const [doc, want] of [[plan, PROJECT_PLAN], [impl, PROJECT_IMPLEMENT]] as const) {
         for (const s of want) {
           const text = typeof doc === "string" ? doc : flat(doc.content!);
-          assertEquals(text.includes(s), isCloud, `${tag}: ${s}`);
+          assertEquals(text.includes(s), isProject, `${tag}: ${s}`);
         }
       }
-      for (const s of NOT_IN_CLOUD_PLAN) {
-        if (isCloud) assert(!plan.includes(s), `${tag}: cloud carries ${s}`);
+      for (const s of NOT_IN_PROJECT_PLAN) {
+        if (isProject) assert(!plan.includes(s), `${tag}: project carries ${s}`);
       }
     }
   }
-  assert(cloud > 0, "no cloud option set was rendered");
+  assert(project > 0, "no project option set was rendered");
 });
 
-Deno.test("cloud plan pushes once, at step 8, after the audits and answers it carries", () => {
+Deno.test("project plan pushes once, at step 8, after the audits and answers it carries", () => {
   let n = 0;
   for (const h of HARNESSES) {
-    for (const opts of everyBundleOption().filter((o) => o.specBackend === "cloud")) {
+    for (const opts of everyBundleOption().filter((o) => o.specBackend === "project")) {
       n++;
       const files = Object.values(h.mapBundle(CORE_BUNDLE, opts));
       const plan = flat(files.find((f) => (f.content ?? "").includes("**Re-entry.**"))!.content!);
@@ -154,33 +154,33 @@ Deno.test("cloud plan pushes once, at step 8, after the audits and answers it ca
       assert(pushes[0] > step8, `${tag}: the push comes before the plan is done`);
     }
   }
-  assert(n > 0, "no cloud option set was rendered");
+  assert(n > 0, "no project option set was rendered");
 });
 
-Deno.test("spec-autogen's cloud plan ends with its push and invokes nothing after it", () => {
+Deno.test("spec-autogen's project plan ends with its push and invokes nothing after it", () => {
   assertStringIncludes(
     flat(read("skills/task/spec-autogen.md")),
     "The flow ends with its push at step 8, and invokes nothing after it.",
   );
 });
 
-Deno.test("cloud review never reviews over spec pull's stale-cache exit, as plan and implement do (cli#732)", () => {
+Deno.test("project review never reviews over spec pull's stale-cache exit, as plan and implement do (cli#732)", () => {
   let n = 0;
   for (const h of HARNESSES) {
-    for (const opts of everyBundleOption().filter((o) => o.specBackend === "cloud")) {
+    for (const opts of everyBundleOption().filter((o) => o.specBackend === "project")) {
       n++;
       const files = Object.values(h.mapBundle(CORE_BUNDLE, opts));
       const review = files.find((f) =>
-        (f.content ?? "").includes("**Materialise the spec (cloud backend):**")
+        (f.content ?? "").includes("**Materialise the spec (Specnaut Project backend):**")
       );
       const tag = `${h.key}/${JSON.stringify(opts)}`;
-      assert(review, `${tag}: no cloud review document`);
+      assert(review, `${tag}: no project review document`);
       assertStringIncludes(
         flat(review.content!),
-        "A non-zero exit is repaired as `phases/plan-reentry.md` says — exit 6 too, Cloud unreachable and an older cache reused",
+        "A non-zero exit is repaired as `phases/plan-reentry.md` says — exit 6 too, Specnaut Project unreachable and an older cache reused",
         tag,
       );
     }
   }
-  assert(n > 0, "no cloud option set was rendered");
+  assert(n > 0, "no project option set was rendered");
 });

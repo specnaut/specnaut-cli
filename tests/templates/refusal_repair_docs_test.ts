@@ -32,7 +32,7 @@ Deno.test("each phase that runs a spec-folder script points at the rule", () => 
     !plan.includes("A non-zero exit is a stop"),
     "plan.md still stops on create-new-feature.sh",
   );
-  for (const backend of ["local", "cloud"] as const) {
+  for (const backend of ["local", "project"] as const) {
     const implement = flat(renderSpecBackend(phase("implement").content, backend));
     assertStringIncludes(implement, `takes the \`Repair:\` it prints (${POINTER})`, backend);
   }
@@ -48,9 +48,12 @@ Deno.test("each phase that runs a spec-folder script points at the rule", () => 
   assert(!close.includes("report it unpushed"), "merge-close.md leaves a refused push unpushed");
 });
 
-Deno.test("cloud implement reads the pulled plan, never the local prerequisite check", () => {
-  const cloud = flat(renderSpecBackend(phase("implement").content, "cloud"));
-  assertStringIncludes(cloud, "Read the pulled `1-plan.md`");
-  // check-prerequisites.sh resolves a local spec directory, which a cloud project never has.
-  assert(!cloud.includes("check-prerequisites.sh"), "cloud implement runs check-prerequisites.sh");
+Deno.test("project implement reads the pulled plan, never the local prerequisite check", () => {
+  const project = flat(renderSpecBackend(phase("implement").content, "project"));
+  assertStringIncludes(project, "Read the pulled `1-plan.md`");
+  // check-prerequisites.sh resolves a local spec directory, which a project on Specnaut Project never has.
+  assert(
+    !project.includes("check-prerequisites.sh"),
+    "project implement runs check-prerequisites.sh",
+  );
 });

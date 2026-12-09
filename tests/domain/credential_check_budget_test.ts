@@ -1,6 +1,6 @@
 import { assert } from "@std/assert";
-import { credentialKind } from "../../src/domain/cloud/credential_check.ts";
-import { PATTERNS } from "./cloud_patterns_fixture.ts";
+import { credentialKind } from "../../src/domain/project/credential_check.ts";
+import { PATTERNS } from "./project_patterns_fixture.ts";
 
 /**
  * A long line costs time in proportion to its length, never to its square: every run

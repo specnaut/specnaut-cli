@@ -18,9 +18,9 @@ const TEMPLATES = fromFileUrl(new URL("../../templates/core/", import.meta.url))
 const SPEC = join(TEMPLATES, "specnaut/scripts/bash");
 const SPEC_FILES = ["common.sh", "_git_probe.sh", "_feature_json.sh", "template-resolution.sh"];
 const BOARD = join(TEMPLATES, "skills/task/scripts");
-const BACKENDS = ["cloud", "github", "gitlab", "local"] as const;
+const BACKENDS = ["project", "github", "gitlab", "local"] as const;
 
-/** What each sourced backend `_config.sh` needs before it will source. Cloud has none:
+/** What each sourced backend `_config.sh` needs before it will source. Specnaut Project has none:
  * its `request.sh` runs, and its `item-record.sh` reads jq through the spec family's. */
 const SOURCED = ["github", "gitlab", "local"] as const;
 const CONFIG: Record<string, string | undefined> = {
@@ -182,7 +182,7 @@ Deno.test("every copy of jq_lf is the same text", async () => {
   const copies = [
     join(SPEC, "common.sh"),
     ...SOURCED.map((b) => join(BOARD, b, "_config.sh")),
-    join(BOARD, "cloud", "request.sh"),
+    join(BOARD, "project", "request.sh"),
   ];
   const bodies = await Promise.all(copies.map(async (f) => {
     // A Windows checkout may carry CRLF (core.autocrlf); compare the text, not its line ends.

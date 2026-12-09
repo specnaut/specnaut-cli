@@ -1,11 +1,11 @@
-// Secure storage for Specnaut Cloud CLI credentials (#353).
+// Secure storage for Specnaut Project CLI credentials (#353).
 //
 // The access token is short-lived and the refresh token is long-lived; both are
 // secrets and must never land in a tracked file (the project's
 // `.specnaut/backlog-config.yml` holds only `backend`, `api_url`, `project_key`).
 //
 // Storage: two backends behind one interface, the domain's `CredentialStore`
-// port (`domain/cloud/credentials.ts`).
+// port (`domain/project/credentials.ts`).
 //   - OS-native keychain (macOS Keychain / libsecret / Windows Credential
 //     Manager), reached via Deno FFI — the preferred at-rest store when a
 //     keyring is reachable (#360).
@@ -13,7 +13,7 @@
 //     atomically (temp + rename) so a secret is never visible through a
 //     looser-permission window — the fallback for headless / CI / no-`--allow-ffi`.
 // `defaultCredentialStore()` selects between them per invocation (see
-// `keychain/select.ts`). Credentials are keyed by the Cloud deployment's API
+// `keychain/select.ts`). Credentials are keyed by the Specnaut Project deployment's API
 // base URL, so one machine can hold tokens for several deployments.
 //
 // The keychain is NEVER reached via the `security` / `secret-tool` / `cmdkey`
@@ -21,7 +21,7 @@
 // would expose the token to same-user `ps`; only the native in-process API is
 // used.
 
-import type { CloudCredentials, CredentialStore } from "../domain/cloud/credentials.ts";
+import type { CredentialStore, ProjectCredentials } from "../domain/project/credentials.ts";
 import { resolveCredentialStore } from "./keychain/select.ts";
 
 /** Resolve the user's home directory across platforms. */
@@ -58,13 +58,13 @@ export class FileCredentialStore implements CredentialStore {
     return this.path.slice(0, Math.max(this.path.lastIndexOf("/"), this.path.lastIndexOf("\\")));
   }
 
-  private async readAll(): Promise<Record<string, CloudCredentials>> {
+  private async readAll(): Promise<Record<string, ProjectCredentials>> {
     // Current location first, then the legacy ~/.specflow fallback (read-only).
     for (const p of [this.path, this.legacyPath]) {
       if (!p) continue;
       try {
         const text = await Deno.readTextFile(p);
-        const parsed = JSON.parse(text) as Record<string, CloudCredentials>;
+        const parsed = JSON.parse(text) as Record<string, ProjectCredentials>;
         return parsed && typeof parsed === "object" ? parsed : {};
       } catch (e) {
         if (e instanceof Deno.errors.NotFound) continue; // try the next path
@@ -76,7 +76,7 @@ export class FileCredentialStore implements CredentialStore {
     return {};
   }
 
-  private async writeAll(all: Record<string, CloudCredentials>): Promise<void> {
+  private async writeAll(all: Record<string, ProjectCredentials>): Promise<void> {
     await Deno.mkdir(this.dir, { recursive: true, mode: 0o700 });
     // Tighten the dir even if it pre-existed with looser perms (no-op on Windows).
     try {
@@ -93,12 +93,12 @@ export class FileCredentialStore implements CredentialStore {
     await Deno.rename(tmp, this.path);
   }
 
-  async load(apiUrl: string): Promise<CloudCredentials | null> {
+  async load(apiUrl: string): Promise<ProjectCredentials | null> {
     const all = await this.readAll();
     return all[keyFor(apiUrl)] ?? null;
   }
 
-  async save(apiUrl: string, creds: CloudCredentials): Promise<void> {
+  async save(apiUrl: string, creds: ProjectCredentials): Promise<void> {
     const all = await this.readAll();
     all[keyFor(apiUrl)] = creds;
     await this.writeAll(all);

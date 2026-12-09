@@ -11,8 +11,8 @@ import { flat, phase } from "./task_docs.ts";
  * cli#742 — an item with no creation time (its `created:` line reads `-`) is passed to
  * wip-audit.sh as `<n>` alone. That rule has one home, the script's header; every
  * path an agent can take to `12@—` must lead it there without restating it. The
- * usage line reaches every render, including a Cloud backlog with local specs,
- * whose `plan` renders no `spec-backend=cloud` block; implement's Cloud block is
+ * usage line reaches every render, including a Specnaut Project backlog with local specs,
+ * whose `plan` renders no `spec-backend=project` block; implement's Specnaut Project block is
  * told before its call, because that block stops on any non-zero exit.
  */
 
@@ -59,30 +59,33 @@ Deno.test("the header is still the rule's one home", () => {
   }
 });
 
-Deno.test("implement on Cloud specs is pointed at the header before it calls the script", () => {
-  const cloud = renderSpecBackend(phase("implement").content, "cloud");
-  const pointer = cloud.indexOf("the header of `wip-audit.sh` says what to pass");
-  const call = cloud.indexOf("`bash .specnaut/scripts/bash/wip-audit.sh <task>@<epoch>`");
-  assert(pointer >= 0, "implement's Cloud block lost the pointer");
+Deno.test("implement on Specnaut Project specs is pointed at the header before it calls the script", () => {
+  const project = renderSpecBackend(phase("implement").content, "project");
+  const pointer = project.indexOf("the header of `wip-audit.sh` says what to pass");
+  const call = project.indexOf("`bash .specnaut/scripts/bash/wip-audit.sh <task>@<epoch>`");
+  assert(pointer >= 0, "implement's Specnaut Project block lost the pointer");
   assert(call > pointer, "the pointer must come before the call, which stops on a non-zero exit");
   assertStringIncludes(
-    cloud,
+    project,
     "If its items file's `created:` line reads `-`, the header of `wip-audit.sh`",
   );
 });
 
-Deno.test("every harness and option set ships the pointer, Cloud backlog with local specs included", () => {
-  let cloudBacklogLocalSpecs = 0;
+Deno.test("every harness and option set ships the pointer, Specnaut Project backlog with local specs included", () => {
+  let projectBacklogLocalSpecs = 0;
   for (const h of HARNESSES) {
     for (const opts of everyBundleOption()) {
       const tag = `${h.key}/${JSON.stringify(opts)}`;
       const script = h.mapBundle(CORE_BUNDLE, opts)[".specnaut/scripts/bash/wip-audit.sh"];
       assert(script, `${tag}: wip-audit.sh missing`);
       assert((script.content ?? "").includes(POINTER), `${tag}: no pointer in the usage output`);
-      if (opts.backlogBackend === "cloud" && opts.specBackend === "local") {
-        cloudBacklogLocalSpecs++;
+      if (opts.backlogBackend === "project" && opts.specBackend === "local") {
+        projectBacklogLocalSpecs++;
       }
     }
   }
-  assert(cloudBacklogLocalSpecs > 0, "no Cloud-backlog, local-spec combination was checked");
+  assert(
+    projectBacklogLocalSpecs > 0,
+    "no Specnaut Project-backlog, local-spec combination was checked",
+  );
 });

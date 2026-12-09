@@ -28,10 +28,10 @@ function lockWith(specBackend: InstalledLock["specBackend"]): InstalledLock {
   };
 }
 
-Deno.test("serializeLock emits spec_backend and parseLock round-trips it (cloud)", () => {
-  const yaml = serializeLock(lockWith("cloud"));
-  assertEquals(yaml.includes("spec_backend: cloud"), true);
-  assertEquals(parseLock(yaml).specBackend, "cloud");
+Deno.test("serializeLock emits spec_backend and parseLock round-trips it (project)", () => {
+  const yaml = serializeLock(lockWith("project"));
+  assertEquals(yaml.includes("spec_backend: project"), true);
+  assertEquals(parseLock(yaml).specBackend, "project");
 });
 
 Deno.test("serializeLock round-trips spec_backend: local", () => {
@@ -49,14 +49,14 @@ entries: {}
   assertEquals(parseLock(v2).specBackend, "local");
 });
 
-Deno.test("parseLock accepts spec_backend: cloud", () => {
+Deno.test("parseLock accepts spec_backend: project", () => {
   const v2 = `version: 2
 harness: claude
-spec_backend: cloud
+spec_backend: project
 templates_version: 0.7.0
 entries: {}
 `;
-  assertEquals(parseLock(v2).specBackend, "cloud");
+  assertEquals(parseLock(v2).specBackend, "project");
 });
 
 Deno.test("parseLock falls back to local on an unknown spec_backend value", () => {

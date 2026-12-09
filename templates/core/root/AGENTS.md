@@ -177,10 +177,10 @@ in `.specnaut/backlog-config.yml`.
 The backlog is managed through the `task` skill — GitLab Issues, configured in
 `.specnaut/backlog-config.yml`.
 <!-- END: backend=gitlab -->
-<!-- BEGIN: backend=cloud -->
-The backlog is managed through the `task` skill — Specnaut Cloud, configured in
+<!-- BEGIN: backend=project -->
+The backlog is managed through the `task` skill — Specnaut Project, configured in
 `.specnaut/backlog-config.yml`.
-<!-- END: backend=cloud -->
+<!-- END: backend=project -->
 
 **Backlog references** follow the `backlog-reference-contract` skill — read it; never restate it here.
 

@@ -23,7 +23,7 @@ Enhanced fork of [`specify` CLI](https://github.com/github/spec-kit), distribute
 
 **Harnesses:** claude, cursor, codex, copilot, opencode, antigravity — all share `templates/core/` content, mapped per-harness by an adapter.
 
-**Different from upstream Spec Kit:** auto-chained pipeline (`/task plan` chains all phases); dedicated `review` phase after implement; backlog as product source of truth via `product-owner` agent (backends: local, github, gitlab, cloud); Claude Code plugin distribution (the `specnaut-cockpit` plugin from the `specnaut-marketplace` marketplace).
+**Different from upstream Spec Kit:** auto-chained pipeline (`/task plan` chains all phases); dedicated `review` phase after implement; backlog as product source of truth via `product-owner` agent (backends: local, github, gitlab, project); Claude Code plugin distribution (the `specnaut-cockpit` plugin from the `specnaut-marketplace` marketplace).
 
 **Bundled agents:** product-owner, developer, code-reviewer, security-expert, specnaut-guide, architect-expert, performance-expert, accessibility-expert, dependency-expert.
 

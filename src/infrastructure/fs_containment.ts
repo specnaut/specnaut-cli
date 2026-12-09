@@ -17,7 +17,7 @@ export { resolveTarget } from "./fs_link_walk.ts";
  * needs `Deno.realPath`, and it is a module of its own rather than a function
  * inside `DenoFsWriter` for one reason: **seven other adapters have to ask the
  * same question.** `FsLockStore`, `FsUpgradeMarkerStore`, `FsPreserveStore`,
- * `SpecCacheWriter`, the backlog-config stub and the cloud-config writer all
+ * `SpecCacheWriter`, the backlog-config stub and the project-config writer all
  * build paths under a project directory and none of them has any business
  * importing the bundle writer to find out whether a path is safe.
  *

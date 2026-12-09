@@ -4,7 +4,7 @@ import type { CoreEntry } from "../../../src/domain/core_bundle.ts";
 import type { BundleOptions } from "../../../src/application/bundle_options.ts";
 
 // Spec 021 — applySpecAutogen gates the `spec-autogen=on` guidance in the
-// backlog skill on `specAutogen && specBackend === "cloud"`, and leaves every
+// backlog skill on `specAutogen && specBackend === "project"`, and leaves every
 // other category (and toggled-off render) untouched.
 
 const skillContent = [
@@ -24,17 +24,17 @@ function backlogSkill(): CoreEntry {
   };
 }
 
-function opts(specBackend: "local" | "cloud", specAutogen?: boolean): BundleOptions {
-  return { backlogBackend: "cloud", versionScheme: "semver", specBackend, specAutogen };
+function opts(specBackend: "local" | "project", specAutogen?: boolean): BundleOptions {
+  return { backlogBackend: "project", versionScheme: "semver", specBackend, specAutogen };
 }
 
-Deno.test("applySpecAutogen keeps the guidance only when specAutogen && cloud", () => {
+Deno.test("applySpecAutogen keeps the guidance only when specAutogen && project", () => {
   assertEquals(
-    applySpecAutogen(backlogSkill(), opts("cloud", true)).content.includes("AUTOGEN"),
+    applySpecAutogen(backlogSkill(), opts("project", true)).content.includes("AUTOGEN"),
     true,
   );
   assertEquals(
-    applySpecAutogen(backlogSkill(), opts("cloud", false)).content.includes("AUTOGEN"),
+    applySpecAutogen(backlogSkill(), opts("project", false)).content.includes("AUTOGEN"),
     false,
   );
   assertEquals(
@@ -42,7 +42,10 @@ Deno.test("applySpecAutogen keeps the guidance only when specAutogen && cloud", 
     false,
   );
   // Absent toggle defaults to off.
-  assertEquals(applySpecAutogen(backlogSkill(), opts("cloud")).content.includes("AUTOGEN"), false);
+  assertEquals(
+    applySpecAutogen(backlogSkill(), opts("project")).content.includes("AUTOGEN"),
+    false,
+  );
 });
 
 Deno.test("applySpecAutogen only transforms `backlog-skill` entries; other categories pass through", () => {
@@ -55,5 +58,5 @@ Deno.test("applySpecAutogen only transforms `backlog-skill` entries; other categ
   };
   // A phase entry with the same markers is returned content-untouched even when
   // the toggle would otherwise strip the block.
-  assertEquals(applySpecAutogen(phase, opts("cloud", false)).content, skillContent);
+  assertEquals(applySpecAutogen(phase, opts("project", false)).content, skillContent);
 });

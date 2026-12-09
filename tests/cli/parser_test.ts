@@ -141,9 +141,9 @@ Deno.test("parseArgs init without --force defaults to false", () => {
   if (result.kind === "init") assertEquals(result.force, false);
 });
 
-Deno.test("parseArgs init --spec-backend cloud|local is captured; absent → null", () => {
-  const cloud = parseArgs(["init", "demo", "--spec-backend", "cloud"]);
-  if (cloud.kind === "init") assertEquals(cloud.specBackend, "cloud");
+Deno.test("parseArgs init --spec-backend project|local is captured; absent → null", () => {
+  const project = parseArgs(["init", "demo", "--spec-backend", "project"]);
+  if (project.kind === "init") assertEquals(project.specBackend, "project");
   const local = parseArgs(["init", "demo", "--spec-backend", "local"]);
   if (local.kind === "init") assertEquals(local.specBackend, "local");
   const none = parseArgs(["init", "demo"]);

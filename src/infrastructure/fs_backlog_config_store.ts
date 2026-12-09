@@ -1,15 +1,18 @@
 import { dirname, join } from "@std/path";
 import { assertInsideProject, resolveProjectRoot } from "./fs_containment.ts";
-import { parseCloudConfig, renderCloudConfig } from "../domain/cloud/cloud_config.ts";
-import type { CloudConfig } from "../domain/cloud/cloud_config.ts";
-import type { BacklogConfigStore, CloudConfigStore } from "../application/backlog_config_ports.ts";
+import { parseProjectConfig, renderProjectConfig } from "../domain/project/project_config.ts";
+import type { ProjectConfig } from "../domain/project/project_config.ts";
+import type {
+  BacklogConfigStore,
+  ProjectConfigStore,
+} from "../application/backlog_config_ports.ts";
 
 /**
  * A `backlog-config.yml` that exists but cannot be read. Distinct from absent:
- * the cloud commands report it and exit 1 instead of "not Cloud-linked".
+ * the project commands report it and exit 1 instead of "not Specnaut Project-linked".
  */
-export class CloudConfigUnreadable extends Error {
-  override name = "CloudConfigUnreadable";
+export class ProjectConfigUnreadable extends Error {
+  override name = "ProjectConfigUnreadable";
 }
 
 /**
@@ -17,26 +20,26 @@ export class CloudConfigUnreadable extends Error {
  * `FsLockStore`: the store owns the path, the containment guard in front of
  * every write, and the rule that only `NotFound` means "absent".
  */
-export class FsBacklogConfigStore implements BacklogConfigStore, CloudConfigStore {
+export class FsBacklogConfigStore implements BacklogConfigStore, ProjectConfigStore {
   configPath(projectDir: string): string {
     return join(projectDir, ".specnaut", "backlog-config.yml");
   }
 
-  async readCloudConfig(projectDir: string): Promise<CloudConfig | null> {
+  async readProjectConfig(projectDir: string): Promise<ProjectConfig | null> {
     let text: string;
     try {
       text = await Deno.readTextFile(this.configPath(projectDir));
     } catch (err) {
       if (err instanceof Deno.errors.NotFound) return null;
-      throw new CloudConfigUnreadable(
+      throw new ProjectConfigUnreadable(
         `cannot read .specnaut/backlog-config.yml: ${err instanceof Error ? err.message : err}`,
       );
     }
-    return parseCloudConfig(text);
+    return parseProjectConfig(text);
   }
 
-  async writeCloudConfig(projectDir: string, apiUrl: string, projectKey: string): Promise<void> {
-    await this.write(projectDir, renderCloudConfig(apiUrl, projectKey));
+  async writeProjectConfig(projectDir: string, apiUrl: string, projectKey: string): Promise<void> {
+    await this.write(projectDir, renderProjectConfig(apiUrl, projectKey));
   }
 
   async writeStubIfAbsent(projectDir: string, stub: string): Promise<boolean> {

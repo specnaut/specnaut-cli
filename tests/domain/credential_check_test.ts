@@ -1,12 +1,12 @@
 import { assertEquals, assertThrows } from "@std/assert";
 import { CORE_BUNDLE } from "../../src/templates_bundle.ts";
-import { PATTERNS } from "./cloud_patterns_fixture.ts";
+import { PATTERNS } from "./project_patterns_fixture.ts";
 import {
   compilePatterns,
   credentialKind,
   CredentialRefused,
   refuseCredentials,
-} from "../../src/domain/cloud/credential_check.ts";
+} from "../../src/domain/project/credential_check.ts";
 import {
   AFTER_ESCAPE,
   AUTH_PROSE,
@@ -19,7 +19,7 @@ import {
 } from "../scripts/secret_samples.ts";
 
 /**
- * The check the binary runs over text it sends to Specnaut Cloud. Its samples are the
+ * The check the binary runs over text it sends to Specnaut Project. Its samples are the
  * ones `text_refusal_test.ts` proves the bash scan against: one list, two readers of
  * one pattern file, so the two cannot drift apart unseen.
  */
@@ -40,14 +40,14 @@ Deno.test("in the scan's mode every secret sample is refused, as the bash scan r
   }
 });
 
-Deno.test("for Cloud, every secret sample is refused but a header with no token after it", () => {
+Deno.test("for Specnaut Project, every secret sample is refused but a header with no token after it", () => {
   for (const sample of SECRET_SAMPLES) {
     const refused = credentialKind(`see ${sample} here`, PATTERNS) !== null;
     assertEquals(refused, !NAMED_ONLY.includes(sample), sample);
   }
 });
 
-Deno.test("for Cloud, prose about authentication passes and a token-shaped value does not", () => {
+Deno.test("for Specnaut Project, prose about authentication passes and a token-shaped value does not", () => {
   for (const prose of AUTH_PROSE) assertEquals(credentialKind(prose, PATTERNS), null, prose);
   for (const sample of TOKEN_VALUED) {
     assertEquals(credentialKind(`see ${sample} here`, PATTERNS), "assignment", sample);

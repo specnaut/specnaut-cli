@@ -107,7 +107,7 @@ const BACKENDS: ReadonlyArray<readonly string[]> = [
   ["local"],
   ["github", "--backlog-url", "https://github.com/orgs/example/projects/1"],
   ["gitlab", "--backlog-url", "https://gitlab.com/example/project"],
-  ["cloud"],
+  ["project"],
 ];
 
 async function scaffold(harness: string, backend: readonly string[]): Promise<string> {

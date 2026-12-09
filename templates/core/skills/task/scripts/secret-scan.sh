@@ -10,7 +10,7 @@
 #   hidden        an HTML comment, an invisible or control character and a CR (CRLF line
 #                 ending or bare) are removed; a link-reference definition is escaped
 #   quick-action  a line opening with `/` and a letter gets a `\` before the slash, unless
-#                 `.specnaut/installed.lock` names the backend as github, local or cloud:
+#                 `.specnaut/installed.lock` names the backend as github, local or project:
 #                 GitLab runs such a line as a command with the writer's token
 # The agent can clean both itself, so neither stops a write (cli#866). `--no-clean` judges
 # and changes nothing — an append's old body is not the agent's to rewrite — and refuses them.
@@ -78,7 +78,7 @@ quick_actions_on() {
   [ -r "$LOCK" ] || return 0
   # A trailing CR (a CRLF checkout) is blank space to [[:space:]]; no pipe, so
   # no early exit of grep can turn a match into a failure under pipefail.
-  ! LC_ALL=C grep -Eq "^backlog_backend:[[:space:]]*[\"']?(github|local|cloud)[\"']?[[:space:]]*\$" "$LOCK"
+  ! LC_ALL=C grep -Eq "^backlog_backend:[[:space:]]*[\"']?(github|local|project)[\"']?[[:space:]]*\$" "$LOCK"
 }
 
 # shellcheck source=../../../specnaut/scripts/bash/_report_text.sh

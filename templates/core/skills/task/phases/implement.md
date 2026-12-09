@@ -8,8 +8,8 @@ $ARGUMENTS
 
 ## Before the first line
 
-<!-- BEGIN: spec-backend=cloud -->
-**Cloud spec setup** — the spec lives on SpecNaut Cloud and `/task plan` created no branch.
+<!-- BEGIN: spec-backend=project -->
+**Specnaut Project spec setup** — the spec lives on Specnaut Project and `/task plan` created no branch.
 `<task>` is the item `plan` handed on, else the whole-number `linked_issue` of HEAD's committed
 `.specnaut/feature.json` when `wip-audit.sh` (below) prints `ACTIVE` for it at HEAD's tip — a link
 HEAD's own commits set, never one inherited from the base; otherwise nothing names a plan: run
@@ -43,7 +43,7 @@ materialised `1-plan.md` is repaired as that file says, never built over. Then t
   names its repair).
 
 Read the pulled `1-plan.md` — the brief, or the full plan. Then:
-<!-- END: spec-backend=cloud -->
+<!-- END: spec-backend=project -->
 <!-- BEGIN: spec-backend=local -->
 Run `.specnaut/scripts/bash/check-prerequisites.sh --json` for the feature directory, and read its
 `plan.md` — the brief, or the full plan. A non-zero exit takes the `Repair:` it prints (`SKILL.md`

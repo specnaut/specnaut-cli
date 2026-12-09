@@ -57,8 +57,8 @@ With `--issue <N>`, move the card to `In progress` next — the backend's **move
 given, else of `<N>`; a child's own card moves when the loop reaches it. A failed move is reported;
 it never stops the plan. One feature per invocation.
 <!-- END: spec-backend=local -->
-<!-- BEGIN: spec-backend=cloud -->
-This project stores specifications on SpecNaut Cloud. Do **NOT** create a git branch, and do
+<!-- BEGIN: spec-backend=project -->
+This project stores specifications on Specnaut Project. Do **NOT** create a git branch, and do
 **NOT** write `.specnaut/feature.json` or any `.specnaut/specs/<n>/` file here — `implement`
 creates the branch and links it.
 
@@ -67,9 +67,9 @@ creates the branch and links it.
 2. Write the planning document to the gitignored cache as the `plan` step:
    `.specnaut/specs/.cache/<task>/1-plan.md`. Step 8 pushes it.
 
-**Parallel authoring:** cloud `plan` creates no branch and writes no shared state, so several
+**Parallel authoring:** Specnaut Project `plan` creates no branch and writes no shared state, so several
 features can be planned concurrently — one `plan` per task, each pushed independently.
-<!-- END: spec-backend=cloud -->
+<!-- END: spec-backend=project -->
 
 ### 3. Read the ground truth first
 
@@ -183,17 +183,17 @@ git add .specnaut/specs/<feature-dir>/ .specnaut/feature.json && git commit -m "
 
 Commit before handing off: a worktree runs off committed HEAD.
 <!-- END: spec-backend=local -->
-<!-- BEGIN: spec-backend=cloud -->
+<!-- BEGIN: spec-backend=project -->
 `specnaut spec push <task>` sends the plan with its audits and answers; `implement` pulls it, and
 a pull replaces the cache. It runs here, before the run ends or hands off; a non-zero push takes
 the fix its message names and runs once more, and nothing is invoked over a second failure.
 
 When `phases/plan-reentry.md` adopted a branch, record the plan now approved — the one pushed here —
-as the cloud returns it: `specnaut spec pull <task>` again, a non-zero exit repaired as there; when
+as Specnaut Project returns it: `specnaut spec pull <task>` again, a non-zero exit repaired as there; when
 `git hash-object .specnaut/specs/.cache/<task>/1-plan.md` is not `feature.json`'s `plan_blob`, set
 it, and with nothing else staged (`git diff --cached --quiet`), `git add .specnaut/feature.json &&
 git commit -m "plan(<task>): the approved plan"`.
-<!-- END: spec-backend=cloud -->
+<!-- END: spec-backend=project -->
 
 Then **invoke `implement` yourself, in the same turn as the plan report** — your own next action,
 not a command printed for anyone. Whether anything stops here is `phases/auto-chain.md`'s to say.

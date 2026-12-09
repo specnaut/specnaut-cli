@@ -1,14 +1,14 @@
 import { assertEquals } from "@std/assert";
 import { PULL_STALE_CACHE, runSpec, type SpecDeps } from "../../src/cli/handlers/spec_handler.ts";
-import { makeSpecSession, SpecSession } from "../../src/domain/cloud/spec_session.ts";
-import type { SpecClient } from "../../src/domain/cloud/spec_client.ts";
+import { makeSpecSession, SpecSession } from "../../src/domain/project/spec_session.ts";
+import type { SpecClient } from "../../src/domain/project/spec_client.ts";
 import { SpecCacheWriter } from "../../src/infrastructure/spec/spec_cache_writer.ts";
-import { type CloudClient, type FetchFn, PATTERNS } from "../domain/cloud_patterns_fixture.ts";
-import type { CredentialStore } from "../../src/domain/cloud/credentials.ts";
+import { type FetchFn, PATTERNS, type ProjectClient } from "../domain/project_patterns_fixture.ts";
+import type { CredentialStore } from "../../src/domain/project/credentials.ts";
 import type { SpecBackend } from "../../src/domain/installed_lock.ts";
 
 // Spec 020 / US3 + US4 — the full author → pull → edit → push loop through the
-// `spec` handler: `pull` materialises the cloud spec into the gitignored cache,
+// `spec` handler: `pull` materialises the project spec into the gitignored cache,
 // an edit to a cached tab is picked up by `push`, and untouched tabs are carried
 // through unchanged (upsert-only). Also covers the local-backend gate + the
 // offline cache-reuse fallback (FR-008).
@@ -24,12 +24,12 @@ const stubStore: CredentialStore = {
 
 function sessionWith(fetchFn: FetchFn): SpecSession {
   return makeSpecSession({
-    config: { apiUrl: API, projectKey: "CLOUD" },
+    config: { apiUrl: API, projectKey: "PROJECT" },
     store: stubStore,
     fetchFn,
     patterns: PATTERNS,
     // The test deployment is named by the environment, so the headless token may go there.
-    env: (k) => ({ SPECNAUT_CLOUD_TOKEN: "headless-token", SPECNAUT_CLOUD_API_URL: API })[k],
+    env: (k) => ({ SPECNAUT_PROJECT_TOKEN: "headless-token", SPECNAUT_PROJECT_API_URL: API })[k],
   })!;
 }
 
@@ -40,7 +40,7 @@ function deps(over: Partial<SpecDeps>): { deps: SpecDeps; out: string[]; err: st
     out: (s) => out.push(s),
     err: (s) => err.push(s),
     projectDir: "/nonexistent",
-    readSpecBackend: () => Promise.resolve("cloud" as SpecBackend),
+    readSpecBackend: () => Promise.resolve("project" as SpecBackend),
     buildSession: () => Promise.resolve(null),
     cache: new SpecCacheWriter(),
     ...over,
@@ -57,7 +57,7 @@ async function withTmp(fn: (dir: string) => Promise<void>) {
   }
 }
 
-Deno.test("edit a materialised tab → push → cloud reflects it; untouched tabs preserved", async () => {
+Deno.test("edit a materialised tab → push → project reflects it; untouched tabs preserved", async () => {
   await withTmp(async (dir) => {
     const pushBodies: string[] = [];
     // GET for the pull; PUT captures the pushed payload for the push.
@@ -117,7 +117,7 @@ Deno.test("edit a materialised tab → push → cloud reflects it; untouched tab
   });
 });
 
-Deno.test("spec pull with no spec on Cloud reports cleanly (exit 0, not a crash)", async () => {
+Deno.test("spec pull with no spec on Specnaut Project reports cleanly (exit 0, not a crash)", async () => {
   await withTmp(async (dir) => {
     const session = sessionWith(
       (() =>
@@ -135,10 +135,10 @@ Deno.test("spec pull with no spec on Cloud reports cleanly (exit 0, not a crash)
 Deno.test("spec commands under the local backend exit 1 with a clear message", async () => {
   const { deps: d, err } = deps({ readSpecBackend: () => Promise.resolve("local" as SpecBackend) });
   assertEquals(await runSpec({ kind: "spec", sub: "pull", task: 1, apiUrl: null }, d), 1);
-  assertEquals(err.join("\n").includes("cloud-backend commands"), true);
+  assertEquals(err.join("\n").includes("project-backend commands"), true);
 });
 
-Deno.test("spec pull falls back to an existing cache when Cloud is unreachable (FR-008)", async () => {
+Deno.test("spec pull falls back to an existing cache when Specnaut Project is unreachable (FR-008)", async () => {
   await withTmp(async (dir) => {
     const cache = new SpecCacheWriter();
     // Seed a prior cache, then simulate a network failure on the fresh pull.
@@ -150,7 +150,7 @@ Deno.test("spec pull falls back to an existing cache when Cloud is unreachable (
       buildSession: () => Promise.resolve(session),
     });
     // Its own exit, not a fresh pull's 0: a push from this cache would
-    // overwrite every tab on Cloud with what may be stale (cli#732).
+    // overwrite every tab on Specnaut Project with what may be stale (cli#732).
     assertEquals(
       await runSpec({ kind: "spec", sub: "pull", task: 154, apiUrl: null }, d),
       PULL_STALE_CACHE,
@@ -178,7 +178,7 @@ Deno.test("spec pull with a broken connection and NO cache exits 5 with an actio
   });
 });
 
-// cli#733 — the fallback is for an unreachable Cloud only. An answer Cloud gave
+// cli#733 — the fallback is for an unreachable Specnaut Project only. An answer Specnaut Project gave
 // is not "unreachable": with a cache present it still exits 5, the cache untouched.
 // cli#734: an unlisted 4xx (400, 429) is an answer too, never "transient".
 for (const status of [400, 401, 403, 409, 422, 429]) {
@@ -225,11 +225,11 @@ Deno.test("spec pull answered 503 with a cache present is unreachable: the stale
 });
 
 // cli#734 — through the real refresh path: an expired token whose refresh cannot
-// reach Cloud, or meets a failing one, is unreachable — exit 6 — and the stored
+// reach Specnaut Project, or meets a failing one, is unreachable — exit 6 — and the stored
 // credentials survive it for the next attempt.
 for (
   const [why, refresh] of [
-    ["cannot reach Cloud", () => Promise.reject(new TypeError("offline"))],
+    ["cannot reach Specnaut Project", () => Promise.reject(new TypeError("offline"))],
     ["meets a 503", () => Promise.resolve(new Response("{}", { status: 503 }))],
   ] as const
 ) {
@@ -246,7 +246,7 @@ for (
       const fetchFn = ((url: string) =>
         url.endsWith("/auth/refresh") ? refresh() : Promise.reject(new Error(url))) as FetchFn;
       const session = makeSpecSession({
-        config: { apiUrl: API, projectKey: "CLOUD" },
+        config: { apiUrl: API, projectKey: "PROJECT" },
         store,
         fetchFn,
         env: () =>
@@ -270,11 +270,11 @@ Deno.test("spec pull whose token provider throws a TypeError is no network failu
   await withTmp(async (dir) => {
     const cache = new SpecCacheWriter();
     await cache.write(dir, 154, [{ key: "specify", name: "Specify", order: 1, body: "cached" }]);
-    // A bug in the provider, not Cloud unreachable: it must not take the stale cache.
+    // A bug in the provider, not Specnaut Project unreachable: it must not take the stale cache.
     const session = new SpecSession({
-      projectKey: "CLOUD",
+      projectKey: "PROJECT",
       client: {} as SpecClient,
-      cloudClient: {} as CloudClient,
+      projectClient: {} as ProjectClient,
       token: () => Promise.reject(new TypeError("undefined is not a function")),
     });
     const { deps: d, err } = deps({

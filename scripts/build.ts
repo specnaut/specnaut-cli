@@ -60,7 +60,7 @@ export const TARGETS: Target[] = [
 ];
 
 // Permissions baked into the binary. `--allow-net` is unscoped (no host
-// allowlist) on purpose: the Cloud backend (`specnaut cloud login`, backlog
+// allowlist) on purpose: the Specnaut Project backend (`specnaut project login`, backlog
 // sync) talks to a USER-CONFIGURABLE API host — the `api.specnaut.com`
 // default, an `--api-url` flag for dev / self-hosted, or an `api_url` in
 // `.specnaut/backlog-config.yml`. A compile-time host allowlist cannot know
@@ -76,7 +76,7 @@ export const PERMISSIONS = [
   "--allow-run",
   "--allow-env",
   "--allow-net",
-  // OS-native keychain for Cloud credentials (#360) reaches the platform secret
+  // OS-native keychain for Specnaut Project credentials (#360) reaches the platform secret
   // store via Deno FFI. If withheld, the keychain backends throw
   // PermissionDenied and credential storage degrades to the 0600 file fallback.
   "--allow-ffi",

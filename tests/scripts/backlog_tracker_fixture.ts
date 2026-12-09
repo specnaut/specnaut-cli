@@ -1,13 +1,13 @@
 import { fromFileUrl, join } from "@std/path";
 import { bashFile } from "./bash_file.ts";
-import { CLOUD, GH_ISSUES, GL_ISSUES, GL_PAGE_2 } from "./backlog_tracker_answers.ts";
+import { GH_ISSUES, GL_ISSUES, GL_PAGE_2, PROJECT } from "./backlog_tracker_answers.ts";
 
 export { TRACKER_TEXT } from "./backlog_tracker_answers.ts";
 
 /**
  * One backend's backlog scripts installed the way `init` lays them out —
  * flat, at `.specnaut/scripts/backlog/` — with the tracker CLIs they call
- * (`gh`, `glab`, `curl`, `specnaut cloud token`) replaced on PATH by stand-ins
+ * (`gh`, `glab`, `curl`, `specnaut project token`) replaced on PATH by stand-ins
  * that record every argv to `calls.log` and answer just enough for a script to
  * go on. What a test reads back is what reached the tracker, not what the
  * script meant to send.
@@ -16,7 +16,7 @@ export { TRACKER_TEXT } from "./backlog_tracker_answers.ts";
 export const SCRIPTS = fromFileUrl(
   new URL("../../templates/core/skills/task/scripts/", import.meta.url),
 );
-export const BACKENDS = ["github", "gitlab", "local", "cloud"] as const;
+export const BACKENDS = ["github", "gitlab", "local", "project"] as const;
 /** The spec family's shared helpers (`jq_lf`, the secret scan), which a shared backlog script sources. */
 const BASH = fromFileUrl(new URL("../../templates/core/specnaut/scripts/bash/", import.meta.url));
 export type Backend = typeof BACKENDS[number];
@@ -24,7 +24,7 @@ export type Backend = typeof BACKENDS[number];
 const CONFIG: Record<Backend, string | null> = {
   github: 'repo: "acme/my-app"\nproject_number: 7\n',
   gitlab: "host: https://gitlab.example.com\nproject_id: acme/my-app\n",
-  cloud: 'backend: cloud\napi_url: "http://127.0.0.1:9"\nproject_key: K\n',
+  project: 'backend: project\napi_url: "http://127.0.0.1:9"\nproject_key: K\n',
   local: null,
 };
 
@@ -48,7 +48,9 @@ for a in "$@"; do
   prev=$a
 done`;
 
-const [TASK, TASKS, KIDS] = [CLOUD.task, CLOUD.tasks, CLOUD.children].map((a) => JSON.stringify(a));
+const [TASK, TASKS, KIDS] = [PROJECT.task, PROJECT.tasks, PROJECT.children].map((a) =>
+  JSON.stringify(a)
+);
 const FAKES: Record<string, string> = {
   // An answer carries every field, asked for or not: what the session sees is
   // what the command's own --jq keeps, applied here as gh applies it. gh's --jq
@@ -85,15 +87,15 @@ case "$1 \${2:-}" in
   *) echo '{}' ;;
 esac`,
   // request.sh hands the Authorization header on stdin and reads the status code from the last
-  // line (-w '\\n%{http_code}'). A task read's body is FAKE_OLD_BODY; Cloud omits an empty one.
+  // line (-w '\\n%{http_code}'). A task read's body is FAKE_OLD_BODY; Specnaut Project omits an empty one.
   curl: `${LOG}
 cat >/dev/null
 url=""
 for a in "$@"; do case $a in http*) url=$a ;; esac; done
 case $url in
-  *'/activity?'*) ans='${JSON.stringify(CLOUD.activity)}' ;;
-  *'/columns?'*) ans='${JSON.stringify(CLOUD.columns)}' ;;
-  *'/labels?'*) ans='${JSON.stringify(CLOUD.labels)}' ;;
+  *'/activity?'*) ans='${JSON.stringify(PROJECT.activity)}' ;;
+  *'/columns?'*) ans='${JSON.stringify(PROJECT.columns)}' ;;
+  *'/labels?'*) ans='${JSON.stringify(PROJECT.labels)}' ;;
   *'/tasks?'*'&number='*) ans=$(MSYS2_ARG_CONV_EXCL='*' jq -cn --argjson t '${TASK}' --arg b "\${FAKE_OLD_BODY-}" 'if $b == "" then $t else $t | .task.body = $b end') ;;
   *'/tasks?'*) ans='${TASKS}'; case $url in *'&parentNumber=2'*) ans='${KIDS}' ;; esac ;;
   *) ans='{"ok":true,"task":{"key":"K-5","number":5}}' ;;

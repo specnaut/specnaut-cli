@@ -175,7 +175,7 @@ Deno.test("plan-check.sh --number and --id print an identifier only when it matc
   }));
 
 Deno.test("plan-check.sh --columns prints the columns once every id is checked, a name outside its set as -", () =>
-  inProject("cloud", async (p) => {
+  inProject("project", async (p) => {
     const cols = (c: unknown[]) =>
       p.write("w/columns.json", JSON.stringify({ ok: true, columns: c }));
     await cols([...COLUMNS.columns, { id: "c4", order: 4, name: "Odd\u0007name" }]);
@@ -190,8 +190,8 @@ Deno.test("plan-check.sh --columns prints the columns once every id is checked, 
     assertEquals([bad.code, bad.stdout], [1, ""]);
   }));
 
-Deno.test("plan-check.sh on Cloud: a move needs a listed column other than the done one; a label line any task", () =>
-  inProject("cloud", async (p) => {
+Deno.test("plan-check.sh on Specnaut Project: a move needs a listed column other than the done one; a label line any task", () =>
+  inProject("project", async (p) => {
     const lines = [
       { op: "move", target: 5, status: "Ready" },
       { op: "move", target: 5, status: "Done" },
@@ -328,8 +328,8 @@ Deno.test("plan-check.sh on GitLab refuses a label holding ::, a scoped label th
     ]);
   }));
 
-Deno.test("plan-check.sh on Cloud reads a column's order only as a number", () =>
-  inProject("cloud", async (p) => {
+Deno.test("plan-check.sh on Specnaut Project reads a column's order only as a number", () =>
+  inProject("project", async (p) => {
     await p.write(
       "w/columns.json",
       JSON.stringify({ ok: true, columns: [{ id: "c1", order: "1", name: "Ready" }] }),
@@ -352,12 +352,12 @@ Deno.test("plan-check.sh --number gives no verdict when it cannot write the boun
   }));
 
 /**
- * A Cloud board names its own columns: a move is checked against the names its columns answer
+ * A Specnaut Project board names its own columns: a move is checked against the names its columns answer
  * lists, as listed, never against the four GitHub names — a board with other names, or with the
  * same names in another letter case, can still receive every move but the one to its done column.
  */
-Deno.test("plan-check.sh on Cloud: a move goes to any column the board lists, by its own name, never the done one", () =>
-  inProject("cloud", async (p) => {
+Deno.test("plan-check.sh on Specnaut Project: a move goes to any column the board lists, by its own name, never the done one", () =>
+  inProject("project", async (p) => {
     const board = (names: string[]) =>
       JSON.stringify({
         ok: true,

@@ -6,7 +6,7 @@ import {
 } from "../domain/backlog_strategies/kanban_url_parser.ts";
 import { selectInteractive, type SelectIO } from "./select.ts";
 
-export const DEFAULT_BACKLOG_BACKEND: BacklogBackend = "cloud";
+export const DEFAULT_BACKLOG_BACKEND: BacklogBackend = "project";
 
 /** Suffix on the default backend's line — signals it's the recommended pick. */
 const RECOMMENDED_MARKER = " — recommended (default)";

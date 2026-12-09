@@ -53,9 +53,9 @@ manual)
 <!-- BEGIN: backend=gitlab -->
 - Product backlog: GitLab Issues, configured in `.specnaut/backlog-config.yml`.
 <!-- END: backend=gitlab -->
-<!-- BEGIN: backend=cloud -->
-- Product backlog: Specnaut Cloud, configured in `.specnaut/backlog-config.yml`.
-<!-- END: backend=cloud -->
+<!-- BEGIN: backend=project -->
+- Product backlog: Specnaut Project, configured in `.specnaut/backlog-config.yml`.
+<!-- END: backend=project -->
 - Project conventions: `AGENTS.md` at project root.
 
 Read the constitution and AGENTS.md before starting any significant work.

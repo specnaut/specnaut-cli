@@ -105,7 +105,7 @@ smoke-task.sh
 smoke-backlog-local.sh
 smoke-backlog-github.sh
 smoke-backlog-gitlab.sh
-smoke-backlog-cloud.sh
+smoke-backlog-project.sh
 smoke-hooks.sh
 smoke-backlog-prereqs.sh
 smoke-picker.sh

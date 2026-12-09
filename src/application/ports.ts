@@ -207,28 +207,28 @@ export interface PluginDetector {
 
 /**
  * Backend abstraction over a project's spec storage (spec 020, data-model.md).
- * Scoped to the cloud-only verbs: the `local` adapter rejects both with a clear
- * "cloud-only" message, and the local authoring flow bypasses this port entirely
+ * Scoped to the project-only verbs: the `local` adapter rejects both with a clear
+ * "project-only" message, and the local authoring flow bypasses this port entirely
  * so its behaviour stays byte-identical to the pre-feature CLI (FR-003, D1).
  */
 export interface SpecStore {
   readonly key: SpecBackend;
   /**
    * Fetch a task's spec steps. `null` when the task has no spec yet (not an
-   * error). Cloud adapter delegates to a `SpecSession`; local adapter rejects.
+   * error). Specnaut Project adapter delegates to a `SpecSession`; local adapter rejects.
    */
   pull(taskNumber: number): Promise<readonly SpecStep[] | null>;
   /**
    * Upsert-only push of a task's steps — never deletes an omitted step
-   * (Lot 1 FR-011). Cloud adapter delegates to a `SpecSession`; local rejects.
+   * (Lot 1 FR-011). Specnaut Project adapter delegates to a `SpecSession`; local rejects.
    */
   push(taskNumber: number, steps: readonly SpecStep[]): Promise<void>;
 }
 
 /**
- * Gitignored materialisation cache for a cloud spec (spec 020) — the on-disk
+ * Gitignored materialisation cache for a project spec (spec 020) — the on-disk
  * mirror agents read as ordinary files, under `.specnaut/specs/.cache/<task>/`.
- * Disposable and never the source of truth; the cloud (or local files) is
+ * Disposable and never the source of truth; the project (or local files) is
  * authoritative. Adapter: `infrastructure/spec/spec_cache_writer.ts`.
  */
 export interface SpecCacheStore {

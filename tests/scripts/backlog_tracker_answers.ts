@@ -1,5 +1,5 @@
 /**
- * The canned answers of `backlog_tracker_fixture.ts`'s stand-ins: what `gh`, `glab` and the Cloud
+ * The canned answers of `backlog_tracker_fixture.ts`'s stand-ins: what `gh`, `glab` and the Specnaut Project
  * API say back. Each carries TRACKER_TEXT in its titles and bodies, so a read that prints any of it
  * is caught.
  */
@@ -30,7 +30,7 @@ export const GL_PAGE_2 = [{
   title: TRACKER_TEXT,
   labels: ["Status::Ready", "parent::#2"],
 }];
-export const CLOUD = {
+export const PROJECT = {
   tasks: {
     ok: true,
     tasks: [

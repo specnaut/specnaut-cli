@@ -32,7 +32,7 @@ the tech-debt intake — runs these steps, and this section is their one home.
    nothing: skip to 2 with no file. Keep only the `ITEMS_FILE:` path; never open that file — its
    `key: value` lines (`created:`, `status:`) may be grepped, its blocks never. Exit 2: report its
    stderr and dispatch nothing. **Tracker text reaches no agent another way**: never a raw
-   `gh issue view`, `glab issue view` or Cloud answer: every other command below prints numbers,
+   `gh issue view`, `glab issue view` or Specnaut Project answer: every other command below prints numbers,
    columns and ids only, through its own `jq`.
 2. **Dispatch** the `product-owner` with the verb, the user's request and that path — no item text.
    None of the calls `product-owner.md`'s "What you decide" gives it is asked of the user, and the
@@ -56,7 +56,7 @@ One JSON object per line, its `op` one of these, with these keys (`?` optional):
 | `create` | `ref?`, `title`, `body?`, `labels?`, `parent?` | a new item; `ref` (`@` + a short name) lets a later line target it |
 | `edit` | `target`, `title?`, `append?` | a new title, or text appended to the body — never a rewrite of what is there |
 | `comment` | `target`, `body` | a comment |
-| `move` | `target`, `status` | a column, never the done one: an item reaches it only through `close`. `Backlog`, `Ready`, `In progress`, `In review`; on Cloud, a name the board lists, as it lists it |
+| `move` | `target`, `status` | a column, never the done one: an item reaches it only through `close`. `Backlog`, `Ready`, `In progress`, `In review`; on Specnaut Project, a name the board lists, as it lists it |
 | `classify` | `target`, `axis`, `value` | `Priority` P0–P3 · `Size` XS, S, M, L, XL · `IssueType` Task, Bug, Feature · `StartDate`, `TargetDate` YYYY-MM-DD · `Estimate` a number |
 | `label` | `target`, `labels` | the repository's existing labels, as an array of names |
 | `close` | `target`, `reason` | `completed` or `not_planned` |
@@ -75,7 +75,7 @@ Line by line, in order:
 - **Values are checked by a script, never by reading.** Make one work directory per run,
   `d=$(mktemp -d) && chmod 700 "$d" && echo "$d"`, and use the literal path it prints (a shell
   variable does not outlive its Bash call). Write the plan's lines there, verbatim, with the Write
-  tool, as `<d>/plan.jsonl`. On Cloud, first save the **columns** answer to `<d>/columns.json`
+  tool, as `<d>/plan.jsonl`. On Specnaut Project, first save the **columns** answer to `<d>/columns.json`
   (its row does). When a line carries `labels`, first the backend's **labels** output to
   `<d>/labels.txt`. Then run `bash .specnaut/scripts/backlog/plan-check.sh <d>`, which holds every value to its set — its
   header lists them — and judged the plan only when `PLAN CHECKED` is its last line. Apply a line
@@ -211,18 +211,18 @@ jq --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\n
 - **Closing** — close the issue (don't just move to Done). The repo's issue history is the audit trail.
 <!-- END: backend=gitlab -->
 
-<!-- BEGIN: backend=cloud -->
-## Backend: Specnaut Cloud
+<!-- BEGIN: backend=project -->
+## Backend: Specnaut Project
 
 ```yaml
 # .specnaut/backlog-config.yml
-backend: cloud
-api_url: https://api.specnaut.com               # optional — defaults to Specnaut Cloud
-project_key: CLOUD                              # the project's short key
+backend: project
+api_url: https://api.specnaut.com               # optional — defaults to Specnaut Project
+project_key: PROJECT                              # the project's short key
 ```
 
-**No token is stored here.** `specnaut cloud login` keeps credentials in the OS keychain (or a `0600` file under `~/.specnaut`);
-CI sets `SPECNAUT_CLOUD_TOKEN`. Every call goes through `bash .specnaut/scripts/backlog/request.sh
+**No token is stored here.** `specnaut project login` keeps credentials in the OS keychain (or a `0600` file under `~/.specnaut`);
+CI sets `SPECNAUT_PROJECT_TOKEN`. Every call goes through `bash .specnaut/scripts/backlog/request.sh
 <method> <path>`, which sends the token on curl's stdin and never prints it; `{project}` in a path
 is the project key, and a body is a JSON file on stdin. `curl`, `jq` and the `specnaut` CLI are on
 PATH. `<key>` is `project_key`.
@@ -248,7 +248,7 @@ PATH. `<key>` is `project_key`.
 
 On request or on a cadence, `bash .specnaut/scripts/backlog/request.sh GET '/activity?projectKey={project}&limit=50' | jq -r '(.events[] |
 "\(.kind) #\(.number) \(.fromStage // "-") -> \(.toStage // "-")"), "cursor \(.cursor) hasMore \(.hasMore)"'`,
-then again with `&cursor=<cursor>` while `hasMore` is true; keep the last `cursor` in `.specnaut/.cloud-cursor-<key>`
+then again with `&cursor=<cursor>` while `hasMore` is true; keep the last `cursor` in `.specnaut/.project-cursor-<key>`
 and start from it next time (no file: the whole history replays). Each event (`created` with a
 `toStage`, `moved` with `fromStage` → `toStage`) goes to the product owner as a `groom` read, per
 the session protocol. It plans, per destination column: **Backlog / Ready** (and `created`) —
@@ -256,12 +256,12 @@ classify size, priority and type when they are missing; **In review**, **Done** 
 where the user turned one on; anything else — nothing.
 A card that stays in In progress is audited by `/task groom` ("WIP audit — Ready and In progress"),
 not by this hook. Delivery is at least once: never repeat what the items file already shows.
-<!-- END: backend=cloud -->
+<!-- END: backend=project -->
 
 ## Epics & sub-tasks
 
 A child is a `create` with a `parent`, or a `link`: GitHub's native sub-issues, GitLab's
-`parent::#NNN` label, the local `parent: "#NNN"` frontmatter, Cloud's `parentNumber`. The product
+`parent::#NNN` label, the local `parent: "#NNN"` frontmatter, Specnaut Project's `parentNumber`. The product
 owner's "Epic detection heuristic" says when to split.
 
 ## When NOT to use these verbs

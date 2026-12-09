@@ -60,16 +60,16 @@ function countPulls(s: string): number {
   return (s.match(/specnaut spec pull <task>/g) ?? []).length;
 }
 
-// US1 / SC-001 / T006 — in cloud mode each consuming phase materialises the spec
+// US1 / SC-001 / T006 — in project mode each consuming phase materialises the spec
 // exactly once at entry; in local mode no pull is emitted at all.
-Deno.test("T006 cloud render: each consuming phase doc pulls the spec exactly once at entry", () => {
-  const b = bundle({ backlogBackend: "cloud", versionScheme: "semver", specBackend: "cloud" });
+Deno.test("T006 project render: each consuming phase doc pulls the spec exactly once at entry", () => {
+  const b = bundle({ backlogBackend: "project", versionScheme: "semver", specBackend: "project" });
   for (const name of CONSUMING) {
     const doc = b[phaseDest(name)];
     assertEquals(
       countPulls(doc),
       1,
-      `${name}.md (cloud) must contain exactly one \`spec pull <task>\` step`,
+      `${name}.md (project) must contain exactly one \`spec pull <task>\` step`,
     );
     assertEquals(doc.includes("spec-backend="), false, `${name}.md leaked a spec-backend marker`);
   }
@@ -84,52 +84,52 @@ Deno.test("T006 local render: no consuming phase doc emits a spec pull", () => {
 });
 
 // US2 / SC-003 / T010 — the auto-generation guidance renders only when
-// `spec_autogen && spec_backend === "cloud"`; it is absent for every other combo.
-Deno.test("T010 auto-gen guidance renders only with spec_autogen: true AND cloud", () => {
+// `spec_autogen && spec_backend === "project"`; it is absent for every other combo.
+Deno.test("T010 auto-gen guidance renders only with spec_autogen: true AND project", () => {
   const has = (opts: BundleOptions) => bundle(opts)[BACKLOG_SKILL].includes(AUTOGEN_HEADING);
 
-  // enabled + cloud → present
+  // enabled + project → present
   assertEquals(
     has({
-      backlogBackend: "cloud",
+      backlogBackend: "project",
       versionScheme: "semver",
-      specBackend: "cloud",
+      specBackend: "project",
       specAutogen: true,
     }),
     true,
   );
-  // enabled but LOCAL spec backend → absent (auto-gen runs cloud `specify`)
+  // enabled but LOCAL spec backend → absent (auto-gen runs project `specify`)
   assertEquals(
     has({
-      backlogBackend: "cloud",
+      backlogBackend: "project",
       versionScheme: "semver",
       specBackend: "local",
       specAutogen: true,
     }),
     false,
   );
-  // cloud but toggle off → absent
+  // project but toggle off → absent
   assertEquals(
     has({
-      backlogBackend: "cloud",
+      backlogBackend: "project",
       versionScheme: "semver",
-      specBackend: "cloud",
+      specBackend: "project",
       specAutogen: false,
     }),
     false,
   );
-  // cloud but toggle absent (default off) → absent
+  // project but toggle absent (default off) → absent
   assertEquals(
-    has({ backlogBackend: "cloud", versionScheme: "semver", specBackend: "cloud" }),
+    has({ backlogBackend: "project", versionScheme: "semver", specBackend: "project" }),
     false,
   );
 });
 
 Deno.test("T010 the backlog skill never leaks a raw spec-autogen marker in any render", () => {
   for (const specAutogen of [true, false]) {
-    for (const specBackend of ["local", "cloud"] as const) {
+    for (const specBackend of ["local", "project"] as const) {
       const doc = bundle({
-        backlogBackend: "cloud",
+        backlogBackend: "project",
         versionScheme: "semver",
         specBackend,
         specAutogen,
@@ -140,7 +140,7 @@ Deno.test("T010 the backlog skill never leaks a raw spec-autogen marker in any r
   }
 });
 
-// SC-002 / T012 — a fully local project (default, no cloud, no autogen) sees no
+// SC-002 / T012 — a fully local project (default, no project, no autogen) sees no
 // pull anywhere and no auto-gen guidance: byte-for-byte the pre-feature workflow.
 Deno.test("T012 local end-to-end: no pull in any phase doc and no auto-gen guidance", () => {
   const b = bundle({ backlogBackend: "local", versionScheme: "semver", specBackend: "local" });

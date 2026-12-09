@@ -15,7 +15,7 @@ import { walk } from "@std/fs";
  *     skill instructing the agent to read files that did not exist (#441).
  *   - `backlog/scripts/local/_config.sh` (#450) — the local backend's
  *     `item_url` helper existed in no project.
- *   - `backlog/scripts/cloud/columns.sh` and `reconcile.sh` (#450) — both
+ *   - `backlog/scripts/project/columns.sh` and `reconcile.sh` (#450) — both
  *     documented in SKILL.md and invoked by the product-owner agent, neither
  *     ever scaffolded.
  *

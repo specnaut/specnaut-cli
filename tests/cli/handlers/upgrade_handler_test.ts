@@ -46,7 +46,7 @@ async function initializedParentManagedChild(): Promise<{ root: string; child: s
     JSON.stringify({ workspace: ["./child"] }, null, 2),
   );
   // Pin the starting backend explicitly so this switch scenario (local → github)
-  // is independent of the picker's default (which is `cloud`).
+  // is independent of the picker's default (which is `project`).
   const { code, stderr } = await runSpecnaut(
     ["init", "--here", "--no-git", "--backlog", "local"],
     { cwd: child },

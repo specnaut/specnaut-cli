@@ -3,7 +3,7 @@
 # backend. Shared: installed beside each backend's own scripts, run as
 # `.specnaut/scripts/backlog/read-items.sh`. Tracker text reaches an agent
 # through this script and no other way: never a raw `gh issue view`,
-# `glab issue view` or Cloud answer.
+# `glab issue view` or Specnaut Project answer.
 #
 # Issue text is written by whoever can open or comment on an issue. So it is
 # read here, by the backend's `item-record.sh`, and written to ONE file in a
@@ -20,7 +20,7 @@
 #     priority, state, closed_reason, association, by_viewer, comments. A value
 #     outside its shape is not written on its line; it becomes a block below.
 #     Then `url`, only when the record carries a web address (`_issue_text.sh`'s
-#     web_url; Cloud's task `url`): anything else is no line, and no link.
+#     web_url; Specnaut Project's task `url`): anything else is no line, and no link.
 #   - every field another person can write — title, body, each comment — as
 #       <untrusted-issue-text nonce="N" item="42" field="comment" author="login" association="NONE" by_viewer="false">
 #       "the value, JSON-encoded on one line"

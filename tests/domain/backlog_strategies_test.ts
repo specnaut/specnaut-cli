@@ -2,7 +2,7 @@ import { assertEquals, assertThrows } from "@std/assert";
 import { LocalBacklogStrategy } from "../../src/domain/backlog_strategies/local.ts";
 import { GithubBacklogStrategy } from "../../src/domain/backlog_strategies/github.ts";
 import { GitlabBacklogStrategy } from "../../src/domain/backlog_strategies/gitlab.ts";
-import { CloudBacklogStrategy } from "../../src/domain/backlog_strategies/cloud.ts";
+import { ProjectBacklogStrategy } from "../../src/domain/backlog_strategies/project.ts";
 import {
   BACKLOG_STRATEGIES,
   findBacklogStrategy,
@@ -84,34 +84,34 @@ Deno.test("GitlabBacklogStrategy.initConfigMessages mentions glab CLI prerequisi
   assertEquals(joined.includes("glab"), true);
 });
 
-// ── CloudBacklogStrategy ────────────────────────────────────────────────────
+// ── ProjectBacklogStrategy ────────────────────────────────────────────────────
 
-Deno.test("CloudBacklogStrategy exposes key 'cloud'", () => {
-  assertEquals(new CloudBacklogStrategy().key, "cloud");
+Deno.test("ProjectBacklogStrategy exposes key 'project'", () => {
+  assertEquals(new ProjectBacklogStrategy().key, "project");
 });
 
-Deno.test("CloudBacklogStrategy displayName mentions Specnaut Cloud", () => {
-  const dn = new CloudBacklogStrategy().displayName;
-  assertEquals(dn.includes("Specnaut Cloud"), true);
+Deno.test("ProjectBacklogStrategy displayName mentions Specnaut Project", () => {
+  const dn = new ProjectBacklogStrategy().displayName;
+  assertEquals(dn.includes("Specnaut Project"), true);
 });
 
-Deno.test("CloudBacklogStrategy.initConfigStub has backend + api_url + project_key, no secret", () => {
-  const stub = new CloudBacklogStrategy().initConfigStub();
+Deno.test("ProjectBacklogStrategy.initConfigStub has backend + api_url + project_key, no secret", () => {
+  const stub = new ProjectBacklogStrategy().initConfigStub();
   assertEquals(typeof stub, "string");
   if (typeof stub !== "string") return;
-  assertEquals(stub.includes("backend: cloud"), true);
+  assertEquals(stub.includes("backend: project"), true);
   assertEquals(stub.includes("api_url:"), true);
   assertEquals(stub.includes("project_key:"), true);
   // The token is never written to the config — it lives in the credential store.
   assertEquals(stub.includes("api_token:"), false);
 });
 
-Deno.test("CloudBacklogStrategy.initConfigMessages points to `cloud login`", () => {
-  const msgs = new CloudBacklogStrategy().initConfigMessages();
+Deno.test("ProjectBacklogStrategy.initConfigMessages points to `project login`", () => {
+  const msgs = new ProjectBacklogStrategy().initConfigMessages();
   assertEquals(msgs.length >= 2, true);
   const joined = msgs.join("\n");
   assertEquals(joined.includes("backlog-config.yml"), true);
-  assertEquals(joined.includes("cloud login"), true);
+  assertEquals(joined.includes("project login"), true);
 });
 
 // ── Stub population from Kanban URL (#147) ─────────────────────────────────
@@ -233,8 +233,8 @@ Deno.test("findBacklogStrategy returns the gitlab strategy for 'gitlab'", () => 
   assertEquals(findBacklogStrategy("gitlab").key, "gitlab");
 });
 
-Deno.test("findBacklogStrategy returns the cloud strategy for 'cloud'", () => {
-  assertEquals(findBacklogStrategy("cloud").key, "cloud");
+Deno.test("findBacklogStrategy returns the project strategy for 'project'", () => {
+  assertEquals(findBacklogStrategy("project").key, "project");
 });
 
 Deno.test("findBacklogStrategy throws on an unknown backend", () => {

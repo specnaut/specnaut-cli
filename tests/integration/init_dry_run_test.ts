@@ -100,7 +100,7 @@ Deno.test(
   "init --here --force --dry-run inside an existing project does not write",
   async () => {
     await withTempDir(async (dir) => {
-      // Simulate the Cloud-scaffold reproduction: existing AGENTS.md the user
+      // Simulate the Specnaut Project-scaffold reproduction: existing AGENTS.md the user
       // tweaked, run init --here --force --dry-run — content must survive.
       const agentsPath = join(dir, "AGENTS.md");
       const ORIGINAL_AGENTS = "# Project AGENTS\n\nProject-specific notes.\n";

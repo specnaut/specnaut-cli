@@ -75,10 +75,10 @@ const KEEP: ReadonlyArray<{ file: string; body: () => string; sentences: readonl
     ],
   })),
   {
-    file: "task/backlog.md (backend=cloud)",
-    body: () => backend("cloud"),
+    file: "task/backlog.md (backend=project)",
+    body: () => backend("project"),
     sentences: [
-      "**No token is stored here.** `specnaut cloud login` keeps credentials in the OS keychain (or a `0600` file under `~/.specnaut`)",
+      "**No token is stored here.** `specnaut project login` keeps credentials in the OS keychain (or a `0600` file under `~/.specnaut`)",
     ],
   },
   {

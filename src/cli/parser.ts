@@ -96,14 +96,14 @@ export function parseArgs(argv: string[]): Intent {
 
   if (command === "reconcile") return parseReconcile(parsed, rest);
 
-  // `specnaut login` — top-level alias for `specnaut cloud login` (#398), the
+  // `specnaut login` — top-level alias for `specnaut project login` (#398), the
   // verb users reach for first (à la `gh auth login`).
   if (command === "login") {
     const apiUrl = typeof parsed["api-url"] === "string" ? parsed["api-url"] : null;
-    return { kind: "cloud", sub: "login", apiUrl };
+    return { kind: "project", sub: "login", apiUrl };
   }
 
-  if (command === "cloud") {
+  if (command === "project") {
     const sub = rest[0];
     const apiUrl = typeof parsed["api-url"] === "string" ? parsed["api-url"] : null;
     if (
@@ -113,9 +113,9 @@ export function parseArgs(argv: string[]): Intent {
       sub === "orgs" ||
       sub === "board"
     ) {
-      return { kind: "cloud", sub, apiUrl };
+      return { kind: "project", sub, apiUrl };
     }
-    return { kind: "unknown", received: `cloud ${sub ?? ""}`.trim() };
+    return { kind: "unknown", received: `project ${sub ?? ""}`.trim() };
   }
 
   if (command === "spec") {

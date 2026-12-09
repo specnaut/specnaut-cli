@@ -4,7 +4,7 @@ import { browserCommand, browserOpener } from "../../src/infrastructure/browser_
 import { DenoSubprocessRunner } from "../../src/infrastructure/deno_subprocess.ts";
 import { withPath } from "../helpers/planted_git.ts";
 
-const URL_ = "https://cloud.example.test/device?code=AB";
+const URL_ = "https://project.example.test/device?code=AB";
 const ROOT = "C:\\Windows";
 
 Deno.test("browserCommand: each platform's launcher, and the URL as one argument", () => {

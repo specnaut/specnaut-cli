@@ -475,7 +475,7 @@
       "suffix": "secret-scan.sh",
       "source": "core/skills/task/scripts/secret-scan.sh",
       "executable": true,
-      "backend": "cloud"
+      "backend": "project"
     },
     {
       "category": "backlog-script",
@@ -483,7 +483,7 @@
       "suffix": "plan-check.sh",
       "source": "core/skills/task/scripts/plan-check.sh",
       "executable": true,
-      "backend": "cloud"
+      "backend": "project"
     },
     {
       "category": "backlog-script",
@@ -491,7 +491,7 @@
       "suffix": "read-items.sh",
       "source": "core/skills/task/scripts/read-items.sh",
       "executable": true,
-      "backend": "cloud"
+      "backend": "project"
     },
     {
       "category": "backlog-script",
@@ -499,47 +499,47 @@
       "suffix": "_issue_text.sh",
       "source": "core/skills/task/scripts/_issue_text.sh",
       "executable": true,
-      "backend": "cloud"
+      "backend": "project"
     },
     {
       "category": "backlog-script",
       "name": "attribute",
       "suffix": "attribute.sh",
-      "source": "core/skills/task/scripts/cloud/attribute.sh",
+      "source": "core/skills/task/scripts/project/attribute.sh",
       "executable": true,
-      "backend": "cloud"
+      "backend": "project"
     },
     {
       "category": "backlog-script",
       "name": "item-record",
       "suffix": "item-record.sh",
-      "source": "core/skills/task/scripts/cloud/item-record.sh",
+      "source": "core/skills/task/scripts/project/item-record.sh",
       "executable": true,
-      "backend": "cloud"
+      "backend": "project"
     },
     {
       "category": "backlog-script",
       "name": "request",
       "suffix": "request.sh",
-      "source": "core/skills/task/scripts/cloud/request.sh",
+      "source": "core/skills/task/scripts/project/request.sh",
       "executable": true,
-      "backend": "cloud"
+      "backend": "project"
     },
     {
       "category": "backlog-script",
       "name": "_retry_wait",
       "suffix": "_retry_wait.sh",
-      "source": "core/skills/task/scripts/cloud/_retry_wait.sh",
+      "source": "core/skills/task/scripts/project/_retry_wait.sh",
       "executable": true,
-      "backend": "cloud"
+      "backend": "project"
     },
     {
       "category": "backlog-script",
       "name": "tasks",
       "suffix": "tasks.sh",
-      "source": "core/skills/task/scripts/cloud/tasks.sh",
+      "source": "core/skills/task/scripts/project/tasks.sh",
       "executable": true,
-      "backend": "cloud"
+      "backend": "project"
     },
     {
       "category": "spec-root",

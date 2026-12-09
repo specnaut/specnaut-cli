@@ -53,7 +53,7 @@ export type Intent =
      */
     scheme: "semver" | "date" | null;
     /**
-     * Explicit `--spec-backend` value (`local` | `cloud`). `null` triggers the
+     * Explicit `--spec-backend` value (`local` | `project`). `null` triggers the
      * interactive picker (TTY) or the recommended default (non-TTY). Spec 020.
      */
     specBackend: SpecBackend | null;
@@ -121,7 +121,7 @@ export type Intent =
     mode: "accept-upstream" | "accept-current";
   }
   | {
-    kind: "cloud";
+    kind: "project";
     /** Subcommand: `login` (interactive device auth), `token` (print a fresh
      *  access token for the scripts), `logout` (clear stored credentials),
      *  `orgs` (list the account's organizations), `board` (show the linked
@@ -132,7 +132,7 @@ export type Intent =
   }
   | {
     /** `specnaut spec <push|pull> <task>` (spec 020) — sync a task's spec with
-     *  SpecNaut Cloud. Cloud-backend only; see spec_handler.ts. */
+     *  Specnaut Project. Specnaut Project-backend only; see spec_handler.ts. */
     kind: "spec";
     sub: "push" | "pull";
     task: number | null;

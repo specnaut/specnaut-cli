@@ -8,7 +8,7 @@ import { walk } from "@std/fs/walk";
  *
  * The layering under `src/` is `domain/` (pure) ← `application/` ←
  * `infrastructure/` / `cli/`. A rule stated only in prose is a rule nothing
- * enforces: `domain/cloud/` imported an infrastructure type and did its own file
+ * enforces: `domain/project/` imported an infrastructure type and did its own file
  * and environment I/O for months with every test green. This walks every file
  * under `src/domain/` and fails on either breach.
  *
@@ -177,7 +177,7 @@ Deno.test("no file under src/domain imports outward or uses a Deno API", async (
 Deno.test("breaches: sees an outward import and a Deno call, not prose or literals", () => {
   // The positive control. Every assertion above is downstream of the lexer, so
   // a lexer that blanked everything would make the walk vacuously clean.
-  const abs = join(DOMAIN, "cloud", "x.ts");
+  const abs = join(DOMAIN, "project", "x.ts");
   const src = [
     "// Deno.readTextFile in a comment",
     "/** never touches `Deno.*` */",
@@ -190,11 +190,11 @@ Deno.test("breaches: sees an outward import and a Deno call, not prose or litera
     "const u = a / b; const v = Deno.cwd();",
     'const w = await import("../../application/w.ts");',
   ].join("\n");
-  assertEquals(breaches("domain/cloud/x.ts", abs, src).sort(), [
-    "domain/cloud/x.ts: imports ../../application/w.ts",
-    "domain/cloud/x.ts: imports ../../cli/c.ts",
-    "domain/cloud/x.ts: imports ../../infrastructure/a.ts",
-    "domain/cloud/x.ts:8: uses Deno.env",
-    "domain/cloud/x.ts:9: uses Deno.cwd",
+  assertEquals(breaches("domain/project/x.ts", abs, src).sort(), [
+    "domain/project/x.ts: imports ../../application/w.ts",
+    "domain/project/x.ts: imports ../../cli/c.ts",
+    "domain/project/x.ts: imports ../../infrastructure/a.ts",
+    "domain/project/x.ts:8: uses Deno.env",
+    "domain/project/x.ts:9: uses Deno.cwd",
   ]);
 });

@@ -48,7 +48,7 @@ export const SECRET_SAMPLES: readonly string[] = [
 
 /**
  * In SECRET_SAMPLES, but refused only in the scan's strict mode: a header or an
- * assignment whose value is no token. Text bound for Cloud lets them through.
+ * assignment whose value is no token. Text bound for Specnaut Project lets them through.
  */
 export const NAMED_ONLY: readonly string[] = [
   "Authorization: x",
@@ -56,7 +56,7 @@ export const NAMED_ONLY: readonly string[] = [
   "x-api-key: abc",
 ];
 
-/** What a spec about authentication says: the scan refuses it, text bound for Cloud does not. */
+/** What a spec about authentication says: the scan refuses it, text bound for Specnaut Project does not. */
 export const AUTH_PROSE: readonly string[] = [
   "Authorization: Bearer <token>",
   "Send the Cookie: header with each call",

@@ -2,7 +2,7 @@
 // them: `_secret_patterns.txt`, from the template bundle, compiled once. The domain
 // compiles and matches; looking the file up in the bundle belongs out here.
 
-import { compilePatterns, type CredentialPatterns } from "../domain/cloud/credential_check.ts";
+import { compilePatterns, type CredentialPatterns } from "../domain/project/credential_check.ts";
 import { CORE_BUNDLE } from "../templates_bundle.ts";
 
 /** Where the pattern file sits in the bundle: beside the bash scan that reads it too. */

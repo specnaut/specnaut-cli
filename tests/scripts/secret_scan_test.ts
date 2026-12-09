@@ -115,7 +115,7 @@ Deno.test("secret-scan.sh refuses a quick action on GitLab, or when the backend 
   };
   for (
     const [backend, want] of [["gitlab", "1 quick-action"], ["github", "0 "], ["local", "0 "], [
-      "cloud",
+      "project",
       "0 ",
     ]] as const
   ) {
