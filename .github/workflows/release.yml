@@ -445,23 +445,8 @@ jobs:
           # this the token's `pull-requests: read` scope is never placed in the
           # step env, so `gh` runs unauthenticated and every fetch fails.
           GH_TOKEN: ${{ github.token }}
-        # `--strict` fails the build on any PR-body retrieval failure, before
-        # the "Create release" step publishes — so an incomplete Adoption guide
-        # can never ship silently. `--allow-env` is added for explicitness
-        # (the token reaches `gh` via subprocess env inheritance regardless).
-        # `--highlights` is passed only when the file exists, so a release
-        # without a hand-written lead still produces byte-identical notes. A
-        # named-but-unreadable file is a hard error inside the script — the
-        # one section a human authored must never go missing quietly.
-        run: |
-          if [ -s .specnaut/release/HIGHLIGHTS.md ]; then
-            deno run --allow-read --allow-write --allow-run --allow-env \
-              scripts/gen-changelog.ts --strict \
-              --highlights .specnaut/release/HIGHLIGHTS.md
-          else
-            deno run --allow-read --allow-write --allow-run --allow-env \
-              scripts/gen-changelog.ts --strict
-          fi
+        # `--strict`, and `--highlights` only when the lead exists: the script says why.
+        run: bash scripts/release/release-notes.sh
       - name: Create release
         id: release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
