@@ -15,19 +15,22 @@ const HIGHLIGHTS = ".specnaut/release/HIGHLIGHTS.md";
 const ignore = Deno.build.os === "windows"; // runs on the release's Linux runner
 
 /** The arguments the script hands `deno`, run in a tree whose HIGHLIGHTS.md holds `lead`. */
-async function denoArgs(lead: string | null): Promise<string> {
+async function denoArgs(lead: string | null, exit = 0): Promise<string> {
   const dir = await Deno.makeTempDir({ prefix: "release-notes-" });
   try {
     const bin = join(dir, "bin");
     await Deno.mkdir(bin);
-    await Deno.writeTextFile(join(bin, "deno"), `#!/bin/sh\nprintf '%s\\n' "$@" > "$PWD/args"\n`);
+    await Deno.writeTextFile(
+      join(bin, "deno"),
+      `#!/bin/sh\nprintf '%s\\n' "$@" > "$PWD/args"\nexit ${exit}\n`,
+    );
     await Deno.chmod(join(bin, "deno"), 0o755);
     if (lead !== null) {
       await Deno.mkdir(join(dir, ".specnaut/release"), { recursive: true });
       await Deno.writeTextFile(join(dir, HIGHLIGHTS), lead);
     }
     const r = await bash([SCRIPT], { PATH: `${bin}:/usr/bin:/bin` }, dir);
-    assertEquals(r.code, 0, r.out);
+    assertEquals(r.code, exit, r.out);
     return (await Deno.readTextFile(join(dir, "args"))).trim();
   } finally {
     await Deno.remove(dir, { recursive: true });
@@ -51,6 +54,15 @@ Deno.test({
   fn: async () => {
     assertEquals(await denoArgs(null), RUN);
     assertEquals(await denoArgs(""), RUN);
+  },
+});
+
+Deno.test({
+  name: "a gen-changelog.ts failure is the step's failure",
+  ignore,
+  fn: async () => {
+    // denoArgs asserts the script exits with the stub's own code.
+    assertEquals(await denoArgs(null, 3), RUN);
   },
 });
 
