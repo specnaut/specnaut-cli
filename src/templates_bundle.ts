@@ -3,7 +3,7 @@ import type { CoreBundle } from "./domain/core_bundle.ts";
 import type { TemplateFile } from "./domain/template.ts";
 import type { ReleaseHistory } from "./domain/release_notes.ts";
 
-export const TEMPLATES_VERSION = "10.2.0";
+export const TEMPLATES_VERSION = "10.3.0";
 
 export const CORE_BUNDLE: CoreBundle = [
   {
@@ -26641,7 +26641,7 @@ prompts cost more tokens and drift out of relevance.
     "specnaut-marketplace": {
       "source": {
         "source": "url",
-        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v10.2.0/packaging/marketplace/.claude-plugin/marketplace.json"
+        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v10.3.0/packaging/marketplace/.claude-plugin/marketplace.json"
       }
     }
   },
@@ -30255,6 +30255,20 @@ is no longer judged as inside it.
 
 **On Codex, trust the hooks again after upgrading.** Every command in \`.codex/hooks.json\` changed,
 and Codex runs none of them until you approve them in \`/hooks\`. The upgrade notes say more.
+`,
+  },
+  {
+    version: "10.3.0",
+    content:
+      `**Specnaut Cloud shows which agent did the work.** On the Cloud backend, \`/task\` names the agent
+behind every board write, so a task's activity credits the developer, reviewer or product owner
+instead of an anonymous user. While a phase runs, its agent shows as working on the task; when it
+ends, as idle. A review posts each seat's verdict with its finding counts. The session sets the
+agent in \`SPECNAUT_AGENT\`, and both the shipped scripts and the binary's own Cloud calls send it.
+
+**Attribution never slows the chain down.** A status or a verdict is one attempt of at most five
+seconds. When Cloud refuses it or is slow, the phase says it was not sent and carries on. On GitHub,
+GitLab and local backends nothing is sent and nothing changes.
 `,
   },
 ];
