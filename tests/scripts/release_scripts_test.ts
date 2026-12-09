@@ -1,6 +1,7 @@
 import { assert } from "@std/assert";
 import { fromFileUrl } from "@std/path";
 import { parse } from "@std/yaml";
+import { releaseWorkflows } from "./release_workflows.ts";
 
 /**
  * Release steps whose shell lives in `scripts/release/` instead of inline.
@@ -9,7 +10,8 @@ import { parse } from "@std/yaml";
  * for the shapes that pushed outward with a stored credential. A step that runs
  * a script shows that guard one line, `bash scripts/release/…`, and none of the
  * script. This reads through to every script release.yml runs, so moving shell
- * into a file never moves it out of sight.
+ * into a file never moves it out of sight. The workflows release.yml calls run
+ * in the same run, so their scripts are read too.
  */
 
 const ROOT = fromFileUrl(new URL("../../", import.meta.url));
@@ -17,12 +19,18 @@ const ROOT = fromFileUrl(new URL("../../", import.meta.url));
 type Workflow = { jobs: Record<string, { steps?: { run?: string }[] }> };
 
 async function releaseScripts(): Promise<string[]> {
-  const wf = parse(
-    await Deno.readTextFile(`${ROOT}.github/workflows/release.yml`),
-  ) as Workflow;
-  const runs = Object.values(wf.jobs).flatMap((j) => j.steps ?? []).map((s) => s.run ?? "");
-  return [...runs.join("\n").matchAll(/\bbash (scripts\/\S+\.sh)/g)].map((m) => m[1]);
+  const runs = (await releaseWorkflows()).flatMap(({ text }) =>
+    Object.values((parse(text) as Workflow).jobs).flatMap((j) => j.steps ?? []).map((s) =>
+      s.run ?? ""
+    )
+  );
+  const paths = runs.join("\n").matchAll(/(?<![\w/.-])(scripts\/[\w./-]+\.(?:sh|ts))/g);
+  return [...new Set([...paths].map((m) => m[1]))];
 }
+
+Deno.test("the scripts read include the ones release.yml's called workflows run", async () => {
+  assert((await releaseScripts()).includes("scripts/release/announce.ts"));
+});
 
 Deno.test("every script release.yml runs pushes to no other repository", async () => {
   const scripts = await releaseScripts();

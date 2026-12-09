@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertMatch } from "@std/assert";
 import { fromFileUrl } from "@std/path";
 import { parse } from "@std/yaml";
+import { releaseWorkflows } from "./release_workflows.ts";
 
 /**
  * Every file a `run:` step of release.yml downloads is pinned by version AND
@@ -17,7 +18,8 @@ import { parse } from "@std/yaml";
  * executable. Values may come from `env:` at the workflow, job or step level;
  * they are resolved before the checks, so moving a pin into `env:` neither
  * hides it nor fails it. A step that only calls an API host (API_HOSTS) is
- * not a download; every API URL is still required to be https.
+ * not a download; every API URL is still required to be https. The workflows
+ * release.yml calls run in the same run, so their steps are read too.
  */
 
 const ROOT = fromFileUrl(new URL("../../", import.meta.url));
@@ -47,21 +49,26 @@ function resolve(text: string, env: Env): string {
 
 /** Every `run:` step that downloads, with its env resolved. */
 async function downloadSteps(): Promise<{ where: string; run: string }[]> {
-  const wf = parse(
-    await Deno.readTextFile(`${ROOT}.github/workflows/release.yml`),
-  ) as Workflow;
   const out = [];
-  for (const [job, j] of Object.entries(wf.jobs)) {
-    for (const s of j.steps ?? []) {
-      if (!s.run || !/\b(curl|wget)\b/.test(s.run)) continue;
-      const run = resolve(s.run, { ...wf.env, ...j.env, ...s.env });
-      const urls = run.match(/https?:\/\/[^\s"']+/g) ?? [];
-      if (urls.length > 0 && urls.every(isApi)) continue;
-      out.push({ where: `${job} / ${s.name ?? "(unnamed step)"}`, run });
+  for (const { name, text } of await releaseWorkflows()) {
+    const wf = parse(text) as Workflow;
+    for (const [job, j] of Object.entries(wf.jobs)) {
+      for (const s of j.steps ?? []) {
+        if (!s.run || !/\b(curl|wget)\b/.test(s.run)) continue;
+        const run = resolve(s.run, { ...wf.env, ...j.env, ...s.env });
+        const urls = run.match(/https?:\/\/[^\s"']+/g) ?? [];
+        if (urls.length > 0 && urls.every(isApi)) continue;
+        out.push({ where: `${name} ${job} / ${s.name ?? "(unnamed step)"}`, run });
+      }
     }
   }
   return out;
 }
+
+Deno.test("the download scan reads the workflows release.yml calls", async () => {
+  const names = (await releaseWorkflows()).map((w) => w.name);
+  assertEquals(names, ["release.yml", "release-mail.yml"]);
+});
 
 Deno.test("release.yml downloads something, so the pinning scope cannot be empty", async () => {
   const steps = await downloadSteps();

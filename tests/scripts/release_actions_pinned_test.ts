@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertMatch, assertStringIncludes } from "@std/assert";
 import { fromFileUrl } from "@std/path";
 import { parse } from "@std/yaml";
+import { LOCAL_WORKFLOW, withCalled } from "./release_workflows.ts";
 
 /**
  * Every action a workflow that can mint an OIDC token runs is pinned to a
@@ -39,8 +40,6 @@ const RELEASE_YML = `${WORKFLOWS}/release.yml`;
 
 /** `owner/repo[/path]@<40 hex>` — a commit, never a tag or branch name. */
 const PINNED = /^[\w.-]+\/[\w.-]+(\/[\w./-]+)?@[0-9a-f]{40}$/;
-/** A reusable workflow of this repository, read from the caller's own commit. */
-const LOCAL_WORKFLOW = /^\.\/\.github\/workflows\/([\w.-]+\.ya?ml)$/;
 
 type Permissions = Record<string, string> | string | undefined;
 type Workflow = {
@@ -62,14 +61,9 @@ async function signingWorkflows(): Promise<{ name: string; text: string }[]> {
     const wf = parse(text) as Workflow;
     const jobs = Object.values(wf.jobs ?? {});
     if (grantsIdToken(wf.permissions) || jobs.some((j) => grantsIdToken(j.permissions))) {
-      out.push({ name: e.name, text });
-    }
-  }
-  for (const { text } of [...out]) {
-    for (const uses of parsedUses(text)) {
-      const called = uses.match(LOCAL_WORKFLOW)?.[1];
-      if (!called || out.some((w) => w.name === called)) continue;
-      out.push({ name: called, text: await Deno.readTextFile(`${WORKFLOWS}/${called}`) });
+      for (const w of await withCalled(e.name)) {
+        if (!out.some((o) => o.name === w.name)) out.push(w);
+      }
     }
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));

@@ -1,6 +1,14 @@
 import { assert, assertEquals } from "@std/assert";
 import { fromFileUrl } from "@std/path";
 import { parse } from "@std/yaml";
+import { releaseWorkflows } from "./release_workflows.ts";
+import {
+  allowedMailSecrets,
+  MAIL_ENVIRONMENT,
+  MAIL_FILE,
+  MAIL_SECRETS,
+  secretOffenders,
+} from "./workflow_secrets.ts";
 
 /**
  * This repository is public. It holds no Actions secrets, and must not.
@@ -24,34 +32,10 @@ import { parse } from "@std/yaml";
  * Its three values are secrets of the `release-mail` environment, which only
  * `v*` tags reach, read by release-mail.yml's job bound to that environment and
  * by nothing else. The token can send mail; it writes to no repository, tap or
- * catalog, which is what the rule above exists to keep out.
+ * catalog, which is what the rule above exists to keep out. What counts as a
+ * reference, and the exact shape the exception allows, are in
+ * workflow_secrets.ts; workflow_secrets_test.ts shows each other shape caught.
  */
-
-const MAIL_FILE = "release-mail.yml";
-const MAIL_ENVIRONMENT = "release-mail";
-const MAIL_SECRETS = [
-  "RELEASE_MAIL_CLOUDFLARE_TOKEN",
-  "RELEASE_MAIL_CLOUDFLARE_ACCOUNT_ID",
-  "RELEASE_MAIL_RECIPIENTS",
-];
-
-/** Every stored secret a text names, once per mention. */
-function secretRefs(text: string): string[] {
-  // `secrets.GITHUB_TOKEN` is not a stored secret — it is the run-scoped
-  // token GitHub mints for the job, and it expires with it.
-  return [...text.matchAll(/secrets\.([A-Za-z_][A-Za-z0-9_]*)/g)]
-    .map((m) => m[1])
-    .filter((n) => n !== "GITHUB_TOKEN");
-}
-
-/** The mail secrets `raw` names inside jobs bound to the mail environment, once per mention. */
-function mailSecretRefs(name: string, raw: string): string[] {
-  if (name !== MAIL_FILE) return [];
-  const wf = parse(raw) as { jobs?: Record<string, { environment?: unknown }> };
-  return Object.values(wf.jobs ?? {})
-    .filter((j) => j.environment === MAIL_ENVIRONMENT)
-    .flatMap((j) => secretRefs(JSON.stringify(j)).filter((n) => MAIL_SECRETS.includes(n)));
-}
 
 const ROOT = fromFileUrl(new URL("../../", import.meta.url));
 const WORKFLOWS = `${ROOT}.github/workflows`;
@@ -67,13 +51,7 @@ async function workflowFiles(): Promise<string[]> {
 Deno.test("no workflow reads a repository secret but the release mail's three", async () => {
   const offenders: string[] = [];
   for (const name of await workflowFiles()) {
-    const raw = await Deno.readTextFile(`${WORKFLOWS}/${name}`);
-    const allowed = mailSecretRefs(name, raw);
-    for (const r of secretRefs(raw)) {
-      const i = allowed.indexOf(r);
-      if (i >= 0) allowed.splice(i, 1);
-      else offenders.push(`${name}: secrets.${r}`);
-    }
+    offenders.push(...secretOffenders(name, await Deno.readTextFile(`${WORKFLOWS}/${name}`)));
   }
   assertEquals(
     offenders,
@@ -85,20 +63,18 @@ Deno.test("no workflow reads a repository secret but the release mail's three", 
 
 Deno.test("the release mail's secrets are read, and only inside its environment", async () => {
   const raw = await Deno.readTextFile(`${WORKFLOWS}/${MAIL_FILE}`);
-  assertEquals([...new Set(mailSecretRefs(MAIL_FILE, raw))].sort(), [...MAIL_SECRETS].sort());
-  // The same names outside that environment's job are offenders: a copy of the job without
-  // `environment:` would read repository secrets any branch's workflow can read.
+  assertEquals(allowedMailSecrets(MAIL_FILE, raw), [...MAIL_SECRETS].sort());
+  // The same job without the environment reads repository secrets any branch's workflow can.
   const unbound = raw.replace(`environment: ${MAIL_ENVIRONMENT}`, "environment: other");
-  assertEquals(mailSecretRefs(MAIL_FILE, unbound), []);
+  assertEquals(secretOffenders(MAIL_FILE, unbound).length, MAIL_SECRETS.length);
 });
 
-Deno.test("the release workflow pushes to no other repository", async () => {
-  const raw = await Deno.readTextFile(`${WORKFLOWS}/release.yml`);
-  const wf = parse(raw) as { jobs: Record<string, { steps?: { run?: string }[] }> };
-  const runs = Object.values(wf.jobs)
-    .flatMap((j) => j.steps ?? [])
-    .map((s) => s.run ?? "")
-    .join("\n");
+Deno.test("the release workflow, and what it calls, pushes to no other repository", async () => {
+  const runs = (await releaseWorkflows()).flatMap(({ text }) => {
+    const wf = parse(text) as { jobs: Record<string, { steps?: { run?: string }[] }> };
+    return Object.values(wf.jobs).flatMap((j) => j.steps ?? []).map((s) => s.run ?? "");
+  }).join("\n");
+  assert(runs.includes("scripts/release/announce.ts"), "the called workflow was not read");
 
   // The shapes that carried the old push path. `gh release`/`gh api` reads are
   // fine; cloning or pushing another repo from here is what needed a credential.
