@@ -74,6 +74,19 @@ Deno.test("http and https links become links, with the URL escaped in the attrib
   assertStringIncludes(notesHtml("Go to http://example.com/x."), 'href="http://example.com/x"');
 });
 
+Deno.test("a link whose label is a URL is one link, never a link inside a link", () => {
+  const html = notesHtml(
+    "See [https://example.com/a](https://example.com/b) and **[x](https://e.test)**",
+  );
+  assertEquals(html.match(/<a /g)?.length, 2, html);
+  assert(
+    /<a href="https:\/\/example\.com\/b" [^>]*>https:\/\/example\.com\/a<\/a>/.test(html),
+    html,
+  );
+  assertStringIncludes(notesText("[https://e.test/x](https://e.test/x)"), "https://e.test/x");
+  assertEquals(notesText("[https://e.test/x](https://e.test/x)"), "https://e.test/x");
+});
+
 Deno.test("a link with any other scheme stays text", () => {
   for (const url of ["javascript:alert(1)", "data:text/html,x", "vbscript:x", "file:///etc"]) {
     const html = notesHtml(`Click [here](${url}) now`);

@@ -34,6 +34,9 @@ Deno.test("the primary button opens the release, and a secondary link the site c
   // Outlook paints a table cell, not a padded link: the colour sits on the cell.
   assert(/<td [^>]*bgcolor="#F59E6C"[^>]*>\s*<a href="https:\/\/github\.com/.test(html), html);
   assert(new RegExp(`<a href="${CHANGELOG_URL}"[^>]*>[^<]*changelog[^<]*</a>`, "i").test(html));
+  // Both are targets a finger can hit: the button cell is 44 px tall, the link padded.
+  assert(/<td [^>]*height="44"[^>]*bgcolor="#F59E6C"/.test(html), "the button is under 44 px");
+  assert(new RegExp(`<a href="${CHANGELOG_URL}" style="[^"]*padding:12px`).test(html), html);
 });
 
 Deno.test("the mascot is the email-safe PNG at 160 px, with alt text", () => {

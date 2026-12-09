@@ -9,24 +9,25 @@
  * link: a mail client may follow any other scheme, `javascript:` included.
  */
 
-export type Block =
+import { COLOR, FONT, MONO } from "./announce-style.ts";
+
+type Block =
   | { kind: "heading"; level: number; text: string }
   | { kind: "paragraph"; text: string }
   | { kind: "list"; items: string[] }
   | { kind: "code"; text: string };
 
-const FONT = "font-family:'DM Sans',Arial,Helvetica,sans-serif;";
-const MONO = "font-family:'JetBrains Mono',Menlo,Consolas,monospace;";
+const TEXT_STYLE = `${FONT}font-size:15px;line-height:1.6;color:${COLOR.ink};`;
 const STYLE = {
-  h2: `${FONT}margin:24px 0 8px;font-size:20px;line-height:1.3;color:#16182E;`,
-  h3: `${FONT}margin:20px 0 8px;font-size:17px;line-height:1.3;color:#16182E;`,
-  p: `${FONT}margin:0 0 12px;font-size:15px;line-height:1.6;color:#16182E;`,
-  ul: `${FONT}margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.6;color:#16182E;`,
+  h2: `${FONT}margin:24px 0 8px;font-size:20px;line-height:1.3;color:${COLOR.ink};`,
+  h3: `${FONT}margin:20px 0 8px;font-size:17px;line-height:1.3;color:${COLOR.ink};`,
+  p: `${TEXT_STYLE}margin:0 0 12px;`,
+  ul: `${TEXT_STYLE}margin:0 0 12px;padding-left:20px;`,
   li: "margin:0 0 6px;",
-  pre: `${MONO}margin:0 0 12px;padding:12px;font-size:13px;line-height:1.5;color:#FFFFFF;` +
-    "background-color:#16182E;border-radius:8px;white-space:pre-wrap;word-break:break-word;",
-  code: `${MONO}font-size:13px;padding:1px 4px;background-color:#ECEEF6;border-radius:4px;`,
-  a: "color:#5B6AF0;text-decoration:underline;",
+  pre: `${MONO}margin:0 0 12px;padding:12px;font-size:13px;line-height:1.5;color:${COLOR.card};` +
+    `background-color:${COLOR.ink};border-radius:8px;white-space:pre-wrap;word-break:break-word;`,
+  code: `${MONO}font-size:13px;padding:1px 4px;background-color:${COLOR.subtle};border-radius:4px;`,
+  a: `color:${COLOR.link};text-decoration:underline;`,
 };
 
 /** Text safe in an HTML element or a double-quoted attribute. */
@@ -61,7 +62,7 @@ function readList(lines: string[], i: number): [Block, number] {
 }
 
 /** The notes as blocks. The `<details>` wrapper goes; its summary stays, as a paragraph. */
-export function parseNotes(markdown: string): Block[] {
+function parseNotes(markdown: string): Block[] {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   const blocks: Block[] = [];
   let para: string[] = [];
@@ -108,7 +109,9 @@ function inline(s: string, as: Inline): string {
     if (code !== undefined) out += as.code(code);
     else if (bold !== undefined) out += as.bold(inline(bold, as));
     else if (label !== undefined) {
-      out += WEB.test(url) ? as.link(inline(label, as), url) : inline(label, as);
+      // A label is text: a URL written in it must not become a link inside the link.
+      const shown = inline(label, { ...as, link: (text) => text });
+      out += WEB.test(url) ? as.link(shown, url) : shown;
     } else {
       // Sentence punctuation after a bare URL is not part of it.
       const href = bare.replace(/[.,;:!?]+$/, "");
