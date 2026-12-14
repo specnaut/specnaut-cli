@@ -179,7 +179,7 @@ creates the branch and links it.
 2. Write the planning document to the gitignored cache as the \`plan\` step:
    \`.specnaut/specs/.cache/<task>/1-plan.md\`. Step 8 pushes it.
 
-**Parallel authoring:** Specnaut Project \`plan\` creates no branch and writes no shared state, so several
+**Parallel authoring:** a Specnaut Project \`plan\` creates no branch and writes no shared state, so several
 features can be planned concurrently — one \`plan\` per task, each pushed independently.
 <!-- END: spec-backend=project -->
 
@@ -2269,8 +2269,8 @@ jq --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: (\$t | rtrimstr("\
 \`\`\`yaml
 # .specnaut/backlog-config.yml
 backend: project
-api_url: https://api.specnaut.com               # optional — defaults to Specnaut Project
-project_key: PROJECT                              # the project's short key
+api_url: https://api.specnaut.com               # optional — defaults to https://api.specnaut.com
+project_key: ACME                                 # the project's short key
 \`\`\`
 
 **No token is stored here.** \`specnaut project login\` keeps credentials in the OS keychain (or a \`0600\` file under \`~/.specnaut\`);
@@ -2803,7 +2803,7 @@ Loaded from the task skill when this project has \`spec_autogen: true\` in
 \`.specnaut/installed.lock\` **and** stores its specs on Specnaut Project. When either is
 false the skill does not point here and task creation is unchanged.
 
-Immediately **after** creating a task, ALSO generate its spec: run Specnaut Project \`plan\` flow for
+Immediately **after** creating a task, ALSO generate its spec: run the Specnaut Project \`plan\` flow for
 the new task (branch-free — no git branch, no local \`.specnaut/specs/\` files), so the spec is
 already written when the task is later picked for implementation. No waiting, no blocking
 pre-step. The flow ends with its push at step 8, and invokes nothing after it.
@@ -2812,8 +2812,8 @@ pre-step. The flow ends with its push at step 8, and invokes nothing after it.
   \`APPLIED create <n>\` line the executor printed (\`backlog.md\`, "The session protocol").
 - **Never fatal to task creation** — if spec generation fails (offline, auth, model error),
   report it and continue; the task stays created and the spec-gen is retryable later by
-  running Specnaut Project \`plan\` for that task by hand.
-- **Prepare many at once** — because Specnaut Project \`plan\` is branch-free, plans for several freshly
+  running the Specnaut Project \`plan\` for that task by hand.
+- **Prepare many at once** — because the Specnaut Project \`plan\` is branch-free, plans for several freshly
   created tasks can be generated concurrently with no git-branch collision.
 `,
     executable: false,
@@ -4165,10 +4165,10 @@ links directly.
 
 **Specnaut Project gives the address; nothing builds it.** On Specnaut Project the number is written
 the way the board writes it, \`<project_key>-<n>\`, so the reference reads
-\`[PROJECT-42 — <title>](https://app.example.com/t/PROJECT-42)\`, its link the task's
+\`[ACME-42 — <title>](https://app.example.com/t/ACME-42)\`, its link the task's
 \`url\`. \`read-items.sh\` writes that \`url\` on the item's \`url:\` line when the task
 carries a plain http(s) address. A task with no \`url\` — a deployment with no
-public origin configured — takes the no-link fallback, \`PROJECT-42 — <title>\`, and
+public origin configured — takes the no-link fallback, \`ACME-42 — <title>\`, and
 that is defined behaviour: nothing reports an error.
 
 > **Never construct a browser URL from the API host.** An API base is not a web
@@ -7024,7 +7024,8 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
     suffix: "_issue_text.sh",
     content: `# shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by project's \`request.sh\` (PROJECT_JSON, every Specnaut Project answer) and by
+# never run — by the project backend's \`request.sh\` (PROJECT_JSON, every Specnaut Project
+# answer) and by
 # \`read-items.sh\` (the issue text handed to the product owner), each installed
 # beside it.
 #
@@ -7859,7 +7860,8 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
     suffix: "_issue_text.sh",
     content: `# shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by project's \`request.sh\` (PROJECT_JSON, every Specnaut Project answer) and by
+# never run — by the project backend's \`request.sh\` (PROJECT_JSON, every Specnaut Project
+# answer) and by
 # \`read-items.sh\` (the issue text handed to the product owner), each installed
 # beside it.
 #
@@ -8822,7 +8824,8 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
     suffix: "_issue_text.sh",
     content: `# shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by project's \`request.sh\` (PROJECT_JSON, every Specnaut Project answer) and by
+# never run — by the project backend's \`request.sh\` (PROJECT_JSON, every Specnaut Project
+# answer) and by
 # \`read-items.sh\` (the issue text handed to the product owner), each installed
 # beside it.
 #
@@ -9041,7 +9044,7 @@ done
 # glab is handed this host as GITLAB_HOST and signs its requests for it, so
 # it is reached over https only: a bare host (glab's default scheme is https) or an
 # https URL, with a port and a path at most -- plain http only to a loopback
-# host, as for the project backend's api_url. LC_ALL=C keeps the classes ASCII
+# host, as for the Specnaut Project backend's api_url. LC_ALL=C keeps the classes ASCII
 # whatever the locale.
 if ! printf '%s\\n' "\$HOST" |
   LC_ALL=C grep -Eq '^(https?://)?([A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*|\\[::1\\])(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?\$'; then
@@ -9719,7 +9722,8 @@ printf 'ITEMS_FILE: %s\\nITEMS: %s\\n' "\$SHOWN" "\$ITEMS"
     suffix: "_issue_text.sh",
     content: `# shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by project's \`request.sh\` (PROJECT_JSON, every Specnaut Project answer) and by
+# never run — by the project backend's \`request.sh\` (PROJECT_JSON, every Specnaut Project
+# answer) and by
 # \`read-items.sh\` (the issue text handed to the product owner), each installed
 # beside it.
 #
@@ -22094,7 +22098,7 @@ while [ \$i -le \$# ]; do
             echo "  --json              Output in JSON format"
             echo "  --dry-run           Compute branch name and paths without creating branches, directories, or files"
             echo "  --branch-only       Create ONLY the git branch — skip the spec directory + spec file."
-            echo "                      Used by project-mode /task implement, where the spec lives on"
+            echo "                      Used by /task implement on the project spec backend: the spec lives on"
             echo "                      Specnaut Project and the branch is created at implement (not specify)."
             echo "  --allow-existing-branch  Switch to branch if it already exists instead of failing"
             echo "  --short-name <name> Provide a custom short name (2-4 words) for the branch"
@@ -22298,7 +22302,7 @@ if [ "\$DRY_RUN" != true ]; then
     fi
 
     # --branch-only: create the branch above but skip the spec directory + file.
-    # In project spec mode the spec lives on Specnaut Project, so /task implement
+    # On the project spec backend the spec lives on Specnaut Project, so /task implement
     # only needs the branch (the decoupling point — no local .specnaut/specs/ dir).
     if [ "\$BRANCH_ONLY" != true ]; then
         mkdir -p "\$FEATURE_DIR"

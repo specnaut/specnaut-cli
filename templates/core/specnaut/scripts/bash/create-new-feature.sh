@@ -95,7 +95,7 @@ while [ $i -le $# ]; do
             echo "  --json              Output in JSON format"
             echo "  --dry-run           Compute branch name and paths without creating branches, directories, or files"
             echo "  --branch-only       Create ONLY the git branch — skip the spec directory + spec file."
-            echo "                      Used by project-mode /task implement, where the spec lives on"
+            echo "                      Used by /task implement on the project spec backend: the spec lives on"
             echo "                      Specnaut Project and the branch is created at implement (not specify)."
             echo "  --allow-existing-branch  Switch to branch if it already exists instead of failing"
             echo "  --short-name <name> Provide a custom short name (2-4 words) for the branch"
@@ -299,7 +299,7 @@ if [ "$DRY_RUN" != true ]; then
     fi
 
     # --branch-only: create the branch above but skip the spec directory + file.
-    # In project spec mode the spec lives on Specnaut Project, so /task implement
+    # On the project spec backend the spec lives on Specnaut Project, so /task implement
     # only needs the branch (the decoupling point — no local .specnaut/specs/ dir).
     if [ "$BRANCH_ONLY" != true ]; then
         mkdir -p "$FEATURE_DIR"

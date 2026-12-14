@@ -1,6 +1,6 @@
 // Derive a project on Specnaut Project **key** from a human project **name** (#417 UX).
 //
-// The key is the task-number prefix (e.g. `PROJECT` → PROJECT-12), so the server
+// The key is the task-number prefix (e.g. `ACME` → ACME-12), so the server
 // constrains it to `/^[A-Z][A-Z0-9]{1,9}$/` — 2–10 chars, uppercase
 // letters/digits, first char a letter, unique per org. Rather than make the
 // user hand-craft that (the old "New project key (2–10 uppercase)" prompt that

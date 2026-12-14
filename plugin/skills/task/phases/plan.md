@@ -67,7 +67,7 @@ creates the branch and links it.
 2. Write the planning document to the gitignored cache as the `plan` step:
    `.specnaut/specs/.cache/<task>/1-plan.md`. Step 8 pushes it.
 
-**Parallel authoring:** Specnaut Project `plan` creates no branch and writes no shared state, so several
+**Parallel authoring:** a Specnaut Project `plan` creates no branch and writes no shared state, so several
 features can be planned concurrently — one `plan` per task, each pushed independently.
 <!-- END: spec-backend=project -->
 

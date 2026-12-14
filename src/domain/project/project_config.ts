@@ -88,7 +88,7 @@ export function renderProjectConfig(apiUrl = "", projectKey = ""): string {
     `api_url: ${
       JSON.stringify(apiUrl)
     }        # Specnaut Project API base (optional; defaults to ${DEFAULT_PROJECT_API_URL})`,
-    `project_key: ${JSON.stringify(projectKey)}    # the project's short key, e.g. PROJECT`,
+    `project_key: ${JSON.stringify(projectKey)}    # the project's short key, e.g. ACME`,
     "",
   ].join("\n");
 }

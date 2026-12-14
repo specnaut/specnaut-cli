@@ -217,8 +217,8 @@ jq --rawfile t <d>/title.txt --rawfile b <d>/body.md '{title: ($t | rtrimstr("\n
 ```yaml
 # .specnaut/backlog-config.yml
 backend: project
-api_url: https://api.specnaut.com               # optional — defaults to Specnaut Project
-project_key: PROJECT                              # the project's short key
+api_url: https://api.specnaut.com               # optional — defaults to https://api.specnaut.com
+project_key: ACME                                 # the project's short key
 ```
 
 **No token is stored here.** `specnaut project login` keeps credentials in the OS keychain (or a `0600` file under `~/.specnaut`);

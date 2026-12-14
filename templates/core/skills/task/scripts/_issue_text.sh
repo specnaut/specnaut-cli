@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # The one home of which characters of tracker text reach a reader. Sourced —
-# never run — by project's `request.sh` (PROJECT_JSON, every Specnaut Project answer) and by
+# never run — by the project backend's `request.sh` (PROJECT_JSON, every Specnaut Project
+# answer) and by
 # `read-items.sh` (the issue text handed to the product owner), each installed
 # beside it.
 #

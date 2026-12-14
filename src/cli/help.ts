@@ -21,7 +21,7 @@ ${bold("Usage:")}
   specnaut reconcile <path> --accept-upstream | --accept-current
                                       Resolve a preserved file after upgrade
   specnaut spec pull <task>           Materialise a task's hosted spec into .specnaut/specs/.cache/<task>/
-  specnaut spec push <task>           Upsert local spec content for <task> to Specnaut Project (project backend)
+  specnaut spec push <task>           Upsert local spec content for <task> to Specnaut Project
   specnaut login [--api-url <url>]    Authenticate with Specnaut Project (alias for "project login")
   specnaut project login [--api-url <url>]
                                       Authenticate with Specnaut Project (browser device flow) and link a project
@@ -40,9 +40,9 @@ ${bold("Flags (for init):")}
   --here              Scaffold into the current directory instead of creating a new one
   --no-git            Skip "git init" detection and prompt
   --ai <name>         Target AI harness: claude (default) | cursor | codex | copilot | opencode | antigravity
-  --backlog <name>    Backlog backend: project (default) | local | github | gitlab
-                      (non-interactive runs take the default, and project needs
-                       "specnaut project login" before the backlog works)
+  --backlog <name>    Backlog backend: project (default, Specnaut Project) | local | github | gitlab
+                      (non-interactive runs take the default; run "specnaut project login"
+                       before the Specnaut Project backlog works)
   --backlog-url <url> Kanban / project URL (e.g. https://github.com/orgs/<org>/projects/<N>)
                       Required for github/gitlab in non-interactive mode; pre-fills .specnaut/backlog-config.yml
   --backlog-repo <r>  GitHub repo override <owner>/<name>; falls back to "git remote get-url origin"

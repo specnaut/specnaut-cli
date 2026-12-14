@@ -57,7 +57,7 @@ done
 # glab is handed this host as GITLAB_HOST and signs its requests for it, so
 # it is reached over https only: a bare host (glab's default scheme is https) or an
 # https URL, with a port and a path at most -- plain http only to a loopback
-# host, as for the project backend's api_url. LC_ALL=C keeps the classes ASCII
+# host, as for the Specnaut Project backend's api_url. LC_ALL=C keeps the classes ASCII
 # whatever the locale.
 if ! printf '%s\n' "$HOST" |
   LC_ALL=C grep -Eq '^(https?://)?([A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*|\[::1\])(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$'; then

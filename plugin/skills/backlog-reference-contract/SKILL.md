@@ -66,10 +66,10 @@ links directly.
 
 **Specnaut Project gives the address; nothing builds it.** On Specnaut Project the number is written
 the way the board writes it, `<project_key>-<n>`, so the reference reads
-`[PROJECT-42 — <title>](https://app.example.com/t/PROJECT-42)`, its link the task's
+`[ACME-42 — <title>](https://app.example.com/t/ACME-42)`, its link the task's
 `url`. `read-items.sh` writes that `url` on the item's `url:` line when the task
 carries a plain http(s) address. A task with no `url` — a deployment with no
-public origin configured — takes the no-link fallback, `PROJECT-42 — <title>`, and
+public origin configured — takes the no-link fallback, `ACME-42 — <title>`, and
 that is defined behaviour: nothing reports an error.
 
 > **Never construct a browser URL from the API host.** An API base is not a web
