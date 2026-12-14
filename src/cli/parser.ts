@@ -1,11 +1,8 @@
 import { parseArgs as stdParseArgs } from "@std/cli/parse-args";
 import { normaliseDiffPath } from "../domain/diff.ts";
 import { KNOWN_BACKLOG_BACKENDS } from "../domain/installed_lock.ts";
-import {
-  OLD_BACKEND,
-  renamedCommandRefusal,
-  renamedFlagRefusal,
-} from "../domain/backend_rename.ts";
+import { OLD_BACKEND, renamedCommandRefusal } from "../domain/backend_rename.ts";
+import { renamedBackendArg } from "./renamed_backend_arg.ts";
 import type { Intent } from "./intent.ts";
 import { parseInit } from "./init_parser.ts";
 import { validateKnownArg } from "./known_value.ts";
@@ -77,9 +74,8 @@ export function parseArgs(argv: string[]): Intent {
   if (command === "upgrade") {
     const backlogProvided = typeof parsed.backlog === "string";
     const backlogRaw = backlogProvided ? (parsed.backlog as string) : null;
-    if (backlogRaw === OLD_BACKEND) {
-      return { kind: "renamed", message: renamedFlagRefusal("--backlog") };
-    }
+    const renamed = renamedBackendArg(backlogRaw, "--backlog");
+    if (renamed) return renamed;
     const backlogResult = validateKnownArg(backlogRaw, KNOWN_BACKLOG_BACKENDS);
     if (!backlogResult.ok) {
       return { kind: "unknown", received: `upgrade --backlog ${backlogRaw}` };

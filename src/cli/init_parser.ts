@@ -1,4 +1,4 @@
-import { OLD_BACKEND, renamedFlagRefusal } from "../domain/backend_rename.ts";
+import { renamedBackendArg } from "./renamed_backend_arg.ts";
 import {
   isRemovedHarness,
   KNOWN_BACKLOG_BACKENDS,
@@ -31,9 +31,8 @@ export function parseInit(
   }
   const backlogProvided = typeof parsed.backlog === "string";
   const backlogRaw = backlogProvided ? (parsed.backlog as string) : null;
-  if (backlogRaw === OLD_BACKEND) {
-    return { kind: "renamed", message: renamedFlagRefusal("--backlog") };
-  }
+  const backlogRenamed = renamedBackendArg(backlogRaw, "--backlog");
+  if (backlogRenamed) return backlogRenamed;
   const backlogResult = validateKnownArg(backlogRaw, KNOWN_BACKLOG_BACKENDS);
   if (!backlogResult.ok) {
     return { kind: "unknown", received: `init --backlog ${backlogRaw}` };
@@ -53,9 +52,8 @@ export function parseInit(
   const specBackendRaw = typeof parsed["spec-backend"] === "string"
     ? (parsed["spec-backend"] as string)
     : null;
-  if (specBackendRaw === OLD_BACKEND) {
-    return { kind: "renamed", message: renamedFlagRefusal("--spec-backend") };
-  }
+  const specRenamed = renamedBackendArg(specBackendRaw, "--spec-backend");
+  if (specRenamed) return specRenamed;
   const specBackendResult = validateKnownArg(specBackendRaw, KNOWN_SPEC_BACKENDS);
   if (!specBackendResult.ok) {
     return { kind: "unknown", received: `init --spec-backend ${specBackendRaw}` };
