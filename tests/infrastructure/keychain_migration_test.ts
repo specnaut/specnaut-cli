@@ -90,3 +90,16 @@ Deno.test("delete removes the current and every legacy item", async () => {
     assertEquals(removed.includes(k(legacy, acct)), true);
   }
 });
+
+Deno.test("a legacy item survives when the copy forward could not be written", async () => {
+  const acct = keyFor(API);
+  const legacy = LEGACY_KEYCHAIN_SERVICES[0];
+  const { backend, store, k } = memBackend({ [`${legacy}\x00${acct}`]: CREDS_JSON });
+  // The keyring went away between the read and the write.
+  backend.set = () => ({ kind: "unavailable" });
+
+  // The login still works this time …
+  assertEquals(await new KeychainCredentialStore(backend).load(API), CREDS);
+  // … and is not lost: the only copy stays where it was, to be moved next time.
+  assertEquals(store.get(k(legacy, acct)), CREDS_JSON);
+});

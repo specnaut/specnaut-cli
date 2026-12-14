@@ -92,14 +92,14 @@ export class KeychainCredentialStore implements CredentialStore {
     if (out.kind === "ok") return Promise.resolve(parseCredentials(out.value));
 
     // miss under the current name → one-time migration from an earlier name,
-    // if an item exists there: copy it forward, best-effort drop the old one,
-    // and return it. `unavailable`/`miss` there → try the next, then null.
+    // if an item exists there: copy it forward, drop the old one only once the
+    // copy is written (else it is the only copy, moved next time), and return
+    // it. `unavailable`/`miss` there → try the next, then null.
     for (const service of LEGACY_KEYCHAIN_SERVICES) {
       const legacy = this.backend.get(service, account);
       if (legacy.kind !== "ok") continue;
       const creds = parseCredentials(legacy.value);
-      if (creds) {
-        this.backend.set(KEYCHAIN_SERVICE, account, legacy.value);
+      if (creds && this.backend.set(KEYCHAIN_SERVICE, account, legacy.value).kind === "ok") {
         this.backend.remove(service, account);
       }
       return Promise.resolve(creds);
