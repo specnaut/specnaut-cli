@@ -1,4 +1,4 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { assertEquals, assertNotEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path";
 import { runPreSteps } from "../../../src/cli/handlers/upgrade_pre_steps.ts";
 
@@ -76,5 +76,17 @@ Deno.test("under --dry-run the pre-step says what it would rename and writes not
     assertStringIncludes(out, "would rename backend cloud → project");
     assertEquals(await Deno.readTextFile(join(dir, ".specnaut/installed.lock")), OLD_LOCK);
     assertEquals(await Deno.readTextFile(join(dir, ".specnaut/backlog-config.yml")), OLD_CONFIG);
+  });
+});
+
+Deno.test("the rewritten lock replaces the old one whole: never written in place", async () => {
+  await withOldProject(async (dir) => {
+    const lock = join(dir, ".specnaut/installed.lock");
+    const before = (await Deno.stat(lock)).ino;
+    await captured(() => runPreSteps(dir, { dryRun: false, force: false, backlog: null }));
+    const after = (await Deno.stat(lock)).ino;
+    // A temp file renamed over the lock is a new inode; an interrupted in-place
+    // write would leave a half-written lock. Windows reports no inode: nothing to compare.
+    if (before !== null && after !== null) assertNotEquals(after, before);
   });
 });

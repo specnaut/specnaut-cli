@@ -38,9 +38,30 @@ export async function renameBackendInProject(
     if (out.keys.length === 0) continue;
     if (!dryRun) {
       await assertInsideProject(await resolveProjectRoot(projectDir), abs);
-      await Deno.writeTextFile(abs, out.text);
+      await replaceWhole(abs, out.text);
     }
     done.push({ path: file.path, keys: out.keys });
   }
   return done;
+}
+
+/**
+ * Writes `text` to a temp file beside `path`, then renames it over `path`, as
+ * the credential file is written: an interrupted run leaves the old file or
+ * the new one, never a half-written lock every later command would refuse.
+ */
+async function replaceWhole(path: string, text: string): Promise<void> {
+  const tmp = `${path}.${crypto.randomUUID()}.tmp`;
+  try {
+    await Deno.writeTextFile(tmp, text, { createNew: true });
+    await Deno.rename(tmp, path);
+  } catch (err) {
+    // Nothing to clean when the write never created it; anything else is said.
+    await Deno.remove(tmp).catch((cleanup) => {
+      if (!(cleanup instanceof Deno.errors.NotFound)) {
+        console.warn(`warning: could not remove ${tmp}: ${cleanup}`);
+      }
+    });
+    throw err;
+  }
 }
