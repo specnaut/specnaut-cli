@@ -6,7 +6,7 @@
 //
 // Constitution § I: only the opaque SpecStep{key,name,order,body} and the public
 // projectKey / taskNumber cross the wire. Errors are CLI-owned SpecApiErrors
-// keyed off HTTP status — never a Specnaut Project-internal identifier or backend string.
+// keyed off HTTP status — never a internal identifier or backend string.
 
 import { SpecApiError, SpecClient, stepFields } from "./spec_client.ts";
 import {
@@ -96,7 +96,7 @@ export class SpecSession {
   }
 
   /**
-   * Specnaut Project-mode `specify` authoring: resolve the target task (auto-creating +
+   * Project-mode `specify` authoring: resolve the target task (auto-creating +
    * linking one from `title` when `taskNumber` is null — FR-011), ensure its
    * spec exists, then upsert the generated steps. Creates NO branch and touches
    * NO `.specnaut/specs/` files — those side effects live only on the local path
@@ -125,9 +125,9 @@ export class SpecSession {
 
 /**
  * One-call factory to obtain a ready SpecSession from the project's Specnaut Project config
- * + credentials. Reuses the same Specnaut Project-link file (`backlog-config.yml`) and
+ * + credentials. Reuses the same link file (`backlog-config.yml`) and
  * credential store the backlog path uses — no new credential type (FR-007).
- * Returns `null` when the project isn't Specnaut Project-linked (no api_url / project_key),
+ * Returns `null` when the project is not linked to Specnaut Project (no api_url / project_key),
  * which the caller treats as "not a project-backed spec project"; an api_url that is
  * set and not plain throws InvalidApiUrl. `env` is supplied
  * by the caller; `fetchFn` / `now` are injectable for tests.

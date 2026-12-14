@@ -68,7 +68,7 @@ Deno.test("ProjectSpecStore.push upserts without throwing on 200", async () => {
 
 Deno.test("LocalSpecStore.pull rejects with a clear project-only message", async () => {
   const err = await assertRejects(() => new LocalSpecStore().pull(1), Error);
-  assertEquals(err.message.includes("project-backend commands"), true);
+  assertEquals(err.message.includes("commands of the `project` spec backend"), true);
   assertEquals(err.message.includes("local spec backend"), true);
 });
 
@@ -77,7 +77,7 @@ Deno.test("LocalSpecStore.push rejects with a clear project-only message", async
     () => new LocalSpecStore().push(1, [{ key: "specify", name: "Specify", order: 1, body: "b" }]),
     Error,
   );
-  assertEquals(err.message.includes("project-backend commands"), true);
+  assertEquals(err.message.includes("commands of the `project` spec backend"), true);
 });
 
 Deno.test("LocalSpecStore advertises the local key", () => {

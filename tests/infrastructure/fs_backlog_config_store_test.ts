@@ -11,7 +11,7 @@ async function withTempDir(fn: (dir: string) => Promise<void>) {
   }
 }
 
-Deno.test("readProjectConfig: an absent file is not Specnaut Project-linked", async () => {
+Deno.test("readProjectConfig: an absent file is not linked to Specnaut Project", async () => {
   await withTempDir(async (dir) => {
     assertEquals(await new FsBacklogConfigStore().readProjectConfig(dir), null);
   });

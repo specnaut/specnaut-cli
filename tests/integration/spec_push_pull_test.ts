@@ -135,7 +135,7 @@ Deno.test("spec pull with no spec on Specnaut Project reports cleanly (exit 0, n
 Deno.test("spec commands under the local backend exit 1 with a clear message", async () => {
   const { deps: d, err } = deps({ readSpecBackend: () => Promise.resolve("local" as SpecBackend) });
   assertEquals(await runSpec({ kind: "spec", sub: "pull", task: 1, apiUrl: null }, d), 1);
-  assertEquals(err.join("\n").includes("project-backend commands"), true);
+  assertEquals(err.join("\n").includes("commands of the `project` spec backend"), true);
 });
 
 Deno.test("spec pull falls back to an existing cache when Specnaut Project is unreachable (FR-008)", async () => {

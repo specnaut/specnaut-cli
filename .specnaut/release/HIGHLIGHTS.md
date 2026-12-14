@@ -1,3 +1,9 @@
+**Specnaut Cloud is now Specnaut Project — a major release.** `specnaut cloud …` becomes
+`specnaut project …`, and the backend value `cloud` becomes `project`. By hand: replace
+`specnaut cloud` in your own scripts, and run `specnaut upgrade` in each project; it rewrites the
+backend in `.specnaut/backlog-config.yml` and the lock. You stay logged in. `UPGRADING.md` has the
+details.
+
 **Specnaut Project shows which agent did the work.** On the Specnaut Project backend, `/task` names
 the agent behind every board write, so a task's activity credits the developer, reviewer or product
 owner instead of an anonymous user. While a phase runs, its agent shows as working on the task; when

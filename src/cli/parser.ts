@@ -1,6 +1,11 @@
 import { parseArgs as stdParseArgs } from "@std/cli/parse-args";
 import { normaliseDiffPath } from "../domain/diff.ts";
 import { KNOWN_BACKLOG_BACKENDS } from "../domain/installed_lock.ts";
+import {
+  OLD_BACKEND,
+  renamedCommandRefusal,
+  renamedFlagRefusal,
+} from "../domain/backend_rename.ts";
 import type { Intent } from "./intent.ts";
 import { parseInit } from "./init_parser.ts";
 import { validateKnownArg } from "./known_value.ts";
@@ -42,6 +47,12 @@ const PARSE_OPTIONS = {
   alias: { v: "version", h: "help" },
 } as const;
 
+const PROJECT_SUBS = ["login", "token", "logout", "orgs", "board"] as const;
+
+function isProjectSub(sub: string | undefined): sub is typeof PROJECT_SUBS[number] {
+  return (PROJECT_SUBS as ReadonlyArray<string | undefined>).includes(sub);
+}
+
 export function parseArgs(argv: string[]): Intent {
   if (argv.length === 0) return { kind: "help" };
 
@@ -66,6 +77,9 @@ export function parseArgs(argv: string[]): Intent {
   if (command === "upgrade") {
     const backlogProvided = typeof parsed.backlog === "string";
     const backlogRaw = backlogProvided ? (parsed.backlog as string) : null;
+    if (backlogRaw === OLD_BACKEND) {
+      return { kind: "renamed", message: renamedFlagRefusal("--backlog") };
+    }
     const backlogResult = validateKnownArg(backlogRaw, KNOWN_BACKLOG_BACKENDS);
     if (!backlogResult.ok) {
       return { kind: "unknown", received: `upgrade --backlog ${backlogRaw}` };
@@ -106,16 +120,15 @@ export function parseArgs(argv: string[]): Intent {
   if (command === "project") {
     const sub = rest[0];
     const apiUrl = typeof parsed["api-url"] === "string" ? parsed["api-url"] : null;
-    if (
-      sub === "login" ||
-      sub === "token" ||
-      sub === "logout" ||
-      sub === "orgs" ||
-      sub === "board"
-    ) {
-      return { kind: "project", sub, apiUrl };
-    }
+    if (isProjectSub(sub)) return { kind: "project", sub, apiUrl };
     return { kind: "unknown", received: `project ${sub ?? ""}`.trim() };
+  }
+
+  // The command's name before the rename: refused, naming its replacement, so a
+  // script written for it fails loudly instead of printing the help.
+  if (command === OLD_BACKEND) {
+    const sub = isProjectSub(rest[0]) ? rest[0] : undefined;
+    return { kind: "renamed", message: renamedCommandRefusal(sub) };
   }
 
   if (command === "spec") {

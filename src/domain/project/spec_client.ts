@@ -5,7 +5,7 @@
 // Constitution § I: this speaks ONLY the versioned public wire format. Errors are
 // surfaced as a status-carrying SpecApiError keyed off the HTTP status — the
 // backend's `error` string is NEVER propagated into CLI logs or state, only the
-// public status code is, so no Specnaut Project-internal message can leak.
+// public status code is, so no internal message can leak.
 
 import type { FetchFn } from "./project_client.ts";
 import { isRedirectStatus, isUnavailableStatus, jsonObject, projectFetch } from "./project_wire.ts";

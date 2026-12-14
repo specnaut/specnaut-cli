@@ -47,6 +47,20 @@ Deno.test("headlessToken: the canonical endpoint and the environment's own origi
   );
 });
 
+Deno.test("headlessToken: the pre-rename variables still work, the new names first", () => {
+  // A CI set up before the rename keeps working: no forced re-login.
+  const old = (k: string) =>
+    ({
+      SPECNAUT_CLOUD_TOKEN: "old-token",
+      SPECNAUT_CLOUD_API_URL: "https://project.dev.test",
+    })[k];
+  assertEquals(headlessToken("https://project.dev.test", old), { token: "old-token" });
+  assertEquals(headlessToken("https://api.specnaut.com", old), { token: "old-token" });
+  // The current names win when both are set.
+  const both = (k: string) => ({ SPECNAUT_PROJECT_TOKEN: TOKEN, SPECNAUT_CLOUD_TOKEN: "old" })[k];
+  assertEquals(headlessToken("https://api.specnaut.com", both), { token: TOKEN });
+});
+
 Deno.test("headlessToken: the environment naming one deployment does not admit another", () => {
   const named = env({ SPECNAUT_PROJECT_API_URL: "https://project-a.example.test" });
   assertEquals("refused" in (headlessToken("https://project-b.example.test", named) ?? {}), true);

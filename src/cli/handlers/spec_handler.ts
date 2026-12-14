@@ -11,7 +11,7 @@
 //
 // Constitution § I: stdout/stderr carry only CLI-owned messages + public
 // task/step data; a project failure is a status-derived reason, never a backend
-// string or Specnaut Project-internal identifier.
+// string or internal identifier.
 
 import { dim, green, red, yellow } from "@std/fmt/colors";
 import { defaultCredentialStore } from "../../infrastructure/credential_store.ts";
@@ -50,7 +50,7 @@ export type SpecDeps = {
   projectDir: string;
   /** The project's persisted spec backend (absent lock → "local"). */
   readSpecBackend: () => Promise<SpecBackend>;
-  /** Build a project spec session, or null when not Specnaut Project-linked. */
+  /** Build a project spec session, or null when not linked to Specnaut Project. */
   buildSession: () => Promise<SpecSession | null>;
   cache: SpecCacheStore;
 };
@@ -107,7 +107,7 @@ async function runSpecUnguarded(intent: SpecIntent, deps: SpecDeps): Promise<num
   if (backend !== "project") {
     deps.err(
       red(
-        "error: `spec push`/`spec pull` are project-backend commands — this project uses the " +
+        "error: `spec push`/`spec pull` are commands of the `project` spec backend — this project uses the " +
           "local spec backend (.specnaut/specs/). Nothing to sync.",
       ),
     );
@@ -122,7 +122,9 @@ async function runSpecUnguarded(intent: SpecIntent, deps: SpecDeps): Promise<num
 async function runPull(task: number, deps: SpecDeps): Promise<number> {
   const session = await deps.buildSession();
   if (!session) {
-    deps.err(red("error: project is not Specnaut Project-linked (run `specnaut project login`)."));
+    deps.err(
+      red("error: project is not linked to Specnaut Project (run `specnaut project login`)."),
+    );
     return 5;
   }
 
@@ -182,7 +184,9 @@ async function runPush(task: number, deps: SpecDeps): Promise<number> {
 
   const session = await deps.buildSession();
   if (!session) {
-    deps.err(red("error: project is not Specnaut Project-linked (run `specnaut project login`)."));
+    deps.err(
+      red("error: project is not linked to Specnaut Project (run `specnaut project login`)."),
+    );
     return 5;
   }
 

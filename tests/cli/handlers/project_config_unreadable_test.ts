@@ -8,7 +8,7 @@ import { runSpec, type SpecDeps } from "../../../src/cli/handlers/spec_handler.t
 
 /**
  * cli#695 made an unreadable `backlog-config.yml` an error instead of "not
- * Specnaut Project-linked". The spec command reports it and exits 1 — never an
+ * linked to Specnaut Project". The spec command reports it and exits 1 — never an
  * uncaught exception past its 0/1/5 exit codes.
  */
 

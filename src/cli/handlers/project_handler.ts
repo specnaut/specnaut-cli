@@ -6,8 +6,8 @@
 //           writes .specnaut/backlog-config.yml. Also reachable as the
 //           top-level `specnaut login` alias.
 //   token   prints a fresh access token to stdout (refreshing transparently);
-//           used by the bundled project/*.sh scripts. SPECNAUT_PROJECT_TOKEN (or legacy
-//           SPECFLOW_CLOUD_TOKEN) is the headless / CI escape hatch.
+//           used by the bundled project/*.sh scripts. SPECNAUT_PROJECT_TOKEN (or an earlier
+//           name, see headless_token.ts) is the headless / CI escape hatch.
 //   logout  removes the stored credentials for the deployment.
 //   orgs    lists the account's organizations (active one flagged).
 //   board   shows the linked project's board, tasks grouped by column.

@@ -14,7 +14,7 @@ export class LocalSpecStore implements SpecStore {
 
   private projectOnly(): never {
     throw new Error(
-      "spec push/pull are project-backend commands — this project uses the local spec " +
+      "spec push/pull are commands of the `project` spec backend — this project uses the local spec " +
         "backend (.specnaut/specs/ markdown). Re-run `specnaut init --spec-backend project` " +
         "to host specs on Specnaut Project.",
     );

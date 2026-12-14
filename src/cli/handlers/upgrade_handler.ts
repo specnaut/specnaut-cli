@@ -17,7 +17,7 @@ import { renderUnifiedDiff } from "../../domain/diff.ts";
 import { renderOutcome, renderSummary } from "./upgrade_summary.ts";
 import { printUpgradeHookTrust } from "./hook_trust_note.ts";
 import { type BacklogBackend, RemovedHarnessError } from "../../domain/installed_lock.ts";
-import { switchBacklogBackend } from "./upgrade_backlog_switch.ts";
+import { runPreSteps } from "./upgrade_pre_steps.ts";
 import { printReleaseNotes } from "./upgrade_notes.ts";
 import { errorText } from "../../domain/terminal_text.ts";
 import { unsupportedUpgradeFrom } from "../../domain/major_boundary.ts";
@@ -48,34 +48,8 @@ export async function runUpgrade(intent: UpgradeIntent): Promise<number> {
     return 2;
   }
 
-  if (!intent.dryRun) {
-    if (intent.backlog !== null) {
-      try {
-        const { switched, from, backups } = await switchBacklogBackend(
-          projectDir,
-          intent.backlog,
-          intent.force,
-        );
-        if (switched) {
-          console.log(
-            dim(`↳ switched backlog backend: ${from} → ${intent.backlog}`),
-          );
-          console.log(
-            dim(
-              `  existing items in the previous backend were NOT migrated automatically.`,
-            ),
-          );
-          for (const b of backups) console.log(dim(`  kept a copy at ${b}`));
-        } else {
-          console.log(dim(`↳ already using backend: ${intent.backlog} — nothing to switch`));
-        }
-      } catch (err) {
-        if (err instanceof RemovedHarnessError) throw err; // main says it, exit 1
-        console.error(red(`error: ${errorText(err)}`));
-        return 2;
-      }
-    }
-  }
+  const before = await runPreSteps(projectDir, intent);
+  if (before !== 0) return before;
 
   // Parent-managed decision for the upgrade path. The use case reads
   // `lock.parentManaged` directly; only when the lock predates the field (a

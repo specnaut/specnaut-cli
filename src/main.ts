@@ -72,6 +72,9 @@ async function dispatch(argv: string[]): Promise<number> {
     case "removed-harness":
       console.error(red(`error: ${removedHarnessInitNotice(intent.harness)}`));
       return 1;
+    case "renamed":
+      console.error(red(`error: ${intent.message}`));
+      return 2;
     case "unknown":
       console.error(red(`Unknown command: "${intent.received}"`));
       console.error(HELP);

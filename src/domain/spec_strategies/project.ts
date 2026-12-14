@@ -3,7 +3,7 @@ import type { SpecBackendStrategy } from "../spec_backend_strategy.ts";
 /**
  * Specs hosted on Specnaut Project via the versioned `/api/v1/specs*` contract.
  * The recommended default: parallelisable specs (no branch per spec), shareable,
- * no local file upkeep. Reuses the Specnaut Project-link file + credentials that
+ * no local file upkeep. Reuses the link file + credentials that
  * `specnaut project login` provisions, so init only points the user at that step.
  */
 export class ProjectSpecStrategy implements SpecBackendStrategy {

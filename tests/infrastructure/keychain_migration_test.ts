@@ -4,7 +4,7 @@ import {
   type KeychainBackend,
   KeychainCredentialStore,
   type KeychainOutcome,
-  LEGACY_KEYCHAIN_SERVICE,
+  LEGACY_KEYCHAIN_SERVICES,
 } from "../../src/infrastructure/keychain/keychain_backend.ts";
 import { keyFor } from "../../src/infrastructure/credential_store.ts";
 
@@ -37,21 +37,28 @@ function memBackend(seed: Record<string, string> = {}) {
   return { backend, store, removed, k };
 }
 
-Deno.test("load migrates a legacy specflow-cloud item forward to specnaut-cloud", async () => {
-  const acct = keyFor(API);
-  const { backend, store, removed, k } = memBackend({
-    [`${LEGACY_KEYCHAIN_SERVICE}\x00${acct}`]: CREDS_JSON,
-  });
-  const store2 = new KeychainCredentialStore(backend);
-
-  const loaded = await store2.load(API);
-  assertEquals(loaded, CREDS);
-  // Copied forward under the new brand …
-  assertEquals(store.get(k(KEYCHAIN_SERVICE, acct)), CREDS_JSON);
-  // … and the legacy item was dropped.
-  assertEquals(removed.includes(k(LEGACY_KEYCHAIN_SERVICE, acct)), true);
-  assertEquals(store.has(k(LEGACY_KEYCHAIN_SERVICE, acct)), false);
+Deno.test("the current service is specnaut-project; both earlier names are read through", () => {
+  assertEquals(KEYCHAIN_SERVICE, "specnaut-project");
+  assertEquals(LEGACY_KEYCHAIN_SERVICES, ["specnaut-cloud", "specflow-cloud"]);
 });
+
+for (const legacy of LEGACY_KEYCHAIN_SERVICES) {
+  Deno.test(`load migrates a ${legacy} item forward to ${KEYCHAIN_SERVICE}`, async () => {
+    const acct = keyFor(API);
+    const { backend, store, removed, k } = memBackend({
+      [`${legacy}\x00${acct}`]: CREDS_JSON,
+    });
+    const store2 = new KeychainCredentialStore(backend);
+
+    const loaded = await store2.load(API);
+    assertEquals(loaded, CREDS);
+    // Copied forward under the current name: a login from before is not asked again …
+    assertEquals(store.get(k(KEYCHAIN_SERVICE, acct)), CREDS_JSON);
+    // … and the legacy item was dropped.
+    assertEquals(removed.includes(k(legacy, acct)), true);
+    assertEquals(store.has(k(legacy, acct)), false);
+  });
+}
 
 Deno.test("load prefers the current-brand item and never touches legacy when present", async () => {
   const acct = keyFor(API);
@@ -60,8 +67,10 @@ Deno.test("load prefers the current-brand item and never touches legacy when pre
   });
   const loaded = await new KeychainCredentialStore(backend).load(API);
   assertEquals(loaded, CREDS);
-  // No migration read/remove of the legacy service happened.
-  assertEquals(removed.includes(k(LEGACY_KEYCHAIN_SERVICE, acct)), false);
+  // No migration read/remove of a legacy service happened.
+  for (const legacy of LEGACY_KEYCHAIN_SERVICES) {
+    assertEquals(removed.includes(k(legacy, acct)), false);
+  }
 });
 
 Deno.test("load returns null when neither brand has an item", async () => {
@@ -69,13 +78,15 @@ Deno.test("load returns null when neither brand has an item", async () => {
   assertEquals(await new KeychainCredentialStore(backend).load(API), null);
 });
 
-Deno.test("delete removes both the current and the legacy item", async () => {
+Deno.test("delete removes the current and every legacy item", async () => {
   const acct = keyFor(API);
   const { backend, removed, k } = memBackend({
     [`${KEYCHAIN_SERVICE}\x00${acct}`]: CREDS_JSON,
-    [`${LEGACY_KEYCHAIN_SERVICE}\x00${acct}`]: CREDS_JSON,
+    ...Object.fromEntries(LEGACY_KEYCHAIN_SERVICES.map((s) => [`${s}\x00${acct}`, CREDS_JSON])),
   });
   await new KeychainCredentialStore(backend).delete(API);
   assertEquals(removed.includes(k(KEYCHAIN_SERVICE, acct)), true);
-  assertEquals(removed.includes(k(LEGACY_KEYCHAIN_SERVICE, acct)), true);
+  for (const legacy of LEGACY_KEYCHAIN_SERVICES) {
+    assertEquals(removed.includes(k(legacy, acct)), true);
+  }
 });

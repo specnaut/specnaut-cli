@@ -4,7 +4,7 @@ import { DENO_DIR } from "./spawn_env.ts";
 import { FsLockStore } from "../../src/infrastructure/fs_lock_store.ts";
 import { SpecCacheWriter } from "../../src/infrastructure/spec/spec_cache_writer.ts";
 
-// cli#736 — a project whose api_url is set and refused is not "not Specnaut Project-linked".
+// cli#736 — a project whose api_url is set and refused is not "not linked to Specnaut Project".
 // Through the real binary: the handlers' own session wiring is what is under test.
 
 const MAIN = fromFileUrl(new URL("../../src/main.ts", import.meta.url));
@@ -57,7 +57,7 @@ for (
       const { code, err } = await inProject(url, args);
       assertEquals(code, 1, err);
       assertStringIncludes(err, "invalid Specnaut Project API URL");
-      assertEquals(err.includes("not Specnaut Project-linked"), false, err);
+      assertEquals(err.includes("not linked to Specnaut Project"), false, err);
     }
   });
 }
@@ -72,8 +72,8 @@ for (const args of [["spec", "pull", "1"], ["spec", "push", "1"]]) {
   });
 }
 
-Deno.test("`spec pull`: no api_url at all still reads as not Specnaut Project-linked", async () => {
+Deno.test("`spec pull`: no api_url at all still reads as not linked to Specnaut Project", async () => {
   const { code, err } = await inProject("", ["spec", "pull", "1"]);
   assertEquals(code, 5, err);
-  assertStringIncludes(err, "not Specnaut Project-linked");
+  assertStringIncludes(err, "not linked to Specnaut Project");
 });

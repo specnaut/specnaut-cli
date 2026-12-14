@@ -1,6 +1,7 @@
 import { parse as parseYaml, stringify as stringifyYaml } from "@std/yaml";
 import { assertSafeDestination } from "./destination.ts";
 import { terminalText } from "./terminal_text.ts";
+import { currentBackendValue } from "./backend_rename.ts";
 
 /**
  * Every harness the CLI can install *and* read back.
@@ -177,7 +178,8 @@ export function parseLock(yaml: string): InstalledLock {
 
   // Default to "local" when absent: existing locks pre-date the backend
   // selection feature, and the local-md flow is what was implicitly active.
-  const rawBackend = root.backlog_backend;
+  // A pre-rename `cloud` reads as `project`: never the `local` fallback below.
+  const rawBackend = currentBackendValue(root.backlog_backend);
   const backlogBackend: BacklogBackend = typeof rawBackend === "string" &&
       KNOWN_BACKLOG_BACKENDS.includes(rawBackend as BacklogBackend)
     ? (rawBackend as BacklogBackend)
@@ -196,7 +198,7 @@ export function parseLock(yaml: string): InstalledLock {
   // Default to "local" when absent: existing locks pre-date the spec-backend
   // selection feature, and the local-md flow is what was implicitly active
   // (FR-010 — backward-compatible upgrade path). Mirrors `backlog_backend`.
-  const rawSpecBackend = root.spec_backend;
+  const rawSpecBackend = currentBackendValue(root.spec_backend);
   const specBackend: SpecBackend = typeof rawSpecBackend === "string" &&
       KNOWN_SPEC_BACKENDS.includes(rawSpecBackend as SpecBackend)
     ? (rawSpecBackend as SpecBackend)

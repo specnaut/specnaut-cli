@@ -4,7 +4,7 @@ import type { SpecBackend } from "./installed_lock.ts";
  * Strategy for a spec-storage backend (spec 020). Each backend exposes its
  * display label and post-init copy without call sites switching on the backend
  * string. A thinner sibling of {@link BacklogBackendStrategy}: the project spec
- * backend reuses the Specnaut Project-link file (`backlog-config.yml`) that
+ * backend reuses the link file (`backlog-config.yml`) that
  * `specnaut project login` writes, so no per-backend config stub is needed here.
  *
  * To add a new backend:

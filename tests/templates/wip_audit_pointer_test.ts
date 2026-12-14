@@ -86,6 +86,6 @@ Deno.test("every harness and option set ships the pointer, Specnaut Project back
   }
   assert(
     projectBacklogLocalSpecs > 0,
-    "no Specnaut Project-backlog, local-spec combination was checked",
+    "no project-backlog, local-spec combination was checked",
   );
 });

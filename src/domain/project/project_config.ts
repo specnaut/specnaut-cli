@@ -96,7 +96,7 @@ export function renderProjectConfig(apiUrl = "", projectKey = ""): string {
 /**
  * The Specnaut Project coordinates in a `backlog-config.yml` body, or `null` when the text
  * is not a YAML mapping. Pure: reaching the file is the `ProjectConfigStore`
- * port's job (cli#695). A malformed file reads as "not Specnaut Project-linked", which is
+ * port's job (cli#695). A malformed file reads as "not linked to Specnaut Project", which is
  * what every project command already reports for an unlinked project.
  */
 export function parseProjectConfig(text: string): ProjectConfig | null {

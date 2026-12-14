@@ -1,4 +1,4 @@
-// The headless token (`SPECNAUT_PROJECT_TOKEN`, legacy `SPECFLOW_CLOUD_TOKEN`): where
+// The headless token (`SPECNAUT_PROJECT_TOKEN`, or one of its earlier names): where
 // it may go, and what a refusal does. Unlike a stored credential it is bound to no
 // deployment, so it goes only to the canonical endpoint or to the origin the
 // environment itself names in `SPECNAUT_PROJECT_API_URL`: never to one a repository
@@ -11,6 +11,24 @@
 
 import { DEFAULT_PROJECT_API_URL, normalizeApiUrl } from "./project_config.ts";
 
+/**
+ * The names the token went by before: `SPECNAUT_CLOUD_TOKEN` until the backend
+ * became Specnaut Project, `SPECFLOW_CLOUD_TOKEN` before the Specnaut rebrand. Read
+ * after the current name, so a CI set up before the rename is not logged out.
+ */
+const LEGACY_TOKEN_VARS = ["SPECNAUT_CLOUD_TOKEN", "SPECFLOW_CLOUD_TOKEN"];
+
+/** `SPECNAUT_PROJECT_API_URL`'s name before the rename; read after it, for the same reason. */
+const LEGACY_API_URL_VAR = "SPECNAUT_CLOUD_API_URL";
+
+function firstSet(env: (key: string) => string | undefined, keys: string[]): string | undefined {
+  for (const k of keys) {
+    const v = env(k);
+    if (v !== undefined) return v;
+  }
+  return undefined;
+}
+
 /** A headless token handed over for a deployment, or the origin it was refused for. */
 export type HeadlessToken = { token: string } | { refused: string } | null;
 
@@ -19,10 +37,11 @@ export function headlessToken(
   apiUrl: string,
   env: (key: string) => string | undefined,
 ): HeadlessToken {
-  const token = (env("SPECNAUT_PROJECT_TOKEN") ?? env("SPECFLOW_CLOUD_TOKEN"))?.trim();
+  const token = firstSet(env, ["SPECNAUT_PROJECT_TOKEN", ...LEGACY_TOKEN_VARS])?.trim();
   if (!token) return null;
   const origin = originOf(apiUrl);
-  const allowed = [DEFAULT_PROJECT_API_URL, env("SPECNAUT_PROJECT_API_URL") ?? ""].map(originOf);
+  const named = firstSet(env, ["SPECNAUT_PROJECT_API_URL", LEGACY_API_URL_VAR]) ?? "";
+  const allowed = [DEFAULT_PROJECT_API_URL, named].map(originOf);
   return origin && allowed.includes(origin) ? { token } : { refused: origin ?? apiUrl };
 }
 

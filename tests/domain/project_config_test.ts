@@ -46,7 +46,7 @@ Deno.test("an api_url that is not a string is a bad one, not an absent one", () 
   assertEquals(parseProjectConfig("api_url: null\nproject_key: K\n")?.apiUrl, "");
 });
 
-Deno.test("malformed YAML or a non-mapping reads as not Specnaut Project-linked", () => {
+Deno.test("malformed YAML or a non-mapping reads as not linked to Specnaut Project", () => {
   assertEquals(parseProjectConfig("api_url: [unclosed"), null);
   assertEquals(parseProjectConfig("just a scalar"), null);
   assertEquals(parseProjectConfig(""), null);

@@ -16,14 +16,15 @@ import { keyFor } from "../credential_store.ts";
  *  normalised Specnaut Project API URL, so one machine holds tokens for several deployments.
  *  The service name IS user-visible — the macOS Keychain access dialog shows it
  *  ("… gardées dans « specnaut-project »"), so it must carry the current brand.
- *  Pre-rebrand logins stored under `LEGACY_KEYCHAIN_SERVICE` are migrated
- *  forward on the next `load()` (see `KeychainCredentialStore`). */
+ *  Logins stored under a `LEGACY_KEYCHAIN_SERVICES` name are migrated forward
+ *  on the next `load()` (see `KeychainCredentialStore`). */
 export const KEYCHAIN_SERVICE = "specnaut-project";
 
-/** The pre-rebrand service name. Read-through only: `load()` copies a hit here
- *  into `KEYCHAIN_SERVICE` and removes it, so a user who logged in before the
- *  rename keeps their session without re-authenticating. */
-export const LEGACY_KEYCHAIN_SERVICE = "specflow-cloud";
+/** The service's earlier names, newest first: `specnaut-cloud` until the backend
+ *  became Specnaut Project, `specflow-cloud` before the Specnaut rebrand.
+ *  Read-through only: `load()` copies the first hit into `KEYCHAIN_SERVICE` and
+ *  removes it, so a user who logged in before a rename is not asked again. */
+export const LEGACY_KEYCHAIN_SERVICES: ReadonlyArray<string> = ["specnaut-cloud", "specflow-cloud"];
 
 /** Result of a single native keychain operation. `unavailable` is a value, not
  *  an exception — the normal "no reachable keyring" case must never throw. */
@@ -90,17 +91,20 @@ export class KeychainCredentialStore implements CredentialStore {
     if (out.kind === "unavailable") return Promise.reject(new KeychainUnavailableError("load"));
     if (out.kind === "ok") return Promise.resolve(parseCredentials(out.value));
 
-    // miss under the current brand → one-time migration from the pre-rebrand
-    // `specflow-cloud` item, if one exists: copy it forward, best-effort drop
-    // the old one, and return it. `unavailable`/`miss` here → just null.
-    const legacy = this.backend.get(LEGACY_KEYCHAIN_SERVICE, account);
-    if (legacy.kind !== "ok") return Promise.resolve(null);
-    const creds = parseCredentials(legacy.value);
-    if (creds) {
-      this.backend.set(KEYCHAIN_SERVICE, account, legacy.value);
-      this.backend.remove(LEGACY_KEYCHAIN_SERVICE, account);
+    // miss under the current name → one-time migration from an earlier name,
+    // if an item exists there: copy it forward, best-effort drop the old one,
+    // and return it. `unavailable`/`miss` there → try the next, then null.
+    for (const service of LEGACY_KEYCHAIN_SERVICES) {
+      const legacy = this.backend.get(service, account);
+      if (legacy.kind !== "ok") continue;
+      const creds = parseCredentials(legacy.value);
+      if (creds) {
+        this.backend.set(KEYCHAIN_SERVICE, account, legacy.value);
+        this.backend.remove(service, account);
+      }
+      return Promise.resolve(creds);
     }
-    return Promise.resolve(creds);
+    return Promise.resolve(null);
   }
 
   save(apiUrl: string, creds: ProjectCredentials): Promise<void> {
@@ -112,9 +116,9 @@ export class KeychainCredentialStore implements CredentialStore {
   delete(apiUrl: string): Promise<void> {
     const account = keyFor(apiUrl);
     const out = this.backend.remove(KEYCHAIN_SERVICE, account);
-    // Clear any lingering pre-rebrand item too, so logout leaves nothing behind
-    // (best-effort — a legacy miss/unavailable must not fail the logout).
-    this.backend.remove(LEGACY_KEYCHAIN_SERVICE, account);
+    // Clear any lingering item under an earlier name too, so logout leaves nothing
+    // behind (best-effort — a legacy miss/unavailable must not fail the logout).
+    for (const service of LEGACY_KEYCHAIN_SERVICES) this.backend.remove(service, account);
     if (out.kind === "unavailable") return Promise.reject(new KeychainUnavailableError("delete"));
     return Promise.resolve();
   }

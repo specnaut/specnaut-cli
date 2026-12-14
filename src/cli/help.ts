@@ -20,7 +20,7 @@ ${bold("Usage:")}
   specnaut reconcile --status         List files pending post-upgrade reconciliation
   specnaut reconcile <path> --accept-upstream | --accept-current
                                       Resolve a preserved file after upgrade
-  specnaut spec pull <task>           Materialise a task's project-hosted spec into .specnaut/specs/.cache/<task>/
+  specnaut spec pull <task>           Materialise a task's hosted spec into .specnaut/specs/.cache/<task>/
   specnaut spec push <task>           Upsert local spec content for <task> to Specnaut Project (project backend)
   specnaut login [--api-url <url>]    Authenticate with Specnaut Project (alias for "project login")
   specnaut project login [--api-url <url>]

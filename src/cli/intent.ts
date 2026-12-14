@@ -112,6 +112,8 @@ export type Intent =
     path: string | null;
   }
   | { kind: "unknown"; received: string }
+  /** A spelling from before a rename (`specnaut cloud …`, `--backlog cloud`): one line naming the new one. */
+  | { kind: "renamed"; message: string }
   /** `init --ai <key>` naming a harness Specnaut used to support. */
   | { kind: "removed-harness"; harness: string }
   | { kind: "reconcile-status" }
@@ -132,7 +134,7 @@ export type Intent =
   }
   | {
     /** `specnaut spec <push|pull> <task>` (spec 020) — sync a task's spec with
-     *  Specnaut Project. Specnaut Project-backend only; see spec_handler.ts. */
+     *  Specnaut Project. `project` backend only; see spec_handler.ts. */
     kind: "spec";
     sub: "push" | "pull";
     task: number | null;

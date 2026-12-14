@@ -1,6 +1,6 @@
 // Agent-side types + guards for the public spec wire contract (spec 020,
 // consuming Lot 1's `/api/v1/specs*`). This module is PURE — no IO. It mirrors
-// the versioned `/api/v1` spec object exactly; nothing Specnaut Project-internal is
+// the versioned `/api/v1` spec object exactly; nothing internal is
 // modelled here (constitution § I).
 //
 // Per the contract, consumers MUST ignore unknown fields rather than erroring,
@@ -23,7 +23,7 @@ export type SpecWire = {
 /**
  * A spec version descriptor (`versionKey` is opaque). Modelled for
  * completeness of the read surface; the CLI only ever displays it, never
- * reasons about the Specnaut Project-internal id behind it (§ I).
+ * reasons about the internal id behind it (§ I).
  */
 export type SpecVersionWire = {
   versionKey: string;

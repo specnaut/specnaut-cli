@@ -9,7 +9,7 @@ import type {
 
 /**
  * A `backlog-config.yml` that exists but cannot be read. Distinct from absent:
- * the project commands report it and exit 1 instead of "not Specnaut Project-linked".
+ * the project commands report it and exit 1 instead of "not linked to Specnaut Project".
  */
 export class ProjectConfigUnreadable extends Error {
   override name = "ProjectConfigUnreadable";

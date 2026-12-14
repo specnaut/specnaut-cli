@@ -15,7 +15,7 @@ function specJson(over: Record<string, unknown> = {}): Record<string, unknown> {
     // A private-half id the CLI must NEVER surface — proves parseSpec drops it.
     _id: "project_internal_deadbeef",
     taskNumber: 154,
-    title: "Specnaut Project-hosted specs",
+    title: "Hosted specs",
     steps: [
       { key: "specify", name: "Specify", order: 1, body: "# spec body" },
       { key: "plan", name: "Plan", order: 2, body: "# plan body" },
@@ -107,13 +107,13 @@ Deno.test("ensure() posts projectKey/taskNumber and returns the parsed spec", as
       body: { spec: specJson() },
     },
   ]);
-  const spec = await writer(fetchFn).ensure("tok", "PROJECT", 154, "Specnaut Project-hosted specs");
+  const spec = await writer(fetchFn).ensure("tok", "PROJECT", 154, "Hosted specs");
   assertEquals(spec.taskNumber, 154);
   assertEquals(spec.steps.length, 2);
   const sent = JSON.parse(calls[0].body!);
   assertEquals(sent.projectKey, "PROJECT");
   assertEquals(sent.taskNumber, 154);
-  assertEquals(sent.title, "Specnaut Project-hosted specs");
+  assertEquals(sent.title, "Hosted specs");
 });
 
 Deno.test("get() returns the spec with steps sorted by order", async () => {

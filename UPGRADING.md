@@ -4,6 +4,32 @@ After it runs, `specnaut upgrade` shows the highlights of every release it cross
 each with a link to its full notes. They come from the binary itself and need no network.
 `/specnaut upgrade` quotes them in its report. The sections below say what you must do by hand.
 
+## 10.x → 11.0.0
+
+### Specnaut Cloud is now Specnaut Project
+
+The hosted board is renamed Specnaut Project, and the CLI follows it everywhere. The hosts
+(`api.specnaut.com`, `app.specnaut.com`) are unchanged, and so is your login.
+
+What you do by hand:
+
+- **Replace `specnaut cloud` with `specnaut project`** in your own scripts and CI: `login`,
+  `logout`, `orgs`, `board` and `token` behave as before. `specnaut cloud …` now exits non-zero with
+  one line naming its replacement. `specnaut login` still works.
+- **Run `specnaut upgrade` in each project.** It rewrites `backend: cloud` in
+  `.specnaut/backlog-config.yml`, and `cloud` in `.specnaut/installed.lock`, to `project`, keeps
+  every other byte of both files, says what it rewrote, and brings the scripts that call
+  `specnaut project token`. Until you run it, the binary reads `cloud` as `project`, but the
+  project's scaffolded scripts still call `specnaut cloud token` and stop there, naming
+  `specnaut upgrade`.
+- **Pass `project`, not `cloud`,** to `--backlog` and `--spec-backend`. `cloud` is refused with a
+  message naming `project`.
+- **CI variables:** set `SPECNAUT_PROJECT_TOKEN` and `SPECNAUT_PROJECT_API_URL`. The former
+  `SPECNAUT_CLOUD_TOKEN` and `SPECNAUT_CLOUD_API_URL` are still read when the new ones are unset.
+
+You are not asked to log in again: the keychain item moves to its new name (`specnaut-project`) the
+first time the CLI reads it.
+
 ## 10.1.0 → 10.2.0
 
 ### Hooks let the call through when they cannot run
