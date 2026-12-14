@@ -550,7 +550,7 @@ entries: {}
 
 async function backlogProject(
   dir: string,
-  backend: "local" | "github" | "gitlab",
+  backend: "local" | "github" | "gitlab" | "project",
   configYml?: string,
 ): Promise<void> {
   await writeConstitution(dir, CONSTITUTION_FILLED);
@@ -690,6 +690,41 @@ project_id: 12345
       const o = outcomes.find((x) => x.name === "backlog backend");
       assertEquals(o?.status, "pass");
       assertEquals(o?.message, "gitlab — backlog-config.yml configured");
+    },
+  );
+});
+
+// A Specnaut Project config holds no token (it lives in the keychain) and its
+// api_url is optional (it defaults to the hosted API): only project_key is needed.
+Deno.test("inspect passes a linked project backend config with no api_token or api_url", async () => {
+  await withProjectDir(
+    (dir) =>
+      backlogProject(
+        dir,
+        "project",
+        `backend: project
+api_url: ""
+project_key: "ACME"
+`,
+      ),
+    async (dir) => {
+      const outcomes = await new FsProjectInspector().inspect(dir, "0.7.0");
+      const o = outcomes.find((x) => x.name === "backlog backend");
+      assertEquals(o?.status, "pass", o?.message);
+      assertEquals(o?.message, "project — backlog-config.yml configured");
+    },
+  );
+});
+
+Deno.test("inspect warns when the project backend config has no project_key yet", async () => {
+  await withProjectDir(
+    (dir) => backlogProject(dir, "project", `backend: project\napi_url: ""\nproject_key: ""\n`),
+    async (dir) => {
+      const outcomes = await new FsProjectInspector().inspect(dir, "0.7.0");
+      const o = outcomes.find((x) => x.name === "backlog backend");
+      assertEquals(o?.status, "warn");
+      assertEquals(o?.message?.includes("empty project_key "), true, o?.message);
+      assertEquals(o?.message?.includes("api_token"), false, o?.message);
     },
   );
 });

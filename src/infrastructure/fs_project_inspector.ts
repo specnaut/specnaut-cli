@@ -198,7 +198,9 @@ export class FsProjectInspector implements ProjectInspector {
     const requiredFields: Record<"github" | "gitlab" | "project", string[]> = {
       github: ["repo", "project_number"],
       gitlab: ["project_id"],
-      project: ["api_url", "api_token", "project_key"],
+      // No token is ever stored here (the keychain holds it) and api_url is
+      // optional (it defaults to the hosted API): the project key is the link.
+      project: ["project_key"],
     };
 
     const missing: string[] = [];
