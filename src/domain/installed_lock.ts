@@ -178,7 +178,8 @@ export function parseLock(yaml: string): InstalledLock {
 
   // Default to "local" when absent: existing locks pre-date the backend
   // selection feature, and the local-md flow is what was implicitly active.
-  // A pre-rename `cloud` reads as `project`: never the `local` fallback below.
+  // The pre-rename `cloud` alone is mapped, to `project`; any other unknown
+  // value still takes the `local` fallback below, as it always has.
   const rawBackend = currentBackendValue(root.backlog_backend);
   const backlogBackend: BacklogBackend = typeof rawBackend === "string" &&
       KNOWN_BACKLOG_BACKENDS.includes(rawBackend as BacklogBackend)

@@ -60,7 +60,8 @@ Deno.test("rewriteBackendValues: a second run, or any other value, changes nothi
   const twice = rewriteBackendValues(once.text, LOCK_BACKEND_KEYS);
   assertEquals(twice, { text: once.text, keys: [] });
 
-  for (const value of ["github", "local", "cloudy", '"cloud-x"']) {
+  // A `#` with no blank before it is part of the YAML value, not a comment.
+  for (const value of ["github", "local", "cloudy", '"cloud-x"', "cloud#x"]) {
     const text = `backend: ${value}\n`;
     assertEquals(rewriteBackendValues(text, CONFIG_BACKEND_KEYS), { text, keys: [] });
   }

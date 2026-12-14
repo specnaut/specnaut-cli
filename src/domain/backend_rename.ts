@@ -3,7 +3,8 @@
 // place the old spelling is recognised:
 //
 //   - a lock that still names it reads as `project` (`parseLock`), so a project
-//     not yet upgraded never falls back to another backend;
+//     not yet upgraded keeps its backend (other unknown values are not this
+//     module's: they keep `parseLock`'s `local` fallback);
 //   - `specnaut upgrade` rewrites it in the lock and in `backlog-config.yml`;
 //   - the old command and flag values are refused with the new name.
 //
@@ -36,7 +37,8 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Rewrites each top-level `<key>: cloud` to `<key>: project`, quoting, spacing,
- * a trailing comment and the line ending kept: every other byte of the file is
+ * a trailing comment (a `#` after a blank, as YAML reads one) and the line
+ * ending kept: every other byte of the file is
  * left as it was, so a second run finds nothing to do. Pure: reading and
  * writing the file is the caller's.
  */
@@ -45,7 +47,7 @@ export function rewriteBackendValues(text: string, keys: ReadonlyArray<string>):
   let out = text;
   for (const key of keys) {
     const line = new RegExp(
-      `^(${escape(key)}:[ \\t]*)(["']?)${OLD_BACKEND}\\2(?=[ \\t]*(?:#[^\\r\\n]*)?\\r?$)`,
+      `^(${escape(key)}:[ \\t]*)(["']?)${OLD_BACKEND}\\2(?=(?:[ \\t]+#[^\\r\\n]*|[ \\t]*)\\r?$)`,
       "m",
     );
     const next = out.replace(line, `$1$2${NEW_BACKEND}$2`);
