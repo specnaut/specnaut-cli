@@ -3,7 +3,7 @@ import type { CoreBundle } from "./domain/core_bundle.ts";
 import type { TemplateFile } from "./domain/template.ts";
 import type { ReleaseHistory } from "./domain/release_notes.ts";
 
-export const TEMPLATES_VERSION = "10.3.0";
+export const TEMPLATES_VERSION = "11.0.0";
 
 export const CORE_BUNDLE: CoreBundle = [
   {
@@ -26654,7 +26654,7 @@ prompts cost more tokens and drift out of relevance.
     "specnaut-marketplace": {
       "source": {
         "source": "url",
-        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v10.3.0/packaging/marketplace/.claude-plugin/marketplace.json"
+        "url": "https://raw.githubusercontent.com/specnaut/specnaut-cli/v11.0.0/packaging/marketplace/.claude-plugin/marketplace.json"
       }
     }
   },
@@ -30282,6 +30282,27 @@ agent in \`SPECNAUT_AGENT\`, and both the shipped scripts and the binary's own C
 **Attribution never slows the chain down.** A status or a verdict is one attempt of at most five
 seconds. When Cloud refuses it or is slow, the phase says it was not sent and carries on. On GitHub,
 GitLab and local backends nothing is sent and nothing changes.
+`,
+  },
+  {
+    version: "11.0.0",
+    content:
+      `**Specnaut Cloud is now Specnaut Project — a major release.** \`specnaut cloud …\` becomes
+\`specnaut project …\`, and the backend value \`cloud\` becomes \`project\`. By hand: replace
+\`specnaut cloud\` in your own scripts, and run \`specnaut upgrade\` in each project; it rewrites the
+backend in \`.specnaut/backlog-config.yml\` and the lock. You stay logged in. \`UPGRADING.md\` has the
+details.
+
+**Specnaut Project shows which agent did the work.** On the Specnaut Project backend, \`/task\` names
+the agent behind every board write, so a task's activity credits the developer, reviewer or product
+owner instead of an anonymous user. While a phase runs, its agent shows as working on the task; when
+it ends, as idle. A review posts each seat's verdict with its finding counts. The session sets the
+agent in \`SPECNAUT_AGENT\`, and both the shipped scripts and the binary's own Specnaut Project calls
+send it.
+
+**Attribution never slows the chain down.** A status or a verdict is one attempt of at most five
+seconds. When Specnaut Project refuses it or is slow, the phase says it was not sent and carries on.
+On GitHub, GitLab and local backends nothing is sent and nothing changes.
 `,
   },
 ];
