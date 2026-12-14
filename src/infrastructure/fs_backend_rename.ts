@@ -36,10 +36,7 @@ export async function renameBackendInProject(
     }
     const out = rewriteBackendValues(text, file.keys);
     if (out.keys.length === 0) continue;
-    if (!dryRun) {
-      await assertInsideProject(await resolveProjectRoot(projectDir), abs);
-      await replaceWhole(abs, out.text);
-    }
+    if (!dryRun) await replaceWhole(projectDir, abs, out.text);
     done.push({ path: file.path, keys: out.keys });
   }
   return done;
@@ -49,8 +46,10 @@ export async function renameBackendInProject(
  * Writes `text` to a temp file beside `path`, then renames it over `path`, as
  * the credential file is written: an interrupted run leaves the old file or
  * the new one, never a half-written lock every later command would refuse.
+ * It checks the target is inside the project first, as every project write does.
  */
-async function replaceWhole(path: string, text: string): Promise<void> {
+async function replaceWhole(projectDir: string, path: string, text: string): Promise<void> {
+  await assertInsideProject(await resolveProjectRoot(projectDir), path);
   const tmp = `${path}.${crypto.randomUUID()}.tmp`;
   try {
     await Deno.writeTextFile(tmp, text, { createNew: true });
