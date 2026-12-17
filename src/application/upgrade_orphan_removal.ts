@@ -4,7 +4,8 @@ import { deletesOrphan, orphanScope, relabelRefused } from "../domain/orphan_sco
 
 /**
  * Delete the orphans this run removes (`deletesOrphan`): a vanilla one
- * outright, a customised one only under `--force` and backed up first.
+ * outright, a customised one only under `--force` and backed up first. A dest in
+ * `scope.backUp` is backed up too: its entry may misreport it as vanilla (cli#885).
  *
  * `within` re-asks `orphanScope` on the path with symlinks resolved (cli#665).
  * The plan only read the text, and a committed link under a managed folder
@@ -22,7 +23,11 @@ export async function removeOrphans(
   plan: UpgradePlan,
   projectDir: string,
   force: boolean,
-  scope: { managedRoots?: ReadonlyArray<string>; managedFiles?: ReadonlyArray<string> },
+  scope: {
+    managedRoots?: ReadonlyArray<string>;
+    managedFiles?: ReadonlyArray<string>;
+    backUp?: ReadonlySet<string>;
+  },
 ): Promise<{ backups: BackupReport["backups"]; plan: UpgradePlan; refusals: string[] }> {
   const removes = plan.filter((a) => deletesOrphan(a, force));
   const within = (rel: string) =>
@@ -32,7 +37,10 @@ export async function removeOrphans(
   const refusals: string[] = [];
   for (const backupExisting of [false, true]) {
     const paths = removes.flatMap((a) =>
-      a.kind === "remove" && a.wasCustomized === backupExisting ? [a.dest] : []
+      a.kind === "remove" &&
+        (a.wasCustomized || scope.backUp?.has(a.dest) === true) === backupExisting
+        ? [a.dest]
+        : []
     );
     if (paths.length === 0) continue;
     const r = await writer.deletePaths(paths, projectDir, { backupExisting, within });

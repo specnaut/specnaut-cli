@@ -71,6 +71,16 @@ Deno.test("a clean orphan under a managed root is deleted without a backup and u
   assertEquals(lockStore.last?.entries.has(orphan), false);
 });
 
+Deno.test("an orphan an affected release may have misrecorded is backed up first (cli#885)", async () => {
+  const orphan = `${ROOT}old/SKILL.md`;
+  const lock = await lockWithOrphans({ [orphan]: "kept by the user\n" });
+  const entry = { ...lock.entries.get(orphan)!, installedAt: "2026-05-05T00:00:00Z" };
+  const lockStore = fakeLockStore({ ...lock, entries: new Map(lock.entries).set(orphan, entry) });
+  const { writer } = await upgrade(lockStore, { [orphan]: "kept by the user\n" }, false);
+  assertEquals(writer.deleted, [orphan]);
+  assertEquals(writer.deleteBackupsRequested, true);
+});
+
 Deno.test("what the writer reports about a delete reaches the run's output", async () => {
   // A folder the writer could not tidy is reported, never swallowed — and only
   // if the use case passes the writer's notes on.

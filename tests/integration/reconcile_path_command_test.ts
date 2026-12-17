@@ -72,7 +72,7 @@ Deno.test("reconcile <path> --accept-current keeps the local file and drops the 
     await assertResolves(project, ["a/two.md", "--accept-current"], "reconciled a/two.md", {
       [`${STAGING}/a/two.md`]: null,
     });
-    await assertRestamped(project, "a/two.md", "local two\n");
+    await assertRestamped(project, "a/two.md", "upstream two\n");
   });
 });
 

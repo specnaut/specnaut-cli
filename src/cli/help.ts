@@ -115,9 +115,9 @@ specnaut reconcile <path> --accept-upstream
    updates .specnaut/installed.lock.
 
 specnaut reconcile <path> --accept-current
-   Keep the local customized version. Re-stamps the lock SHA to
-   match on-disk content (the next upgrade will not re-flag the file
-   as preserved).
+   Keep the local customized version. Records the staged upstream
+   version as the one it was reviewed against: upgrades keep preserving
+   the file, and report it as behind once upstream changes again.
 
 EXAMPLES:
 specnaut reconcile --status

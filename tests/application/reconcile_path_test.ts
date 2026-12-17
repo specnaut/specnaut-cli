@@ -52,7 +52,7 @@ Deno.test(
 );
 
 Deno.test(
-  "reconcile --accept-current: leaves project alone, locks current SHA",
+  "reconcile --accept-current: leaves project alone, locks the upstream it was reviewed against",
   async () => {
     const reader = new StubReader({ ".claude/agents/developer.md": "LOCAL\n" });
     const writer = new StubWriter();
@@ -73,8 +73,8 @@ Deno.test(
       undefined,
     );
 
-    // Lock SHA matches local content:
-    const expectedSha = await sha256Hex("LOCAL\n");
+    // Lock SHA is the staged upstream's, so the kept file still reads as edited (cli#885):
+    const expectedSha = await sha256Hex("UPSTREAM\n");
     assertEquals(
       lockStore.lock.entries.get(".claude/agents/developer.md")?.sha256,
       expectedSha,

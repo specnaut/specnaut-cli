@@ -1,4 +1,7 @@
 import { assertEquals } from "@std/assert";
+import { mergeIntoFile } from "../../src/domain/merge_block.ts";
+import { sha256Hex } from "../../src/domain/sha256.ts";
+import { lockShaInput } from "../../src/domain/template.ts";
 import {
   computeAcceptCurrent,
   computeAcceptUpstream,
@@ -28,25 +31,32 @@ Deno.test(
 );
 
 Deno.test(
-  "computeAcceptCurrent: leaves project file untouched, locks current SHA",
+  "computeAcceptCurrent: leaves project file untouched, locks the SHA of the upstream reviewed",
   async () => {
     const out = await computeAcceptCurrent(baseInputs());
     assertEquals(out.projectWrite, null);
     assertEquals(out.backupFromContent, null);
     assertEquals(out.newLockEntry.templatesVersion, "1.6.0");
-    // SHA of "LOCAL CONTENT\n"
-    assertEquals(out.newLockEntry.sha256.length, 64);
+    // Never the local text's: the next upgrade would read the file as untouched (cli#885).
+    assertEquals(out.newLockEntry.sha256, await sha256Hex("UPSTREAM CONTENT\n"));
   },
 );
 
-Deno.test(
-  "computeAcceptUpstream: SHA differs from computeAcceptCurrent when contents differ",
-  async () => {
-    const inputs = baseInputs();
-    const up = await computeAcceptUpstream(inputs);
-    const cur = await computeAcceptCurrent(inputs);
-    if (up.newLockEntry.sha256 === cur.newLockEntry.sha256) {
-      throw new Error("SHAs must differ when contents differ");
-    }
-  },
-);
+Deno.test("both resolutions record the same baseline: the upstream text on offer", async () => {
+  const inputs = baseInputs();
+  const up = await computeAcceptUpstream(inputs);
+  const cur = await computeAcceptCurrent(inputs);
+  assertEquals(cur.newLockEntry, up.newLockEntry);
+});
+
+Deno.test("a staged merge block is hashed as the lock hashes the bundle's", async () => {
+  const bundled = { content: "\n*.bak\nlogs/\n", executable: false, mergeBlock: "gitignore" };
+  const stagingContent = mergeIntoFile(null, bundled.content, bundled.mergeBlock);
+  const out = await computeAcceptCurrent(baseInputs({ path: ".gitignore", stagingContent }));
+  assertEquals(out.newLockEntry.sha256, await sha256Hex(lockShaInput(bundled)));
+
+  // A file that merely contains a block is hashed whole.
+  const around = `mine\n${stagingContent}`;
+  const whole = await computeAcceptCurrent(baseInputs({ stagingContent: around }));
+  assertEquals(whole.newLockEntry.sha256, await sha256Hex(around));
+});

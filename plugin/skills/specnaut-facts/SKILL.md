@@ -33,7 +33,7 @@ Enhanced fork of [`specify` CLI](https://github.com/github/spec-kit), distribute
 - `specnaut upgrade` — refresh templates. On apply writes `.specnaut/upgrade-pending.json` (`{from,to,at}`) + staging dir (`.specnaut/upgrade-staging/<path>`, consumed by `specnaut reconcile`; each apply leaves only the files that run preserved); both removed after successful `review-upgrade` walk. Prints `@specnaut-guide review-upgrade` handoff.
 - `specnaut reconcile --status` — list files pending post-upgrade reconciliation as JSON; only paths `reconcile <path>` can resolve. Its `refused` list (`{path, reason}`) names staged links no command may act on: show each to the user, verbatim; they remove the link itself.
 - `specnaut reconcile <path> --accept-upstream` — take the new template version (backs up local, updates lock).
-- `specnaut reconcile <path> --accept-current` — keep local version (re-stamps lock SHA only).
+- `specnaut reconcile <path> --accept-current` — keep local version; later upgrades preserve it too (records the upstream version reviewed in the lock).
 - `specnaut check [--project]` — verify scaffold integrity.
 - `specnaut scan [--path <dir>] [--format text|json|mermaid] [--top <n|all>]` — map file, function and class sizes against the size limits, read-only, offline, no agent: where to look, never a verdict. Function and class sizes are estimated. Exit 0 no file over its ceiling, 1 one is, 2 usage or a `--path` matching nothing, 3 could not run.
 - `specnaut self-update` — replace binary with latest release, verifying SHA256.

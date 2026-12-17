@@ -5,7 +5,9 @@ import { FsLockStore } from "../../infrastructure/fs_lock_store.ts";
 import { isAgenticPath } from "../../domain/parent_managed.ts";
 import { CORE_BUNDLE, TEMPLATES_VERSION } from "../../templates_bundle.ts";
 import { type BacklogBackend, type InstalledLock } from "../../domain/installed_lock.ts";
+import { keptBackupNotes, maybeKeptDests } from "../../domain/legacy_kept.ts";
 import { sha256Hex } from "../../domain/sha256.ts";
+import { writeBackedUp } from "../../application/backed_up_write.ts";
 
 export type SwitchResult = {
   readonly switched: boolean;
@@ -16,6 +18,8 @@ export type SwitchResult = {
    * function itself never writes to stdout.
    */
   readonly backups: ReadonlyArray<string>;
+  /** What to say of a file backed up because the lock may misreport it (cli#885). */
+  readonly notes: ReadonlyArray<string>;
 };
 
 /**
@@ -45,7 +49,7 @@ export async function switchBacklogBackend(
     );
   }
   const from = lock.backlogBackend;
-  if (from === newBackend) return { switched: false, from, backups: [] };
+  if (from === newBackend) return { switched: false, from, backups: [], notes: [] };
 
   const harness = findHarness(lock.harness);
   if (!harness) throw new Error(`unknown harness in lock: ${lock.harness}`);
@@ -135,9 +139,10 @@ export async function switchBacklogBackend(
   // the promise: a switch that clears the guard has proved every dest it
   // overwrites is vanilla, and copying files Specnaut generated and can
   // regenerate buried the one backup that matters under thirty that do not.
-  const report = await writer.writeBundle(partial, projectDir, {
-    overwrite: true,
-    backupExisting: force,
+  // The one exception is an entry that cannot prove it: `maybeKeptDests` (cli#885).
+  const report = await writeBackedUp(writer, partial, projectDir, {
+    all: force,
+    some: maybeKeptDests(lock),
   });
   // A switch removes the files the old backend owned — on `local → github`
   // that is `.specnaut/backlog.md`, the user's entire backlog. Unconditional
@@ -181,5 +186,6 @@ export async function switchBacklogBackend(
     switched: true,
     from,
     backups: [...report.backups, ...(removed?.backups ?? [])].map((b) => b.backupPath),
+    notes: force ? [] : keptBackupNotes(lock, report.backups.map((b) => b.dest)),
   };
 }

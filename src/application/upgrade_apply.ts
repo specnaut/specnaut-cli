@@ -1,6 +1,8 @@
 import type { BackupReport, ContextLinkWrite } from "./ports.ts";
 import type { Bundle } from "../domain/template.ts";
 import type { UpgradeAction, UpgradePlan } from "../domain/upgrade_plan.ts";
+import { keptBackupNotes, maybeKeptDests } from "../domain/legacy_kept.ts";
+import { writeBackedUp } from "./backed_up_write.ts";
 import { lockWith, rebuildEntries } from "./upgrade_lock.ts";
 import { applyManagedSections } from "./upgrade_managed_sections.ts";
 import { planStaging, pruneStaging } from "./upgrade_staging.ts";
@@ -65,10 +67,21 @@ export async function applyUpgrade(io: UpgradeIo, run: UpgradeRun): Promise<Appl
       ...run.notes,
       ...run.links.notes,
       ...merges.notes,
+      ...keptNotes(run, backups),
       ...await productOwnerGrantNotices(io.reader, run.projectDir),
     ],
     mergedChanged: merges.changed,
   };
+}
+
+/**
+ * The notes for the backups this run made only because the lock may misreport the
+ * file (cli#885). Not a context link's: `reconcile` never handles one.
+ */
+function keptNotes(run: UpgradeRun, backups: Backups): string[] {
+  if (run.force || run.resetBaseline) return [];
+  const files = backups.map((b) => b.dest).filter((d) => run.bundle[d]?.symlinkTo === undefined);
+  return keptBackupNotes(run.effectiveLock, files);
 }
 
 /**
@@ -109,9 +122,12 @@ async function writePlanned(
   // is computed, so every file it touches arrives here as `auto-update` rather
   // than a forced `preserve` — keyed on `force` alone, the backup never ran, and
   // the safer-looking option was the destructive one.
-  const report = await io.writer.writeBundle(toWrite, run.projectDir, {
-    overwrite: true,
-    backupExisting: run.force || run.resetBaseline,
+  //
+  // A file an affected release may have recorded as untouched although the user
+  // kept it is backed up on every run (cli#885, `maybeKeptDests`).
+  const report = await writeBackedUp(io.writer, toWrite, run.projectDir, {
+    all: run.force || run.resetBaseline,
+    some: maybeKeptDests(run.effectiveLock),
   });
   const relinked = await applyContextLinks(io.writer, run.plan, run.bundle, run.projectDir);
   return {
@@ -151,7 +167,11 @@ async function deletePlanned(
   io: UpgradeIo,
   run: UpgradeRun,
 ): Promise<{ plan: UpgradePlan; backups: Backups; refusals: string[] }> {
-  const removal = await removeOrphans(io.writer, run.plan, run.projectDir, run.force, run.harness);
+  const removal = await removeOrphans(io.writer, run.plan, run.projectDir, run.force, {
+    managedRoots: run.harness.managedRoots,
+    managedFiles: run.harness.managedFiles,
+    backUp: maybeKeptDests(run.effectiveLock),
+  });
   const migrations = run.plan.flatMap((a) => a.kind === "migrate-to-plugin" ? [a.dest] : []);
   if (migrations.length === 0) return removal;
   const r = await io.writer.deletePaths(migrations, run.projectDir, { backupExisting: true });

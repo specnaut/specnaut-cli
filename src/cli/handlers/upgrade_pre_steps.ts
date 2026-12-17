@@ -2,7 +2,7 @@
 // the backend values renamed since the project was scaffolded, then the backlog
 // backend switch `--backlog` asks for. Each says what it changed.
 
-import { dim, red } from "@std/fmt/colors";
+import { dim, red, yellow } from "@std/fmt/colors";
 import { type BacklogBackend, RemovedHarnessError } from "../../domain/installed_lock.ts";
 import { NEW_BACKEND, OLD_BACKEND } from "../../domain/backend_rename.ts";
 import { errorText } from "../../domain/terminal_text.ts";
@@ -39,7 +39,7 @@ async function switchBacklog(
   backlog: BacklogBackend,
   force: boolean,
 ): Promise<void> {
-  const { switched, from, backups } = await switchBacklogBackend(projectDir, backlog, force);
+  const { switched, from, backups, notes } = await switchBacklogBackend(projectDir, backlog, force);
   if (!switched) {
     console.log(dim(`↳ already using backend: ${backlog} — nothing to switch`));
     return;
@@ -47,4 +47,5 @@ async function switchBacklog(
   console.log(dim(`↳ switched backlog backend: ${from} → ${backlog}`));
   console.log(dim(`  existing items in the previous backend were NOT migrated automatically.`));
   for (const b of backups) console.log(dim(`  kept a copy at ${b}`));
+  for (const note of notes) console.log(yellow(`ℹ ${note}`));
 }
