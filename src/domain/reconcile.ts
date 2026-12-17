@@ -1,6 +1,7 @@
 import { sha256Hex } from "./sha256.ts";
 import type { LockEntry } from "./installed_lock.ts";
-import { soleBlockBody } from "./merge_block.ts";
+import { CODEX_CONFIG_MERGE } from "./codex_config.ts";
+import { mergeIntoFile, mergeRefusal, soleBlock } from "./merge_block.ts";
 
 export type ReconcileInputs = {
   readonly path: string;
@@ -13,7 +14,8 @@ export type ReconcileInputs = {
 export type ReconcileOutput = {
   /**
    * Content to write to the project path, or `null` to leave it alone.
-   * `acceptUpstream` returns `stagingContent`; `acceptCurrent` returns `null`.
+   * `acceptUpstream` returns the upstream text, merged into the on-disk file when
+   * Specnaut only owns a block of it; `acceptCurrent` returns `null`.
    */
   readonly projectWrite: string | null;
   /**
@@ -32,19 +34,37 @@ export type ReconcileOutput = {
 async function reviewedEntry(inputs: ReconcileInputs): Promise<LockEntry> {
   const { stagingContent, now, templatesVersion } = inputs;
   return {
-    sha256: await sha256Hex(soleBlockBody(stagingContent) ?? stagingContent),
+    sha256: await sha256Hex(soleBlock(stagingContent)?.body ?? stagingContent),
     installedAt: now.toISOString(),
     templatesVersion,
   };
+}
+
+/**
+ * Why the staged block must not be merged into this file, or `null` when it may.
+ *
+ * `init` and `upgrade` read the guard off the bundle. A staged copy is text alone,
+ * so a guarded block is recognised by its label, among the ones listed here.
+ */
+export function upstreamRefusal(
+  inputs: Pick<ReconcileInputs, "onDiskContent" | "stagingContent">,
+): string | null {
+  const label = soleBlock(inputs.stagingContent)?.label;
+  const guarded = [CODEX_CONFIG_MERGE].find((merge) => merge.mergeBlock === label);
+  return guarded === undefined ? null : mergeRefusal(inputs.onDiskContent, guarded);
 }
 
 /** Take the upstream (bundled-template) content for this path. */
 export async function computeAcceptUpstream(
   inputs: ReconcileInputs,
 ): Promise<ReconcileOutput> {
+  const { onDiskContent, stagingContent } = inputs;
+  const block = soleBlock(stagingContent);
   return {
-    projectWrite: inputs.stagingContent,
-    backupFromContent: inputs.onDiskContent,
+    projectWrite: block === null
+      ? stagingContent
+      : mergeIntoFile(onDiskContent, block.body, block.label),
+    backupFromContent: onDiskContent,
     newLockEntry: await reviewedEntry(inputs),
   };
 }

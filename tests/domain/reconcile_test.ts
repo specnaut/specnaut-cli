@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { mergeIntoFile } from "../../src/domain/merge_block.ts";
+import { extractBlock, mergeIntoFile } from "../../src/domain/merge_block.ts";
 import { sha256Hex } from "../../src/domain/sha256.ts";
 import { lockShaInput } from "../../src/domain/template.ts";
 import {
@@ -59,4 +59,28 @@ Deno.test("a staged merge block is hashed as the lock hashes the bundle's", asyn
   const around = `mine\n${stagingContent}`;
   const whole = await computeAcceptCurrent(baseInputs({ stagingContent: around }));
   assertEquals(whole.newLockEntry.sha256, await sha256Hex(around));
+});
+
+const BLOCK = mergeIntoFile(null, "new\n", "gitignore");
+const LEGACY = "# --- Specflow: gitignore ---\nold\n# --- End Specflow: gitignore ---\n";
+
+for (
+  const [what, onDiskContent, expected] of [
+    ["the block was deleted", "mine\n", `mine\n\n${BLOCK}`],
+    ["the file is empty", "", BLOCK],
+    ["the block has its pre-rebrand fence", `mine\n\n${LEGACY}after\n`, `mine\n\n${BLOCK}after\n`],
+  ]
+) {
+  Deno.test(`computeAcceptUpstream merges a staged block when ${what}`, async () => {
+    const out = await computeAcceptUpstream(baseInputs({ onDiskContent, stagingContent: BLOCK }));
+    assertEquals(out.projectWrite, expected);
+    const written = extractBlock(out.projectWrite ?? "", "gitignore") ?? "";
+    assertEquals(out.newLockEntry.sha256, await sha256Hex(written));
+  });
+}
+
+Deno.test("computeAcceptUpstream writes a staged text that only contains a block whole", async () => {
+  const stagingContent = `upstream\n${BLOCK}`;
+  const out = await computeAcceptUpstream(baseInputs({ stagingContent }));
+  assertEquals(out.projectWrite, stagingContent);
 });

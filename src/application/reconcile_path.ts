@@ -1,6 +1,10 @@
 import type { FsReader, FsWriter, LockStore, StagingStore } from "./ports.ts";
 import type { InstalledLock } from "../domain/installed_lock.ts";
-import { computeAcceptCurrent, computeAcceptUpstream } from "../domain/reconcile.ts";
+import {
+  computeAcceptCurrent,
+  computeAcceptUpstream,
+  upstreamRefusal,
+} from "../domain/reconcile.ts";
 import { PathRefusal } from "./path_refusal.ts";
 import { leftAlone, tidyStagingRoot } from "./upgrade_staging.ts";
 import { terminalText } from "../domain/terminal_text.ts";
@@ -19,7 +23,9 @@ export type ReconcilePathResult =
   | { status: "no-marker" }
   | { status: "no-staging" }
   | { status: "no-lock-entry" }
-  | { status: "no-project-file" };
+  | { status: "no-project-file" }
+  /** Taking upstream would break the file; nothing was written, the copy stays staged. */
+  | { status: "merge-refused"; reason: string };
 
 export type ReconcilePathDeps = {
   reader: FsReader;
@@ -42,6 +48,9 @@ export class ReconcilePathUseCase {
     );
     if (ready.status !== "ok") return ready;
     const { lock, stagingContent, onDiskContent } = ready;
+
+    const reason = input.mode === "accept-upstream" ? upstreamRefusal(ready) : null;
+    if (reason !== null) return { status: "merge-refused", reason };
 
     const compute = input.mode === "accept-upstream" ? computeAcceptUpstream : computeAcceptCurrent;
     const recomputed = await compute({
@@ -92,7 +101,7 @@ async function writeProjectFile(
   }
 }
 
-type Refusal = Exclude<ReconcilePathResult, { status: "ok" }>;
+type Refusal = Exclude<ReconcilePathResult, { status: "ok" | "merge-refused" }>;
 
 /**
  * Every reason `reconcile <path>` refuses a path, in one place.

@@ -145,16 +145,18 @@ export function extractBlock(
 }
 
 /**
- * The body of a text that is ONE hash-fenced block and nothing else, or `null`.
+ * The block of a text that is ONE hash-fenced block and nothing else, or `null`.
  *
  * That is what staging holds for a merge-block file: the writer merges the block
- * into a staged file that did not exist. The lock hashes such a file on its body
- * (`lockShaInput`), so whoever hashes the staged copy has to read it the same way.
+ * into a staged file that did not exist. The rest of the project's file is the
+ * user's, so whoever takes the staged copy merges this block, and whoever hashes
+ * it hashes the body, as the lock does (`lockShaInput`).
  */
-export function soleBlockBody(content: string): string | null {
+export function soleBlock(content: string): { label: string; body: string } | null {
   const label = content.match(/^# --- Specnaut: (.+) ---\n/)?.[1];
   if (label === undefined || withoutBlock(content, label).trim() !== "") return null;
-  return extractBlock(content, label);
+  const body = extractBlock(content, label);
+  return body === null ? null : { label, body };
 }
 
 /**

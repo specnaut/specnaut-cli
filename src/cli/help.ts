@@ -112,7 +112,8 @@ specnaut reconcile --status
 specnaut reconcile <path> --accept-upstream
    Take the new template version. Backs up the local file to
    <path>.specnaut.bak, copies upstream content into place, and
-   updates .specnaut/installed.lock.
+   updates .specnaut/installed.lock. In a file Specnaut only owns a
+   block of, such as .gitignore, only that block is written.
 
 specnaut reconcile <path> --accept-current
    Keep the local customized version. Records the staged upstream

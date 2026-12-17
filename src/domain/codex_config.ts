@@ -133,3 +133,9 @@ export const CODEX_CONFIG_REFUSAL = {
     "default a role-less subagent runs at your session's budget: " +
     `${CODEX_AGENTS_KEYS.join(", ")}.`,
 } as const;
+
+/** The block and its guard, as the bundle declares them and as `reconcile` looks them up. */
+export const CODEX_CONFIG_MERGE = {
+  mergeBlock: CODEX_CONFIG_BLOCK_LABEL,
+  mergeRefuseIf: CODEX_CONFIG_REFUSAL,
+} as const;

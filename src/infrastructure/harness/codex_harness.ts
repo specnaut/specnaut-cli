@@ -7,11 +7,7 @@ import type { Bundle } from "../../domain/template.ts";
 import type { HookTrust } from "../../domain/hook_trust.ts";
 import { HARNESS_STATIC } from "../../templates_bundle.ts";
 import { applyHarnessStatic } from "./harness_static.ts";
-import {
-  CODEX_CONFIG_BLOCK_LABEL,
-  CODEX_CONFIG_REFUSAL,
-  codexAgentDefaultsBlock,
-} from "../../domain/codex_config.ts";
+import { CODEX_CONFIG_MERGE, codexAgentDefaultsBlock } from "../../domain/codex_config.ts";
 import { ensureSkillFrontmatter, skillDocDestination, skillFolderName } from "./skill_folder.ts";
 import { frontmatterField, frontmatterTools, splitFrontmatter } from "./frontmatter.ts";
 import { claudeTier, codexFamilyOf, effortToCodexReasoning } from "../../domain/codex_models.ts";
@@ -191,8 +187,7 @@ export class CodexHarness implements Harness {
     out[".codex/config.toml"] = {
       content: codexAgentDefaultsBlock(),
       executable: false,
-      mergeBlock: CODEX_CONFIG_BLOCK_LABEL,
-      mergeRefuseIf: CODEX_CONFIG_REFUSAL,
+      ...CODEX_CONFIG_MERGE,
     };
     return out;
   }

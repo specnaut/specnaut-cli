@@ -6,6 +6,8 @@ import {
 } from "../../src/domain/codex_config.ts";
 import { mergeIntoFile, mergeRefusal } from "../../src/domain/merge_block.ts";
 import { CodexHarness } from "../../src/infrastructure/harness/codex_harness.ts";
+import { HARNESSES } from "../../src/cli/harnesses.ts";
+import { upstreamRefusal } from "../../src/domain/reconcile.ts";
 import { CORE_BUNDLE } from "../../src/templates_bundle.ts";
 
 /**
@@ -132,6 +134,25 @@ Deno.test("re-merging preserves the user's surrounding lines", () => {
     1,
     "a second [agents] header was added — the file no longer parses as TOML",
   );
+});
+
+Deno.test("reconcile knows the guard of every guarded block a harness emits", () => {
+  // A staged copy carries no guard, so `upstreamRefusal` keeps its own list of them.
+  const guarded = HARNESSES.flatMap((h) => Object.entries(h.mapBundle(CORE_BUNDLE, OPTS)))
+    .filter(([, file]) => file.mergeRefuseIf !== undefined);
+  assert(guarded.length > 0, "no guarded block was looked at");
+  for (const [dest, file] of guarded) {
+    const stagingContent = mergeIntoFile(null, file.content, file.mergeBlock!);
+    assertEquals(
+      // The block's own text, outside any fence, is what its guard exists to refuse.
+      upstreamRefusal({ onDiskContent: file.content, stagingContent }),
+      file.mergeRefuseIf!.message,
+      `${dest} would be merged unguarded`,
+    );
+    assertEquals(upstreamRefusal({ onDiskContent: "", stagingContent }), null);
+  }
+  const unguarded = mergeIntoFile(null, "logs/", "gitignore");
+  assertEquals(upstreamRefusal({ onDiskContent: "[agents]\n", stagingContent: unguarded }), null);
 });
 
 Deno.test("a guard whose pattern cannot compile refuses rather than allows", () => {

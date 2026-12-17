@@ -65,5 +65,11 @@ export async function runReconcile(intent: ReconcileIntent): Promise<number> {
     case "no-project-file":
       console.error(red(`error: project file ${intent.path} does not exist on disk`));
       return 2;
+    case "merge-refused":
+      console.error(red(`error: ${result.reason}`));
+      console.error(
+        yellow(`(run \`specnaut reconcile ${intent.path} --accept-current\` to keep your file)`),
+      );
+      return 2;
   }
 }
