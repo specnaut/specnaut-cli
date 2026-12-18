@@ -33,8 +33,8 @@
 # Refused classes, each printed alone and never with the value that caused it:
 #   secret      no override. GitHub and GitLab tokens, sk-ant-, sk-, sk_test_, AKIA,
 #               ASIA, sk_live, rk_live, xox?-, xapp-, npm_, pypi-, hf_, AIza, ya29.,
-#               SG., whsec_, shpat_, dop_v1_, dckr_pat_, JWTs, -----BEGIN,
-#               scheme://user:pass@; a password, secret, token, API or access key,
+#               SG., whsec_, shpat_, dop_v1_, dckr_pat_, art_v<digit>_, JWTs,
+#               -----BEGIN, scheme://user:pass@; a password, secret, token, API or access key,
 #               client secret or credential assigned a value of 8 or more; Bearer or
 #               Basic with a token-like value; Authorization, Cookie and X-Api-Key
 #               headers; the value of any set environment variable whose name holds

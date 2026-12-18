@@ -135,6 +135,7 @@ export const SURVIVORS: readonly string[] = [
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "task-name-long-enough-to-look-like-a-key-abcdefghijk",
   "risk_live",
+  `smart_${"v2"}_${fill(24)}`,
   // Glued to a word, an escape's letter included, a prefix is no token.
   `x${"sk"}-${fill(48)}`,
   `my${"sk"}_live`,

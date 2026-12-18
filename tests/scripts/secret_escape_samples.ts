@@ -31,6 +31,11 @@ export const ANCHORED_TOKENS: Readonly<Record<string, readonly string[]>> = {
   "Google OAuth": [`ya${"29"}.${fill(24)}`],
   Slack: [`xa${"pp"}-1-${fill(24)}`, `xo${"xb"}-1234-abcd`],
   "Docker Hub": [`dckr_${"pat"}_${fill(24)}`],
+  "Cloudflare Artifacts": [
+    `art_${"v2"}_x_${"0".repeat(40)}?expires=1767225600`,
+    `art_${"v1"}_${fill(40)}`,
+    `art_${"v1"}_ab-${fill(30)}`,
+  ],
 };
 
 /** Every anchored token right after each typed escape, by family: each is refused `secret`. */

@@ -24626,8 +24626,8 @@ config_utf8() {
 # Refused classes, each printed alone and never with the value that caused it:
 #   secret      no override. GitHub and GitLab tokens, sk-ant-, sk-, sk_test_, AKIA,
 #               ASIA, sk_live, rk_live, xox?-, xapp-, npm_, pypi-, hf_, AIza, ya29.,
-#               SG., whsec_, shpat_, dop_v1_, dckr_pat_, JWTs, -----BEGIN,
-#               scheme://user:pass@; a password, secret, token, API or access key,
+#               SG., whsec_, shpat_, dop_v1_, dckr_pat_, art_v<digit>_, JWTs,
+#               -----BEGIN, scheme://user:pass@; a password, secret, token, API or access key,
 #               client secret or credential assigned a value of 8 or more; Bearer or
 #               Basic with a token-like value; Authorization, Cookie and X-Api-Key
 #               headers; the value of any set environment variable whose name holds
@@ -25152,7 +25152,7 @@ SECRET_RE gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|(AKIA|ASIA)[0
 # Anchored: \`task-x\`, \`global-x\`, \`risk_live\` and \`shelf_x\` are words, not tokens. An escape
 # typed as characters ends a word too: \\n, \\b and the rest of the one-letter ones, \\u201c,
 # \\x22, and a URL's %22. Each is fixed-width: a cut-short \\u12 still glues.
-SECRET_RE (^|[^A-Za-z0-9]|\\\\[bfnrtv0e]|\\\\u[0-9A-Fa-f]{4}|\\\\x[0-9A-Fa-f]{2}|%[0-9A-Fa-f]{2})(gl(pat|ptt|dt|rt|cbt|oas|ft|imt|agent|soat|ffct)-[A-Za-z0-9_-]{16,}|sk-ant-|sk-[A-Za-z0-9_-]{16,}|[sr]k_live|sk_test_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9+/=]{8,}|pypi-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{16,}|SG\\.[A-Za-z0-9_-]{16,}|shpat_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{8,}|ya29\\.[A-Za-z0-9_-]{16,}|xapp-[A-Za-z0-9-]{8,}|dckr_pat_[A-Za-z0-9_-]{8,}|xox[a-z0-9]-)
+SECRET_RE (^|[^A-Za-z0-9]|\\\\[bfnrtv0e]|\\\\u[0-9A-Fa-f]{4}|\\\\x[0-9A-Fa-f]{2}|%[0-9A-Fa-f]{2})(gl(pat|ptt|dt|rt|cbt|oas|ft|imt|agent|soat|ffct)-[A-Za-z0-9_-]{16,}|sk-ant-|sk-[A-Za-z0-9_-]{16,}|[sr]k_live|sk_test_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9+/=]{8,}|pypi-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{16,}|SG\\.[A-Za-z0-9_-]{16,}|shpat_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{8,}|ya29\\.[A-Za-z0-9_-]{16,}|xapp-[A-Za-z0-9-]{8,}|dckr_pat_[A-Za-z0-9_-]{8,}|art_v[0-9]_[A-Za-z0-9_-]{16,}|xox[a-z0-9]-)
 # A placeholder such as <redacted> is not a value.
 SECRET_ANYCASE_RE (pass(word|wd)?|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|credential)[A-Za-z0-9_-]{0,64}["']?[[:space:]]*[:=][[:space:]]*["']?[^[:space:]"'<]{8,}|authorization["']?[[:space:]]*[:=]|(cookie|x-api-key)[[:space:]]*:
 SCHEME_VALUE_RE (bearer|basic)[[:space:]]+[A-Za-z0-9._~+/=-]{8,}
