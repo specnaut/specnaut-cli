@@ -41,14 +41,14 @@ Deno.test("probeGh parses login from stderr (legacy gh < 2.7)", async () => {
     return {
       code: 0,
       stdout: "",
-      stderr: "✓ Logged in to github.com account kevinraimbaud",
+      stderr: "✓ Logged in to github.com account example-maintainer",
     };
   });
   const probe = new DenoEnvironmentProbe(runner);
   const outcome = await probe.probeGh();
   assertEquals(outcome.status, "pass");
   assertEquals(outcome.message.includes("2.50.0"), true);
-  assertEquals(outcome.message.includes("kevinraimbaud"), true);
+  assertEquals(outcome.message.includes("example-maintainer"), true);
 });
 
 Deno.test("probeGh parses login from stdout (gh 2.7+ — real 2.92.0 output)", async () => {

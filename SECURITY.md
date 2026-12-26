@@ -33,14 +33,9 @@ The current version is published at <https://specnaut.com/version.json> and at
 **Please do NOT open a public GitHub issue, discussion, or pull request for security findings.**
 Public reports expose the bug to attackers before users can upgrade.
 
-Use one of these private channels in order of preference:
-
-1. **GitHub Private Security Advisories** (preferred, in-platform):
-   <https://github.com/specnaut/specnaut-cli/security/advisories/new>. This goes directly to the
-   maintainers, lets us collaborate on a fix in a private fork, and produces a CVE + GitHub Security
-   Advisory when the fix ships.
-2. **Email fallback**: `kevin.raimbaud@gmail.com` with subject prefix `[specnaut security]`. Use
-   this if you can't access the GitHub UI or want to share material that doesn't fit a GitHub form.
+[Report a vulnerability privately on GitHub](https://github.com/specnaut/specnaut-cli/security/advisories/new).
+The report goes directly to the maintainers, who can collaborate with you on a fix in a private fork
+and publish a security advisory when the fix ships.
 
 Please include as much of the following as you can:
 
